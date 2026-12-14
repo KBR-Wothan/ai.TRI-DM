@@ -3112,7 +3112,6 @@
 3928	_All
 3929	_None
 3930	{0} of {1} selected
-3933	Clean up moves to quarantine; every change can be undone via Undo in the main window. Enter: show in files · F5: check again · Esc: close
 3934	Nothing changes until “Rename”; everything can be undone afterwards via Undo in the main window.
 3935	Date modified
 3937	Date created
@@ -3168,3 +3167,17 @@
 3996	Copy to
 3997	Move to
 3999	Key template
+4000	_Delete permanently …
+4002	The findings have been checked again in the meantime – please select again.
+4003	Show in files
+4004	Clean up …
+4005	Delete permanently …
+4006	Repair names …
+4007	Shorten names …
+4008	Shorten paths …
+4009	Only when the running operation has finished.
+4010	Nothing for \"{0}\" among the shown or selected findings.
+4011	Clean up
+4012	Deleting permanently is not possible right now.
+4013	{0}: {1} of {2} deleted, {3} errors
+4014	Select several findings: Ctrl+click, Shift+click, Ctrl+A. The buttons Clean up, Repair and Shorten act on the selected findings – if only one row is selected, on all shown; the menu (right-click) and Delete permanently only on the selected. Clean up moves to quarantine; changes can be undone via Undo in the main window, permanent deletion cannot. Enter: show in files · {0}: menu · F5: check again · Esc: close

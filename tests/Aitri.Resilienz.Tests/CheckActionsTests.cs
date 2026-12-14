@@ -54,6 +54,22 @@ namespace Aitri.Resilienz.Tests
             Assert.False(File.Exists(from));
             Assert.True(File.Exists(to));
         }
+
+        /// <summary>Nur für gewählte Befunde: zählen und planen betrifft nur sie (Prüffenster, Mehrfachauswahl).</summary>
+        [Fact]
+        public void CountAndPlan_OnlyForGivenFindings()
+        {
+            CheckResult r = CheckRun.Run(new[] { Path.Combine(_root, "a"), Path.Combine(_root, "b") }, Opt, new Progress());
+            List<Rec> junk = CheckActions.Junk(r);
+            Assert.Equal(0, CheckActions.Count(junk, CheckFix.ShortNames));
+            Assert.Equal(1, CheckActions.Count(junk, CheckFix.Clean));
+            Assert.Equal(1, CheckActions.Count(r.Recs, CheckFix.ShortNames));
+            var none = new List<KeyValuePair<string, string>>();
+            Assert.Empty(CheckActions.Plan(r, CheckFix.ShortNames, junk, Opt, none, new Progress(), null));
+            Assert.Empty(CheckActions.Plan(r, CheckFix.Repair, junk, Opt, none, new Progress(), null));
+            List<Rec> longName = r.Recs.Where(x => x.Problem == P.LongName).ToList();
+            Assert.Single(CheckActions.Plan(r, CheckFix.ShortNames, longName, Opt, none, new Progress(), null));
+        }
     }
 
     /// <summary>Abkürzungen fürs Kürzen: Begriffe aus Benennung zuerst, dazu fest die Füllwörter (ohne Dateizugriff, auf jedem System).</summary>

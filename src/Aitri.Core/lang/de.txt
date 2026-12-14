@@ -3814,7 +3814,6 @@
 3930	{0} von {1} gewählt
 3931	Pruefen.WerkslisteInBenennung
 3932	Quarantaene
-3933	Bereinigen verschiebt in die Quarantäne; jede Änderung lässt sich im Hauptfenster über Rückgängig zurücknehmen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen
 3934	Geändert wird erst mit „Umbenennen“; alles lässt sich danach im Hauptfenster über Rückgängig zurücknehmen.
 3935	Änderungsdatum
 3936	view.sortCreated
@@ -3881,3 +3880,17 @@
 3997	Verschieben nach
 3998	explorer
 3999	Tastenvorlage
+4000	_Endgültig löschen …
+4002	Die Befunde wurden inzwischen neu geprüft – bitte erneut wählen.
+4003	In Dateien zeigen
+4004	Bereinigen …
+4005	Endgültig löschen …
+4006	Namen reparieren …
+4007	Namen kürzen …
+4008	Pfade kürzen …
+4009	Erst wenn der laufende Vorgang fertig ist.
+4010	Unter den angezeigten bzw. gewählten Befunden ist nichts für „{0}“.
+4011	Bereinigen
+4012	Endgültig löschen ist gerade nicht möglich.
+4013	{0}: {1} von {2} gelöscht, {3} Fehler
+4014	Mehrere Befunde wählen: Strg+Klick, Umschalt+Klick, Strg+A. Die Knöpfe Bereinigen, Reparieren und Kürzen wirken auf die gewählten Befunde – ist nur eine Zeile gewählt, auf alle angezeigten; das Menü (Rechtsklick) und Endgültig löschen nur auf die gewählten. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen
