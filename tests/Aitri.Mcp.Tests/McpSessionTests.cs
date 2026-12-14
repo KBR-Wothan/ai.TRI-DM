@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -401,10 +402,23 @@ namespace Aitri.Mcp.Tests
             Assert.False(McpTestClient.IsToolError(await c.WaitForAsync(e => McpTestClient.IsResponseTo(e, "lang-1"), Ct)));
         }
 
-        [Fact]
-        public async Task ResultOver1MB_Truncated()
+        /// <summary>
+        /// Konzept 5.6.8: die ganze Antwortzeile (Hülle, Text mit Maskierung und – ab 2025-06-18 – structuredContent) ist höchstens 1 MB, für jede
+        /// Protokollversion; Inhalt, der beim Maskieren wächst (Anführungszeichen, Backslash, Steuerzeichen), wird mitgezählt.
+        /// </summary>
+        [Theory]
+        [InlineData("2024-11-05")]
+        [InlineData("2025-03-26")]
+        [InlineData("2025-06-18")]
+        [InlineData("2025-11-25")]
+        public async Task ResultOver1MB_Truncated(string version)
         {
-            static JsonObject Entry(int i) => new() { ["path"] = "Archiv/2025/R-" + i.ToString("D5") + ".pdf", ["note"] = new string('n', 1000) };
+            // jeder Eintrag wächst beim Maskieren stark: " wird \", im Text der Antwort \\\" ; \u0001 wird \\u0001
+            static JsonObject Entry(int i) => new()
+            {
+                ["path"] = "Archiv/2025/R-" + i.ToString("D5") + ".pdf",
+                ["note"] = string.Concat(Enumerable.Repeat("\"\\\u0001\tä", 200)),
+            };
             var list = new TestTool("list_folder")
             {
                 Run = (_, _) => Task.FromResult(TestTool.Ok(new JsonObject
@@ -413,32 +427,48 @@ namespace Aitri.Mcp.Tests
                     ["truncated"] = false,
                 })),
             };
-            var big = new TestTool("read_text") { Run = (_, _) => Task.FromResult(TestTool.Ok(new JsonObject { ["text"] = new string('t', 2_000_000) })) };
+            var big = new TestTool("read_text") { Run = (_, _) => Task.FromResult(TestTool.Ok(new JsonObject { ["text"] = new string('"', 400_000) })) };
             using var host = new TestHost(list, big);
             using McpTestClient c = McpTestClient.ForSession(host);
-            await c.InitializeAsync(ct: Ct);
+            await c.InitializeAsync(version: version, ct: Ct);
+            bool structured = McpProtocol.HasStructuredContent(version);
 
-            JsonElement r = await c.ToolAsync("list_folder", ct: Ct);
+            async Task<(JsonElement Response, string Line)> Call(int id, string tool, JsonObject args)
+            {
+                await c.SendLineAsync(McpTestClient.Request(id, "tools/call", new JsonObject { ["name"] = tool, ["arguments"] = args }));
+                JsonElement r = await c.WaitForAsync(e => McpTestClient.IsResponseTo(e, id), Ct);
+                string line = c.RawLines.Single(l => McpTestClient.IsResponseTo(JsonDocument.Parse(l).RootElement, id));
+                return (r, line);
+            }
+            static JsonElement Result(JsonElement r, bool structured)
+                => structured ? McpTestClient.Structured(r) : JsonDocument.Parse(McpTestClient.ToolText(r)).RootElement;
+
+            (JsonElement r, string line) = await Call(1, "list_folder", new JsonObject());
             Assert.False(McpTestClient.IsToolError(r));
-            JsonElement s = McpTestClient.Structured(r);
+            Assert.True(Encoding.UTF8.GetByteCount(line) <= McpProtocol.MaxResultBytes, "Zeile: " + Encoding.UTF8.GetByteCount(line) + " Bytes");
+            Assert.Equal(structured, r.GetProperty("result").TryGetProperty("structuredContent", out _));
+            JsonElement s = Result(r, structured);
             int kept = s.GetProperty("entries").GetArrayLength();
-            Assert.InRange(kept, 500, 1999);
+            Assert.InRange(kept, 10, 1999);
             Assert.True(s.GetProperty("truncated").GetBoolean());
             Assert.True(McpProtocol.TryDecodeCursor(s.GetProperty("nextCursor").GetString(), out int next));
             Assert.Equal(kept, next);
-            Assert.True(System.Text.Encoding.UTF8.GetByteCount(s.GetRawText()) <= McpProtocol.MaxResultBytes + 1024);
-            Assert.True(McpProtocol.ByteCount(JsonNode.Parse(McpTestClient.ToolText(r))!) <= McpProtocol.MaxResultBytes);
             Assert.Equal("Archiv/2025/R-00000.pdf", s.GetProperty("entries")[0].GetProperty("path").GetString());
+            Assert.Equal(Entry(0)["note"]!.GetValue<string>(), s.GetProperty("entries")[0].GetProperty("note").GetString());
+            // so viele wie möglich: einer mehr passte nicht mehr in die Zeile (das Kürzen ist nicht übervorsichtig)
+            Assert.True(Encoding.UTF8.GetByteCount(line) > McpProtocol.MaxResultBytes * 0.9, "Zeile: " + Encoding.UTF8.GetByteCount(line) + " Bytes");
 
             // mit Fortsetzung: gezählt ab dem cursor der Anfrage
-            JsonElement r2 = await c.ToolAsync("list_folder", new JsonObject { ["cursor"] = McpProtocol.EncodeCursor(100) }, Ct);
-            Assert.True(McpProtocol.TryDecodeCursor(McpTestClient.Structured(r2).GetProperty("nextCursor").GetString(), out int next2));
+            (JsonElement r2, string line2) = await Call(2, "list_folder", new JsonObject { ["cursor"] = McpProtocol.EncodeCursor(100) });
+            Assert.True(Encoding.UTF8.GetByteCount(line2) <= McpProtocol.MaxResultBytes);
+            Assert.True(McpProtocol.TryDecodeCursor(Result(r2, structured).GetProperty("nextCursor").GetString(), out int next2));
             Assert.Equal(100 + kept, next2);
 
-            // ohne Liste: Fehler statt einer abgeschnittenen Antwort
-            JsonElement e = await c.ToolAsync("read_text", ct: Ct);
+            // ohne Liste: Fehler statt einer abgeschnittenen Antwort (400.000 Anführungszeichen passen roh, maskiert nicht)
+            (JsonElement e, string errLine) = await Call(3, "read_text", new JsonObject());
             Assert.True(McpTestClient.IsToolError(e));
             Assert.Equal(L.F("Die Antwort ist zu groß (über {0} Bytes).", McpProtocol.MaxResultBytes), McpTestClient.ToolText(e));
+            Assert.True(Encoding.UTF8.GetByteCount(errLine) <= McpProtocol.MaxResultBytes);
         }
 
         [Fact]
