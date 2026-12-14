@@ -137,5 +137,72 @@ namespace Aitri.Core.Tests
                 try { Directory.Delete(dir, true); } catch (IOException) { }
             }
         }
+
+        // ---------- Begriffe (Abkürzungen) ----------
+
+        [Fact]
+        public void Terms_Abbreviate_PartOfName_RestKept_WholeWordsOnly()
+        {
+            var s = new SenderList();
+            s.Add("Oberlandesgericht", "OLG", term: true);
+            s.Add("Gesellschaft mit beschränkter Haftung", "GmbH", term: true);
+            s.Add("Amtsgericht", "AG", term: true);
+
+            Assert.Equal("OLG Brandenburg", s.Abbreviate("Oberlandesgericht Brandenburg"));
+            Assert.Equal("OLG Brandenburg", s.Abbreviate("oberlandesgericht  Brandenburg".Replace("  ", " ")));
+            Assert.Equal("Muster GmbH", s.Abbreviate("Muster Gesellschaft  mit beschränkter\tHaftung"));   // beliebiger Leerraum
+            Assert.Equal("Oberlandesgerichtsbezirk Brandenburg", s.Abbreviate("Oberlandesgerichtsbezirk Brandenburg"));   // nur ganze Wörter
+            Assert.Equal("AG Potsdam, OLG Brandenburg", s.Abbreviate("Amtsgericht Potsdam, Oberlandesgericht Brandenburg"));
+            Assert.Equal("Stadtwerke", s.Abbreviate("Stadtwerke"));
+            Assert.Null(s.ShortFor("Oberlandesgericht"));            // Begriffe sind keine Absender
+            Assert.Empty(s.Entries);
+            Assert.Equal(3, s.Terms.Count);
+        }
+
+        [Fact]
+        public void Terms_Resolve_SenderVsTerm()
+        {
+            var s = new SenderList();
+            s.Add("Oberlandesgericht", "OLG", term: true);
+            s.Add("Zahnarzt Peter Müller", "Zahnarzt Müller");
+            s.Add("Oberlandesgericht Celle", "OLG Celle");
+
+            Assert.Equal(("Zahnarzt Müller", "Zahnarzt Müller", (string?)null), s.Resolve("Zahnarzt Peter Müller", null));   // Absender: ganzer Name
+            Assert.Equal(((string?)null, "OLG Brandenburg", "Oberlandesgericht Brandenburg"), s.Resolve("Oberlandesgericht Brandenburg", null));
+            Assert.Equal(((string?)null, "OLG Brandenburg", "Oberlandesgericht des Landes Brandenburg"),
+                s.Resolve("Oberlandesgericht Brandenburg", "Oberlandesgericht des Landes Brandenburg"));
+            Assert.Equal(("OLG Celle", "OLG Celle", (string?)null), s.Resolve("Oberlandesgericht Celle", null));
+            Assert.Equal(((string?)null, "Neue GmbH", "Neue Gesellschaft"), s.Resolve("Neue GmbH", "Neue Gesellschaft"));
+            Assert.Equal(((string?)null, (string?)null, (string?)null), s.Resolve(null, null));
+        }
+
+        [Fact]
+        public void Terms_ExportImport_Merge_KindMoves()
+        {
+            var s = new SenderList();
+            s.Add("Musterbank AG", "Musterbank");
+            s.Add("Oberlandesgericht", "OLG", term: true);
+            string text = s.Export();
+            Assert.Contains("*Oberlandesgericht=OLG", text);
+            SenderList back = SenderList.Import(text, out var problems);
+            Assert.Empty(problems);
+            Assert.Equal(s.All, back.All);
+
+            back.Add("Oberlandesgericht", "OLG", term: false);         // die Art wechselt, die Stelle bleibt
+            Assert.Equal(new SenderList.Item("Oberlandesgericht", "OLG", false), back.All[1]);
+            Assert.Throws<ArgumentException>(() => back.Add("*Stern", "S"));
+
+            var baseline = s.Clone();
+            var mine = s.Clone();
+            mine.Add("Amtsgericht", "AG", term: true);
+            var theirs = s.Clone();
+            theirs.Add("Notar Dr. Beispiel", "Notar Beispiel");
+            SenderList merged = SenderList.Merge(baseline, mine, theirs);
+            Assert.Equal(2, merged.Terms.Count);
+            Assert.Equal(2, merged.Entries.Count);
+
+            s.RenameShort("OLG", "Oberlandesger.");                     // Zusammenführen betrifft nur Absender
+            Assert.Equal("OLG", s.Terms[0].Short);
+        }
     }
 }

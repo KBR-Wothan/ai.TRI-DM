@@ -122,7 +122,7 @@ namespace Aitri.Core.Tests
             Assert.Contains(L.F("{0}: jetzt „{1}“ (bisher „{2}“).", L.T("Ordner der Originale"), @"D:\Neu\Originale", @"D:\Scan\Originale"), messages);
             Assert.Equal(2, changes.Count(c => c.OldDir != null));
 
-            Assert.Contains(L.T("Archivordner geändert: Der Beispielbestand wird neu eingelesen; Gelerntes mit Zielen außerhalb der neuen Wurzel wird nicht mehr verwendet, aber nicht gelöscht."), messages);
+            Assert.Contains(L.T("Ablageordner geändert: Der Beispielbestand wird neu eingelesen; Gelerntes mit Zielen außerhalb der neuen Wurzel wird nicht mehr verwendet, aber nicht gelöscht."), messages);
             Assert.Contains(L.T("Vorschläge, die schon in der Vorschlagsliste stehen, bleiben, wie sie sind, und werden als „vor Änderung der Einstellungen erstellt“ markiert; „Neu vorschlagen“ erzeugt sie mit den neuen Einstellungen."), messages);
             Assert.Contains(L.T("Bereits abgelegte Dateien werden nicht nachträglich umbenannt oder verschoben."), messages);
             Assert.Contains(L.F("Absenderliste: Der Job benutzt jetzt die Liste des Jobs „{0}“; seine eigene bleibt erhalten.", "Belege Firma"), messages);
@@ -309,7 +309,7 @@ namespace Aitri.Core.Tests
         {
             StringComparer names = StringComparer.OrdinalIgnoreCase;
             Assert.Equal(L.T("Bitte einen Eingangsordner angeben."), JobChanges.Validate(new InboxJob { ArchiveRoot = @"D:\Archiv" }, names));
-            Assert.Equal(L.T("Bitte einen Archivordner angeben."), JobChanges.Validate(new InboxJob { InputDir = @"D:\Scan" }, names));
+            Assert.Equal(L.T("Bitte einen Ablageordner angeben."), JobChanges.Validate(new InboxJob { InputDir = @"D:\Scan" }, names));
             Assert.Equal(L.F("Die Ordner des Jobs brauchen vollständige Pfade – {0} „{1}“ ist keiner.", L.T("der Eingang"), "Scan"),
                 JobChanges.Validate(new InboxJob { InputDir = "Scan", ArchiveRoot = @"D:\Archiv" }, names));
             Assert.Null(JobChanges.Validate(Job(), names));
@@ -322,12 +322,12 @@ namespace Aitri.Core.Tests
             }
             // Archiv im Eingang und umgekehrt
             Assert.Equal(L.F("Die Ordner des Jobs widersprechen sich: {0} ({1}) liegt in einem anderen Ordner des Jobs – {2} ({3}).",
-                    L.T("der Archivordner"), @"D:\Scan\Archiv", L.T("der Eingang"), @"D:\Scan"),
+                    L.T("der Ablageordner"), @"D:\Scan\Archiv", L.T("der Eingang"), @"D:\Scan"),
                 JobChanges.Validate(Bad(j => j.ArchiveRoot = @"D:\Scan\Archiv"), names));
             Assert.NotNull(JobChanges.Validate(Bad(j => j.InputDir = @"D:\Archiv\Scan"), names));
             Assert.NotNull(JobChanges.Validate(Bad(j => j.ArchiveRoot = @"d:\scan"), names));
             // Transfer gleich dem Archiv, Fehler im Transfer, eigener Unterordner im Eingang (keine Vorgabe)
-            Assert.Equal(L.F("Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}).", L.T("der Transferordner"), L.T("der Archivordner"), @"D:\Archiv"),
+            Assert.Equal(L.F("Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}).", L.T("der Transferordner"), L.T("der Ablageordner"), @"D:\Archiv"),
                 JobChanges.Validate(Bad(j => j.TransferDir = @"D:\Archiv"), names));
             Assert.NotNull(JobChanges.Validate(Bad(j => { j.TransferDir = @"D:\T"; j.ErrorDir = @"D:\T\F"; }), names));
             Assert.NotNull(JobChanges.Validate(Bad(j => j.TransferDir = @"D:\Scan\Zwischen"), names));

@@ -12,6 +12,7 @@ using Aitri.Dialogs;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 
@@ -47,7 +48,7 @@ namespace Aitri.Inbox
 
     /// <summary>
     /// Das Job-Fenster des Belegeingangs (Konzept 5.1, 5.6, 5.8, 5.9; Hauptkonzept 5.6 „Jobs immer änderbar“): ein Fenster zum Einrichten und
-    /// zum Ändern mit allen Einstellungen der Tabelle 5.1 – Name; Ordner (eintippen oder „…“); Originale; ausgeschlossene Archivordner;
+    /// zum Ändern mit allen Einstellungen der Tabelle 5.1 – Name; Ordner (eintippen oder „…“); Originale; ausgeschlossene Ablageordner (Liste);
     /// Zeitplan und „Beim Öffnen prüfen“; Texterkennung; Vorlage mit Bausteinknöpfen und Live-Beispiel aus den ersten Archivnamen; Hinweise;
     /// Höchstlängen (Name ohne Endung, gespeichert mit Endung: Wert + 4); Anbieter und Modell (eigene Route oder die der KI-Einstellungen,
     /// „Jedes Mal fragen“); was die KI bekommt; Ablegen; Grenzen; Beispielzahl; eigene Absenderliste oder die eines anderen Jobs. Die Box „Was
@@ -71,7 +72,6 @@ namespace Aitri.Inbox
     public partial class JobWindow : Overlay
     {
         static readonly JsonSerializerOptions SnapshotJson = new() { IncludeFields = true, Converters = { new JsonStringEnumConverter() } };
-        static readonly string[] Tokens = [@"{Absender}", @"{Betreff}", @"{Datum:yyMMdd}", @"{Person}", @"{Objekt}", @"{Nummer}"];
         const int ExtensionLength = 4;   // „.pdf“: die Höchstlänge zeigt das Fenster ohne, gespeichert wird sie mit Endung
         const string TimeFormat = @"HH:mm";
 
@@ -84,8 +84,6 @@ namespace Aitri.Inbox
         int _busy;
         Task _preauthChain = Task.CompletedTask;
         readonly List<string?> _providerIds = new();   // je Eintrag der Anbieterwahl: null = wie in den KI-Einstellungen, "" = aus, sonst Id
-        readonly List<string?> _sendersOf = new();     // je Eintrag der Absenderliste: null = eigene, sonst Name des Jobs
-        List<string> _otherJobs = new();
         IReadOnlyList<ArchiveFile> _examples = [];
 
         public JobWindow()
@@ -94,22 +92,37 @@ namespace Aitri.Inbox
             foreach ((Label label, Control target) in new (Label, Control)[]
             {
                 (NameLabel, NameBox), (InputLabel, InputBox), (ArchiveLabel, ArchiveBox), (TransferLabel, TransferBox), (ErrorLabel, ErrorBox),
-                (ScheduleLabel, ScheduleBox), (OcrLanguagesLabel, OcrLanguagesBox), (TemplateLabel, TemplateBox), (HintsLabel, HintsBox),
-                (ProviderLabel, ProviderBox), (ModelLabel, ModelBox), (PagesLabel, PagesBox), (FilingLabel, FilingBox), (SendersOfLabel, SendersOfBox),
+                (ScheduleLabel, ScheduleBox),
+                (ProviderLabel, ProviderBox), (ModelLabel, ModelBox), (FilingLabel, FilingBox),
             })
                 label.Target = target;
-            foreach (string token in Tokens)
-            {
-                var b = new Button { Content = token, Margin = new Avalonia.Thickness(0, 0, 6, 4) };
-                Avalonia.Automation.AutomationProperties.SetName(b, L.F("Baustein {0} einfügen", token));
-                b.Click += (_, _) => InsertToken(token);
-                TokenPanel.Children.Add(b);
-            }
             ScheduleBox.ItemsSource = new[] { L.T("aus"), L.T("alle … Minuten"), L.T("täglich um …"), L.T("beim Anmelden") };
             FilingBox.ItemsSource = new[] { L.T("immer über die Vorschlagsliste"), L.T("sicher erkannte automatisch ablegen") };
             PickFolder = PickWithSystemAsync;
+            CopyTipsToLabels();
             Wire();
+            WireLists();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        }
+
+        /// <summary>
+        /// Mouse-over-Hilfe auch auf den Beschriftungen: Eine Beschriftung ohne eigene Hilfe bekommt die des Felds – über
+        /// <see cref="Label.Target"/> oder, bei einer Beschriftung als Text, das Feld in derselben Zeile ihres Rasters.
+        /// </summary>
+        void CopyTipsToLabels()
+        {
+            foreach (Grid grid in this.GetLogicalDescendants().OfType<Grid>())
+            {
+                foreach (Control c in grid.Children)
+                {
+                    if (ToolTip.GetTip(c) != null || Grid.GetColumn(c) != 0) continue;
+                    Control? field = c is Label { Target: Control t } ? t
+                        : c is Label or TextBlock ? grid.Children.FirstOrDefault(x => x != c && Grid.GetRow(x) == Grid.GetRow(c) && Grid.GetColumn(x) == 1)
+                        : null;
+                    if (field is StackPanel panel) field = panel.Children.FirstOrDefault(x => ToolTip.GetTip(x) != null);
+                    if (field != null && ToolTip.GetTip(field) is { } tip) ToolTip.SetTip(c, tip);
+                }
+            }
         }
 
         /// <param name="job">Der zu ändernde Job (bearbeitet wird eine Kopie); null = neuer Job.</param>
@@ -146,7 +159,6 @@ namespace Aitri.Inbox
         internal string StatusMessage => StatusText.Text ?? "";
         internal bool StatusIsError => StatusText.Classes.Contains(RenameRowView.ErrorClass);
         internal int ProviderIndexOf(string id) => _providerIds.IndexOf(id);
-        internal int SendersOfIndexOf(string name) => _sendersOf.IndexOf(name);
 
         /// <summary>Ordnerwahl (Titel → gewählter Ordner oder null); Vorgabe: der Dialog des Systems. Für Tests ersetzbar.</summary>
         internal Func<string, Task<string?>> PickFolder { get; set; }
@@ -170,8 +182,10 @@ namespace Aitri.Inbox
             Avalonia.Automation.AutomationProperties.SetName(this, Heading.Text);
             ReadOnlyHint.IsVisible = _readOnly;
             SendersButton.IsEnabled = LearnedButton.IsEnabled = _oldName != null && !_readOnly;
-            ToolTip.SetTip(SendersButton, _oldName == null ? L.T("Erst speichern – dann gibt es die Absenderliste des Jobs.") : null);
-            ToolTip.SetTip(LearnedButton, _oldName == null ? L.T("Erst speichern – Gelerntes entsteht mit den Freigaben.") : null);
+            ToolTip.SetTip(SendersButton, _oldName == null ? L.T("Erst speichern – dann gibt es die Absenderliste des Jobs.")
+                : L.T("Bekannte Absender und ihre Schreibweise ansehen und bearbeiten"));
+            ToolTip.SetTip(LearnedButton, _oldName == null ? L.T("Erst speichern – Gelerntes entsteht mit den Freigaben.")
+                : L.T("Ansehen, was der Job aus Ihren Korrekturen gelernt hat"));
         }
 
         /// <summary>Alle Felder aus dem Entwurf (ohne dass die Änderungsereignisse etwas übernehmen).</summary>
@@ -181,7 +195,6 @@ namespace Aitri.Inbox
             try
             {
                 InboxJob j = _draft;
-                NamingProfile n = j.Naming;
                 NameBox.Text = j.Name;
                 InputBox.Text = j.InputDir;
                 ArchiveBox.Text = j.ArchiveRoot;
@@ -190,21 +203,16 @@ namespace Aitri.Inbox
                 OriginalsBox.Text = j.OriginalsDir;
                 KeepOriginalsBox.IsChecked = j.KeepOriginals;
                 KeepDaysBox.Value = j.KeepDays;
-                ExcludedBox.Text = string.Join("\n", j.Excluded);
                 ScheduleBox.SelectedIndex = (int)j.Schedule.Kind;
                 MinutesBox.Value = Math.Max(1, j.Schedule.Minutes);
                 AtBox.Text = j.Schedule.At.ToString(TimeFormat, CultureInfo.InvariantCulture);
                 _atInvalid = false;
                 RunOnStartBox.IsChecked = j.RunOnAppStart;
-                OcrLanguagesBox.Text = j.OcrLanguages;
+                FillLists(j);
                 OcrDpiBox.Value = j.OcrDpi;
                 OcrRotateBox.IsChecked = j.OcrRotate;
                 OcrSkipTextBox.IsChecked = j.OcrSkipText;
-                TemplateBox.Text = n.Template;
-                HintsBox.Text = n.Hints;
-                MaxNameBox.Value = Math.Clamp(n.MaxNameLength - ExtensionLength, (int)(MaxNameBox.Minimum), (int)MaxNameBox.Maximum);
                 MaxPathBox.Value = Math.Clamp(j.MaxPathLength, (int)MaxPathBox.Minimum, (int)MaxPathBox.Maximum);
-                PagesBox.Value = Math.Clamp(n.MaxPages, NamingProfile.MinPages, NamingProfile.MaxPagesLimit);
                 ProviderBox.SelectedIndex = Math.Max(0, ProviderIndex(j.Route));
                 ModelBox.Text = j.Route?.Model ?? "";
                 AskEveryTimeBox.IsChecked = j.Route is { AskEveryTime: true, ProviderId.Length: > 0 };
@@ -213,7 +221,6 @@ namespace Aitri.Inbox
                 MaxMbBox.Value = j.MaxMb;
                 MaxPdfPagesBox.Value = j.MaxPdfPages;
                 MaxExamplesBox.Value = j.MaxExamples;
-                FillSendersOf();
             }
             finally { _updating = false; }
             ShowHeading();
@@ -228,6 +235,7 @@ namespace Aitri.Inbox
             if (!_readOnly) return;
             SaveButton.IsEnabled = false;
             RevokeButton.IsEnabled = false;
+            ExcludedAdd.IsEnabled = OcrLanguageAdd.IsEnabled = false;
         }
 
         /// <summary>Anbieterwahl: wie in den KI-Einstellungen (mit dem Anbieter, der dort gilt), aus, jeder eingerichtete Anbieter; eine Id, die es nicht mehr gibt, bleibt sichtbar.</summary>
@@ -258,34 +266,6 @@ namespace Aitri.Inbox
 
         int ProviderIndex(KiRoute? route) => route == null ? 0 : _providerIds.IndexOf(route.ProviderId ?? "");
 
-        /// <summary>Absenderliste: die eigene oder die eines anderen Jobs (ein Name, den es nicht mehr gibt, bleibt sichtbar).</summary>
-        void FillSendersOf()
-        {
-            bool updating = _updating;
-            _updating = true;
-            try
-            {
-                var items = new List<string> { L.T("die eigene Liste dieses Jobs") };
-                _sendersOf.Clear();
-                _sendersOf.Add(null);
-                foreach (string name in _otherJobs)
-                {
-                    items.Add(L.F("die Liste des Jobs „{0}“", name));
-                    _sendersOf.Add(name);
-                }
-                if (_draft.SendersOf is { Length: > 0 } other && !_sendersOf.Any(n => string.Equals(n, other, StringComparison.OrdinalIgnoreCase)))
-                {
-                    items.Add(L.F("die Liste des Jobs „{0}“ (nicht gefunden)", other));
-                    _sendersOf.Add(other);
-                }
-                SendersOfBox.ItemsSource = items;
-                SendersOfBox.SelectedIndex = _draft.SendersOf is { Length: > 0 } s
-                    ? Math.Max(0, _sendersOf.FindIndex(n => string.Equals(n, s, StringComparison.OrdinalIgnoreCase)))
-                    : 0;
-            }
-            finally { _updating = updating; }
-        }
-
         void ShowSchedule()
         {
             ScheduleKind k = _draft.Schedule.Kind;
@@ -293,16 +273,19 @@ namespace Aitri.Inbox
             AtBox.IsVisible = AtText.IsVisible = k == ScheduleKind.DailyAt;
         }
 
-        /// <summary>Vorlage prüfen und das Live-Beispiel zeigen: aus den ersten Namen im Archiv, sonst ein ausgedachtes.</summary>
+        /// <summary>
+        /// Die Benennung für alle Jobs (nur zur Ansicht – geändert im eigenen Fenster) und das Live-Beispiel: aus den ersten Namen im Archiv,
+        /// sonst ein ausgedachtes.
+        /// </summary>
         void ShowTemplate()
         {
-            string template = TemplateBox.Text ?? "";
-            string? problem = NamingTemplate.Check(template);
-            TemplateProblem.Text = problem == null ? "" : L.F("Die Vorlage ist fehlerhaft: {0}", problem);
-            TemplateProblem.IsVisible = problem != null;
-            if (problem != null)
+            NamingProfile n = _draft.Naming;
+            string template = n.Template ?? "";
+            NamingSummary.Text = L.F("Vorlage: {0} · Name höchstens {1} Zeichen (ohne Endung) · höchstens {2} Seiten an die KI", template,
+                n.MaxNameLength - ExtensionLength, n.MaxPages) + ((n.Hints ?? "").Trim().Length > 0 ? " · " + L.T("mit Hinweisen für die KI") : "");
+            if (NamingTemplate.Check(template) is { } problem)
             {
-                TemplateExample.Text = "";
+                TemplateExample.Text = L.F("Die Vorlage ist fehlerhaft: {0}", problem);
                 return;
             }
             var lines = new List<string>();
@@ -402,24 +385,10 @@ namespace Aitri.Inbox
             Text(OriginalsBox, v => _draft.OriginalsDir = v);
             Check(KeepOriginalsBox, v => _draft.KeepOriginals = v);
             Number(KeepDaysBox, v => _draft.KeepDays = v);
-            Text(ExcludedBox, v => _draft.Excluded = Lines(v));
-            Text(OcrLanguagesBox, v => _draft.OcrLanguages = v);
             Number(OcrDpiBox, v => _draft.OcrDpi = v);
             Check(OcrRotateBox, v => _draft.OcrRotate = v);
             Check(OcrSkipTextBox, v => _draft.OcrSkipText = v);
-            Text(TemplateBox, v =>
-            {
-                _draft.Naming.Template = v;
-                ShowTemplate();
-            });
-            Text(HintsBox, v => _draft.Naming.Hints = v);
-            Number(MaxNameBox, v => _draft.Naming.MaxNameLength = v + ExtensionLength);
             Number(MaxPathBox, v => _draft.MaxPathLength = v);
-            Number(PagesBox, v =>
-            {
-                _draft.Naming.MaxPages = v;
-                ShowKi();
-            });
             Number(MaxMbBox, v => _draft.MaxMb = v);
             Number(MaxPdfPagesBox, v => _draft.MaxPdfPages = v);
             Number(MaxExamplesBox, v => _draft.MaxExamples = v);
@@ -481,15 +450,10 @@ namespace Aitri.Inbox
                 if (_draft.Route != null) _draft.Route.AskEveryTime = v;
                 KiRelevantChange();
             });
-            SendersOfBox.SelectionChanged += (_, _) =>
-            {
-                if (_updating || SendersOfBox.SelectedIndex < 0 || SendersOfBox.SelectedIndex >= _sendersOf.Count) return;
-                _draft.SendersOf = _sendersOf[SendersOfBox.SelectedIndex];
-            };
 
             foreach ((Button pick, TextBox box, string title) in new (Button, TextBox, string)[]
             {
-                (InputPick, InputBox, L.T("Eingangsordner wählen")), (ArchivePick, ArchiveBox, L.T("Archivordner wählen")),
+                (InputPick, InputBox, L.T("Eingangsordner wählen")), (ArchivePick, ArchiveBox, L.T("Ablageordner wählen")),
                 (TransferPick, TransferBox, L.T("Transferordner wählen")), (ErrorPick, ErrorBox, L.T("Fehlerordner wählen")),
                 (OriginalsPick, OriginalsBox, L.T("Ordner der Originale wählen")),
             })
@@ -497,14 +461,12 @@ namespace Aitri.Inbox
 
             RevokeButton.Click += (_, _) => _ = RevokeAsync();
             SendersButton.Click += (_, _) => _ = EditSendersAsync();
+            NamingButton.Click += (_, _) => _ = EditNamingAsync();
             LearnedButton.Click += (_, _) => _ = ShowLearnedAsync();
             CancelReadButton.Click += (_, _) => _reading?.Cancel();
             SaveButton.Click += (_, _) => _ = SaveAsync();
             CloseButton.Click += (_, _) => _ = CloseAsync();
         }
-
-        /// <summary>Je Zeile ein Eintrag, ohne Leerraum außen und ohne leere Zeilen.</summary>
-        static List<string> Lines(string? text) => (text ?? "").Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
 
         bool TryParseAt(out TimeOnly at)
             => TimeOnly.TryParseExact((AtBox.Text ?? "").Trim(), [@"HH:mm", @"H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out at);
@@ -543,21 +505,9 @@ namespace Aitri.Inbox
             j.TransferDir = TransferBox.Text ?? "";
             j.ErrorDir = ErrorBox.Text ?? "";
             j.OriginalsDir = OriginalsBox.Text ?? "";
-            j.Excluded = Lines(ExcludedBox.Text);
-            j.OcrLanguages = OcrLanguagesBox.Text ?? "";
-            j.Naming.Template = TemplateBox.Text ?? "";
-            j.Naming.Hints = HintsBox.Text ?? "";
+            CopyLists(j);
             if (j.Route != null) j.Route.Model = (ModelBox.Text ?? "").Trim();
             if (TryParseAt(out TimeOnly at)) j.Schedule = j.Schedule with { At = at };
-        }
-
-        void InsertToken(string token)
-        {
-            string text = TemplateBox.Text ?? "";
-            int at = Math.Clamp(TemplateBox.CaretIndex, 0, text.Length);
-            TemplateBox.Text = text.Insert(at, token);
-            TemplateBox.CaretIndex = at + token.Length;
-            TemplateBox.Focus(NavigationMethod.Tab);
         }
 
         async Task PickIntoAsync(TextBox box, string title)
@@ -613,35 +563,30 @@ namespace Aitri.Inbox
 
         // ---------- Laden ----------
 
-        /// <summary>Im Hintergrund: die Namen der anderen Jobs (für „Welche Absenderliste“) und die ersten Archivnamen (Live-Beispiel).</summary>
+        /// <summary>Im Hintergrund: die ersten Archivnamen (Live-Beispiel) und die Benennung für alle Jobs.</summary>
         async Task LoadAsync()
         {
             if (_host is not { } host) return;
             JobStore store = host.Jobs;
-            Guid id = _draft.Id;
             string? name = _oldName;
             try
             {
-                (List<string> others, IReadOnlyList<ArchiveFile> examples) = await Task.Run(() =>
+                IReadOnlyList<ArchiveFile> examples = await Task.Run(() =>
                 {
-                    List<string> o = store.All().Where(j => j.Id != id && j is InboxJob).Select(j => j.Name).ToList();
                     IReadOnlyList<ArchiveFile> ex = [];
                     if (name != null && ArchiveIndex.Load(store.DirOf(name)) is { } index)
                         ex = index.Files.Where(f => !string.IsNullOrWhiteSpace(f.Sender)).Take(2).ToList();
-                    return (o, ex);
+                    return ex;
                 });
-                _otherJobs = others;
                 _examples = examples;
+                NamingProfile naming = await Task.Run(() => new NamingStore(new SettingsStore(store.Place)).Load().Profile);
+                if (!IsClosed) TakeNaming(naming);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
             {
                 ShowStatus(L.F("Die Jobs ließen sich nicht lesen: {0}", e.Message), error: true);
             }
-            if (!IsClosed)
-            {
-                FillSendersOf();
-                ShowTemplate();
-            }
+            if (!IsClosed) ShowTemplate();
             Ready = true;
         }
     }

@@ -10,7 +10,8 @@ namespace Aitri.Inbox
 {
     /// <summary>
     /// Erstbefüllung der Absenderliste aus dem Archiv (Konzept 5.6): je Gruppe ähnlicher Schreibweisen (<see cref="SenderSeeding.Groups"/>) eine
-    /// Zeile mit Häufigkeit, vorbelegt mit der häufigsten Schreibweise als Kurzform. Leertaste wählt die Gruppe an oder ab; die Kurzform lässt
+    /// Zeile mit Haken und Häufigkeit, vorbelegt mit der häufigsten Schreibweise als Kurzform. Klick auf den Haken oder Leertaste wählt die
+    /// Gruppe an oder ab, „Alle an“/„Alle aus“ alle; die Kurzform lässt
     /// sich eintippen oder aus den Schreibweisen wählen. Ergebnis (Übernehmen, Eingabe): je angewählter Gruppe jede Schreibweise als Langform
     /// mit der Kurzform der Gruppe; null bei Esc/Abbrechen. Im Archiv wird nichts umbenannt. Ganz per Tastatur.
     /// </summary>
@@ -20,6 +21,8 @@ namespace Aitri.Inbox
 
         IReadOnlyList<SenderGroup> _groups = [];
         readonly List<ListBoxItem> _items = new();
+        readonly List<CheckBox> _checks = new();
+        readonly List<TextBlock> _texts = new();
         bool[] _included = [];
         string[] _shorts = [];
         bool _updating;
@@ -41,6 +44,8 @@ namespace Aitri.Inbox
                 ShortBox.Text = _groups[i].Spellings[SpellingBox.SelectedIndex].Spelling;
             };
             ApplyButton.Click += (_, _) => Apply();
+            AllOnButton.Click += (_, _) => SetAll(true);
+            AllOffButton.Click += (_, _) => SetAll(false);
             CancelButton.Click += (_, _) => Cancel();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         }
@@ -51,8 +56,28 @@ namespace Aitri.Inbox
             _groups = groups;
             _included = Enumerable.Repeat(true, groups.Count).ToArray();
             _shorts = groups.Select(g => g.Suggested).ToArray();
-            foreach (SenderGroup _ in groups) _items.Add(new ListBoxItem());
-            for (int i = 0; i < groups.Count; i++) ShowRow(i);
+            for (int i = 0; i < groups.Count; i++)
+            {
+                int at = i;
+                // der Haken nimmt den Fokus nicht: die Tastatur bleibt in der Liste (Leertaste schaltet dort)
+                var check = new CheckBox { IsChecked = true, Focusable = false, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, MinWidth = 0 };
+                Avalonia.Automation.AutomationProperties.SetName(check, L.T("Gruppe übernehmen"));
+                check.IsCheckedChanged += (_, _) =>
+                {
+                    if (_updating) return;
+                    _included[at] = check.IsChecked == true;
+                    ShowRow(at);
+                };
+                var text = new TextBlock { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
+                var row = new DockPanel();
+                DockPanel.SetDock(check, Dock.Left);
+                row.Children.Add(check);
+                row.Children.Add(text);
+                _checks.Add(check);
+                _texts.Add(text);
+                _items.Add(new ListBoxItem { Content = row });
+                ShowRow(i);
+            }
             GroupList.ItemsSource = _items;
             InfoBlock.Text = L.F("Im Archiv gefunden: {0} Schreibweisen von Absendern in {1} Gruppen. Ähnliche Schreibweisen sind zusammengefasst; die Kurzform gilt für alle in der Gruppe. Im Archiv wird nichts umbenannt.",
                 groups.Sum(g => g.Spellings.Count), groups.Count);
@@ -60,7 +85,9 @@ namespace Aitri.Inbox
         }
 
         // für Tests
-        internal IReadOnlyList<string> Rows => _items.Select(i => i.Content as string ?? "").ToList();
+        internal IReadOnlyList<string> Rows => Enumerable.Range(0, _groups.Count).Select(i => (_included[i] ? On : Off) + " " + _texts[i].Text).ToList();
+
+        internal void ClickCheck(int i) => _checks[i].IsChecked = !(_checks[i].IsChecked == true);
 
         /// <summary>Fokus auf die gewählte Gruppe; gibt es ihre Zeile noch nicht (vor dem ersten Anordnen), gleich danach.</summary>
         public override void FocusInitial()
@@ -86,7 +113,30 @@ namespace Aitri.Inbox
         void ShowRow(int i)
         {
             string spellings = string.Join(", ", _groups[i].Spellings.Select(s => s.Spelling + " (" + s.Count.ToString(Controls.FileColumns.Culture) + ")"));
-            _items[i].Content = (_included[i] ? On : Off) + " " + (_shorts[i].Length > 0 ? _shorts[i] : @"…") + " ← " + spellings;
+            _texts[i].Text = (_shorts[i].Length > 0 ? _shorts[i] : @"…") + " ← " + spellings;
+            if (_checks[i].IsChecked != _included[i])
+            {
+                bool updating = _updating;
+                _updating = true;
+                try { _checks[i].IsChecked = _included[i]; }
+                finally { _updating = updating; }
+            }
+            ShowCount();
+        }
+
+        /// <summary>Wie viele Gruppen „Übernehmen“ übernimmt.</summary>
+        void ShowCount()
+        {
+            CountBlock.Text = L.F("Angehakt: {0} von {1} Gruppen – „Übernehmen“ übernimmt alle angehakten.", _included.Count(x => x), _groups.Count);
+        }
+
+        void SetAll(bool on)
+        {
+            for (int i = 0; i < _groups.Count; i++)
+            {
+                _included[i] = on;
+                ShowRow(i);
+            }
         }
 
         /// <summary>
