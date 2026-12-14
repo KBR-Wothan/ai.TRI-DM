@@ -129,6 +129,12 @@ namespace Aitri
         /// </summary>
         Task<SearchQuery?> AskSearchAsync(SearchQuery proposal);
 
+        /// <summary>
+        /// Nimmt <paramref name="folder"/> als Suchort auf und baut seinen Index im Hintergrund auf (Befehl <c>index.create</c>; Knopf „Index
+        /// anlegen“ in der Kopfzeile eines Suchergebnisses ohne Index und in den Einstellungen). Geht es nicht, sagt eine Meldung warum.
+        /// </summary>
+        Task CreateIndexAsync(string folder);
+
         /// <summary>Die Dateien, die die Suche <paramref name="s"/> nicht durchsucht hat, je Grund (Lückenzeile, <c>search.gaps</c>).</summary>
         Task ShowGapsAsync(SearchSource s);
 

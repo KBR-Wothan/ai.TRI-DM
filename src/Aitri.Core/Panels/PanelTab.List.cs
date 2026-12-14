@@ -205,7 +205,7 @@ namespace Aitri
             Exception? failure = null;
             try { await Task.Run(() => source.RunAsync(sink, cts.Token), cts.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (cts.IsCancellationRequested) { failure = new OperationCanceledException(); }
-            catch (Exception ex) { failure = ex; }
+            catch (Exception ex) { failure = Unexpected(ex); }
             if (failure == null && cts.IsCancellationRequested) failure = new OperationCanceledException();   // die Quelle hörte still auf
 
             await PostAsync(() =>
@@ -261,5 +261,13 @@ namespace Aitri
                 incomplete(reason);
             }
         }
+
+        /// <summary>
+        /// Ein Abbruch, den niemand angefordert hat (der Tab hat nicht abgebrochen, z. B. ein interner Zeitablauf), ist kein „Abgebrochen“:
+        /// er wird als Fehler mit Grund gemeldet, damit die Statuszeile nicht behauptet, der Nutzer habe die Liste gestoppt.
+        /// </summary>
+        internal static Exception Unexpected(Exception ex) => ex is OperationCanceledException
+            ? new InvalidOperationException(L.T("Die Liste wurde unerwartet beendet (interner Abbruch, nicht von Ihnen) – Liste unvollständig."), ex)
+            : ex;
     }
 }

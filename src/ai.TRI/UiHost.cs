@@ -250,7 +250,7 @@ namespace Aitri
         /// maßgeblich, F21; die Gruppe wird ersetzt, nicht verändert – F9), speichern, dann <see cref="IIndexControl.AddLocationAsync"/> im
         /// Hintergrund. Scheitert es, eine Meldung.
         /// </summary>
-        async Task CreateIndexAsync(string folder)
+        public async Task CreateIndexAsync(string folder)
         {
             IIndexControl? control = _rt.Services.IndexControl;
             string? why = SearchForm.CreateIndexWhyNot(control, _rt.Services.Settings.Search, folder, _rt.Platform.Fs.NameComparer);

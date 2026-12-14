@@ -24,6 +24,7 @@ namespace Aitri.Views
         const string NewTabCommand = "tab.new";
         const string FavoriteCommand = @"tab.favorite";
         const string GapsCommand = @"search.gaps";
+        const string CreateIndexCommand = @"index.create";
 
         PanelSide? _side;
         PanelTab? _tab;
@@ -64,6 +65,7 @@ namespace Aitri.Views
             PathLine.CopyPathRequested += text => CopyTextRequested?.Invoke(text);
             Status.CancelRequested += () => _tab?.CancelLoad();
             SearchHead.CancelRequested += () => _tab?.CancelLoad();   // wie Esc: Gefundenes bleibt
+            SearchHead.CreateIndexRequested += () => CommandRequested?.Invoke(CreateIndexCommand);
             SearchFoot.GapsRequested += () =>
             {
                 FocusList();   // macht das Panel aktiv; der Befehl wirkt auf seinen Tab
@@ -285,6 +287,13 @@ namespace Aitri.Views
 
         /// <summary>Freien Platz neu abfragen (nach einem Auftrag).</summary>
         public void RefreshFreeSpace() => Status.RefreshFreeSpace();
+
+        /// <summary>Warum für einen Ordner kein Index angelegt werden kann (null = geht); für „Index anlegen“ in der Kopfzeile eines Suchergebnisses.</summary>
+        public Func<string, string?>? IndexWhyNot
+        {
+            get => SearchHead.IndexWhyNot;
+            set => SearchHead.IndexWhyNot = value;
+        }
 
         /// <summary>Taste für „Neu laden“ in der Anzeige (für den Hinweis „Unvollständig – Strg+R lädt neu“ der Statuszeile).</summary>
         public Func<string?>? RefreshKey

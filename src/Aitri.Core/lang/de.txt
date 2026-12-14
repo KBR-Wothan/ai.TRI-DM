@@ -2428,7 +2428,6 @@
 2495	„{0}“ gibt es schon. Ersetzen?
 2496	Vergleich gespeichert: {0}
 2497	Speichern gescheitert: {0}
-2498	Abgebrochen – Liste unvollständig
 2499	Klicken setzt den Aufbau des Index fort.
 2500	Klicken hält den Aufbau des Index an.
 2501	Index: {0}
@@ -2684,7 +2683,6 @@
 2751	Zuletzt benutzte _Suchen löschen
 2752	Änderungen wirken sofort und werden gleich gespeichert. Entf: Eintrag der Liste entfernen · Esc: schließen
 2753	Suchorte und Inde_x verwalten …
-2754	Suchorte und ihre Ausschlüsse, Everything für die Namenssuche, Ort und Größe des Index, Index löschen, zuletzt benutzte Suchen löschen
 2755	Angleichen – Vorschau
 2756	Aktionen
 2757	_Ich habe verstanden
@@ -3935,3 +3933,14 @@
 4061	 und 
 4062	Inhaltlich gleich: {0} Gruppen, {1} überzählige Kopien, {2} doppelt belegt · geprüft {3} Dateien
 4063	Verweise: {0} gefunden, davon {1} ins Leere · geprüft {2} Dateien
+4064	Die Liste wurde unerwartet beendet (interner Abbruch, nicht von Ihnen) – Liste unvollständig.
+4065	Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig, {0} startet neu
+4066	Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig
+4067	Index für diesen Ordner anlegen
+4068	index anlegen erstellen erzeugen aufbauen suchort hinzufügen ordner inhalt volltext schneller suchen
+4069	Hier gibt es keinen Ordner, für den ein Index angelegt werden kann.
+4070	Dieser Ordner liegt schon in einem Suchort – er hat einen Index.
+4071	Nimmt den Ordner als Suchort auf und baut den Index im Hintergrund auf; danach sucht ai.TRI hier über den Index, statt jede Datei neu zu lesen.
+4072	Suchort hinzufügen (Index anlegen) oder entfernen, Ausschlüsse, Everything für die Namenssuche, Ort und Größe des Index, Index löschen, zuletzt benutzte Suchen löschen
+4073	Index für den ge_öffneten Ordner anlegen
+4074	Nimmt den Ordner des aktiven Panels als Suchort auf, der Index entsteht im Hintergrund (Stand in der Statuszeile). Danach durchsucht ai.TRI den Inhalt dort über den Index statt jede Datei neu zu lesen.

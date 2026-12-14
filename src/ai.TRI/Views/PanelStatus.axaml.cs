@@ -70,7 +70,7 @@ namespace Aitri.Views
             bool partial = tab.Partial && !loading;
             PartialNotice.IsVisible = partial;
             PartialText.Text = !partial ? null
-                : tab.IsList && tab.Cancelled ? L.T("Abgebrochen – Liste unvollständig")   // Esc beim Einlesen einer Liste: die Teilliste bleibt
+                : tab.IsList && tab.Cancelled ? CancelledText()   // Esc oder „Abbrechen“ beim Einlesen einer Liste: die Teilliste bleibt
                 : tab.IsList && tab.IncompleteReason is { } reason ? reason                  // z. B. ein Ordner der flachen Ansicht war nicht lesbar
                 : RefreshKey?.Invoke() is { Length: > 0 } key ? L.F("Unvollständig – {0} lädt neu", key) : L.T("Unvollständig");
 
@@ -84,6 +84,14 @@ namespace Aitri.Views
             }
             RequestFreeSpace(tab.Path, force: false);
         }
+
+        /// <summary>
+        /// Eine von Hand abgebrochene Liste: sagt, wodurch (nur Esc oder „Abbrechen“ brechen ab – es gibt kein Zeit- oder Trefferlimit) und wie
+        /// es weitergeht. Ein Abbruch, den niemand angefordert hat, kommt hier nicht an: er ist ein Fehler mit Grund (<c>PanelTab.Unexpected</c>).
+        /// </summary>
+        string CancelledText() => RefreshKey?.Invoke() is { Length: > 0 } key
+            ? L.F("Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig, {0} startet neu", key)
+            : L.T("Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig");
 
         /// <summary>Freien Platz neu abfragen (z. B. nachdem ein Auftrag fertig ist).</summary>
         public void RefreshFreeSpace()

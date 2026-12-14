@@ -430,6 +430,37 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
+        /// „Index für diesen Ordner anlegen“ (Palette, Kopfzeile ohne Index, Einstellungen): nur im Fenster, das den Index pflegt, nicht für einen
+        /// Ordner, der schon in einem Suchort liegt; ausgeführt legt die Oberfläche den Suchort für den Ordner des aktiven Tabs an.
+        /// </summary>
+        [Fact]
+        public async Task CreateIndex_Command_WhyNot_ThenCreatesForActiveFolder()
+        {
+            await using Env e = await Setup();
+            CommandDef d = Assert.Single(e.R.All, x => x.Id == "index.create");
+            Assert.Equal("Index für diesen Ordner anlegen", d.Name);
+            Assert.True(d.InPalette);
+            Assert.Contains("anlegen", d.Keywords);
+            string folder = e.Ws.Active.Active.Path;
+            StringComparer names = e.C.Platform.Fs.NameComparer;
+
+            Assert.Equal("In diesem Fenster gibt es keinen Suchindex.", e.R.WhyNot("index.create", e.C));
+            e.S.IndexControl = new Control { Ready = true, IsWriter = false };
+            Assert.Equal("Der Index wird von einem anderen ai.TRI-Fenster gepflegt.", e.R.WhyNot("index.create", e.C));
+            e.S.IndexControl = new Control { Ready = true, IsWriter = true };
+            Assert.Null(SearchCommands.CreateIndexWhyNot(e.S, folder, names));
+            Assert.Equal("Hier gibt es keinen Ordner, für den ein Index angelegt werden kann.", SearchCommands.CreateIndexWhyNot(e.S, "", names));
+
+            Assert.True(await e.R.ExecuteAsync("index.create", e.C));
+            Assert.Equal(new[] { folder }, e.Ui.IndexCreated);
+
+            e.S.Settings.Search = new SearchSettings { Locations = [new SearchLocation { Path = FsPath.Parent(folder)! }] };
+            Assert.Equal("Dieser Ordner liegt schon in einem Suchort – er hat einen Index.", e.R.WhyNot("index.create", e.C));
+            Assert.False(await e.R.ExecuteAsync("index.create", e.C));
+            Assert.Single(e.Ui.IndexCreated);
+        }
+
+        /// <summary>
         /// Einmaliger Hinweis beim Start: Archivwurzeln der Belegeingang-Jobs, die noch kein Suchort sind – je Ordner einmal, ohne leere oder
         /// relative; eine Wurzel in einem Suchort zählt als durchsuchbar, eine in seinen Ausschlüssen wird nicht angeboten (kein Suchort im
         /// Ausschluss). Nur Speicher.

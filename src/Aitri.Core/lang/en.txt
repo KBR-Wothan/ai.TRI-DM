@@ -2083,7 +2083,6 @@
 2495	“{0}” already exists. Replace?
 2496	Comparison saved: {0}
 2497	Saving failed: {0}
-2498	Cancelled – list incomplete
 2499	Click to resume building the index.
 2500	Click to pause building the index.
 2501	Index: {0}
@@ -2339,7 +2338,6 @@
 2751	Clear recent _searches
 2752	Changes apply immediately and are saved right away. Del: remove list entry · Esc: close
 2753	Manage search locations and inde_x …
-2754	Search locations and their exclusions, Everything for name search, index location and size, delete index, clear recent searches
 2755	Sync – preview
 2756	Actions
 2757	_I understand
@@ -3222,3 +3220,14 @@
 4061	 and 
 4062	Identical content: {0} groups, {1} surplus copies, {2} occupied twice · checked {3} files
 4063	References: {0} found, {1} of them into nowhere · checked {2} files
+4064	The list ended unexpectedly (internal cancellation, not by you) – list incomplete.
+4065	Cancelled by you (Esc or “Cancel”) – list incomplete, {0} restarts
+4066	Cancelled by you (Esc or “Cancel”) – list incomplete
+4067	Create index for this folder
+4068	index create build make search location add folder content full text faster search
+4069	There is no folder here for which an index can be created.
+4070	This folder is already in a search location – it has an index.
+4071	Adds the folder as a search location and builds the index in the background; afterwards ai.TRI searches here via the index instead of reading every file again.
+4072	Add (create index) or remove search locations, exclusions, Everything for name search, index location and size, delete index, clear recent searches
+4073	Index the open folder for _quick search
+4074	Adds the active panel's folder as a search location; the index is built in the background (progress in the status bar). Afterwards ai.TRI searches the content there via the index instead of reading every file again.

@@ -82,6 +82,7 @@ namespace Aitri
             {
                 panel.Init(rt.Platform.Fs, rt.Services.Settings, _columns, _listColumns, icons);
                 panel.RefreshKey = () => KeyDisplay.First(Keys, RefreshCommand);
+                panel.IndexWhyNot = folder => SearchCommands.CreateIndexWhyNot(rt.Services, folder, rt.Platform.Fs.NameComparer);
                 panel.Activated += () => OnPanelFocused(side);
                 panel.ItemActivated += () => _router.Execute(OpenCommand);
                 panel.CommandRequested += id =>
