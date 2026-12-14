@@ -2874,3 +2874,11 @@
 3295	Share “{0}”: not a folder
 3296	Share “{0}”: {1}
 3297	Share
+3298	Not found: {0}
+3299	The entry could not be read (locked, no access or not reachable).
+3300	Unknown parameter: {0}
+3301	Missing parameter: {0}
+3302	Invalid value for {0}
+3303	Invalid continuation (cursor).
+3304	A folder is not allowed, only files: {0}
+3305	The reader process for document text cannot be started right now.

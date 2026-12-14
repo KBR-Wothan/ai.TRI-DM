@@ -136,14 +136,17 @@ namespace Aitri
         /// <summary>
         /// Baut den Infobereich für den Prozess <c>--tray</c> (UI-Thread): Host mit frischen KI-Einstellungen, Uhr des Rechners; neue Prozesse
         /// (ai.TRI mit <c>--inbox</c>) startet die Plattform (<see cref="ISystemIntegration.StartProgram"/> – unter der Sperre der Hilfsprozesse,
-        /// damit das neue Fenster keine Leitung eines laufenden Hilfsprozesses erbt).
+        /// damit das neue Fenster keine Leitung eines laufenden Hilfsprozesses erbt). Der MCP-Gastgeber bekommt die lesenden Datei-Werkzeuge
+        /// (<see cref="TrayMcp.ForTray"/>; Index und Leseprozesse erst beim ersten Bedarf).
         /// </summary>
         internal static TrayHost Create(TrayStart start)
         {
             ISystemIntegration system = start.Runtime.Platform.Integration;
             string exe = AppInfo.ExePath;
-            return new(start.Runtime.Jobs, start.Runtime.Host, start.Runtime.SettingsDir, SystemClock.Instance, args => system.StartProgram(exe, args),
-                start.Instance);
+            JobStore jobs = start.Runtime.Jobs;
+            TrayMcp mcp = TrayMcp.ForTray(start.Runtime.SettingsDir, start.Runtime.Platform, () => DocStore.For(jobs));
+            return new(jobs, start.Runtime.Host, start.Runtime.SettingsDir, SystemClock.Instance, args => system.StartProgram(exe, args),
+                start.Instance, mcp);
         }
 
         /// <summary>Das Symbol im Infobereich.</summary>
