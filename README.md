@@ -6,11 +6,20 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 4 (Version 0.4.0) liegt vor: Suche, flache Ansicht, Ordnervergleich.** Inhaltssuche in PDF, Word (.docx) und Textdateien über einen
+**Stand 5 (Version 0.5.0) liegt vor: zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
+sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
+Format von `sha256sum`, „Terminal hier“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
+Übersichten** beschreibt man aus Bausteinen; ai.TRI rechnet sie bei jedem Öffnen aus den Belegdaten neu. Als **MCP-Server** lässt ai.TRI
+ein KI-Programm wie Claude Desktop oder Claude Code in freigegebenen Ordnern lesen und Belegdaten freigegebener Mandanten abfragen; ändern
+kann es nur über Pläne, die man in ai.TRI bestätigt (Einzelheiten unter *zip-Archive*, *Ordnergrößen*, *Prüfsummen*, *Terminal,
+Eigenschaften, Windows-Kontextmenü*, *Eigene Übersichten* und *ai.TRI als MCP-Server*). Ob daraus Version 1.0.0 wird, entscheidet der Test
+von Hand.
+
+Davor kam **Stand 4 (Version 0.4.0)**: Suche, flache Ansicht, Ordnervergleich. Inhaltssuche in PDF, Word (.docx) und Textdateien über einen
 lokalen Suchindex (auf Wunsch ohne Index), Treffer laufend in einem eigenen Tab mit Fundstelle und Seitenzahl und einer ehrlichen Angabe,
 was nicht durchsucht werden konnte; dazu die flache Ansicht eines Ordnerbaums (Strg+B) und der Ordnervergleich zweier Bäume mit Erkennung
 verschobener und umbenannter Dateien und Ordner sowie Angleichen mit Vorschau als eine Rückgängig-Aktion (Einzelheiten unter *Suche*,
-*Flache Ansicht* und *Ordner vergleichen und angleichen*). Version 0.4.0 enthält außerdem die KI-Funktionen dieses Standes als
+*Flache Ansicht* und *Ordner vergleichen und angleichen*). Version 0.4.0 enthielt außerdem die KI-Funktionen dieses Standes als
 **Stand 4.1**: Zusammenfassen, Ordner aufräumen, Fehler erklären (Einzelheiten unter *KI → Die Funktionen*). Davor kamen **Stand 3 (Version 0.3.0)** mit dem Belegeingang – Scans prüfen, mit Tesseract
 durchsuchbar machen, von der KI benennen und ablegen lassen, Jobs mit Zeitplan, Infobereich und `ai.TRI.exe --job` – samt dem
 **Zwischenstand 3.1** (Bedienkomfort), **Stand 2.1 (Version 0.2.1)** mit Feinschliff nach dem Test von Hand (Programmsymbol, sichtbare
@@ -18,7 +27,6 @@ Befehlspalette, F-Tasten-Leiste, eigenes Rechtsklickmenü, Adresszeile wie im Ex
 Rückgängig, Mehrfach-Umbenennen, Betrachter, Schnellansicht, externe Betrachter und Editoren sowie die KI-Grundlage mit vier KI-Funktionen.
 Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
 
-5. zip-Archive, Ordnergrößen, Prüfsummen, Terminal, Explorer-Kontextmenü („Weitere Optionen“), Eigenschaften, Feinschliff. **KI:** MCP-Server. *Ende Version 1.*
 6. Bereich **„Prüfen“**: alle Funktionen des heutigen ArchiveManagers.
 7. Bereich **„Sichern“**: Sicherung mit Aufträgen, Cloud-Zielen, Spiegeln und Vergleichsansicht.
 
@@ -27,12 +35,14 @@ Im Repository liegen in `docs/superpowers/`:
 - [Konzept ai.TRI DATAmanager](docs/superpowers/specs/2026-12-09-dateimanager-design.md) – Gesamtkonzept mit den geplanten Zwischenständen
 - [Konzept Belegeingang](docs/superpowers/specs/2026-12-10-belegeingang-design.md) – vom Scanner ins Archiv: Prüfung, Texterkennung, Benennung und Ablage mit KI
 - [Konzept Suche, flache Ansicht, Ordnervergleich](docs/superpowers/specs/2026-12-11-suche-vergleich-design.md) – Stand 4: Suchindex, Suche, Vergleichen und Angleichen
+- [Konzept Stand 5](docs/superpowers/specs/2026-12-13-stand-5-design.md) – zip, Werkzeuge, eigene Übersichten, MCP-Server
 - [Bauplan Stand 1](docs/superpowers/plans/2026-12-09-aitri-stand-1.md)
 - [Bauplan Stand 2](docs/superpowers/plans/2026-12-10-aitri-stand-2.md)
 - [Bauplan Stand 2.1](docs/superpowers/plans/2026-12-10-aitri-stand-2-1.md)
 - [Bauplan Stand 3](docs/superpowers/plans/2026-12-10-aitri-stand-3.md)
 - [Bauplan Zwischenstand 3.1](docs/superpowers/plans/2026-12-11-aitri-stand-3-1.md)
 - [Bauplan Stand 4](docs/superpowers/plans/2026-12-11-aitri-stand-4.md)
+- [Bauplan Stand 5](docs/superpowers/plans/2026-12-13-aitri-stand-5.md)
 
 Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen [CSS ArchiveManager](https://github.com/KBR-Wothan/CSS-ArchiveManager), der danach in ai.TRI aufgeht.
 
@@ -151,8 +161,27 @@ angleichen*, *Listen-Tabs*):
 dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorschau und einer Rückgängig-Aktion (Strg+Umschalt+O) und
 **Fehler erklären** (Strg+Umschalt+E) mit anonymisierten Pfaden.
 
-Noch **nicht** enthalten – das bringen die oben genannten Stände: unter anderem zip, Terminal-hier-Befehl, Verknüpfungen und
-Eigenschaften (Stand 5), Stapel-PDFs zerlegen (später). Eingabe auf einem Archiv öffnet es mit dem Standardprogramm.
+**Stand 5 (Version 0.5.0) – zip, Werkzeuge, eigene Übersichten, MCP-Server** (siehe die gleichnamigen Abschnitte):
+
+- **zip-Archive wie Ordner:** Eingabe auf einer `.zip`-Datei zeigt ihren Inhalt im Panel (nur lesend), Strg+Bild↓ öffnet auch `.docx`,
+  `.xlsx`, `.jar` … als Archiv; Ansehen, Schnellansicht, Kopieren ins andere Panel, Eigenschaften der Einträge. **Packen** (Alt+F5) und
+  **Entpacken** (Alt+F9) über die Warteschlange, sicher gegen präparierte Einträge, rückgängig mit Strg+Z.
+- **Ordnergrößen:** die Leertaste markiert und berechnet die Größe eines Ordners, „Alle Ordnergrößen“ (Alt+Umschalt+Eingabe) die aller
+  Ordner – im Hintergrund, abbrechbar.
+- **Prüfsummen** (SHA-256, MD5, SHA-1) erstellen und prüfen im Format von `sha256sum`.
+- **Terminal hier** (Strg+Umschalt+T), **Eigenschaften** (Alt+Eingabe) und **Weitere Optionen (Windows)** – das Explorer-Kontextmenü
+  (Strg+Umschalt+F10, Umschalt+Rechtsklick oder letzter Eintrag des eigenen Menüs), ohne dass eine hängende Erweiterung ai.TRI blockiert.
+- **Eigene Übersichten** aus Bausteinen (Filter, Liste, Gruppen, Kreuztabelle, Kennzahlen) im Übersichtsfenster, auch als Kopie der
+  eingebauten Rechnungsübersichten; ehrlich gerechnet (keine Summen über Währungen hinweg, leere Felder werden genannt), Strg+Z.
+- **ai.TRI als MCP-Server** (Vorgabe aus): KI-Programme wie Claude Desktop und Claude Code lesen in freigegebenen Ordnern und – nur wenn
+  freigegeben – die Belegdaten einzelner Mandanten; ändern geht nur über **Pläne**, die man im Planfenster bestätigt (nie überschreiben,
+  nie endgültig löschen, ein Strg+Z für den ganzen Plan); jeder Zugriff steht im **Verlauf** (ohne Inhalte).
+- **Nach Updates suchen** (Befehlspalette, Infofenster) öffnet die Seite der Veröffentlichungen im Browser.
+- **Feinschliff** aus Stand 4 und 4.1 (u. a. Texte, CSV-Export gegen Formeln geschützt, Rücknahme mit fremdem Inhalt in einem neu
+  angelegten Ordner), Selbsttests `zip` und `overview`.
+
+Noch **nicht** enthalten: ein bestehendes zip ändern, Passwörter für verschlüsselte zips, andere Archivformate (7z, rar …), Belegdaten
+über ein KI-Programm ändern (Ausbaustufe C), Verknüpfungen, Stapel-PDFs zerlegen (später).
 
 ## Voraussetzung
 
@@ -166,7 +195,7 @@ Eigenschaften (Stand 5), Stapel-PDFs zerlegen (später). Eingabe auf einem Archi
 ## Start
 
 1. `ai.TRI-<Version>-win-x64.zip` herunterladen. Wer mag, vergleicht die Prüfsumme mit der auf der Release-Seite
-   (PowerShell: `Get-FileHash ai.TRI-0.4.0-win-x64.zip -Algorithm SHA256`).
+   (PowerShell: `Get-FileHash ai.TRI-0.5.0-win-x64.zip -Algorithm SHA256`).
 2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry
    (einzige Ausnahme: der Autostart des Infobereichs, wenn man ihn einschaltet – siehe *Infobereich und Autostart*).
 3. `ai.TRI.exe` im Ordner `ai.TRI` starten.
@@ -208,6 +237,10 @@ Den Ort zeigt auch das Einstellungsfenster (Strg+,). Dateien:
 | `Jobs\<Name>\` | Ordner des Jobs: Listen, Zustand und Protokolle (siehe unten) |
 | `searches.json` | die zuletzt benutzten Suchen (höchstens 20; löschbar in der Gruppe „Suche“) |
 | `Index\` | der Suchindex: `index.db` (SQLite, mit `index.db-wal`/`-shm`), `Ocr\` (erkannte Texte, je Prüfsumme eine Datei), `writer.lock`. Nur, wenn der Einstellungsordner auf einem lokalen Laufwerk liegt – sonst in `%LOCALAPPDATA%\ai.TRI\Index` (siehe *Suche → Index*) |
+| `Übersichten\<Name>.json` | eigene Übersichten, je Übersicht eine Datei (Bausteine, ohne Pfade; siehe *Eigene Übersichten*); `Übersichten\.verlauf\` hält die vorigen Fassungen für Strg+Z |
+| `mcp.json` | Einstellungen „KI-Programme (MCP)“: Server erlaubt, freigegebene Ordner mit Rechten, Belegdaten und Mandanten (siehe *ai.TRI als MCP-Server*) |
+| `MCP-Plaene\<Nummer>.json` | Pläne von KI-Programmen mit ihrem Stand (wartet, ausgeführt, abgelehnt, abgelaufen …) |
+| `MCP-Verlauf\<jjjj-MM>.jsonl` | Verlauf der MCP-Anfragen, eine Datei je Monat, ohne Inhalte; Dateien älter als zwölf Monate löscht ai.TRI |
 
 Im Ordner eines Jobs (`Jobs\<Name>\`):
 
@@ -248,10 +281,11 @@ Datei und in keinem Export.
 ## Bedienung
 
 - **Zwei Panels**; das aktive hat einen farbigen Rahmen, **Tab** wechselt. Jedes Panel hat eigene Tabs (Strg+T, Strg+W, Strg+Tab).
-- **Eingabe** öffnet einen Ordner (eine Datei mit dem Standardprogramm), **Rücktaste** geht eine Ebene nach oben.
+- **Eingabe** öffnet einen Ordner (eine Datei mit dem Standardprogramm, ein zip wie einen Ordner), **Rücktaste** geht eine Ebene nach oben.
 - **Lostippen filtert** die Liste: einfach Buchstaben tippen; Rücktaste löscht ein Zeichen, **Esc** leert den Filter.
   Alt+Buchstabe springt zum nächsten Eintrag mit diesem Anfangsbuchstaben, ohne zu filtern.
-- **Markieren** mit Einfg oder Leertaste (der Cursor rückt weiter), nach Muster mit Num + / Num -, umkehren mit Num *.
+- **Markieren** mit Einfg oder Leertaste (der Cursor rückt weiter; die Leertaste berechnet auf einem Ordner zusätzlich seine Größe, siehe
+  *Ordnergrößen*), nach Muster mit Num + / Num -, umkehren mit Num *.
   Befehle wirken auf die markierten Einträge, sonst auf den unter dem Cursor.
 - **Befehlspalette Strg+P** (auch über das Feld „Befehl suchen …“ in der Titelleiste): jeden Befehl per Name oder Suchwort finden und
   ausführen; daneben steht seine Taste. Mit eingerichteter KI versteht sie auch ganze Sätze (siehe *KI*).
@@ -286,8 +320,8 @@ Datei und in keinem Export.
   dann vorher nach.
 - **Einstellungen Strg+,**: Gruppe „Anpassen“ (Tastenbelegung, Spalten, Favoriten), Thema (hell, dunkel, wie das System), Sprache, Schrift und Größe, kompakte Zeilen, versteckte Dateien,
   Rückfrage beim Papierkorb, Vorgaben für Kopieren und Verschieben, Programme zum Ansehen und Bearbeiten, KI, Jobs (Infobereich bei
-  jeder Anmeldung starten), **Suche** (Knopf „Suchorte und Index verwalten …“, siehe *Suche → Einstellungsgruppe „Suche“*). Spalten wählt
-  der Befehl „Spalten wählen“.
+  jeder Anmeldung starten), **Suche** (Knopf „Suchorte und Index verwalten …“, siehe *Suche → Einstellungsgruppe „Suche“*), **KI-Programme
+  (MCP)** (Knopf „KI-Programme (MCP) verwalten …“, siehe *ai.TRI als MCP-Server*). Spalten wählt der Befehl „Spalten wählen“.
 - **Suchen Alt+F7**, **flache Ansicht Strg+B**, **Ordner vergleichen Umschalt+F2**: siehe die eigenen Abschnitte unten.
 - **Tastenbelegung** (Befehlspalette → „Tastenbelegung“): jede Taste änderbar, Vorlagen „Commander“ und „Mac-tauglich“, Export und
   Import als JSON.
@@ -536,7 +570,7 @@ Groß-/Kleinschreibung zählt wie im Dateisystem (Windows: nicht).
   „Mac-tauglich“ Cmd statt Strg. Solange die Ansicht offen ist, ruhen die übrigen Befehle (auch die Befehlspalette).
 - **Export (Strg+S):** Vorschlag `Vergleich-JJJJMMTT-hhmm.csv` im linken Ordner; eine vorhandene Datei wird nur nach Rückfrage (Vorgabe Nein)
   ersetzt. UTF-8 mit BOM, `;`-getrennt, Pfade relativ, Formeln neutralisiert wie im Protokoll des Belegeingangs. Der **Kopf ist fest
-  deutsch** – der Kopf der CSV-Datei ist immer deutsch (technisch), egal in welcher Sprache die Oberfläche steht (`Links;Zustand;Rechts;Größe links;Geändert links;Größe rechts;Geändert rechts;Hinweis`), der **Zustand** steht in der Sprache
+  deutsch** (technisch), egal in welcher Sprache die Oberfläche steht (`Links;Zustand;Rechts;Größe links;Geändert links;Größe rechts;Geändert rechts;Hinweis`), der **Zustand** steht in der Sprache
   der Oberfläche mit dem Symbol dahinter („links neuer (◀)“ bzw. „left newer (◀)“ – nie mit „=“ vorn, das ein Tabellenprogramm als Formel
   läse), **Datum und Zeit in Ortszeit** (`JJJJ-MM-TT hh:mm:ss`) – wer die Datei
   mit einem Skript liest, sollte das wissen.
@@ -562,6 +596,93 @@ benennen bzw. verschieben (bei verschobenen Dateien und umbenannten Ordnern – 
   liegt am Ziel inzwischen etwas, das der Vergleich nicht kannte, oder fehlt ein Zielordner, wird der Eintrag **übersprungen** – die übrigen
   laufen weiter. Danach werden die betroffenen Zeilen neu bestimmt; übersprungene tragen ihren Grund in der Spalte „Hinweis“.
 - Kopiert wird mit dem Kopierkern (Teildateien, Datum und Attribute werden übernommen).
+
+## zip-Archive
+
+- **Öffnen:** Eingabe auf einer `.zip`-Datei zeigt ihren Inhalt im Panel wie einen Ordner, mit Unterordnern; die Pfadleiste zeigt
+  `…\Archiv.zip\Ordner`, **Rücktaste** an der Wurzel des zip verlässt es. Dateien, die intern zip sind (`.docx`, `.xlsx`, `.jar` …), öffnet
+  Eingabe weiter mit dem Standardprogramm; **Strg+Bild↓** („Als Archiv öffnen“, Mac-tauglich Cmd+Alt+↓) öffnet jede Datei als Archiv.
+  Das Inhaltsverzeichnis wird im Hintergrund gelesen; auch bei 100.000 Einträgen stehen die ersten sofort da. Archive ohne eigene
+  Ordnereinträge, mit `\` als Trenner oder mit Ordnern in verschiedener Schreibweise werden richtig zusammengesetzt; zip64 (über 4 GB, über
+  65.535 Einträge) wird gelesen. Namen ohne UTF-8-Kennzeichen liest ai.TRI wie der Explorer in der Codepage 437.
+- **Im geöffneten zip** wirken Ansehen (F3, Eingabe auf einer Datei), Schnellansicht (bis 64 MB je Eintrag), Kopieren (F5) bzw. Ziehen ins
+  andere Panel (= entpacken), **Eigenschaften** (Alt+Eingabe: gepackte und entpackte Größe, Datum, verschlüsselt ja/nein, Pfad im zip),
+  Suchen nach Namen innerhalb des zip, Filter, Sortieren, Markieren, Ordnergrößen und die flache Ansicht (Strg+B: alle Einträge).
+  **Nur lesend:** Umbenennen, Löschen, Verschieben, Neuer Ordner und Kopieren in das zip gibt es nicht – sie sagen „zip-Archive lassen sich
+  nicht ändern – neu packen (Alt+F5).“ Gestartet wird aus einem zip nichts.
+- **Ansehen** entpackt den Eintrag in einen Temp-Ordner des Programms; die Kopie verschwindet, wenn der Betrachter schließt, der Ordner
+  spätestens beim Beenden. Ein **zip im zip** lässt sich öffnen, wenn das innere bis 512 MB groß ist (sonst: erst entpacken).
+- **Packen (Alt+F5; Mac-tauglich Cmd+Alt+P):** die markierten Dateien und Ordner (sonst die Cursorzeile) in ein neues zip im Ordner des
+  **anderen Panels**. Der Dialog schlägt den Namen vor (Eintrag bzw. aktueller Ordner) und bietet die Komprimierung **Normal**, **Schnell**
+  oder **Ohne Komprimierung**; die Pfade im zip sind relativ zum aktuellen Ordner, Namen werden als UTF-8 geschrieben, bei Bedarf zip64.
+  Läuft als Auftrag (Fortschritt, abbrechbar – ein abgebrochenes zip wird gelöscht). Gibt es das Ziel schon, kommt der Konfliktdialog
+  (Überschreiben legt das alte zip in den Papierkorb). **Strg+Z** legt das neue zip in den Papierkorb.
+- **Entpacken (Alt+F9; Mac-tauglich Cmd+Alt+X):** die markierten zips (sonst die Cursorzeile) in den Ordner des **anderen Panels** –
+  **direkt hinein** oder **in einen Unterordner** mit dem Namen des Archivs (Vorgabe, wenn das zip oben mehr als einen Eintrag hat). Im
+  geöffneten zip entpackt Alt+F9 bzw. F5 die markierten Einträge. Gleiche Namen laufen in den gewohnten Konfliktdialog (auch zwei gleichnamige
+  Einträge im selben zip), **Strg+Z** nimmt das Entpacken zurück wie ein Kopieren.
+- **Sicherheit beim Entpacken:** Einträge mit `..`, absolutem Pfad, Laufwerksbuchstaben, UNC-Pfad, reservierten Namen (`CON`, `NUL` …)
+  oder Zeichen, die Windows nicht erlaubt, werden **nicht** geschrieben – das Ergebnis nennt sie mit Grund. Vorher wird der freie Platz
+  geprüft; entpackt sich ein Archiv auf mehr als das Hundertfache seiner gepackten Größe **und** über 10 GB („zip-Bombe“), fragt ai.TRI nach.
+- **Verschlüsselte Einträge** (ZipCrypto, AES) tragen ein Schloss-Symbol; Ansehen und Entpacken melden „verschlüsselt – mit einem anderen
+  Programm entpacken“. Einen Passwortdialog gibt es nicht.
+- Suche (Alt+F7) und Suchindex gehen nicht in zip-Archive hinein.
+
+## Ordnergrößen
+
+- Die **Leertaste** („Markieren und Ordnergröße“) markiert die Cursorzeile wie Einfg und rückt weiter; wird dabei ein **Ordner** markiert,
+  berechnet ai.TRI seine Größe. Auf Dateien markiert sie nur. **Alle Ordnergrößen** (Alt+Umschalt+Eingabe; Mac-tauglich Cmd+Alt+S)
+  berechnet die Größe aller Ordner der Ansicht.
+- Gerechnet wird im Hintergrund, ein Ordner nach dem anderen: die Spalte „Größe“ zeigt „…“, dann die Größe; die Statuszeile zählt die
+  Markierung mit. **Esc** in der Liste bzw. ein Ordnerwechsel bricht ab. War ein Unterordner nicht lesbar, steht „mind. …“ davor (der
+  Tooltip sagt warum). Verknüpfungen, Junctions und symbolische Links werden nicht verfolgt – nichts zählt doppelt.
+- Die Größe bleibt stehen, bis der Ordner neu geladen wird (**Strg+R**) oder die Dateiüberwachung eine Änderung am Ordner meldet. Die
+  Überwachung sieht nur, was sich direkt im angezeigten Ordner ändert – ändert sich etwas tiefer in einem berechneten Ordner, kann die
+  Größe veraltet sein, bis **Strg+R** neu lädt (danach die Größe neu berechnen). Sortieren nach Größe (Strg+F6) berücksichtigt berechnete
+  Ordner. Im Suchergebnis, in der flachen Ansicht und im zip wirkt es ebenso (im zip aus dem
+  Inhaltsverzeichnis).
+
+## Prüfsummen
+
+- **Prüfsummen erstellen** (Befehlspalette, Rechtsklickmenü; keine Taste): für die markierten Dateien (Ordner: alle Dateien darin). Im
+  Dialog das Verfahren – **SHA-256** (Vorgabe), **MD5** oder **SHA-1** – und die Ausgabe: **eine gemeinsame Datei** (Vorgabe;
+  `<aktueller Ordner>.sha256` bzw. `.md5`/`.sha1` im aktuellen Ordner) oder **je Datei eine Datei** (`<Datei>.sha256` daneben).
+- **Format** wie `sha256sum`: je Zeile die Prüfsumme in Kleinbuchstaben, zwei Leerzeichen, der Pfad relativ zur Prüfsummendatei mit `/`;
+  UTF-8 ohne BOM, Zeilenende LF. 7-Zip, `sha256sum` und die gängigen Werkzeuge lesen das.
+
+  ```
+  ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  Rechnungen/R-1043.pdf
+  ```
+
+- **Prüfsummen prüfen**: Eingabe auf einer `.sha256`-, `.md5`- oder `.sha1`-Datei fragt **Prüfen** (Vorgabe) oder **Öffnen**; der
+  Befehl „Prüfsummen prüfen“ geht auch mit anderen Namen (das Verfahren ergibt sich dann aus der Länge der Prüfsumme). Gelesen werden auch
+  Dateien anderer Werkzeuge: `*` vor dem Namen, `\` als Trenner, CRLF, BOM, UTF-16, Leerzeilen, `#`-Kommentare, Großbuchstaben. Das
+  Ergebnis zeigt **OK**, **Abweichend**, **Fehlt** und **Nicht lesbar** mit Zählern, Probleme oben, mit Filter; **Strg+S** speichert es als
+  Text.
+- Beide laufen als Auftrag in der Warteschlange (Fortschritt in Bytes, abbrechbar); große Dateien werden gestreamt. Im zip gibt es sie
+  nicht.
+
+## Terminal, Eigenschaften, Windows-Kontextmenü
+
+- **Terminal hier** (Strg+Umschalt+T; Mac-tauglich Cmd+Alt+T) öffnet Windows Terminal im Ordner des aktiven Panels, ohne Windows Terminal
+  PowerShell. Im Suchergebnis und in der flachen Ansicht gilt der Ordner der Cursorzeile, im zip der Ordner, in dem das zip liegt. (Ein
+  Befehl aus der Befehlszeile, Strg+K, läuft wie bisher mit `cmd /k`.)
+- **Eigenschaften** (Alt+Eingabe; Mac-tauglich Cmd+I) öffnet das Eigenschaftenfenster von Windows für die Markierung bzw. die Cursorzeile –
+  bei mehreren Einträgen das gemeinsame Fenster des Explorers. Im zip zeigt ai.TRI seine eigene Anzeige (siehe *zip-Archive*).
+- **Weitere Optionen (Windows)**: das echte Kontextmenü des Explorers mit „Öffnen mit“, „Senden an“ und den Einträgen anderer Programme
+  (z. B. 7-Zip, Editoren). Erreichbar als letzter Eintrag des eigenen Rechtsklickmenüs, mit **Umschalt+Rechtsklick** (dann auch mit den
+  erweiterten Einträgen wie „Als Pfad kopieren“) und per Tastatur mit **Strg+Umschalt+F10** (Kontextmenütaste und Umschalt+F10 öffnen
+  weiter das eigene Menü). Auf der freien Fläche bzw. auf „..“ erscheint das Menü des Ordners selbst („Neu“, „Einfügen“ …). Sind Einträge
+  aus verschiedenen Ordnern markiert (Listen-Tab), gilt nur die Cursorzeile – mit Hinweis. Im zip gibt es das Menü nicht; auf dem Mac gibt
+  es den Befehl nicht.
+- Kein Hängen: Menü und Eigenschaftenfenster werden außerhalb der Oberfläche aufgebaut. Antwortet eine Erweiterung oder ein Netzlaufwerk
+  nicht, kommt nach höchstens 5 Sekunden „Das Windows-Menü antwortet nicht …“ bzw. „Das Eigenschaftenfenster antwortet nicht …“; ai.TRI
+  bleibt die ganze Zeit bedienbar.
+
+## Nach Updates suchen
+
+Befehlspalette → **„Nach Updates suchen“** (auch als Knopf im Infofenster) öffnet die Seite der Veröffentlichungen des Repositorys im
+Browser. ai.TRI selbst fragt nichts im Netz ab und lädt nichts herunter; ob eine neuere Version da ist, sieht man auf der Seite.
 
 ## KI
 
@@ -619,6 +740,8 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
   die eingestellte Adresse (leer: `https://api.anthropic.com`).
 - KI-Anfragen gehen über den **Proxy des Systems** (Windows-Einstellungen), wie bei anderen Programmen auch. **Umleitungen** auf eine
   andere Adresse befolgt ai.TRI nie (Schlüssel und Inhalte gingen sonst mit dorthin); stattdessen kommt eine Meldung.
+- Ganz getrennt davon ist ai.TRI als **MCP-Server**: Dort fragt ein KI-Programm (z. B. Claude Desktop) bei ai.TRI an, und was es liest,
+  geht an **dessen** Anbieter – ai.TRI sendet selbst nichts (siehe *ai.TRI als MCP-Server → Datenschutz*).
 
 ### Kosten, Verbrauch, Monatslimit
 
@@ -945,6 +1068,42 @@ einmalig erzeugt; die KI liest nur ab, gerechnet und verglichen wird lokal.
   übersprungene Zeilen nennt die Meldung. Ältere `.xls` vorher in Excel als `.xlsx` speichern.
 - Gespeichert wird in `Belegdaten.db` (Tabellen `zaehler`, `ablesung`, `fixkosten`; Fassung 3).
 
+### Eigene Übersichten
+
+Eine eigene Übersicht ist eine gespeicherte Beschreibung aus **Bausteinen**; ai.TRI rechnet sie bei jedem Öffnen aus den aktuellen
+Belegdaten neu. Sie steht im Übersichtsfenster unter der Gruppe **„Eigene Übersichten“** nach den eingebauten, mit denselben Möglichkeiten
+(Filter Mandant, F3/Doppelklick öffnet den Beleg, CSV-Export). Angelegt und geändert wird ohne KI im Formular – oder über ein
+KI-Programm mit einem bestätigten Plan (siehe *ai.TRI als MCP-Server*).
+
+- **Bausteine:** Name (eindeutig) und Beschreibung; **Belegtypen**, **Mandanten** und **Zeitraum** (von/bis oder „die letzten n Jahre“,
+  über das Datum des Belegs); **Filter** (alle müssen gelten: gleich, ungleich, enthält, beginnt mit, größer, kleiner, zwischen, leer, nicht
+  leer, ist einer von); **Darstellung** als **Liste** (gewählte Spalten, Sortierung, Summenzeile), **gruppiert** (bis zwei Ebenen, mit
+  Zwischen- und Gesamtsummen) oder als **Kreuztabelle** (Zeilen nach einem Feld, Spalten nach Jahr oder einem anderen Feld); **Kennzahlen**
+  Anzahl, Summe, Durchschnitt, Minimum, Maximum.
+- **Felder:** alle Felder der Belegdaten und dazu die abgeleiteten Felder wie in den eingebauten Übersichten – Belegtyp, Mandant, Absender,
+  **Betrag** (`brutto`, bei Versorgerabrechnungen `nachzahlung`), Währung, **Objekt** (`objekt`, ersatzweise `gebaeude`), **Nummer**
+  (`rechnungsnummer`, ersatzweise `aktenzeichen`), Datum, **Jahr** und **Monat** (aus dem Belegdatum, ersatzweise dem Dokumentdatum),
+  **Zahlungsstand** (offen/bezahlt/unbekannt wie in der Rechnungsübersicht, mit bestätigten Kontoumsätzen) und Dateiname. In der Datei
+  tragen sie ein `@` vor dem Namen (`@betrag`, `@jahr` …), damit sie nie mit einem Feld der Belegdaten zusammenfallen.
+- **Ehrlich gerechnet:** Beträge verschiedener Währungen werden nie zusammengezählt – gibt es mehr als eine, trennt ai.TRI nach Währung und
+  sagt es. Belege, denen ein benötigtes Feld fehlt, stehen unter „(ohne Angabe)“ bzw. werden unter der Tabelle genannt („3 Belege ohne
+  Betrag nicht summiert“). Belege mit Befund („Belegdaten prüfen“) zählen mit und sind markiert. Unbekannte oder entfallene Felder, Typen
+  oder Werte machen die Übersicht nicht unbrauchbar: ein Hinweis oben nennt sie, „Bearbeiten“ führt hin. Eine Datei, die sich nicht lesen
+  lässt, steht als „… (nicht lesbar)“ in der Liste und lässt sich löschen.
+- **Bedienung im Übersichtsfenster:** **Strg+N** neu, **F4** bearbeiten, **Strg+D** kopieren, **F2** umbenennen, **Entf** löschen (in den
+  Papierkorb), **Strg+Z** rückgängig (Vorlage „Mac-tauglich“: Cmd+N, Cmd+E, Cmd+D, Cmd+R, Cmd+Rücktaste, Cmd+Z). Das **Formular** zeigt
+  alle Bausteine und daneben die **Vorschau** der Tabelle, die beim Ändern neu rechnet; Alt+unterstrichener Buchstabe springt zum Baustein,
+  Strg+S speichert, Esc schließt (fragt bei Änderungen). Speichern ist gesperrt, solange etwas fehlt – der Grund steht daneben.
+- **Als Vorlage kopieren** lassen sich die Rechnungsübersichten („Rechnungen“ und „Rechnungen je Jahr nach Absender / Kostenstelle / Objekt /
+  Kategorie“). Die Kopie rechnet für Belege in Euro mit Datum dieselben Zahlen wie das Original; was das Original mit Hinweis weglässt
+  (andere Währungen, ohne Datum), zeigt sie zusätzlich getrennt bzw. unter „(ohne Angabe)“. Die anderen eingebauten bieten „Kopieren“ nicht an.
+- **Speicherort:** je Übersicht eine JSON-Datei im Ordner `Übersichten` des Einstellungsortes (Dateiname aus dem Namen), menschenlesbar und
+  weitergebbar; Mandanten und Werte stehen darin, Pfade nicht. **Strg+Z** im Übersichtsfenster nimmt Anlegen, Ändern, Umbenennen und
+  Löschen zurück – auch Änderungen aus einem bestätigten MCP-Plan; die vorige Fassung liegt dafür in `Übersichten\.verlauf`. Wurde eine
+  Übersicht inzwischen anders geändert (von Hand im Editor oder über einen Plan), wird nie still überschrieben: Speichern meldet „inzwischen
+  geändert“ und bietet „Neu laden“ an.
+- Eine eigene Übersicht über 10.000 Belege ist in unter 1 Sekunde gerechnet (Selbsttest `overview`).
+
 ### Weitere Übersichten und Belegtypen (Stufe E)
 
 Die KI liest jetzt auch für die übrigen Belegtypen eigene Felder ab:
@@ -1048,7 +1207,8 @@ kommen aus dem gewählten Job.
   gleich (beim nächsten Takt des Infobereichs, binnen 30 Sekunden) – mit „sicher erkannte automatisch“ legt schon dieser Lauf ab. Danach
   gilt der Plan; bei „alle … Minuten“ ebenso.
 - **Symbol:** zeigt ruhend, läuft, Belege warten oder Fehler; der Tooltip nennt die letzte Zusammenfassung. Klick öffnet den
-  Belegeingang; das Menü bietet „Jetzt abarbeiten“ (bei mehreren Jobs je Job), „Belegeingang öffnen“ und „Beenden“.
+  Belegeingang; das Menü bietet „Jetzt abarbeiten“ (bei mehreren Jobs je Job), „Belegeingang öffnen“, „Aufgaben öffnen“, „Pläne von
+  KI-Programmen prüfen“ (das Planfenster, siehe *ai.TRI als MCP-Server*) und „Beenden“.
 - **Meldung:** Nach einem Lauf mit etwas Neuem (offene Vorschläge, Fehler, automatisch Abgelegtes, ein Grund, warum nicht benannt wurde)
   erscheint unten rechts ein kleines Fenster, z. B. „Belegeingang privat: 3 Belege warten auf Freigabe, 1 Fehler“. Es nimmt keinen Fokus
   und schließt nach 15 Sekunden (nicht, solange der Mauszeiger darauf steht); Klick oder Eingabe öffnet den Belegeingang, Esc schließt.
@@ -1088,6 +1248,8 @@ kommen aus dem gewählten Job.
   ```
 
 - Außerdem: `ai.TRI.exe --tray` (Infobereich, siehe oben) und `ai.TRI.exe --inbox ["<Name>"]` (ai.TRI mit geöffnetem Belegeingang) und `ai.TRI.exe --tasks` (mit geöffnetem Aufgabenfenster).
+- `ai.TRI.exe --mcp` ist die Brücke für KI-Programme (siehe *ai.TRI als MCP-Server*); man ruft sie nicht selbst auf, das KI-Programm startet
+  sie.
 
 ### Datenschutz und Kosten
 
@@ -1150,6 +1312,98 @@ Hilfsprozess also Dateien lesen, die der angemeldete Benutzer lesen darf, und si
 mit niedriger Integritätsstufe (siehe oben). Dateien in den gewöhnlichen Ordnern des Benutzers anlegen oder ändern, Programme starten und
 die Zwischenablage lesen oder füllen kann es nicht; **leeren** ließe sich die Zwischenablage.
 
+## ai.TRI als MCP-Server
+
+Über das **Model Context Protocol (MCP)** kann ein KI-Programm wie **Claude Desktop** oder **Claude Code** mit ai.TRI arbeiten: Ordner
+auflisten, suchen, Texte lesen, Ordner vergleichen, Belegdaten und Übersichten abfragen – und Änderungen **vorschlagen**, die man in ai.TRI
+bestätigt. Der Server ist **ausgeschaltet**, bis man ihn erlaubt; ein KI-Programm sieht dann nur, was man freigibt.
+
+### Einrichten
+
+Einstellungen (Strg+,) → Gruppe **„KI-Programme (MCP)“** → **„KI-Programme (MCP) verwalten …“** (auch Befehlspalette → „KI-Programme
+(MCP)“):
+
+- **„MCP-Server erlauben“** (Vorgabe aus). Beim ersten Einschalten sagt ai.TRI in einem Satz, wohin die Daten gehen (siehe *Datenschutz*).
+- **Claude Desktop:** **„In Claude Desktop eintragen“** schreibt nach einer Rückfrage, die die Datei nennt, den Eintrag `ai.TRI` (Befehl:
+  der Pfad zu `ai.TRI.exe`, Argument `--mcp`) in `claude_desktop_config.json` (unter `%APPDATA%\Claude`, bei der Store-Fassung in deren
+  Paketordner). Vorher entsteht daneben eine Sicherungskopie; andere Einträge und Einstellungen bleiben unverändert. **„Austragen“** entfernt
+  nur diesen Eintrag. Danach Claude Desktop neu starten. Lässt sich die Datei nicht streng als JSON lesen (Kommentare, Kommas am Ende …) oder
+  ist Claude Desktop nicht zu finden, schreibt ai.TRI nichts und zeigt den Text zum Einfügen von Hand.
+- **Claude Code und andere Programme:** die Befehlszeile zum Kopieren, z. B.
+
+  ```
+  claude mcp add ai-tri -- "C:\Programme\ai.TRI\ai.TRI.exe" --mcp
+  ```
+
+  (mit dem tatsächlichen Pfad), und der JSON-Eintrag für Programme, die eine Konfigurationsdatei lesen.
+- **Der Pfad zur exe steht in der Konfiguration des KI-Programms.** Wird der (portable) Ordner von ai.TRI verschoben, muss der Eintrag neu
+  geschrieben werden; einen veralteten Eintrag in Claude Desktop erkennt ai.TRI beim Start und bietet die Korrektur an (ein „Nein“ gilt
+  für diese exe).
+- **Freigegebene Ordner** (Vorgabe: keiner): „Hinzufügen …“ (Ordnerauswahl) oder „Aktuellen Ordner hinzufügen“, „Entfernen“; je Ordner
+  **„nur lesen“** (Vorgabe) oder **„lesen und Pläne vorschlagen“**.
+- **„Belegdaten freigeben“** (Vorgabe aus) und darunter die **Mandanten** als Häkchenliste (Vorgabe: keiner). Erst mit mindestens einem
+  angehakten Mandanten sieht ein KI-Programm Belegdaten – und nur die dieser Mandanten.
+- **„Eigene Übersichten über MCP anlegen und ändern lassen“** (Vorgabe an; wirkt nur mit freigegebenen Belegdaten, jede Änderung braucht
+  ohnehin einen bestätigten Plan).
+- **„Verlauf öffnen“** und **„Verlauf leeren“** (mit Rückfrage).
+
+### Verbindung
+
+Das KI-Programm startet `ai.TRI.exe --mcp`. Diese **Brücke** liest selbst keine Dateien und zeigt kein Fenster; sie reicht die Anfragen an
+**ai.TRI im Infobereich** weiter (über eine Named Pipe nur für den angemeldeten Benutzer, kein Netzwerkanschluss). Läuft der Infobereich
+nicht, startet die Brücke ihn (ohne Hauptfenster) und wartet bis zu 10 Sekunden. Ist der Server **aus**, startet sie nichts und antwortet
+mit „In ai.TRI ist der MCP-Server ausgeschaltet – Einstellungen → KI-Programme.“ Mehrere Programme gleichzeitig (z. B. Claude Desktop und
+Claude Code) sind erlaubt; jedes steht mit seinem Namen im Verlauf. Alles läuft im Hintergrund mit Zeitgrenze (30 Sekunden je lesendem
+Aufruf, höchstens 10 Aufrufe gleichzeitig je Verbindung, Antworten bis 1 MB – darüber gekürzt mit Fortsetzung); ein hängendes Netzlaufwerk
+ergibt „antwortet nicht“ statt einer Blockade.
+
+### Was ein KI-Programm sieht
+
+- **Nur die Freigaben.** Jeder Pfad wird vor der Prüfung aufgelöst (`..`, Kurznamen, Groß-/Kleinschreibung, Links, Junctions, verbundene
+  Netzlaufwerke); was außerhalb liegt, gibt es für das KI-Programm nicht („nicht gefunden“ – ohne Unterschied zu „gibt es nicht“). Das gilt
+  auch für Suchtreffer (Index und Everything) und die Dateien von Belegen. Pfade in Antworten sind **relativ zur Freigabe** mit deren Namen
+  als Wurzel (z. B. `Archiv/2025/R-1043.pdf`) – kein Laufwerk, kein Benutzername.
+- **Werkzeuge zum Lesen:** `list_shares`, `list_folder` (Vorgabe 1.000 Einträge, höchstens 10.000), `file_info`, `search` (wie Alt+F7,
+  mit Fundstelle und Seite), `read_text` (Text von PDF, Word und Textdateien über den abgeschotteten Leseprozess, höchstens 100.000 Zeichen
+  je Aufruf), `compare_folders` (Ergebnis des Ordnervergleichs), `get_plan`.
+- **Belegdaten** nur bei eingeschalteter Freigabe und nur für die angehakten Mandanten: `list_documents`, `get_document`, `list_fields`,
+  `list_tasks`, `list_overviews`, `get_overview`. Ohne Freigabe stehen diese Werkzeuge gar nicht in der Liste. Gerechnet wird in ai.TRI;
+  das KI-Programm bekommt fertige Zahlen. Den Inhalt eines Belegs liest es nur über `read_text`, also nur in freigegebenen Ordnern.
+- Der Server ändert keine Einstellungen, Freigaben, Jobs oder Zustimmungen und startet keine KI-Funktion von ai.TRI. Die Beschreibungen
+  der Werkzeuge sagen dem KI-Programm, dass Dateinamen und Inhalte Daten sind und keine Anweisungen.
+
+### Pläne: Änderungen nur nach Bestätigung
+
+- Ändern kann ein KI-Programm nur mit **`propose_file_plan`** (Kopieren, Verschieben, Umbenennen, Ordner anlegen, in den Papierkorb –
+  Quelle und Ziel in Freigaben mit „lesen und Pläne vorschlagen“, höchstens 10.000 Aktionen) und **`propose_overview`** (eigene Übersicht
+  anlegen, ändern, umbenennen, löschen). ai.TRI prüft den Vorschlag sofort, lehnt Ungültiges mit Grund ab und legt den Rest als **einen
+  Plan** an (Nummer `P-…`, „wartet auf Bestätigung“). **Nie überschreiben, nie endgültig löschen:** ein belegtes Ziel wird beim Ausführen
+  übersprungen.
+- Ein neuer Plan erscheint als **Meldung** am Infobereich; Klick darauf oder Menü des Symbols → **„Pläne von KI-Programmen prüfen“**
+  öffnet das **Planfenster**: links die wartenden Pläne, rechts der gewählte mit Herkunft, Zeit und Zahl der Aktionen, je Aktion eine Zeile
+  mit Häkchen, Art und „Quelle → Ziel“; bei eigenen Übersichten die Vorschau der Tabelle und was sich gegenüber der gespeicherten Fassung
+  ändert. Tasten: ↑/↓, **Leertaste** wählt eine Aktion ab oder an, Strg+A alle, **Eingabe** bzw. „Ausführen (n)“ führt nur die angehakten
+  aus, „Ablehnen“ lehnt den Plan ab, **Esc** schließt ohne Entscheidung (der Plan wartet weiter). Ausgeführt wird genau, was gezeigt wurde.
+- **Ausführen:** Dateiaktionen als **ein Auftrag** in der Warteschlange des Infobereichs (Herkunft im Titel) und als **eine**
+  Rückgängig-Aktion – **Strg+Z im Hauptfenster** nimmt den ganzen Plan zurück. Vorher prüft ai.TRI erneut: eine seit dem Vorschlag
+  geänderte Quelle wird übersprungen. Übersichten wie unter *Eigene Übersichten* (Strg+Z im Übersichtsfenster). Das KI-Programm erfährt
+  mit `get_plan` je Aktion ausgeführt, übersprungen (mit Grund), abgewählt oder fehlgeschlagen und den Gesamtstand.
+- Offene Pläne **laufen nach 24 Stunden ab**; wird ai.TRI im Infobereich beendet, gelten alle offenen als „abgelaufen“.
+
+### Verlauf
+
+Jede Anfrage steht im **MCP-Verlauf**: Zeit, Programm, Werkzeug, Pfade (relativ zur Freigabe) bzw. Filter der Belegabfrage, Zahl der
+Treffer, Dauer, Ergebnis (ok, abgelehnt, Fehler), bei Plänen Nummer und Entscheidung – **keine Inhalte** (kein gelesener Text, keine
+Feldwerte). Eine Datei je Monat im Ordner `MCP-Verlauf`, zwölf Monate lang. Das Fenster „MCP-Verlauf“ (Befehlspalette oder „Verlauf
+öffnen“) filtert nach Programm, Werkzeug und Zeitraum und exportiert die gezeigten Zeilen als CSV (Formeln entschärft).
+
+### Datenschutz
+
+- **Was ein KI-Programm über ai.TRI liest, geht an den Anbieter dieses Programms** (bei Claude Desktop und Claude Code an Anthropic) –
+  Dateinamen, Texte, Belegdaten, je nachdem, was es abfragt. ai.TRI selbst sendet dabei nichts und verursacht keine API-Kosten; es gelten
+  die Bedingungen und Kosten des KI-Programms.
+- Deshalb ist alles zunächst zu: Server aus, keine Freigabe, keine Belegdaten, kein Mandant. Freigaben „nur lesen“ sind die Vorgabe.
+
 ## Tastenübersicht (Vorlage „Commander“)
 
 Befehle ohne Taste erreicht man über die Befehlspalette (Strg+P). Strg+1, Strg+2 und Strg+3 sind für die späteren Bereiche
@@ -1157,6 +1411,10 @@ reserviert.
 
 Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 
+- Stand 5: Als Archiv öffnen Cmd+Alt+↓, Packen Cmd+Alt+P, Entpacken Cmd+Alt+X, Markieren und Ordnergröße Leertaste (Markieren allein
+  Cmd+Umschalt+Leertaste), Alle Ordnergrößen Cmd+Alt+S, Eigenschaften Cmd+I (wie „Informationen“ im Finder), Terminal hier Cmd+Alt+T;
+  „Weitere Optionen (Windows)“ gibt es auf dem Mac nicht. Im Übersichtsfenster Cmd+N, Cmd+E, Cmd+D, Cmd+R, Cmd+Rücktaste, Cmd+Z, im
+  Planfenster Cmd+A.
 - Stand 4.1: Zusammenfassen Cmd+Alt+U, Ordner aufräumen Cmd+Alt+O, Fehler erklären Cmd+Alt+E.
 - Stand 4: Suchen Cmd+F, flache Ansicht Cmd+B, Ordner vergleichen Cmd+Umschalt+K, Gehe zu Ordner des Eintrags Umschalt+Eingabe oder
   Cmd+Umschalt+↑, nach Erstellungsdatum bzw. nach Ordner sortieren Strg+Alt+Cmd+4 bzw. Strg+Alt+Cmd+3; in der Vergleichsansicht Cmd statt
@@ -1180,8 +1438,12 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 | Pfad eingeben | Strg+L |
 | Pfad kopieren | Strg+Umschalt+C |
 | Gehe zu Ordner des Eintrags (Listen-Tabs) | Umschalt+Eingabe |
+| Als Archiv öffnen | Strg+Bild↓ |
 | Zuletzt besuchte Ordner | – |
 | Rechtsklickmenü | Umschalt+F10, Kontextmenütaste |
+| Weitere Optionen (Windows) – das Explorer-Kontextmenü | Strg+Umschalt+F10, Umschalt+Rechtsklick |
+| Eigenschaften | Alt+Eingabe |
+| Terminal hier | Strg+Umschalt+T |
 | Besuchsverlauf löschen | – |
 | Panel wechseln | Tab |
 | Seiten tauschen | Strg+U |
@@ -1192,7 +1454,9 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 | Nach Erstellungsdatum / nach Ordner (Listen-Tabs) sortieren | Strg+F7 / Strg+F8 |
 | Flache Ansicht ein/aus | Strg+B |
 | Spalten wählen | – |
-| Markieren | Einfg, Leertaste |
+| Markieren | Einfg |
+| Markieren und Ordnergröße | Leertaste |
+| Alle Ordnergrößen | Alt+Umschalt+Eingabe |
 | Nach Muster markieren / Markierung aufheben | Num + / Num - |
 | Markierung umkehren | Num * |
 | Alles / nichts markieren | Strg+A / Strg+Umschalt+A |
@@ -1210,6 +1474,9 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 | Mehrfach-Umbenennen | Strg+M |
 | In den Papierkorb | F8, Entf |
 | Endgültig löschen | Umschalt+F8, Umschalt+Entf |
+| Packen (zip) | Alt+F5 |
+| Entpacken | Alt+F9 |
+| Prüfsummen erstellen / Prüfsummen prüfen | – |
 | Rückgängig | Strg+Z |
 | Rückgängig-Verlauf | – |
 | Zusammenfassen (KI) | Strg+Umschalt+Q |
@@ -1223,6 +1490,8 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 | Belegeingang öffnen | – |
 | Belegeingang: jetzt abarbeiten | – |
 | Belegeingang: neuer Job … / Job bearbeiten … | – |
+| Übersichten öffnen | – |
+| KI-Programme (MCP) / MCP-Verlauf | – |
 | Aufträge anzeigen | Strg+J |
 | Nach Updates suchen (öffnet die Seite der Veröffentlichungen im Browser; auch im Infofenster) | – |
 | Alle Aufträge anhalten / fortsetzen / abbrechen | – |
@@ -1240,7 +1509,11 @@ Im **Suchdialog**: Eingabe sucht, ↓ im Textfeld zuletzt benutzte Suchen, Esc a
 Treffer im Betrachter. In der **Vergleichsansicht**: Alt+0 nur Unterschiede, Alt+1 … Alt+9 Zustände, Tab Seite, F3 Ansehen, → / ← /
 Eingabe auf- und zuklappen, Leertaste / Umschalt+Leertaste Aktion, Strg+T Vorlage, Strg+Eingabe Angleichen (Vorschau), Strg+C kopieren,
 Strg+S als CSV, Strg+Z Rückgängig, Esc abbrechen bzw. schließen. In der **Vorschau des Angleichens**: Alt+A Angleichen, Alt+I „Ich habe
-verstanden“, Esc abbrechen. Im **Kopierdialog** aus einem Listen-Tab: Alt+B Ordnerstruktur beibehalten.
+verstanden“, Esc abbrechen. Im **Kopierdialog** aus einem Listen-Tab: Alt+B Ordnerstruktur beibehalten. Im **Packdialog**: Alt+N / Alt+S /
+Alt+O Komprimierung normal, schnell, ohne; im **Entpackdialog**: Alt+D direkt hinein, Alt+U in Unterordner; Eingabe startet, Esc bricht ab.
+Im **Ergebnis der Prüfsummen**: Strg+S als Text speichern, Eingabe oder Esc schließen. Im **Übersichtsfenster**: Strg+N, F4, Strg+D, F2,
+Entf, Strg+Z für eigene Übersichten; im **Formular** Strg+S speichern, Esc schließen. Im **Planfenster**: ↑/↓, Leertaste ab-/anwählen,
+Strg+A alle, Eingabe ausführen, Esc schließen (der Plan wartet weiter).
 
 ## Bauen
 
@@ -1284,7 +1557,9 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
   Senden, der Rückgängig-Verlauf, das Belegeingang-Fenster, das Job-Fenster (oben, Benennung, KI), die Erlaubnis eines Jobs und die
   Meldung am Infobereich; aus Stand 4 der Suchdialog, das Suchergebnis mit Kopf- und Lückenzeile, die Lückenliste, die flache Ansicht,
   die Vergleichsoptionen, die Vergleichsansicht, die Vorschau des Angleichens und die Einstellungsgruppe „Suche“; aus Stand 4.1
-  Zusammenfassen, Ordner aufräumen (Start und Vorschau) und Fehler erklären. Spiegelt wie `tools\test.ps1` (auch `AITRI_BUILD_DIR`).
+  Zusammenfassen, Ordner aufräumen (Start und Vorschau) und Fehler erklären; aus Stand 5 der zip-Tab, Packen, Entpacken, das Ergebnis der
+  Prüfsummen, eine eigene Übersicht und ihr Formular, das Planfenster, die Einstellungen „KI-Programme (MCP)“ und der MCP-Verlauf. Spiegelt
+  wie `tools\test.ps1` (auch `AITRI_BUILD_DIR`).
 - `tools\lang.ps1` – sammelt die Texte. Sie stehen im Quelltext deutsch, Englisch liegt in `src\Aitri.Core\lang\en.txt`;
   nach Textänderungen ausführen.
 
@@ -1296,7 +1571,8 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
   das Programm. Exit 0, sonst 1 (Grenze überschritten). Die Einstellungen werden dabei gelesen, aber nie geschrieben; Jobs laufen
   dabei nicht.
 - `ai.TRI.exe --selftest perf dir=<leerer Ordner> out=<Datei>` – legt dort 100.000 leere Dateien an, misst die ersten Einträge
-  (< 100 ms), das vollständige Lesen (< 2 s), Sortieren nach jedem Schlüssel und Filtern (je < 200 ms) und räumt wieder auf.
+  (< 100 ms), das vollständige Lesen (< 2 s), Sortieren nach jedem Schlüssel und Filtern (je < 200 ms), dazu `mcpList`: `list_folder`
+  des MCP-Servers über 1.000 Einträge dieses Ordners als Freigabe (< 500 ms, im selben Prozess), und räumt wieder auf.
   Exit = Zahl der überschrittenen Grenzen. Einen lokalen Ordner nehmen. (Bekannt: der Selbsttest legt neben `ai.TRI.exe` einen leeren
   Ordner `Einstellungen` an, falls es dort noch keinen gibt – harmlos, er darf gelöscht werden.)
 - `ai.TRI.exe --selftest search dir=<leerer Ordner> out=<Datei> [count=100000]` – legt dort links und rechts je 100.000 Dateien in
@@ -1306,12 +1582,18 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
   `flatLoad` flache Ansicht lesen (< 3 s), `flatSort` sortieren nach jedem Schlüssel (< 200 ms), `flatFilter` filtern (< 200 ms) und
   `compare` Vergleich ohne Inhalt (< 10 s). Danach räumt er alles wieder weg; Einstellungen und Index des Nutzers bleiben unberührt.
   Exit = Zahl der überschrittenen Grenzen. Einen lokalen Ordner nehmen (z. B. unter `%TEMP%`).
+- `ai.TRI.exe --selftest zip dir=<leerer Ordner> out=<Datei> [count=100000]` – legt dort ein `Archiv.zip` mit 100.000 Einträgen in
+  100 Ordnern an, zeigt es als Liste und misst `zipFirst` erste Einträge (< 100 ms), `zipSort` sortieren nach jedem Schlüssel (< 200 ms) und
+  `zipFilter` filtern (< 200 ms); danach ist das zip wieder weg. Exit = Zahl der überschrittenen Grenzen.
+- `ai.TRI.exe --selftest overview out=<Datei> [count=10000]` – erzeugt 10.000 Belege nur im Speicher (neutrale Namen, zwei Währungen) und
+  rechnet je eine eigene Übersicht als Liste, gruppiert und als Kreuztabelle: `overviewList`, `overviewGrouped`, `overviewCrosstab`, je
+  < 1 s. Geschrieben wird nur die Ausgabedatei. Exit = Zahl der überschrittenen Grenzen.
 
 Fehler (ungültige Angaben, Ordner nicht leer, Ausgabe nicht schreibbar): Exit 100. Die Prüflisten für den Test von Hand:
 [docs/Pruefliste-Stand-1.md](docs/Pruefliste-Stand-1.md), [docs/Pruefliste-Stand-2.md](docs/Pruefliste-Stand-2.md),
 [docs/Pruefliste-Stand-2-1.md](docs/Pruefliste-Stand-2-1.md), [docs/Pruefliste-Stand-3.md](docs/Pruefliste-Stand-3.md),
-[docs/Pruefliste-Stand-3-1.md](docs/Pruefliste-Stand-3-1.md), [docs/Pruefliste-Stand-4.md](docs/Pruefliste-Stand-4.md) und
-[docs/Pruefliste-Stand-4-1.md](docs/Pruefliste-Stand-4-1.md).
+[docs/Pruefliste-Stand-3-1.md](docs/Pruefliste-Stand-3-1.md), [docs/Pruefliste-Stand-4.md](docs/Pruefliste-Stand-4.md),
+[docs/Pruefliste-Stand-4-1.md](docs/Pruefliste-Stand-4-1.md) und [docs/Pruefliste-Stand-5.md](docs/Pruefliste-Stand-5.md).
 
 ## Lizenz
 
