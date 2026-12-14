@@ -37,7 +37,7 @@ namespace Aitri.Resilienz.Tests
             j.AddSource(src);
             int n = 0;
             foreach (string t in targets) j.Targets.Add(new BackupTarget { Name = "Z" + (++n), Path = t });
-            JobStore.Save(new List<BackupJob> { j });
+            BackupJobStore.Save(new List<BackupJob> { j });
             return j;
         }
 
@@ -130,7 +130,7 @@ namespace Aitri.Resilienz.Tests
             var h = RunHistory.Read(job.Id, job.Targets[0].Id);
             Assert.Single(h);
             Assert.Equal(RunKind.Regular, h[0].Kind);
-            Assert.Equal(RunResult.Ok, h[0].Result);
+            Assert.Equal(BackupResult.Ok, h[0].Result);
             Assert.Equal(1, h[0].New);
             Assert.True(File.Exists(h[0].LogPath));
             Assert.Contains(h[0].LogPath, o);
@@ -171,7 +171,7 @@ namespace Aitri.Resilienz.Tests
             // Ziel verschwindet (Pfad unterhalb einer Datei ist nie erreichbar)
             string blocker = dir.Make("blocker.txt", "x");
             job.Targets[0].Path = Path.Combine(blocker, "ziel");
-            JobStore.Save(new List<BackupJob> { job });
+            BackupJobStore.Save(new List<BackupJob> { job });
             File.AppendAllText(Path.Combine(src, "b.txt"), "neu");
 
             Assert.Equal(14, Cli("Test", out o));
@@ -218,10 +218,10 @@ namespace Aitri.Resilienz.Tests
             Directory.CreateDirectory(z);
             var t = new BackupTarget { Name = "Z", Path = z };
             var r = SampleReport();
-            r.Result = RunResult.TargetUnreachable;
+            r.Result = BackupResult.TargetUnreachable;
             Assert.Null(BackupLog.WriteTarget(r, t));
             Assert.Empty(Directory.GetFileSystemEntries(z));
-            r.Result = RunResult.Ok; r.DryRun = true;
+            r.Result = BackupResult.Ok; r.DryRun = true;
             Assert.Null(BackupLog.WriteTarget(r, t));
             Assert.Empty(Directory.GetFileSystemEntries(z));
         }
@@ -246,7 +246,7 @@ namespace Aitri.Resilienz.Tests
             string z = Path.Combine(dir.Path, "spiegel");
             Directory.CreateDirectory(z);
             var t = new BackupTarget { Name = "S", Path = z, Mode = StoreMode.Mirror };
-            r.Result = RunResult.Ok;
+            r.Result = BackupResult.Ok;
             Assert.Null(BackupLog.WriteTarget(r, t));
             Assert.Empty(Directory.GetFileSystemEntries(z));
         }
@@ -263,7 +263,7 @@ namespace Aitri.Resilienz.Tests
                 Assert.Contains(json.Trim().Replace("\r\n", "\n"), File.ReadAllText(legacyReadme).Replace("\r\n", "\n"));
             Directory.CreateDirectory(data);
             File.WriteAllText(Path.Combine(data, "jobs.json"), json);
-            var jobs = JobStore.Load();
+            var jobs = BackupJobStore.Load();
             Assert.Single(jobs);
             Assert.Equal(@"D:\Archiv", jobs[0].Sources[0].Path);
             Assert.Equal(@"E:\Sicherung", jobs[0].Targets[0].Path);
@@ -276,7 +276,7 @@ namespace Aitri.Resilienz.Tests
                 JobId = "j1", JobName = "Test", TargetId = "t1", TargetName = "Z1", Stamp = "2026-04-01_100000",
                 Start = new DateTime(2026, 4, 1, 10, 0, 0), End = new DateTime(2026, 4, 1, 10, 0, 7),
                 New = 3, Changed = 2, Versioned = 4, Deleted = 1, Skipped = 5, Online = 6, Bytes = 2048,
-                Result = RunResult.Warnings,
+                Result = BackupResult.Warnings,
             };
             r.Warnings.Add("Warnung A");
             return r;
@@ -292,7 +292,7 @@ namespace Aitri.Resilienz.Tests
             string o;
             Assert.Equal(0, Cli("Test", out o));
             // ein anderer Lauf desselben Benutzers (Oberfläche oder zweites --cli job) hält die Sperre
-            using (RunLock.TryAcquire())
+            using (BackupRunLock.TryAcquire())
                 Assert.Equal(15, Cli("Test", out o));
             Assert.Equal(0, Cli("Test", out o));
         }
@@ -311,7 +311,7 @@ namespace Aitri.Resilienz.Tests
             var b = new BackupJob { Name = "Zweiter" };
             b.AddSource(Path.Combine(dir.Path, "quelle2", "Andere"));
             b.Targets.Add(new BackupTarget { Name = "Z1", Path = z1 });
-            JobStore.Save(new List<BackupJob> { a, b });
+            BackupJobStore.Save(new List<BackupJob> { a, b });
             var before = Directory.GetFiles(z1, "*", SearchOption.AllDirectories)
                 .Select(f => f + ":" + Convert.ToBase64String(File.ReadAllBytes(f))).OrderBy(x => x, StringComparer.Ordinal).ToArray();
 

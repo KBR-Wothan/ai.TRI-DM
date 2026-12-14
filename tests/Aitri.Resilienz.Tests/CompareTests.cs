@@ -71,7 +71,7 @@ namespace Aitri.Resilienz.Tests
         static void Backup(BackupJob job, BackupTarget t, int now)
         {
             var r = BackupRunner.Run(job, t, new RunOptions { Now = T(now) }, new Progress());
-            Assert.True(r.Result == RunResult.Ok, "Lauf: " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
+            Assert.True(r.Result == BackupResult.Ok, "Lauf: " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
         }
 
         // Alle Dateien und Ordner unterhalb eines Ordners, Dateien byteweise mit Änderungszeit (Pfad relativ, '/')
@@ -131,16 +131,16 @@ namespace Aitri.Resilienz.Tests
                 ("Docs/zeit3.txt", 10, M1.AddSeconds(3)), ("Docs/alt.txt", 7, M1));
             var r = Build(s, d);
 
-            Assert.Equal(CompareState.Same, E(r, "Docs", "gleich.txt").State);
-            Assert.Equal(CompareState.Same, E(r, "Docs", "zeit1.txt").State);          // Zeit +1 s: innerhalb der Toleranz
-            Assert.Equal(CompareState.Different, E(r, "Docs", "groesse.txt").State);   // Größe ungleich
-            Assert.Equal(CompareState.Different, E(r, "Docs", "zeit3.txt").State);     // Zeit +3 s: verschieden
+            Assert.Equal(TargetCompareState.Same, E(r, "Docs", "gleich.txt").State);
+            Assert.Equal(TargetCompareState.Same, E(r, "Docs", "zeit1.txt").State);          // Zeit +1 s: innerhalb der Toleranz
+            Assert.Equal(TargetCompareState.Different, E(r, "Docs", "groesse.txt").State);   // Größe ungleich
+            Assert.Equal(TargetCompareState.Different, E(r, "Docs", "zeit3.txt").State);     // Zeit +3 s: verschieden
             var neu = E(r, "Docs", "neu.txt");
-            Assert.Equal(CompareState.OnlySource, neu.State);
+            Assert.Equal(TargetCompareState.OnlySource, neu.State);
             Assert.True(neu.InSource && !neu.InTarget);
             Assert.Equal(5, neu.SrcSize);
             var alt = E(r, "Docs", "alt.txt");
-            Assert.Equal(CompareState.OnlyTarget, alt.State);
+            Assert.Equal(TargetCompareState.OnlyTarget, alt.State);
             Assert.True(!alt.InSource && alt.InTarget);
             Assert.Equal(7, alt.DstSize);
             var g = E(r, "Docs", "groesse.txt");
@@ -171,7 +171,7 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(1, a.Diffs);
             Assert.True(a.InSource && a.InTarget);
             Assert.Equal(1, E(r, "Docs/a", "b").Diffs);
-            Assert.Equal(CompareState.Different, E(r, "Docs/a/b", "c.txt").State);
+            Assert.Equal(TargetCompareState.Different, E(r, "Docs/a/b", "c.txt").State);
             Assert.Equal(0, E(r, "Docs", "d.txt").Diffs);
             Assert.Equal(1, r.Dir("").Single().Diffs);
             Assert.Equal(1, r.Different);
@@ -191,11 +191,11 @@ namespace Aitri.Resilienz.Tests
                 ("Docs/cache/x.bin", 4, M1), ("Docs/sub/echt.txt", 2, M1));
             var r = Build(s, d, rules);
 
-            Assert.Equal(CompareState.Excluded, E(r, "Docs", "temp.tmp").State);
-            Assert.Equal(CompareState.Excluded, E(r, "Docs/sub", "Thumbs.db").State);     // Systemmüll
-            Assert.Equal(CompareState.Excluded, E(r, "Docs", "cache").State);             // Ordnermuster
-            Assert.Equal(CompareState.Excluded, E(r, "Docs/cache", "x.bin").State);       // alles darunter
-            Assert.Equal(CompareState.OnlyTarget, E(r, "Docs/sub", "echt.txt").State);
+            Assert.Equal(TargetCompareState.Excluded, E(r, "Docs", "temp.tmp").State);
+            Assert.Equal(TargetCompareState.Excluded, E(r, "Docs/sub", "Thumbs.db").State);     // Systemmüll
+            Assert.Equal(TargetCompareState.Excluded, E(r, "Docs", "cache").State);             // Ordnermuster
+            Assert.Equal(TargetCompareState.Excluded, E(r, "Docs/cache", "x.bin").State);       // alles darunter
+            Assert.Equal(TargetCompareState.OnlyTarget, E(r, "Docs/sub", "echt.txt").State);
             Assert.Equal(1, r.OnlyTarget);
             Assert.Equal(0, r.Different);
             Assert.Equal(0, r.OnlySource);
@@ -213,9 +213,9 @@ namespace Aitri.Resilienz.Tests
             var r = Build(s, d, online: new List<string> { "Docs/wolke.docx", "Docs/wolke2.docx" });
 
             var w = E(r, "Docs", "wolke.docx");
-            Assert.Equal(CompareState.OnlineOnly, w.State);
+            Assert.Equal(TargetCompareState.OnlineOnly, w.State);
             Assert.True(w.InSource && w.InTarget);
-            Assert.Equal(CompareState.OnlineOnly, E(r, "Docs", "wolke2.docx").State);   // nur als Platzhalter gemeldet
+            Assert.Equal(TargetCompareState.OnlineOnly, E(r, "Docs", "wolke2.docx").State);   // nur als Platzhalter gemeldet
             Assert.Equal(0, r.Different);
             Assert.Equal(0, r.OnlySource);
             Assert.Equal(0, r.OnlyTarget);
@@ -232,12 +232,12 @@ namespace Aitri.Resilienz.Tests
             // ein Ordner der Quelle Docs und die ganze Quelle Fotos sind nicht lesbar
             var r = Build(s, d, unreadable: new List<string> { "Docs/geheim/", "Fotos/" });
 
-            Assert.NotEqual(CompareState.OnlyTarget, E(r, "Docs/geheim", "x.txt").State);
-            Assert.NotEqual(CompareState.OnlyTarget, E(r, "Docs/geheim/sub", "y.txt").State);
-            Assert.NotEqual(CompareState.OnlyTarget, E(r, "Docs", "geheim").State);
-            Assert.NotEqual(CompareState.OnlyTarget, E(r, "Fotos", "b.jpg").State);
+            Assert.NotEqual(TargetCompareState.OnlyTarget, E(r, "Docs/geheim", "x.txt").State);
+            Assert.NotEqual(TargetCompareState.OnlyTarget, E(r, "Docs/geheim/sub", "y.txt").State);
+            Assert.NotEqual(TargetCompareState.OnlyTarget, E(r, "Docs", "geheim").State);
+            Assert.NotEqual(TargetCompareState.OnlyTarget, E(r, "Fotos", "b.jpg").State);
             Assert.Equal(0, E(r, "Docs", "geheim").Diffs);
-            Assert.Equal(CompareState.OnlyTarget, E(r, "Docs", "frei.txt").State);
+            Assert.Equal(TargetCompareState.OnlyTarget, E(r, "Docs", "frei.txt").State);
             Assert.Equal(1, r.OnlyTarget);
             Assert.Equal(0, E(r, "", "Fotos").Diffs);
             Assert.True(E(r, "Docs/geheim", "x.txt").InTarget);   // bleibt sichtbar (und lässt sich holen)
@@ -300,13 +300,13 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(0, r.OnlySource);
             Assert.Equal(0, r.OnlyTarget);
             Assert.Equal(2, r.Same);
-            Assert.Equal(CompareState.Different, E(r, "Docs", "c.txt").State);
+            Assert.Equal(TargetCompareState.Different, E(r, "Docs", "c.txt").State);
             Assert.Equal(new[] { "Docs" }, Names(r, ""));
             Assert.Equal(new[] { "sub", "a.txt", "c.txt" }, Names(r, "Docs"));
             Assert.Empty(r.Warnings);
             Assert.True(r.Taken > DateTime.Now.AddMinutes(-5));
             Assert.Equal(vorher, Bytes(zielDir));                  // liest nur
-            Assert.False(RunLock.IsHeld());
+            Assert.False(BackupRunLock.IsHeld());
         }
 
         [Theory]
@@ -375,7 +375,7 @@ namespace Aitri.Resilienz.Tests
             int calls = 0;
             BackupRunner.TestAfterCall = res => { System.Threading.Interlocked.Increment(ref calls); return res; };
 
-            using (var held = RunLock.TryAcquire())
+            using (var held = BackupRunLock.TryAcquire())
             {
                 Assert.NotNull(held);
                 var ex = Assert.Throws<TargetException>(() => TargetCompare.Run(job, t, new Progress()));
@@ -388,7 +388,7 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(quelle, Bytes(src));
             Assert.Equal(lokal, Bytes(Path.Combine(data, "stand")));
             Assert.Empty(Bytes(holen));
-            Assert.False(RunLock.IsHeld());
+            Assert.False(BackupRunLock.IsHeld());
         }
 
         [Fact]
@@ -400,22 +400,22 @@ namespace Aitri.Resilienz.Tests
             Backup(job, t, 1);
 
             var held = new List<bool>();
-            BackupRunner.TestAfterCall = res => { lock (held) held.Add(RunLock.IsHeld()); return res; };
+            BackupRunner.TestAfterCall = res => { lock (held) held.Add(BackupRunLock.IsHeld()); return res; };
             TargetCompare.Run(job, t, new Progress());
             BackupRunner.TestAfterCall = null;
 
             Assert.True(held.Count >= 2);
             Assert.All(held, h => Assert.True(h));
-            Assert.False(RunLock.IsHeld());   // danach wieder frei
+            Assert.False(BackupRunLock.IsHeld());   // danach wieder frei
 
             // Kopie holen hält sie ebenso
             held.Clear();
-            BackupRunner.TestAfterCall = res => { lock (held) held.Add(RunLock.IsHeld()); return res; };
+            BackupRunner.TestAfterCall = res => { lock (held) held.Add(BackupRunLock.IsHeld()); return res; };
             Assert.Equal(1, TargetCompare.Fetch(job, t, "Docs", new[] { "a.txt" }, holen, new Progress()));
             BackupRunner.TestAfterCall = null;
             Assert.Single(held);
             Assert.True(held[0]);
-            Assert.False(RunLock.IsHeld());
+            Assert.False(BackupRunLock.IsHeld());
         }
 
         // ---------- Kopie holen ----------
@@ -597,7 +597,7 @@ namespace Aitri.Resilienz.Tests
             BackupRunner.TestAfterCall = null;
 
             Assert.Equal(vorher, Bytes(holen));    // kein temporärer Ordner, keine (halben) Dateien
-            Assert.False(RunLock.IsHeld());
+            Assert.False(BackupRunLock.IsHeld());
         }
 
         // M1: Scheitert erst das lokale Ablegen, nachdem schon Dateien abgelegt sind, nennt die Ausnahme deren Zahl (die
@@ -662,7 +662,7 @@ namespace Aitri.Resilienz.Tests
             var job = Job(t);
             var t2 = new BackupTarget { Name = "Zwei", Path = Path.Combine(dir.Path, "ziel2") };
             job.Targets.Add(t2);
-            JobStore.Save(new List<BackupJob> { job });
+            BackupJobStore.Save(new List<BackupJob> { job });
 
             job.AddSource(src2);   // nur in der offenen Kopie: zählt nicht
             BackupTarget found;
@@ -673,14 +673,14 @@ namespace Aitri.Resilienz.Tests
             Assert.Contains(found, stored.Targets);
 
             // nach dem Bearbeiten: neue Quelle sichtbar
-            var jobs = JobStore.Load();
+            var jobs = BackupJobStore.Load();
             jobs[0].AddSource(src2);
-            JobStore.Save(jobs);
+            BackupJobStore.Save(jobs);
             Assert.Equal(2, TargetCompare.Stored(job.Id, t.Id, out found).Sources.Count);
 
             // Ziel entfernt
             jobs[0].Targets.RemoveAll(x => x.Id == t.Id);
-            JobStore.Save(jobs);
+            BackupJobStore.Save(jobs);
             Assert.Null(TargetCompare.Stored(job.Id, t.Id, out found));
             Assert.Null(found);
             Assert.NotNull(TargetCompare.Stored(job.Id, t2.Id, out found));

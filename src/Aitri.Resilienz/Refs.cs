@@ -278,16 +278,16 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>Sucht in allen Office-Dokumenten, .lnk- und .url-Dateien nach Verweisen auf Dateien und Ordner.</summary>
-        public static List<RefInfo> FindRefs(List<FileItem> files, bool online, Progress p, List<Rec> problems)
+        public static List<RefInfo> FindRefs(List<ScanItem> files, bool online, Progress p, List<Rec> problems)
         {
             var res = new List<RefInfo>();
             var exists = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             var docs = files.Where(f => IsRefCandidate(f.Path)).ToList();
             int i = 0;
-            foreach (FileItem f in files)
+            foreach (ScanItem f in files)
                 if (RefOldExt.Contains(Path.GetExtension(f.Path)))
                     problems.Add(FileRec(C.Ref, P.RefOld, f, L.T("Altes Office-Format: Verknüpfungen und Hyperlinks darin werden nicht erkannt. Tipp: im neuen Format (.xlsx/.docx) speichern.")));
-            foreach (FileItem f in docs)
+            foreach (ScanItem f in docs)
             {
                 if (p.Cancel) break;
                 if ((++i & 15) == 0) p.Text = L.F("Lese Verweise … {0} von {1}", i.ToString("N0"), docs.Count.ToString("N0"));
@@ -322,15 +322,15 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>Vorschläge für Verweise ins Leere: gibt es im Ordner genau eine Datei mit demselben Namen, wird sie als neues Ziel vorgeschlagen.</summary>
-        public static List<Proposal> PlanRefFixes(List<RefInfo> refs, List<FileItem> files)
+        public static List<RenameProposal> PlanRefFixes(List<RefInfo> refs, List<ScanItem> files)
         {
             var byName = files.GroupBy(f => f.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
-            var res = new List<Proposal>();
+            var res = new List<RenameProposal>();
             foreach (RefInfo r in refs.Where(x => !x.Exists))
             {
-                List<FileItem> c;
+                List<ScanItem> c;
                 if (!byName.TryGetValue(Native.NameOf(r.Abs), out c) || c.Count != 1) continue;
-                res.Add(new Proposal { Dir = r.Doc, OldName = r.Abs, NewName = c[0].Path, Reason = L.T(r.Kind), Tag = r });
+                res.Add(new RenameProposal { Dir = r.Doc, OldName = r.Abs, NewName = c[0].Path, Reason = L.T(r.Kind), Tag = r });
             }
             return res;
         }
@@ -450,10 +450,10 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>Führt bestätigte Vorschläge aus PlanRefFixes aus (NewName = neues Ziel als vollständiger Pfad).</summary>
-        public static List<Rec> ExecRefFixes(List<Proposal> props, string qDir, Progress p)
+        public static List<Rec> ExecRefFixes(List<RenameProposal> props, string qDir, Progress p)
         {
             var changes = new List<RefChange>();
-            foreach (Proposal pr in props.Where(x => x.Checked))
+            foreach (RenameProposal pr in props.Where(x => x.Checked))
             {
                 var r = (RefInfo)pr.Tag;
                 bool lnk = r.Doc.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
@@ -495,7 +495,7 @@ namespace Aitri.Resilienz
             var sc = new Scanner(o, p) { Collect = true };
             sc.Run();
             var changes = new List<RefChange>();
-            foreach (FileItem f in sc.AllFiles.Where(x => IsRefCandidate(x.Path) && !x.Online))
+            foreach (ScanItem f in sc.AllFiles.Where(x => IsRefCandidate(x.Path) && !x.Online))
             {
                 if (p.Cancel) break;
                 List<RefInfo> refs;

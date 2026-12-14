@@ -16,7 +16,7 @@ namespace Aitri.Resilienz
         public string FailAfter;
     }
 
-    public enum RunResult { Ok, Warnings, Failed, TargetUnreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning }
+    public enum BackupResult { Ok, Warnings, Failed, TargetUnreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning }
 
     /// <summary>Bericht eines Sicherungslaufs.</summary>
     public sealed class RunReport
@@ -34,7 +34,7 @@ namespace Aitri.Resilienz
         public int Corrected;
         public List<string> CorrectedRels = new List<string>();
         public bool Full, DryRun;
-        public RunResult Result;
+        public BackupResult Result;
         /// <summary>Der Lauf wurde abgebrochen (Ergebnis Failed mit „Abgebrochen.“): gefahrlos, der nächste Lauf setzt fort –
         /// die Oberfläche zeigt das nicht als Fehler.</summary>
         public bool Cancelled;
@@ -241,7 +241,7 @@ namespace Aitri.Resilienz
             return Run(job, target, o, p, null);
         }
 
-        /// <summary>heldLock: die Sperre von RunLock.TryAcquire, die der Aufrufer schon hält (z. B. --cli job, das danach
+        /// <summary>heldLock: die Sperre von BackupRunLock.TryAcquire, die der Aufrufer schon hält (z. B. --cli job, das danach
         /// unter derselben Sperre die Protokolle schreibt); null = Run holt sie selbst und gibt sie am Ende frei.</summary>
         internal static RunReport Run(BackupJob job, BackupTarget target, RunOptions o, Progress p, IDisposable heldLock)
         {
@@ -264,9 +264,9 @@ namespace Aitri.Resilienz
             // 0. Nur ein Lauf je Windows-Benutzer (Oberfläche und --cli job zusammen) – sonst nichts anfassen
             if (heldLock != null) return RunLocked(job, target, o, p, rep);
             IDisposable userLock;
-            try { userLock = RunLock.TryAcquire(); }
-            catch (Exception ex) { return Stop(rep, RunResult.Failed, ex.Message); }
-            if (userLock == null) return Stop(rep, RunResult.AlreadyRunning, L.T("Lauf läuft bereits"));
+            try { userLock = BackupRunLock.TryAcquire(); }
+            catch (Exception ex) { return Stop(rep, BackupResult.Failed, ex.Message); }
+            if (userLock == null) return Stop(rep, BackupResult.AlreadyRunning, L.T("Lauf läuft bereits"));
             using (userLock) return RunLocked(job, target, o, p, rep);
         }
 
@@ -291,21 +291,21 @@ namespace Aitri.Resilienz
 
             // Quelle ohne Namen (von Hand angelegt statt über AddSource): ihre Dateien lägen sonst direkt in aktuell.
             // Namen vergeben wie beim Laden einer alten Auftragsdatei.
-            if (job.Sources.Exists(s => string.IsNullOrEmpty(s.Name))) JobStore.Normalize(job);
+            if (job.Sources.Exists(s => string.IsNullOrEmpty(s.Name))) BackupJobStore.Normalize(job);
             // Jeder Quellname muss ein einzelner Ordnername sein (R26), vor jedem Zugriff aufs Ziel
             string bad = InvalidSourceName(job);
-            if (bad != null) return Stop(rep, RunResult.Failed, bad);
+            if (bad != null) return Stop(rep, BackupResult.Failed, bad);
             // M10: die Prüfungen des Auftragsfensters für Ziele noch einmal (--cli job, von Hand geschriebene jobs.json): Ziel
             // in einer Quelle oder eine Quelle darin, Ziele ineinander – auch mit denen anderer gespeicherter Aufträge (I1: deren
             // Abgleich löschte bzw. versionierte diese Sicherung). Sind die Aufträge nicht lesbar, läuft der Lauf mit Warnung.
             List<BackupJob> others = null;
-            try { others = JobStore.Load(); }
+            try { others = BackupJobStore.Load(); }
             catch (Exception ex)
             {
                 rep.Warnings.Add(L.F("Die Aufträge sind nicht lesbar – ob ein Ziel eines anderen Auftrags in diesem Ziel liegt, wurde nicht geprüft: {0}", ex.Message));
             }
             bad = JobCheck.RunConflict(job, target, others);
-            if (bad != null) return Stop(rep, RunResult.Failed, bad);
+            if (bad != null) return Stop(rep, BackupResult.Failed, bad);
 
             // 1. Ziel prüfen – bei Misserfolg nichts anfassen, auch lokal nicht
             Dest d;
@@ -315,13 +315,13 @@ namespace Aitri.Resilienz
                 // in der Konfiguration (z. B. nach dem Zurücksetzen einer verlorenen Konfiguration)
                 Rclone rc;
                 var fs = OpenTarget(target, p, out rc);
-                if (fs == null) return Stop(rep, RunResult.AuthMissing, RcloneErrors.MissingText(target.Kind));
+                if (fs == null) return Stop(rep, BackupResult.AuthMissing, RcloneErrors.MissingText(target.Kind));
                 var check = fs.Check();
                 if (!check.Ok) return Stop(rep, ResultOf(check.Problem), check.Message);
                 d = new Dest(fs, rc, target.Kind, rep);
             }
-            catch (OperationCanceledException) { rep.Cancelled = true; return Stop(rep, RunResult.Failed, L.T("Abgebrochen.")); }
-            catch (Exception ex) { return Stop(rep, RunResult.Failed, ex.Message); }
+            catch (OperationCanceledException) { rep.Cancelled = true; return Stop(rep, BackupResult.Failed, L.T("Abgebrochen.")); }
+            catch (Exception ex) { return Stop(rep, BackupResult.Failed, ex.Message); }
 
             FileStream runLock = null;
             var problem = RcloneProblem.None;
@@ -329,8 +329,8 @@ namespace Aitri.Resilienz
             {
                 string state = BackupPaths.TargetState(job.Id, target.Id);
                 // Nur ein Lauf je Auftrag und Ziel: liste.txt, filter.txt, offen.tsv und abgleich.txt
-                // haben feste Namen. Die Sperre gilt bis zum Ende des Laufs. Seit RunLock (ein Lauf je Benutzer) greift
-                // sie nur noch, wenn ein älteres Programm (Stufe 1, ohne RunLock) gleichzeitig läuft – deshalb bleibt sie.
+                // haben feste Namen. Die Sperre gilt bis zum Ende des Laufs. Seit BackupRunLock (ein Lauf je Benutzer) greift
+                // sie nur noch, wenn ein älteres Programm (Stufe 1, ohne BackupRunLock) gleichzeitig läuft – deshalb bleibt sie.
                 runLock = LockRun(state);
 
                 // Spiegel: eigene Zielbindung über die Verwaltungsdatei statt _archivemanager/job.txt, eigener Ablauf. Den
@@ -351,7 +351,7 @@ namespace Aitri.Resilienz
 
             rep.End = DateTime.Now;
             rep.Result = rep.Errors.Count > 0 ? ResultOf(problem)
-                : rep.Warnings.Count > 0 ? RunResult.Warnings : RunResult.Ok;
+                : rep.Warnings.Count > 0 ? BackupResult.Warnings : BackupResult.Ok;
             return rep;
         }
 
@@ -426,7 +426,7 @@ namespace Aitri.Resilienz
         }
 
         // Lauf endet, bevor er etwas anfasst. Ohne Stempel schreibt auch das Protokoll nichts ins Ziel.
-        static RunReport Stop(RunReport rep, RunResult result, string message)
+        static RunReport Stop(RunReport rep, BackupResult result, string message)
         {
             rep.Stamp = null;
             rep.Errors.Add(message);
@@ -436,15 +436,15 @@ namespace Aitri.Resilienz
         }
 
         // Ergebnis eines schweren Fehlers nach der erkannten Fehlerart
-        static RunResult ResultOf(RcloneProblem p)
+        static BackupResult ResultOf(RcloneProblem p)
         {
             switch (p)
             {
-                case RcloneProblem.AuthExpired: return RunResult.AuthExpired;
-                case RcloneProblem.QuotaFull: return RunResult.QuotaFull;
-                case RcloneProblem.Blocked: return RunResult.Blocked;
-                case RcloneProblem.Unreachable: return RunResult.TargetUnreachable;
-                default: return RunResult.Failed;
+                case RcloneProblem.AuthExpired: return BackupResult.AuthExpired;
+                case RcloneProblem.QuotaFull: return BackupResult.QuotaFull;
+                case RcloneProblem.Blocked: return BackupResult.Blocked;
+                case RcloneProblem.Unreachable: return BackupResult.TargetUnreachable;
+                default: return BackupResult.Failed;
             }
         }
 

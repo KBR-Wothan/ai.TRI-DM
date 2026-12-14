@@ -136,7 +136,7 @@ namespace Aitri.Resilienz
     }
 
     /// <summary>Lädt und speichert die Aufträge in &lt;DataDir&gt;\jobs.json.</summary>
-    public static class JobStore
+    public static class BackupJobStore
     {
         static readonly JsonSerializerOptions Opt = new JsonSerializerOptions
         {

@@ -282,14 +282,14 @@ namespace Aitri.Resilienz.Tests
         }
 
         // ---------- Bereich merge: Neuberechnung im Vorschlagsfenster ----------
-        static Proposal P(string old, string neu, Origin o, bool on)
+        static RenameProposal P(string old, string neu, Origin o, bool on)
         {
-            return new Proposal { Dir = @"C:\Test", OldName = old, NewName = neu, Origin = o, Checked = on, Reason = @"Test" };
+            return new RenameProposal { Dir = @"C:\Test", OldName = old, NewName = neu, Origin = o, Checked = on, Reason = @"Test" };
         }
 
         static void MergeTests()
         {
-            var old = new List<Proposal>
+            var old = new List<RenameProposal>
             {
                 P(@"A.txt", @"Hand.txt", Origin.Manual, true),
                 P(@"B.txt", @"b1.txt", Origin.Rules, false),
@@ -297,15 +297,15 @@ namespace Aitri.Resilienz.Tests
                 P(@"E.txt", @"e1.txt", Origin.Manual, true),
             };
             old[0].Suggested = @"a1.txt"; old[0].SuggestedOrigin = Origin.Rules;
-            var fresh = new List<Proposal>
+            var fresh = new List<RenameProposal>
             {
                 P(@"A.txt", @"a2.txt", Origin.Rules, true),
                 P(@"B.txt", @"b2.txt", Origin.Rules, true),
                 P(@"C.txt", @"c2.txt", Origin.Rules, true),
                 P(@"D.txt", @"d2.txt", Origin.Rules, true),
             };
-            List<Proposal> m = Proposals.Merge(old, fresh);
-            Func<string, Proposal> get = n => m.FirstOrDefault(x => x.OldName == n);
+            List<RenameProposal> m = Proposals.Merge(old, fresh);
+            Func<string, RenameProposal> get = n => m.FirstOrDefault(x => x.OldName == n);
             Check(m.Count == 5, @"Merge: 5 Zeilen (" + m.Count + @")");
             Check(get(@"A.txt") != null && get(@"A.txt").NewName == @"Hand.txt" && get(@"A.txt").Origin == Origin.Manual && get(@"A.txt").Checked, @"Merge: Handänderung bleibt");
             Check(get(@"A.txt") != null && get(@"A.txt").Suggested == @"a2.txt", @"Merge: Handzeile merkt sich den neuen Vorschlag");
@@ -314,9 +314,9 @@ namespace Aitri.Resilienz.Tests
             Check(get(@"D.txt") != null, @"Merge: neue Zeile kommt dazu");
             Check(get(@"E.txt") != null && get(@"E.txt").NewName == @"e1.txt" && get(@"E.txt").Origin == Origin.Manual, @"Merge: Handzeile ohne neue Planung bleibt");
 
-            var old2 = new List<Proposal> { P(@"F.txt", @"f1.txt", Origin.Rules, true), P(@"G.txt", @"G.txt", Origin.Cut, false) };
-            var fresh2 = new List<Proposal> { P(@"F.txt", @"F.txt", Origin.Rules, true), P(@"G.txt", @"g2.txt", Origin.Rules, true) };
-            List<Proposal> m2 = Proposals.Merge(old2, fresh2);
+            var old2 = new List<RenameProposal> { P(@"F.txt", @"f1.txt", Origin.Rules, true), P(@"G.txt", @"G.txt", Origin.Cut, false) };
+            var fresh2 = new List<RenameProposal> { P(@"F.txt", @"F.txt", Origin.Rules, true), P(@"G.txt", @"g2.txt", Origin.Rules, true) };
+            List<RenameProposal> m2 = Proposals.Merge(old2, fresh2);
             Check(!m2.First(x => x.OldName == @"F.txt").Checked, @"Merge: unveränderter Name ist aus, auch wenn vorher an");
             Check(m2.First(x => x.OldName == @"G.txt").Checked, @"Merge: vorher nicht kürzbar, jetzt kürzbar → an");
 
@@ -325,7 +325,7 @@ namespace Aitri.Resilienz.Tests
             List<string> wd = AbbrEdit.Words(@"Ablage.Archiv Rechnungen", true);
             Check(wd.Contains(@"Archiv") && wd.Contains(@"Rechnungen"), @"Words: Ordnername ohne Endung abschneiden (" + string.Join(@", ", wd) + @")");
 
-            var all = new List<Proposal>
+            var all = new List<RenameProposal>
             {
                 P(@"Protokoll Sitzung.txt", @"x.txt", Origin.Cut, true),
                 P(@"protokoll Nord.txt", @"y.txt", Origin.Cut, true),
@@ -335,20 +335,20 @@ namespace Aitri.Resilienz.Tests
             Check(AbbrEdit.Affected(@"Protokoll", all, all[0]) == 2, @"Affected: ganze Wörter, ohne Groß-/Kleinschreibung, ohne eigene Zeile (" + AbbrEdit.Affected(@"Protokoll", all, all[0]) + @")");
 
             // Pfad-Modus: Vorschlag und Warnzeile „nicht automatisch kürzbar“ haben denselben Schlüssel – beide müssen bleiben
-            var old3 = new List<Proposal> { P(@"H", @"H1", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i1.txt", Origin.Rules, true) };
-            var fresh3 = new List<Proposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i2.txt", Origin.Rules, true) };
-            List<Proposal> m3 = Proposals.Merge(old3, fresh3);
+            var old3 = new List<RenameProposal> { P(@"H", @"H1", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i1.txt", Origin.Rules, true) };
+            var fresh3 = new List<RenameProposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i2.txt", Origin.Rules, true) };
+            List<RenameProposal> m3 = Proposals.Merge(old3, fresh3);
             Check(m3.Count == 3 && m3.Count(x => x.OldName == @"H") == 2 && m3.Any(x => x.NewName == @"H2"), @"Merge: gleicher Schlüssel zweimal – beide Zeilen bleiben (" + m3.Count + @")");
-            var fresh4 = new List<Proposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"H", @"H", Origin.None, false) };
-            Check(Proposals.Merge(new List<Proposal> { P(@"H", @"H1", Origin.Rules, true) }, fresh4).Count == 3, @"Merge: zusätzliche neue Zeilen mit gleichem Schlüssel kommen dazu");
+            var fresh4 = new List<RenameProposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"H", @"H", Origin.None, false) };
+            Check(Proposals.Merge(new List<RenameProposal> { P(@"H", @"H1", Origin.Rules, true) }, fresh4).Count == 3, @"Merge: zusätzliche neue Zeilen mit gleichem Schlüssel kommen dazu");
 
             // Handänderung auch dann merken, wenn die Spalte „Herkunft“ ausgeblendet ist (Vorschläge ohne Herkunft)
-            Proposal pe = P(@"J.txt", @"J.txt", Origin.None, false);
+            RenameProposal pe = P(@"J.txt", @"J.txt", Origin.None, false);
             Proposals.ApplyEdit(pe, @"Eigener Name.txt", true);
             Check(pe.Origin == Origin.Manual && pe.NewName == @"Eigener Name.txt" && pe.Checked, @"ApplyEdit: Handänderung gemerkt");
-            List<Proposal> m5 = Proposals.Merge(new List<Proposal> { pe }, new List<Proposal> { P(@"J.txt", @"j2.txt", Origin.Rules, true) });
+            List<RenameProposal> m5 = Proposals.Merge(new List<RenameProposal> { pe }, new List<RenameProposal> { P(@"J.txt", @"j2.txt", Origin.Rules, true) });
             Check(m5.Count == 1 && m5[0].NewName == @"Eigener Name.txt", @"Merge: Handänderung ohne Herkunftsspalte bleibt");
-            Proposal pr = P(@"K.txt", @"k1.txt", Origin.None, true);
+            RenameProposal pr = P(@"K.txt", @"k1.txt", Origin.None, true);
             Proposals.ApplyEdit(pr, @"k2.txt", false);
             Check(pr.Origin == Origin.None && pr.NewName == @"k2.txt", @"ApplyEdit: ohne Herkunft (z. B. Repariere Namen) bleibt die Herkunft leer");
 
@@ -356,9 +356,9 @@ namespace Aitri.Resilienz.Tests
             // (Fenster-Test mit WinForms; kommt mit der Avalonia-Oberfläche „Prüfen“, Plan U3, als Oberflächentest zurück)
 
             // Vorschlagsfenster: ohne Rückfrage an Claude gesendet → steht im Hinweis oben (bleibt sichtbar, solange das Fenster offen ist)
-            string hint = Proposals.RenameHint(new List<Proposal>(), @"Zusatz.", Proposals.SentNote(12));
+            string hint = Proposals.RenameHint(new List<RenameProposal>(), @"Zusatz.", Proposals.SentNote(12));
             Check(hint.Contains(Proposals.SentNote(12)) && Proposals.SentNote(12).Contains(@"12"), @"Hinweis nennt die ohne Rückfrage gesendeten Namen");
-            Check(!Proposals.RenameHint(new List<Proposal>(), @"Zusatz.", null).Contains(@"gesendet"), @"Hinweis ohne Sendung unverändert");
+            Check(!Proposals.RenameHint(new List<RenameProposal>(), @"Zusatz.", null).Contains(@"gesendet"), @"Hinweis ohne Sendung unverändert");
         }
 
         // ---------- Bereich ai: Anfrage an Claude (ohne echten Abruf) ----------
@@ -370,36 +370,41 @@ namespace Aitri.Resilienz.Tests
                 new KeyValuePair<string, string>(@"Zusammenfassung", @"Zsfg"),
                 new KeyValuePair<string, string>(@"GmbH", @""),
             };
-            string json = Claude.ShortenInput(items, @"de", abbr);
+            string json = NameKi.ShortenInput(items, @"de", abbr);
             Check(json.Contains(@"""abbreviations"":[{""long"":""Zusammenfassung"",""short"":""Zsfg""},{""long"":""GmbH"",""short"":""""}]"),
                 @"ShortenInput: Liste mit Abkürzung und Wort zum Weglassen (" + json + @")");
             Check(json.Contains(@"""names"":[{""id"":1,") && json.Contains(@"""note_language"":""de"""), @"ShortenInput: Namen und Sprache wie bisher");
-            string json2 = Claude.ShortenInput(items, @"de", new List<KeyValuePair<string, string>>());
+            string json2 = NameKi.ShortenInput(items, @"de", new List<KeyValuePair<string, string>>());
             Check(!json2.Contains(@"abbreviations"), @"ShortenInput: ohne Liste kein Feld abbreviations (" + json2 + @")");
-            Check(!Claude.ShortenInput(items, @"de", null).Contains(@"abbreviations"), @"ShortenInput: null wie leere Liste");
-            Check(Claude.AskFirst, @"AskFirst: ab Werk an");
-            Settings.Set(@"KIRueckfrage", false);
-            Check(!Claude.AskFirst, @"AskFirst: aus nach KIRueckfrage=0");
-            Settings.Set(@"KIRueckfrage", true);
-            Check(Claude.AskFirst, @"AskFirst: wieder an");
-            Check(Claude.Instructions.Contains(@"""abbreviations"""), @"Anweisung nennt abbreviations");
+            Check(!NameKi.ShortenInput(items, @"de", null).Contains(@"abbreviations"), @"ShortenInput: null wie leere Liste");
+            // seit U1: Anfrage über KiService (Rückfrage, Schlüssel, Limit regelt ai.TRI) – Funktion und Datenart stehen fest
+            KiRequest req = NameKi.ShortenRequest(items, @"de", abbr);
+            Check(req.Feature == KiFeature.ShortenNames && req.Sends == KiData.Names, @"ShortenRequest: Funktion Namen kürzen, nur Namen");
+            var ai = new AiNames();
+            ai.Get(@"Zusammenfassung der Sitzung", 15, @"Ordner");
+            ai.Collecting = false;
+            NameKi.ApplyShorten(ai, System.Text.Json.JsonDocument.Parse(@"{""items"":[{""id"":1,""name"":""Zsfg Sitzung"",""note"":""gekürzt""}]}").RootElement);
+            Check(ai.Get(@"Zusammenfassung der Sitzung", 15, @"Ordner") == @"Zsfg Sitzung" && ai.Hit == @"gekürzt", @"ApplyShorten: gültiger Vorschlag übernommen");
+            NameKi.ApplyShorten(ai, System.Text.Json.JsonDocument.Parse(@"{""falsch"":1}").RootElement);
+            Check(ai.Answered == 1, @"ApplyShorten: unbrauchbare Antwort ändert nichts, keine Ausnahme");
+            Check(NameKi.Instructions.Contains(@"""abbreviations"""), @"Anweisung nennt abbreviations");
 
             // Ideenspeicher: KI-Vorschläge für einzelne Wörter (ohne echten Abruf)
-            string si = Claude.SuggestInput(new[] { @"Lohnsteuerbescheinigung" }, abbr, @"de");
+            string si = NameKi.SuggestInput(new[] { @"Lohnsteuerbescheinigung" }, abbr, @"de");
             Check(si.Contains(@"""words"":[""Lohnsteuerbescheinigung""]") && si.Contains(@"""abbreviations"":[{""long"":""Zusammenfassung"",""short"":""Zsfg""}]") && si.Contains(@"""note_language"":""de"""),
                 @"SuggestInput: Wörter, Abkürzungen als Vorbild (ohne Wörter zum Weglassen), Sprache (" + si + @")");
-            Check(Claude.SuggestInstructions.Contains(@"""words""") && Claude.SuggestInstructions.Contains(@"""note_language"""), @"Anweisung für Wortvorschläge");
+            Check(NameKi.SuggestInstructions.Contains(@"""words""") && NameKi.SuggestInstructions.Contains(@"""note_language"""), @"Anweisung für Wortvorschläge");
             string answer = @"{""items"":[" +
                 @"{""word"":""Lohnsteuerbescheinigung"",""short"":""LStB"",""note"":""übliche Abkürzung""}," +
                 @"{""word"":""Beitragsrechnung"",""short"":""Beitragsrechnungen"",""note"":""""}," +
                 @"{""word"":""Fremdwort"",""short"":""X"",""note"":""""}," +
                 @"{""word"":""Vertragsunterlagen"",""short"":""V/U"",""note"":""""}]}";
             var asked = new[] { @"Lohnsteuerbescheinigung", @"Beitragsrechnung", @"Vertragsunterlagen" };
-            Dictionary<string, KeyValuePair<string, string>> res = Claude.ParseSuggestions(answer, asked, new List<AbbrEntry>());
+            Dictionary<string, KeyValuePair<string, string>> res = NameKi.ParseSuggestions(answer, asked, new List<AbbrEntry>());
             Check(res.Count == 1 && res.ContainsKey(@"Lohnsteuerbescheinigung") && res[@"Lohnsteuerbescheinigung"].Key == @"LStB" && res[@"Lohnsteuerbescheinigung"].Value == @"übliche Abkürzung",
                 @"ParseSuggestions: nur gültige, angefragte Vorschläge (" + res.Count + @")");
-            Check(Claude.ParseSuggestions(answer, asked, new List<AbbrEntry> { E(@"lohnsteuerbescheinigung", @"Lst") }).Count == 0, @"ParseSuggestions: schon in der Liste → verworfen");
-            Check(Claude.ParseSuggestions(@"kein JSON", asked, new List<AbbrEntry>()).Count == 0, @"ParseSuggestions: unbrauchbare Antwort → nichts, keine Ausnahme");
+            Check(NameKi.ParseSuggestions(answer, asked, new List<AbbrEntry> { E(@"lohnsteuerbescheinigung", @"Lst") }).Count == 0, @"ParseSuggestions: schon in der Liste → verworfen");
+            Check(NameKi.ParseSuggestions(@"kein JSON", asked, new List<AbbrEntry>()).Count == 0, @"ParseSuggestions: unbrauchbare Antwort → nichts, keine Ausnahme");
         }
 
         // ---------- Bereich abbr: Abkürzungsliste in der ini ----------
