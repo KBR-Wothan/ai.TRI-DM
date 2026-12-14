@@ -8,8 +8,9 @@ namespace Aitri
     /// des Jobs; ein Job kann eine eigene Route haben (<see cref="InboxJob.Route"/>).
     /// <see cref="Summarize"/>, <see cref="Organize"/>, <see cref="ExplainError"/>: KI-Werkzeuge von Stand 4.1 (Zusammenfassen, Ordner aufräumen,
     /// Fehler erklären), nur im Fenster mit Rückfrage.
+    /// <see cref="ShortenNames"/>: Namen kürzen und Abkürzungen vorschlagen (Resilienz/Prüfen, aus dem früheren ArchiveManager; Plan U1).
     /// </summary>
-    public enum KiFeature { Palette, Pattern, RenameByExample, NameFromContent, Inbox, Summarize, Organize, ExplainError }
+    public enum KiFeature { Palette, Pattern, RenameByExample, NameFromContent, Inbox, Summarize, Organize, ExplainError, ShortenNames }
 
     /// <summary>
     /// Datenarten, die eine Anfrage mitschickt. Eine Zustimmung nennt sie; eine Anfrage mit einer Datenart mehr braucht eine neue Zustimmung.

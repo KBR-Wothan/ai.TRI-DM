@@ -15,7 +15,7 @@ namespace Aitri.Resilienz
     {
         public DateTime Start, End;
         public RunKind Kind;
-        public RunResult Result;
+        public BackupResult Result;
         public int New, Changed, Versioned, Deleted, Skipped, Corrected, Warnings, Errors;
         public string LogPath;
         /// <summary>Der Lauf wurde abgebrochen (RunReport.Cancelled).</summary>
@@ -46,7 +46,7 @@ namespace Aitri.Resilienz
         static string Num(int n) { return n.ToString(CultureInfo.InvariantCulture); }
 
         /// <summary>Öffnet die Datei mit FileShare.ReadWrite (ein anderer Prozess darf sie gleichzeitig lesen oder anhängen) und
-        /// versucht es bei einer Sperrverletzung kurz erneut, wie RunLock.</summary>
+        /// versucht es bei einer Sperrverletzung kurz erneut, wie BackupRunLock.</summary>
         static FileStream Open(string path, FileMode mode, FileAccess access)
         {
             for (int i = 0; ; i++)
@@ -125,7 +125,7 @@ namespace Aitri.Resilienz
         {
             var all = Read(jobId, targetId);
             for (int i = all.Count - 1; i >= 0; i--)
-                if (all[i].Kind != RunKind.DryRun && all[i].Result != RunResult.AlreadyRunning) return all[i];
+                if (all[i].Kind != RunKind.DryRun && all[i].Result != BackupResult.AlreadyRunning) return all[i];
             return null;
         }
 
@@ -135,11 +135,11 @@ namespace Aitri.Resilienz
             if (f.Length < 12) return null;
             var e = new RunEntry();
             var inv = CultureInfo.InvariantCulture;
-            RunKind kind; RunResult res;
+            RunKind kind; BackupResult res;
             if (!DateTime.TryParse(f[0], inv, DateTimeStyles.RoundtripKind, out e.Start)) return null;
             if (!DateTime.TryParse(f[1], inv, DateTimeStyles.RoundtripKind, out e.End)) return null;
             if (!Enum.TryParse(f[2], out kind) || !Enum.IsDefined(typeof(RunKind), kind)) return null;
-            if (!Enum.TryParse(f[3], out res) || !Enum.IsDefined(typeof(RunResult), res)) return null;
+            if (!Enum.TryParse(f[3], out res) || !Enum.IsDefined(typeof(BackupResult), res)) return null;
             e.Kind = kind; e.Result = res;
             int[] n = new int[8];
             for (int i = 0; i < 8; i++)

@@ -52,19 +52,19 @@ namespace Aitri.Resilienz
             catch (Exception) { return false; }
         }
 
-        static TargetStatus OfResult(RunResult r, bool cancelled)
+        static TargetStatus OfResult(BackupResult r, bool cancelled)
         {
             if (cancelled) return TargetStatus.Warnings;
             switch (r)
             {
-                case RunResult.Ok: return TargetStatus.Ok;
-                case RunResult.Warnings: return TargetStatus.Warnings;
-                case RunResult.TargetUnreachable: return TargetStatus.Unreachable;
-                case RunResult.AuthExpired: return TargetStatus.AuthExpired;
-                case RunResult.AuthMissing: return TargetStatus.AuthMissing;
-                case RunResult.QuotaFull: return TargetStatus.QuotaFull;
-                case RunResult.Blocked: return TargetStatus.Blocked;
-                case RunResult.AlreadyRunning: return TargetStatus.Never;   // sagt nichts über das Ziel (LastReal überspringt es)
+                case BackupResult.Ok: return TargetStatus.Ok;
+                case BackupResult.Warnings: return TargetStatus.Warnings;
+                case BackupResult.TargetUnreachable: return TargetStatus.Unreachable;
+                case BackupResult.AuthExpired: return TargetStatus.AuthExpired;
+                case BackupResult.AuthMissing: return TargetStatus.AuthMissing;
+                case BackupResult.QuotaFull: return TargetStatus.QuotaFull;
+                case BackupResult.Blocked: return TargetStatus.Blocked;
+                case BackupResult.AlreadyRunning: return TargetStatus.Never;   // sagt nichts über das Ziel (LastReal überspringt es)
                 default: return TargetStatus.Failed;
             }
         }
@@ -211,7 +211,7 @@ namespace Aitri.Resilienz
         public static HistoryLine History(RunEntry e)
         {
             var h = new HistoryLine { Kind = KindText(e.Kind), Duration = e.End >= e.Start ? Duration(e.End - e.Start) : "" };
-            if (e.Result == RunResult.AlreadyRunning)
+            if (e.Result == BackupResult.AlreadyRunning)
             {
                 h.State = TargetStatus.Never;
                 h.Result = BackupLog.ResultText(e.Result);
@@ -331,7 +331,7 @@ namespace Aitri.Resilienz
             if (r.Cancelled) return head + @": " + L.T("abgebrochen – der nächste Lauf setzt dort fort.");
             var s = OfResult(r.Result, false);
             // Probelauf: sagen, was geschähe – nicht „in Ordnung (3.000 neu)“, als wäre es übertragen
-            if (kind == RunKind.DryRun && (r.Result == RunResult.Ok || r.Result == RunResult.Warnings))
+            if (kind == RunKind.DryRun && (r.Result == BackupResult.Ok || r.Result == BackupResult.Warnings))
             {
                 int w = r.Warnings == null ? 0 : r.Warnings.Count;
                 string warn = w == 0 ? "" : @" · " + (w == 1 ? L.T("1 Warnung") : L.F("{0} Warnungen", w.ToString("N0")));
@@ -368,14 +368,14 @@ namespace Aitri.Resilienz
         public static string CheckRunningText { get { return L.T("Eine Prüfung läuft – bitte warten oder abbrechen."); } }
 
         /// <summary>M5: Läuft eine Sicherung – in dieser Warteschlange (laufend oder wartend) oder in einem anderen Prozess
-        /// (RunLock gehalten, z. B. --cli job)? Die eine Prüfung vor allem, was eine Anmeldung erneuern oder die gemeinsame
+        /// (BackupRunLock gehalten, z. B. --cli job)? Die eine Prüfung vor allem, was eine Anmeldung erneuern oder die gemeinsame
         /// rclone.conf schreiben kann (Verbundene Konten, Neu anmelden, ein neues Konto anmelden, Vergleichen): Zwei
         /// rclone-Prozesse dürfen dieselbe Anmeldung nicht gleichzeitig erneuern (Spec 5.1). Der Zielassistent listet, legt
         /// Ordner an und testet auf einer Kopie der Konfiguration (RcloneConfig.TempCopy) und braucht die Prüfung dafür nicht.
         /// queue null: nur die Sperre. Öffnet die Sperrdatei im Datenordner kurz.</summary>
         public static bool BackupRunning(BackupQueue queue)
         {
-            return queue != null && queue.Busy || RunLock.IsHeld();
+            return queue != null && queue.Busy || BackupRunLock.IsHeld();
         }
 
         /// <summary>Wie BackupRunning, als Ausnahme (BackupRunningException) für Arbeit im Hintergrund.</summary>
@@ -450,11 +450,11 @@ namespace Aitri.Resilienz
         {
             if (!IsPlainId(jobId)) return L.T("Die Kennung des Auftrags ist ungültig – gelöscht wird nichts.");
             List<BackupJob> jobs;
-            try { jobs = JobStore.Load(); }
+            try { jobs = BackupJobStore.Load(); }
             catch (Exception ex) { return L.T("Die Aufträge sind nicht lesbar – gelöscht wird nichts:") + @" " + ex.Message; }
             if (jobs.RemoveAll(j => string.Equals(j.Id, jobId, StringComparison.OrdinalIgnoreCase)) == 0)
                 return L.T("Diesen Auftrag gibt es nicht mehr.");
-            try { JobStore.Save(jobs); }
+            try { BackupJobStore.Save(jobs); }
             catch (Exception ex) { return L.T("Der Auftrag konnte nicht gelöscht werden:") + @" " + ex.Message; }
             string state = Path.Combine(BackupPaths.DataDir, @"stand", jobId);
             try { if (Directory.Exists(state)) Directory.Delete(state, true); }

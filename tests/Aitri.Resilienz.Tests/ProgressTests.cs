@@ -444,7 +444,7 @@ namespace Aitri.Resilienz.Tests
             };
             var rep = BackupRunner.Run(job, target, new RunOptions { Now = new DateTime(2026, 3, 1, 10, 0, now), Full = full }, p);
             BackupRunner.TestAfterCall = null;
-            Assert.True(rep.Result == RunResult.Ok, "Ergebnis " + rep.Result + ": " + string.Join(" | ", rep.Errors.Concat(rep.Warnings)));
+            Assert.True(rep.Result == BackupResult.Ok, "Ergebnis " + rep.Result + ": " + string.Join(" | ", rep.Errors.Concat(rep.Warnings)));
             return run;
         }
 

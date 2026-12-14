@@ -14,7 +14,7 @@ namespace Aitri.Resilienz
     {
         public int No;
         public string Hash;
-        public List<FileItem> Files = new List<FileItem>();
+        public List<ScanItem> Files = new List<ScanItem>();
         public long Size { get { return Files.Count > 0 ? Files[0].Size : 0; } }
     }
 
@@ -23,7 +23,7 @@ namespace Aitri.Resilienz
     {
         const int Block = 1 << 20;
 
-        public static Rec FileRec(string cat, string problem, FileItem f, string detail)
+        public static Rec FileRec(string cat, string problem, ScanItem f, string detail)
         {
             var r = new Rec();
             r.Cat = cat; r.Problem = problem; r.Dir = f.Dir; r.Name = f.Name; r.Size = f.Size; r.Detail = detail ?? "";
@@ -97,24 +97,24 @@ namespace Aitri.Resilienz
         /// Sucht inhaltlich gleiche Dateien: erst gleiche Größe, dann Anfang und Ende, zuletzt die vollständige SHA-256-Prüfsumme.
         /// Leere Dateien und (ohne online = true) reine Cloud-Platzhalter werden nicht verglichen. Lesefehler landen in problems.
         /// </summary>
-        public static List<DupGroup> FindDuplicates(List<FileItem> files, bool online, Progress p, List<Rec> problems)
+        public static List<DupGroup> FindDuplicates(List<ScanItem> files, bool online, Progress p, List<Rec> problems)
         {
             var groups = new List<DupGroup>();
             var bySize = files.Where(f => f.Size > 0 && (online || !f.Online)).GroupBy(f => f.Size).Where(g => g.Count() > 1).ToList();
             int total = bySize.Sum(g => g.Count()), i = 0;
-            var stage2 = new List<List<FileItem>>();
+            var stage2 = new List<List<ScanItem>>();
             foreach (var g in bySize)
             {
-                var byQuick = new Dictionary<string, List<FileItem>>(StringComparer.Ordinal);
-                foreach (FileItem f in g)
+                var byQuick = new Dictionary<string, List<ScanItem>>(StringComparer.Ordinal);
+                foreach (ScanItem f in g)
                 {
                     if (p.Cancel) return groups;
                     if ((++i & 15) == 0) p.Text = L.F("Vergleiche Anfang und Ende gleich großer Dateien … {0} von {1}", i.ToString("N0"), total.ToString("N0"));
                     string q;
                     try { q = QuickHash(f.Path, f.Size); }
                     catch (Exception ex) { problems.Add(FileRec(C.Access, P.Unreadable, f, ex.Message)); continue; }
-                    List<FileItem> l;
-                    if (!byQuick.TryGetValue(q, out l)) byQuick[q] = l = new List<FileItem>();
+                    List<ScanItem> l;
+                    if (!byQuick.TryGetValue(q, out l)) byQuick[q] = l = new List<ScanItem>();
                     l.Add(f);
                 }
                 foreach (var l in byQuick.Values) if (l.Count > 1) stage2.Add(l);
@@ -122,8 +122,8 @@ namespace Aitri.Resilienz
             long bytes = stage2.Where(l => l[0].Size > (128 << 10)).Sum(l => l.Sum(f => f.Size)), done = 0;
             foreach (var l in stage2)
             {
-                var byFull = new Dictionary<string, List<FileItem>>(StringComparer.Ordinal);
-                foreach (FileItem f in l)
+                var byFull = new Dictionary<string, List<ScanItem>>(StringComparer.Ordinal);
+                foreach (ScanItem f in l)
                 {
                     if (p.Cancel) return groups;
                     string h;
@@ -135,8 +135,8 @@ namespace Aitri.Resilienz
                     }
                     catch (OperationCanceledException) { return groups; }
                     catch (Exception ex) { problems.Add(FileRec(C.Access, P.Unreadable, f, ex.Message)); continue; }
-                    List<FileItem> m;
-                    if (!byFull.TryGetValue(h, out m)) byFull[h] = m = new List<FileItem>();
+                    List<ScanItem> m;
+                    if (!byFull.TryGetValue(h, out m)) byFull[h] = m = new List<ScanItem>();
                     m.Add(f);
                 }
                 foreach (var kv in byFull)
@@ -157,7 +157,7 @@ namespace Aitri.Resilienz
         {
             var res = new List<Rec>();
             foreach (DupGroup g in groups)
-                foreach (FileItem f in g.Files)
+                foreach (ScanItem f in g.Files)
                     res.Add(FileRec(C.Dup, P.Same, f, L.F("Gruppe {0} · {1} gleiche Dateien · SHA-256 {2}…", g.No, g.Files.Count, g.Hash.Substring(0, 12))));
             return res;
         }
@@ -205,7 +205,7 @@ namespace Aitri.Resilienz
         static bool AllZero(byte[] b, int n) { for (int i = 0; i < n; i++) if (b[i] != 0) return false; return true; }
 
         /// <summary>Prüft eine einzelne Datei; liefert (Problem, Erklärung) oder null, wenn nichts auffällt.</summary>
-        static KeyValuePair<string, string>? CheckOne(FileItem f)
+        static KeyValuePair<string, string>? CheckOne(ScanItem f)
         {
             string ext = Path.GetExtension(f.Name).ToLowerInvariant();
             var head = new byte[4096];
@@ -283,12 +283,12 @@ namespace Aitri.Resilienz
 
         static KeyValuePair<string, string>? Pair(string problem, string detail) { return new KeyValuePair<string, string>(problem, detail); }
 
-        public static List<Rec> CheckContent(List<FileItem> files, bool online, Progress p, out int skippedOnline)
+        public static List<Rec> CheckContent(List<ScanItem> files, bool online, Progress p, out int skippedOnline)
         {
             var res = new List<Rec>();
             skippedOnline = 0;
             int i = 0;
-            foreach (FileItem f in files)
+            foreach (ScanItem f in files)
             {
                 if (p.Cancel) break;
                 if ((++i & 31) == 0) p.Text = L.F("Prüfe Dateiinhalte … {0} von {1}", i.ToString("N0"), files.Count.ToString("N0"));
@@ -314,18 +314,18 @@ namespace Aitri.Resilienz
         /// Schreibt eine Prüfsummenliste im verbreiteten Format „SHA-256 *relativer/Pfad“ (lesbar u. a. mit sha256sum -c und 7-Zip).
         /// Liefert die Dateien, die nicht aufgenommen werden konnten.
         /// </summary>
-        public static List<Rec> WriteManifest(List<FileItem> files, string root, string file, bool online, Progress p, out int count, out long bytes)
+        public static List<Rec> WriteManifest(List<ScanItem> files, string root, string file, bool online, Progress p, out int count, out long bytes)
         {
             var res = new List<Rec>();
             count = 0; bytes = 0;
             var todo = files.Where(f => online || !f.Online).OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
-            foreach (FileItem f in files.Where(f => !online && f.Online)) res.Add(FileRec(C.Sum, P.NotChecked, f, L.T("Nicht in der Liste – Lesen hätte einen Download ausgelöst")));
+            foreach (ScanItem f in files.Where(f => !online && f.Online)) res.Add(FileRec(C.Sum, P.NotChecked, f, L.T("Nicht in der Liste – Lesen hätte einen Download ausgelöst")));
             long total = todo.Sum(f => f.Size), done = 0;
             string tmp = file + ".tmp";
             using (var w = new StreamWriter(tmp, false, new UTF8Encoding(false)))
             {
                 w.NewLine = "\n";
-                foreach (FileItem f in todo)
+                foreach (ScanItem f in todo)
                 {
                     if (p.Cancel) break;
                     string h;
@@ -345,7 +345,7 @@ namespace Aitri.Resilienz
         static readonly Regex SumLine = new Regex(@"^\s*\\?([0-9a-fA-F]{64}) [ *](.+?)\s*$");
 
         /// <summary>Vergleicht den Ordner mit einer Prüfsummenliste. ok = Anzahl unveränderter Dateien.</summary>
-        public static List<Rec> VerifyManifest(List<FileItem> files, string root, string manifest, bool online, Progress p, out int ok, out int listed)
+        public static List<Rec> VerifyManifest(List<ScanItem> files, string root, string manifest, bool online, Progress p, out int ok, out int listed)
         {
             var res = new List<Rec>();
             ok = 0; listed = 0;
@@ -360,14 +360,14 @@ namespace Aitri.Resilienz
             }
             listed = expected.Count;
             if (listed == 0) throw new InvalidOperationException(L.T("In der gewählten Datei stehen keine SHA-256-Prüfsummen."));
-            var present = new Dictionary<string, FileItem>(StringComparer.OrdinalIgnoreCase);
-            foreach (FileItem f in files) present[Rel(root, f.Path)] = f;
+            var present = new Dictionary<string, ScanItem>(StringComparer.OrdinalIgnoreCase);
+            foreach (ScanItem f in files) present[Rel(root, f.Path)] = f;
             string manFull = Path.GetFullPath(manifest);
             long total = expected.Keys.Where(present.ContainsKey).Select(k => present[k]).Where(f => online || !f.Online).Sum(f => f.Size), done = 0;
             foreach (var kv in expected.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
             {
                 if (p.Cancel) break;
-                FileItem f;
+                ScanItem f;
                 if (!present.TryGetValue(kv.Key, out f))
                 {
                     string full = Native.Join(root, kv.Key);

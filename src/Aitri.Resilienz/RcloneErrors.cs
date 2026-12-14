@@ -143,7 +143,7 @@ namespace Aitri.Resilienz
             return p == RcloneProblem.None ? msg : Text(p, k) + " " + msg;
         }
 
-        /// <summary>Text für ein Cloud-Ziel, dessen Anmeldedaten nicht lesbar sind (RunResult.AuthMissing).</summary>
+        /// <summary>Text für ein Cloud-Ziel, dessen Anmeldedaten nicht lesbar sind (BackupResult.AuthMissing).</summary>
         public static string MissingText(TargetKind k)
         {
             return L.F("Anmeldung bei {0} fehlt – bitte neu anmelden.", Provider(k));

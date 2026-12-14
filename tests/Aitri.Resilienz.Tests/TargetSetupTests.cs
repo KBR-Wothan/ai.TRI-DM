@@ -230,7 +230,7 @@ namespace Aitri.Resilienz.Tests
             byte[] before = File.ReadAllBytes(conf);
             DateTime stamp = File.GetLastWriteTimeUtc(conf);
 
-            using (var held = RunLock.TryAcquire())
+            using (var held = BackupRunLock.TryAcquire())
             {
                 Assert.NotNull(held);
                 Assert.True(BackupStatus.BackupRunning(null));
@@ -691,7 +691,7 @@ namespace Aitri.Resilienz.Tests
             {
                 "BackupExclude.cs", "BackupIndex.cs", "BackupJob.cs", "BackupLog.cs", "BackupQueue.cs", "BackupRun.cs",
                 "BackupScan.cs", "BackupStatus.cs", "Rclone.cs", "RcloneConfig.cs", "RcloneErrors.cs", "TargetFs.cs",
-                "RunLock.cs", "RunHistory.cs", "MirrorRun.cs", "TargetSetup.cs", "NetPath.cs", "CloudLogin.cs", "JobCheck.cs",
+                "BackupRunLock.cs", "RunHistory.cs", "MirrorRun.cs", "TargetSetup.cs", "NetPath.cs", "CloudLogin.cs", "JobCheck.cs",
                 "TargetCompare.cs",
             })
                 Assert.True(File.Exists(Path.Combine(src, name)), "Kerndatei fehlt: " + name);

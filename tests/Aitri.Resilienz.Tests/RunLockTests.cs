@@ -28,19 +28,19 @@ namespace Aitri.Resilienz.Tests
         {
             string data = BackupPaths.DataDirOverride;
             Assert.False(Directory.Exists(data));
-            using (var held = RunLock.TryAcquire())
+            using (var held = BackupRunLock.TryAcquire())
             {
                 Assert.NotNull(held);
                 Assert.True(File.Exists(Path.Combine(data, "sicherung.lock")));
                 bool seen = false;
-                var t = new Thread(() => seen = RunLock.IsHeld());
+                var t = new Thread(() => seen = BackupRunLock.IsHeld());
                 t.Start();
                 t.Join();
                 Assert.True(seen);                                  // ein anderer Thread sieht die Sperre
-                Assert.Null(RunLock.TryAcquire());                  // nur einmal, auch im selben Prozess
+                Assert.Null(BackupRunLock.TryAcquire());                  // nur einmal, auch im selben Prozess
             }
-            Assert.False(RunLock.IsHeld());
-            using (var again = RunLock.TryAcquire()) Assert.NotNull(again);
+            Assert.False(BackupRunLock.IsHeld());
+            using (var again = BackupRunLock.TryAcquire()) Assert.NotNull(again);
         }
 
         // R21: Die Oberfläche fragt IsHeld immer wieder ab. Eine solche Prüfung öffnet die Datei kurz – ein Lauf, der genau
@@ -54,7 +54,7 @@ namespace Aitri.Resilienz.Tests
             {
                 while (Volatile.Read(ref stop) == 0)
                 {
-                    RunLock.IsHeld();
+                    BackupRunLock.IsHeld();
                     Interlocked.Increment(ref probes);
                 }
             });
@@ -67,7 +67,7 @@ namespace Aitri.Resilienz.Tests
                 var sw = Stopwatch.StartNew();
                 while (sw.ElapsedMilliseconds < 1500)
                 {
-                    using (var l = RunLock.TryAcquire()) Assert.NotNull(l);
+                    using (var l = BackupRunLock.TryAcquire()) Assert.NotNull(l);
                     acquired++;
                 }
             }

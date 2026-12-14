@@ -17,9 +17,7 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 $tok = [regex]'(?<c>//[^\n]*)|(?<v>@"(?:[^"]|"")*")|(?<ch>''(?:[^''\\]|\\.)+'')|(?<s>"(?:[^"\\\r\n]|\\.)*")'
 $found = New-Object System.Collections.Generic.List[string]
 $srcDir = Join-Path $root 'src'
-# src\Aitri.Resilienz (Kern des frueheren ArchiveManagers) hat bis zur Anbindung an Aitri.Core (Plan U1/U2) eigene Sprachdateien
-# unter src\Aitri.Resilienz\lang und wird hier nicht gesammelt.
-foreach ($f in Get-ChildItem $srcDir -Filter *.cs -Recurse | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' -and $_.FullName -notmatch '\\src\\Aitri\.Resilienz\\' } | Sort-Object FullName) {
+foreach ($f in Get-ChildItem $srcDir -Filter *.cs -Recurse | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' } | Sort-Object FullName) {
     $text = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8)
     $cur = $null; $lastEnd = -1
     foreach ($m in $tok.Matches($text)) {
