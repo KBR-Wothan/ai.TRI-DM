@@ -55,9 +55,12 @@ namespace Aitri
         {
             if (Tabs.Count <= 1 || i < 0 || i >= Tabs.Count) return;
             var tab = Tabs[i];
-            // ein geschlossener Favoritenreiter kommt beim nächsten Start wieder (mit dem Ordner, den er zuletzt zeigte)
-            if (tab.IsFavorite && !tab.IsList)
-                ClosedFavorites.Add(new TabState { Path = tab.Path, Sort = tab.View.Sort, Descending = tab.View.Descending, Favorite = true });
+            // ein geschlossener Favoritenreiter kommt beim nächsten Start wieder (mit dem Ordner, den er zuletzt zeigte); zeigt er gerade eine
+            // Liste (Suchergebnis, zip), mit deren Ordner auf dem Datenträger (FolderPath), sortiert nach Name – wie TabState.FromSide
+            if (tab.IsFavorite)
+                ClosedFavorites.Add(tab.IsList
+                    ? new TabState { Path = tab.FolderPath, Sort = SortKey.Name, Favorite = true }
+                    : new TabState { Path = tab.Path, Sort = tab.View.Sort, Descending = tab.View.Descending, Favorite = true });
             Tabs.RemoveAt(i);
             tab.Dispose();
             if (i < ActiveIndex) ActiveIndex--;

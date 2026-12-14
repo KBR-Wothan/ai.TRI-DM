@@ -2526,7 +2526,7 @@
 3054	Login missing
 3055	Provider storage full
 3056	Blocked by the organization
-3057	Running
+3057	running
 3058	1 warning
 3059	{0} warnings
 3060	not completed – the next run continues
@@ -2620,7 +2620,6 @@
 3208	no longer exists
 3209	target name has been taken in the meantime
 3210	Renamed
-3211	OK
 3212	not enough space at the target (free {0}, required {1})
 3213	original unchanged
 3214	copied and verified, but the original could not be deleted: {0}
@@ -3870,3 +3869,7 @@
 4720	_Extract
 4721	Enter: extract (queued) · Alt+D/S: directly or into a subfolder · Esc: cancel
 4723	details size attributes security file properties info packed
+4724	_Verify checksums
+4725	The selection is not responding – nothing checked. Try again later (F5).
+4726	The items are not responding – nothing was put on the clipboard.
+4727	Folders in a zip have no system properties – extract first.

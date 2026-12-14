@@ -41,6 +41,7 @@ namespace Aitri
 
         static string? WhyNotFolder(CommandContext c) => !OperatingSystem.IsWindows()
             ? L.T("Prüfen gibt es bisher nur unter Windows.")
+            : c.Ws.Active.Active.List is ZipSource ? L.T("Einträge eines zip lassen sich erst nach dem Entpacken prüfen.")
             : L.T("Eine Liste (z. B. ein Suchergebnis) hat keinen eigenen Ordner zum Prüfen.");
     }
 }

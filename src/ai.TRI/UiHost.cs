@@ -479,18 +479,43 @@ namespace Aitri
         static readonly DataFormat<byte[]> DropEffectFormat = DataFormat.CreateBytesPlatformFormat(@"Preferred DropEffect");
         const int DropEffectMove = 2, DropEffectCopy = 5;
 
+        /// <summary>Zeitgrenze für das Auflösen der Pfade bei Strg+C / Strg+X (Tests verkürzen sie).</summary>
+        internal static TimeSpan ClipboardResolveLimit = TimeSpan.FromSeconds(10);
+
+        /// <summary>Für Tests: löst einen Pfad zum Eintrag der Zwischenablage auf (statt des StorageProvider des Fensters).</summary>
+        internal Func<string, Task<IStorageItem?>>? ClipboardItemOf { get; set; }
+
         /// <summary>Strg+C / Strg+X: Dateien und Ordner als Dateiliste in die Zwischenablage, dazu „ausgeschnitten“ für den Explorer.</summary>
         public async Task SetFileClipboardAsync(IReadOnlyList<string> paths, bool cut)
         {
             if (_window.Clipboard is not { } clipboard) throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
-            var data = new DataTransfer();
-            foreach (string path in paths)
+            // Datei oder Ordner? Das fragt das Dateisystem – auf einem hängenden Netzlaufwerk beliebig lange. Deshalb im Hintergrund und mit
+            // Zeitgrenze (Anti-Freeze); erst die fertigen Einträge kommen auf dem UI-Thread in die Zwischenablage. Der StorageProvider löst
+            // lokale Pfade ohne den UI-Thread auf (Datei zuerst; ein Ordner ist keine Datei).
+            IStorageProvider storage = _window.StorageProvider;
+            Func<string, Task<IStorageItem?>> itemOf = ClipboardItemOf ?? (async path =>
+                (IStorageItem?)await storage.TryGetFileFromPathAsync(path).ConfigureAwait(false)
+                ?? await storage.TryGetFolderFromPathAsync(path).ConfigureAwait(false));
+            Task<List<IStorageItem>> resolve = Task.Run(async () =>
             {
-                IStorageItem? item = Directory.Exists(path)
-                    ? await _window.StorageProvider.TryGetFolderFromPathAsync(path)
-                    : await _window.StorageProvider.TryGetFileFromPathAsync(path);
-                if (item != null) data.Add(DataTransferItem.CreateFile(item));
+                var found = new List<IStorageItem>();
+                foreach (string path in paths)
+                    if (await itemOf(path).ConfigureAwait(false) is { } item) found.Add(item);
+                return found;
+            });
+            List<IStorageItem> items;
+            try
+            {
+                items = await resolve.WaitAsync(ClipboardResolveLimit);
             }
+            catch (TimeoutException)
+            {
+                // die Auflösung läuft im Hintergrund weiter, ihr Ergebnis wird verworfen
+                _ = resolve.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
+                throw new InvalidOperationException(L.T("Die Einträge antworten nicht – nichts in die Zwischenablage gelegt."));
+            }
+            var data = new DataTransfer();
+            foreach (IStorageItem item in items) data.Add(DataTransferItem.CreateFile(item));
             if (data.Items.Count == 0) throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
             data.Add(DataTransferItem.Create(DropEffectFormat, BitConverter.GetBytes(cut ? DropEffectMove : DropEffectCopy)));
             await clipboard.SetDataAsync(data);
