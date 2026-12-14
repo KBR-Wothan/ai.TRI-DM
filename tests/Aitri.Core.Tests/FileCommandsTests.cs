@@ -529,6 +529,75 @@ namespace Aitri.Core.Tests
             Assert.True(File.Exists(e.T.P("L/x01.txt")) && File.Exists(e.T.P("L/x02.txt")));
         }
 
+        /// <summary>Wie im Explorer: F2 mit mehreren markierten benennt sie gemeinsam um (Mehrfach-Umbenennen statt Umbenennen in der Zeile).</summary>
+        [Fact]
+        public async Task FileCommands_Rename_SeveralMarked_AsksMultiRename()
+        {
+            using var e = await Setup();
+            e.Select("a.txt", "b.txt");
+            e.Ui.MultiRenameAnswer = _ => null;
+
+            Assert.True(await e.Run("file.rename"));
+
+            Assert.Equal(2, Assert.Single(e.Ui.MultiRenameAsks).Count);
+            Assert.Equal(0, e.Ui.Count(nameof(IUiHost.BeginInlineRenameAsync)));
+        }
+
+        // ---------- Zwischenablage (Strg+X/C/V) ----------
+
+        [Fact]
+        public async Task Clipboard_CopyThenPaste_CopiesIntoActiveFolder_ClipboardStays()
+        {
+            using var e = await Setup();
+            e.Select("a.txt", "sub");
+
+            Assert.True(await e.Run("clip.copy"));
+            Assert.Equal(new FileClipboard(new[] { e.T.P("L/a.txt"), e.T.P("L/sub") }, false).Paths, e.Ui.FileClip!.Paths);
+            Assert.False(e.Ui.FileClip.Cut);
+
+            e.Ws.ActiveSide = Side.Right;
+            Assert.True(await e.Run("clip.paste"));
+            var job = Assert.IsType<CopyJob>(Assert.Single(await e.AllJobsDone()));
+            Assert.Equal(JobState.Done, job.State);
+            Assert.True(File.Exists(e.T.P("R/a.txt")) && File.Exists(e.T.P("R/sub/s.txt")));
+            Assert.True(File.Exists(e.T.P("L/a.txt")));
+            Assert.NotNull(e.Ui.FileClip);                    // Kopiertes bleibt zum nächsten Einfügen
+        }
+
+        [Fact]
+        public async Task Clipboard_CutThenPaste_Moves_ClearsClipboard()
+        {
+            using var e = await Setup();
+            e.Select("b.txt");
+
+            Assert.True(await e.Run("clip.cut"));
+            Assert.True(e.Ui.FileClip!.Cut);
+
+            e.Ws.ActiveSide = Side.Right;
+            Assert.True(await e.Run("clip.paste"));
+            Assert.IsType<MoveJob>(Assert.Single(await e.AllJobsDone()));
+            Assert.True(File.Exists(e.T.P("R/b.txt")));
+            Assert.False(File.Exists(e.T.P("L/b.txt")));
+            Assert.Null(e.Ui.FileClip);
+        }
+
+        [Fact]
+        public async Task Clipboard_CutPasteIntoSameFolder_DoesNothing_EmptyClipboard_Hint()
+        {
+            using var e = await Setup();
+            e.Select("b.txt");
+            Assert.True(await e.Run("clip.cut"));
+
+            Assert.True(await e.Run("clip.paste"));
+            Assert.Empty(e.Queue.Jobs);
+            Assert.Equal(L.T("Die ausgeschnittenen Einträge liegen schon in diesem Ordner."), e.Ui.Notes[^1].Message);
+
+            e.Ui.FileClip = null;
+            Assert.True(await e.Run("clip.paste"));
+            Assert.Equal(L.T("Die Zwischenablage enthält keine Dateien."), e.Ui.Notes[^1].Message);
+            Assert.Empty(e.Queue.Jobs);
+        }
+
         [Fact]
         public async Task FileCommands_MultiRename_NothingToRename_HintInsteadOfDialog()
         {

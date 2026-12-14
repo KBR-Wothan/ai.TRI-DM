@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -318,6 +319,20 @@ namespace Aitri.Core.Tests
             if (CopyFails) throw new System.InvalidOperationException("Zwischenablage nicht erreichbar");
             Copied.Add(text);
             return Done(nameof(CopyTextAsync));
+        }
+        /// <summary>Datei-Zwischenablage (Strg+X/C/V); null: leer.</summary>
+        public FileClipboard? FileClip { get; set; }
+        public Task SetFileClipboardAsync(IReadOnlyList<string> paths, bool cut)
+        {
+            if (CopyFails) throw new System.InvalidOperationException("Zwischenablage nicht erreichbar");
+            FileClip = new FileClipboard(paths.ToList(), cut);
+            return Done(nameof(SetFileClipboardAsync));
+        }
+        public Task<FileClipboard?> GetFileClipboardAsync() => Task.FromResult(FileClip);
+        public Task ClearClipboardAsync()
+        {
+            FileClip = null;
+            return Done(nameof(ClearClipboardAsync));
         }
         /// <summary>Gestartete KI-Werkzeuge von Stand 4.1, in Reihenfolge.</summary>
         public List<KiTool> KiTools { get; } = new();

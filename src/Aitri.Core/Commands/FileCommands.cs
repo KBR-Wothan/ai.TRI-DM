@@ -25,6 +25,13 @@ namespace Aitri
                 keywords: "duplizieren kopie", whyNot: CommandSelection.NoTargetReason);
             Add(r, "file.move", "Verschieben", FilesCat, CanTransfer, c => TransferAsync(c, move: true), modifies: true, nothingSelected: NoSelection,
                 keywords: "ausschneiden bewegen", whyNot: CommandSelection.NoTargetReason);
+            // Zwischenablage wie im Explorer (Strg+X/C/V): mit dem Explorer austauschbar, Einfügen in den Ordner des aktiven Tabs
+            Add(r, "clip.cut", "Ausschneiden", FilesCat, CanClip, c => ToClipboardAsync(c, cut: true), nothingSelected: NoSelection,
+                keywords: "zwischenablage verschieben");
+            Add(r, "clip.copy", "In die Zwischenablage kopieren", FilesCat, CanClip, c => ToClipboardAsync(c, cut: false), nothingSelected: NoSelection,
+                keywords: "zwischenablage kopieren");
+            Add(r, "clip.paste", "Einfügen", FilesCat, c => HasFolder(c) && c.Services.Queue != null, PasteAsync, modifies: true,
+                keywords: "zwischenablage einfügen", whyNot: CommandSelection.NoFolderReason);
             Add(r, "file.delete", "In den Papierkorb", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: false), modifies: true,
                 nothingSelected: NoSelection, keywords: "löschen entfernen wegwerfen papierkorb");
             Add(r, "file.deletePermanent", "Endgültig löschen", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: true), modifies: true,
@@ -35,8 +42,10 @@ namespace Aitri
             Add(r, "file.newFile", "Neue Datei", FilesCat, HasFolder, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true,
                 keywords: "datei anlegen erstellen", whyNot: CommandSelection.NoFolderReason);
             // Umbenennen und Öffnen nehmen nur die Zeile unter dem Cursor: der Grund verweist nicht aufs Markieren (CommandRegistry.NoEntry)
+            // wie im Explorer: sind mehrere markiert, benennt F2 sie gemeinsam um (Mehrfach-Umbenennen)
             r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true, Keywords: "name ändern"), c => CommandSelection.CurrentPath(c) != null,
-                c => c.Ui.BeginInlineRenameAsync(CommandSelection.CurrentPath(c)!), _ => CommandRegistry.NoEntry("Umbenennen"));
+                c => SeveralMarked(c) ? MultiRenameAsync(c) : c.Ui.BeginInlineRenameAsync(CommandSelection.CurrentPath(c)!),
+                _ => CommandRegistry.NoEntry("Umbenennen"));
             Add(r, "file.multiRename", "Mehrfach-Umbenennen", FilesCat, c => c.Services.Queue != null, MultiRenameAsync, modifies: true);
             r.Add(new CommandDef("file.openDefault", "Mit Standardprogramm öffnen", FilesCat), c => CurrentFile(c) != null, OpenDefaultAsync,
                 c => NoEntry(c) ? CommandRegistry.NoEntry("Mit Standardprogramm öffnen") : null);
@@ -66,6 +75,58 @@ namespace Aitri
                 return false;
             }
         }
+
+        // ---- Zwischenablage ----
+
+        /// <summary>Markierte (sonst der Eintrag unter dem Cursor) in die Zwischenablage; <paramref name="cut"/>: Einfügen verschiebt sie.</summary>
+        static async Task ToClipboardAsync(CommandContext c, bool cut)
+        {
+            IReadOnlyList<string> paths = CommandSelection.Paths(c);
+            if (paths.Count == 0) return;
+            await c.Ui.SetFileClipboardAsync(paths, cut);
+            c.Ui.Notify(cut
+                ? (paths.Count == 1 ? L.T("1 Eintrag ausgeschnitten.") : L.F("{0} Einträge ausgeschnitten.", paths.Count))
+                : (paths.Count == 1 ? L.T("1 Eintrag in die Zwischenablage kopiert.") : L.F("{0} Einträge in die Zwischenablage kopiert.", paths.Count)));
+        }
+
+        /// <summary>
+        /// Strg+V: Dateien aus der Zwischenablage (auch aus dem Explorer) in den Ordner des aktiven Tabs – ohne Dialog, wie im Explorer, als
+        /// Auftrag der Warteschlange mit den Vorgaben der Einstellungen. Ausgeschnittene werden verschoben, danach ist die Zwischenablage leer;
+        /// liegen sie schon in diesem Ordner, bleibt alles, wie es ist. Kopien in den eigenen Ordner heißen „Name (2)“.
+        /// </summary>
+        static async Task PasteAsync(CommandContext c)
+        {
+            JobQueue? queue = c.Services.Queue;
+            if (queue == null) return;
+            FileClipboard? clip = await c.Ui.GetFileClipboardAsync();
+            if (clip is not { Paths.Count: > 0 })
+            {
+                c.Ui.Notify(L.T("Die Zwischenablage enthält keine Dateien."));
+                return;
+            }
+            var req = new CopyRequest(clip.Paths.ToList(), Tab(c).Path, c.Services.Settings.Copy.Clone(), clip.Cut, StartNow: false);
+            if (req.Move && OpChecks.AlreadyInTarget(req, c.Platform.Fs.NameComparer) is { Count: > 0 } inPlace)
+            {
+                if (inPlace.Count == req.Sources.Count)
+                {
+                    c.Ui.Notify(L.T("Die ausgeschnittenen Einträge liegen schon in diesem Ordner."));
+                    return;
+                }
+                req = req.Without(inPlace);
+            }
+            if (OpChecks.Validate(req, c.Platform.Fs) is { } invalid)
+            {
+                c.Ui.Notify(invalid, error: true);
+                return;
+            }
+            queue.Enqueue(req.Move ? new MoveJob(c.Platform, req, c.Services.Undo) : new CopyJob(c.Platform, req, c.Services.Undo));
+            if (req.Move) await c.Ui.ClearClipboardAsync();
+        }
+
+        static bool CanClip(CommandContext c) => CommandSelection.Items(c).Count > 0;
+
+        /// <summary>Mehr als ein Eintrag markiert (nicht im Rechtsklickmenü, das nur die Zeile meint).</summary>
+        static bool SeveralMarked(CommandContext c) => !c.CurrentOnly && c.Services.Queue != null && View(c).MarkedOrCurrent().Count > 1;
 
         // ---- Kopieren und Verschieben ----
 
