@@ -224,7 +224,7 @@ namespace Aitri
                 EnsureDirs(parent);
                 FileCopier c = move ? moveCopier : copier;
                 TreeStamp? treeBefore = move && entry.IsDir ? TreeStamp.Of(fs, src, jctx.Token) : null;
-                int issues = job.Issues.Count;
+                int issues = job.Issues.Count, links = 0;
                 if (!entry.IsDir)
                 {
                     FileCopyResult? copied = await c.CopyFileAsync(src, entry, parent, name).ConfigureAwait(false);
@@ -251,6 +251,17 @@ namespace Aitri
                     // gleich aufzeichnen (der Stempel des Ordners wird beim Schreiben neu genommen): auch nach Abbruch nimmt Strg+Z ihn zurück
                     undo.AddAt(fs, UndoStepKind.Copied, src, target);
                     CopyPlan plan = await CopyPlan.BuildAsync(fs, jctx, errors, job, [src], move).ConfigureAwait(false);
+                    // Dateiverknüpfungen nicht mitkopieren: Lesen folgte ihnen, ihr Ziel (womöglich außerhalb der Freigaben) käme als Datei in
+                    // die Freigabe. Als „nicht lesbar“ markiert legt der Kopierer sie nicht an; der Lauf ist dann unvollständig (Verschieben: die
+                    // Quelle bleibt).
+                    links = 0;
+                    foreach (PlanItem it in plan.Items)
+                    {
+                        if (it.Entry.IsDir || !it.Entry.IsLink) continue;
+                        it.Unreadable = true;
+                        links++;
+                        job.AddIssue(new JobIssue(it.SourcePath, L.T("Verknüpfung – nicht mitkopiert")));
+                    }
                     if (plan.Items.Count > 0)
                     {
                         PlanItem top = plan.Items[0];
@@ -261,6 +272,11 @@ namespace Aitri
                         };
                         await c.ExecuteAsync(plan, parent).ConfigureAwait(false);
                     }
+                }
+                if (links > 0)
+                {
+                    Fail(a, move ? L.T("Enthält Verknüpfungen – nicht mitkopiert, die Quelle bleibt") : L.T("Enthält Verknüpfungen – nicht mitkopiert"));
+                    return;
                 }
                 if (job.Issues.Count > issues || job._lastError != null)
                 {
