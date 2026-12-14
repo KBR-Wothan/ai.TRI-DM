@@ -11,6 +11,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Aitri.Mcp\Aitri.Mcp.csproj" />
+    <!-- die Datei-Werkzeuge auf einem echten Ordner (WinFileSystem, echte Verzweigungen) -->
+    <ProjectReference Include="..\..\src\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Aitri.Core.Tests\FakeFileSystem.cs" Link="FakeFileSystem.cs" />

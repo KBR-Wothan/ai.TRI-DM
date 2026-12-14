@@ -65,6 +65,22 @@ namespace Aitri
             lock (_sync) return _tools ??= _buildTools();
         }
 
+        /// <summary>Was die Werkzeuge außer sich selbst halten (Index, Leseprozesse); wird mit freigegeben.</summary>
+        IDisposable? _owned;
+
+        /// <summary>
+        /// Der Gastgeber des Infobereichs mit den lesenden Datei-Werkzeugen (<see cref="FileTools"/>): Index nur lesend und eigene Leseprozesse
+        /// (<see cref="TrayFiles"/>, beides erst beim ersten Bedarf), Sucheinstellungen je Suche frisch aus settings.json, Belegdaten über
+        /// <paramref name="docs"/> (nur für <c>file_info</c>).
+        /// </summary>
+        internal static TrayMcp ForTray(string settingsDir, IPlatform platform, Func<DocStore?> docs)
+        {
+            ArgumentNullException.ThrowIfNull(platform);
+            ArgumentNullException.ThrowIfNull(docs);
+            var files = new TrayFiles(settingsDir, platform);
+            return new TrayMcp(settingsDir, () => FileTools.Create(files.Deps(docs))) { _owned = files };
+        }
+
         /// <summary>Eine Sitzung für eine Verbindung der Pipe.</summary>
         public McpSession NewSession(Func<string, Task> sendLine) => new(this, sendLine);
 
@@ -77,8 +93,110 @@ namespace Aitri
                 tools = _tools;
                 _tools = [];
             }
+            _owned?.Dispose();
             if (tools == null) return;
             foreach (IMcpTool t in tools) (t as IDisposable)?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Index und Leseprozesse der Datei-Werkzeuge im Infobereich (Konzept 5.6.2, Festlegungen zu 5.6.4): der Index wird nur lesend geöffnet
+    /// (<see cref="IndexStore.Open"/> mit <c>writer: false</c>) – beim ersten Aufruf, der ihn braucht, auf dem Thread des Aufrufs, nie auf dem
+    /// UI-Thread; gibt es (noch) keinen oder ist er nicht lesbar, wird ohne Index gesucht und frühestens nach <see cref="Retry"/> erneut
+    /// versucht. Eigene <see cref="ReaderPool"/> mit 2 Plätzen (der Infobereich hat sonst keine); sie startet Leseprozesse erst beim Lesen.
+    /// </summary>
+    internal sealed class TrayFiles(string settingsDir, IPlatform platform) : IDisposable
+    {
+        static readonly TimeSpan Retry = TimeSpan.FromMinutes(1);
+
+        readonly object _sync = new(), _opening = new();
+        ReaderPool? _readers;
+        IndexStore? _index;
+        DateTime _nextTry;
+        bool _disposed;
+
+        /// <summary>Die Abhängigkeiten der Werkzeuge (beim Bauen der Werkzeuge, einmal).</summary>
+        public McpFiles Deps(Func<DocStore?> docs)
+        {
+            ReaderPool readers;
+            lock (_sync)
+            {
+                string program = IsolatedDocumentReader.ProgramIn(AppContext.BaseDirectory);
+                readers = _readers ??= new ReaderPool(low => new DocReaderSession(platform.Processes, platform.Fs, program) { LowPriority = low }, 2);
+            }
+            return new McpFiles(platform, Index, readers, Search, platform.Everything, SystemClock.Instance, docs);
+        }
+
+        /// <summary>Der Index, nur lesend; null = ohne Index.</summary>
+        ISearchIndex? Index()
+        {
+            lock (_sync)
+                if (_disposed || _index != null) return _index;
+            lock (_opening)
+            {
+                lock (_sync)
+                {
+                    if (_disposed || _index != null) return _index;
+                    if (DateTime.UtcNow < _nextTry) return null;
+                    _nextTry = DateTime.UtcNow + Retry;
+                }
+                IndexStore? store;
+                try
+                {
+                    string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                    if (string.IsNullOrEmpty(local)) local = settingsDir;
+                    IndexPlace place = IndexPlace.Resolve(settingsDir, platform.Fs, local);
+                    store = IndexStore.Open(place, platform.Fs, writer: false, out string? notice);
+                    if (notice != null) System.Diagnostics.Trace.TraceWarning(@"TrayFiles: Index: " + notice);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or FsException or Microsoft.Data.Sqlite.SqliteException)
+                {
+                    System.Diagnostics.Trace.TraceWarning(@"TrayFiles: Index nicht lesbar: " + e.GetType().Name);
+                    return null;
+                }
+                lock (_sync)
+                {
+                    if (_disposed)
+                    {
+                        store?.Dispose();
+                        return null;
+                    }
+                    return _index = store;
+                }
+            }
+        }
+
+        /// <summary>Die Sucheinstellungen aus settings.json, je Suche frisch und nur gelesen (nichts wird geschrieben).</summary>
+        SearchSettings Search()
+        {
+            try
+            {
+                return new SettingsStore(new SettingsPlace(settingsDir, false, false, null)).Load<AppSettings>(SettingsStore.SettingsFile).Search
+                    ?? new SearchSettings();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                System.Diagnostics.Trace.TraceWarning(@"TrayFiles: settings.json " + e.GetType().Name);
+                return new SearchSettings();
+            }
+        }
+
+        public void Dispose()
+        {
+            ReaderPool? readers;
+            IndexStore? index;
+            lock (_sync)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                readers = _readers;
+                index = _index;
+                _readers = null;
+                _index = null;
+            }
+            index?.Dispose();
+            // Leseprozesse im Hintergrund beenden: nie auf dem UI-Thread warten
+            if (readers != null) _ = Task.Run(() => readers.DisposeAsync().AsTask());
         }
     }
 }

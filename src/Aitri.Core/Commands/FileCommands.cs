@@ -23,20 +23,20 @@ namespace Aitri
             // Kopieren und Verschieben brauchen einen Ordner im anderen Panel: zeigt es eine Liste, nennt der Grund das (vor „nichts gewählt“);
             // ein zip ist nur lesbar – weder Ziel noch (beim Verschieben) Quelle, und Kopieren aus ihm ist Entpacken
             Add(r, "file.copy", "Kopieren", FilesCat, c => CanQueueSelection(c) && TransferWhyNot(c, move: false) == null, c => TransferAsync(c, move: false),
-                modifies: true, nothingSelected: NoSelection, keywords: "duplizieren kopie", whyNot: c => TransferWhyNot(c, move: false));
+                modifies: true, nothingSelected: NoSelection, keywords: "duplizieren kopie", whyNot: c => TransferWhyNot(c, move: false), mcp: true);
             Add(r, "file.move", "Verschieben", FilesCat, c => CanQueueSelection(c) && TransferWhyNot(c, move: true) == null, c => TransferAsync(c, move: true),
-                modifies: true, nothingSelected: NoSelection, keywords: "ausschneiden bewegen", whyNot: c => TransferWhyNot(c, move: true));
+                modifies: true, nothingSelected: NoSelection, keywords: "ausschneiden bewegen", whyNot: c => TransferWhyNot(c, move: true), mcp: true);
             Add(r, "file.delete", "In den Papierkorb", FilesCat, c => CanQueueSelection(c) && NotInZip(c), c => DeleteAsync(c, permanent: false), modifies: true,
-                nothingSelected: NoSelection, keywords: "löschen entfernen wegwerfen papierkorb", whyNot: ZipReadOnly);
+                nothingSelected: NoSelection, keywords: "löschen entfernen wegwerfen papierkorb", whyNot: ZipReadOnly, mcp: true);
             Add(r, "file.deletePermanent", "Endgültig löschen", FilesCat, c => CanQueueSelection(c) && NotInZip(c), c => DeleteAsync(c, permanent: true),
                 modifies: true, nothingSelected: NoSelection, keywords: "löschen entfernen endgültig vernichten", dangerous: true, whyNot: ZipReadOnly);
             // in einer Liste (Suchergebnis, flache Ansicht, zip) gibt es keinen Ordner, in dem etwas entstehen könnte
             Add(r, "file.mkdir", "Neuer Ordner", FilesCat, HasFolder, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true,
-                keywords: "ordner anlegen erstellen verzeichnis", whyNot: c => ZipReadOnly(c) ?? CommandSelection.NoFolderReason(c));
+                keywords: "ordner anlegen erstellen verzeichnis", whyNot: c => ZipReadOnly(c) ?? CommandSelection.NoFolderReason(c), mcp: true);
             Add(r, "file.newFile", "Neue Datei", FilesCat, HasFolder, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true,
                 keywords: "datei anlegen erstellen", whyNot: c => ZipReadOnly(c) ?? CommandSelection.NoFolderReason(c));
             // Umbenennen und Öffnen nehmen nur die Zeile unter dem Cursor: der Grund verweist nicht aufs Markieren (CommandRegistry.NoEntry)
-            r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true, Keywords: "name ändern"),
+            r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true, McpExposed: true, Keywords: "name ändern"),
                 c => CommandSelection.CurrentPath(c) != null && NotInZip(c),
                 c => c.Ui.BeginInlineRenameAsync(CommandSelection.CurrentPath(c)!), c => ZipReadOnly(c) ?? CommandRegistry.NoEntry("Umbenennen"));
             Add(r, "file.multiRename", "Mehrfach-Umbenennen", FilesCat, c => c.Services.Queue != null && NotInZip(c), MultiRenameAsync, modifies: true,
@@ -309,11 +309,12 @@ namespace Aitri
         /// (<see cref="CommandRegistry.NothingSelected"/>), sonst gilt der Vorgabetext.
         /// </param>
         /// <param name="whyNot">Eigener Grund (übersetzt; null = keiner); er kommt vor dem Grund „nichts gewählt“.</param>
+        /// <param name="mcp">Für KI-Programme als Aktion eines Plans freigegeben (<see cref="CommandDef.McpExposed"/>; Konzept 5.6.5).</param>
         static void Add(CommandRegistry r, string id, string name, string category, Func<CommandContext, bool> canExecute,
             Func<CommandContext, Task> execute, bool modifies = false, bool inPalette = true, Func<CommandContext, bool>? nothingSelected = null,
-            string keywords = "", bool dangerous = false, Func<CommandContext, string?>? whyNot = null)
+            string keywords = "", bool dangerous = false, Func<CommandContext, string?>? whyNot = null, bool mcp = false)
         {
-            var def = new CommandDef(id, name, category, ModifiesFiles: modifies, InPalette: inPalette, Keywords: keywords, Dangerous: dangerous);
+            var def = new CommandDef(id, name, category, ModifiesFiles: modifies, McpExposed: mcp, InPalette: inPalette, Keywords: keywords, Dangerous: dangerous);
             if (nothingSelected == null && whyNot == null) r.Add(def, canExecute, execute);
             else
                 r.Add(def, canExecute, execute, c => whyNot?.Invoke(c)
