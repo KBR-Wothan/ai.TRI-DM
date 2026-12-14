@@ -139,7 +139,7 @@ namespace Aitri.Resilienz
             if (lower.EndsWith(".temp") || lower.EndsWith(".tmp")) return "Temporäre Datei (.temp/.tmp)";
             if (lower.EndsWith(".part") || lower.EndsWith(".crdownload")) return "Unvollständiger Download";
             if (name.StartsWith("._")) return "Mac-Begleitdatei (._)";
-            if (name == "Icon\r" || name == "Icon") return "Mac-Ordnersymbol (Icon)";
+            if (name == "Icon\r" || name == "Icon\uF00D") return "Mac-Ordnersymbol (Icon)";
             return null;
         }
 

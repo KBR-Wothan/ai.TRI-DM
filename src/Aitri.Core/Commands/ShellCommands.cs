@@ -25,7 +25,7 @@ namespace Aitri
         public static void Register(CommandRegistry r, IShell shell)
         {
             r.Add(new CommandDef(Properties, "Eigenschaften", FilesCat,
-                    Keywords: "details größe attribute sicherheit dateieigenschaften info gepackt datum"),
+                    Keywords: "details größe attribute sicherheit dateieigenschaften info gepackt"),
                 c => PropertiesWhyNot(c) == null, PropertiesAsync, PropertiesWhyNot);
             r.Add(new CommandDef("nav.folderProperties", "Eigenschaften des Ordners", Nav, Keywords: "details größe attribute sicherheit ordnereigenschaften"),
                 c => c.Platform.Shell.CanShowProperties && !Tab(c).IsList, c => ShowPropertiesAsync(c, [Tab(c).Path]),
