@@ -52,7 +52,13 @@ namespace Aitri
             public KiService? Ki => ui._rt.Services.Ki;
             public UndoJournal? Undo => ui._rt.Services.Undo;
             public IFileSystem Fs => ui._rt.Platform.Fs;
-            public void Changed(IReadOnlyList<PathChange> changes) => ui._rt.Services.Changes.Report(changes);
+            public void Changed(IReadOnlyList<PathChange> changes)
+            {
+                // das Prüffenster liest danach ohnehin neu ein und speichert die Befundliste neu
+                _checkReporting = true;
+                try { ui._rt.Services.Changes.Report(changes); }
+                finally { _checkReporting = false; }
+            }
             public KeyMap Keys => ui._window.Keys;
 
             public Job? DeletePermanent(IReadOnlyList<string> paths)
@@ -62,6 +68,20 @@ namespace Aitri
                 queue.Enqueue(job);
                 return job;
             }
+        }
+
+        [ThreadStatic] static bool _checkReporting;
+
+        /// <summary>
+        /// Eigene Änderungen (Aufträge wie Kopieren, Verschieben, Löschen; Umbenennen in der Liste): gespeicherte Befundlisten der betroffenen Ordner verwerfen,
+        /// damit „Prüfen“ dort nicht einen überholten Stand zeigt. Im Hintergrund; von jedem Thread.
+        /// </summary>
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        static void DropCheckCaches(IReadOnlyList<PathChange> changes)
+        {
+            if (_checkReporting) return;
+            var paths = changes.SelectMany(c => c.To == null ? new[] { c.From } : new[] { c.From, c.To }).ToList();
+            _ = Task.Run(() => ScanCache.DropAffected(paths));
         }
 
         /// <summary>

@@ -3092,7 +3092,6 @@
 3905	Path
 3911	A_I when shortening
 3913	Names that cannot be shortened sensibly with the abbreviations are suggested by the AI. Only names and the folder name are sent – no contents, no full paths.
-3914	{0} items (junk) will be moved to the quarantine folder:
 3915	From there they can be restored via Undo.
 3916	Clean up (quarantine)
 3917	Repair names
@@ -3188,3 +3187,38 @@
 4025	Affects {0}.
 4027	Select several findings: Ctrl+click, Shift+click, Ctrl+A. All actions act on the selected findings – if nothing is selected, on all shown (delete permanently only on selected ones); the number is on the button. Clean up moves to quarantine; changes can be undone via Undo in the main window, permanent deletion cannot. Enter: show in files · {0}: menu · F5: check again · Esc: close
 4028	Select findings first – only what is selected is deleted permanently.
+4029	_More checks ▾
+4030	Find protected or damaged files
+4031	Reads the beginning (for PDF also the end) of every file and reports what can no longer be opened later in the archive: password, encrypted PDFs, damaged files, content does not match the extension. Changes nothing.
+4032	Create checksum list …
+4033	Proof that the archive is complete and unchanged: saves the SHA-256 checksum of every file (format “checksum *path”, also readable with 7-Zip and sha256sum).
+4034	Compare with checksum list …
+4035	Compares the selection with a checksum list created earlier – for example the copy at the archive target: missing, changed and newly added files. Changes nothing.
+4036	Re-evaluated with the changed limits, without reading again.
+4037	As of {0} (saved findings list) – later changes are missing; F5 checks again.
+4038	Checking file contents …
+4039	Checksum list (SHA-256)
+4040	Selection
+4041	Save checksum list
+4042	Checksums
+4043	Choose checksum list
+4044	Content checked: {0} files, {1} · {2} findings
+4045	{0} online-only files not read
+4046	The selection is on different drives – no common checksum list can be created for it.
+4047	Checksum list saved: {0} · {1} files, {2} · paths from {3}
+4048	The selection is on different drives – no common checksum list can be checked for it.
+4049	Compared with {0}: {1} of {2} files unchanged · {3} differences · paths from {4}
+4050	Find files with identical content
+4051	Searching for files with identical content …
+4052	Finds files with exactly the same content – regardless of name, date and folder (size, beginning and end, finally SHA-256). “Clean up” then moves the surplus copies to quarantine; one file per group always remains.
+4053	List references to files
+4054	Reading references …
+4055	Lists Excel links, hyperlinks and shortcut files (.lnk, .url): references into nowhere, to files in the folder (break when renaming) and out of the folder (probably do not work at the archive target). Changes nothing.
+4056	Nothing to clean up – of files with identical content, one per group always remains.
+4057	{0} items of junk
+4058	{0} files with identical content (one per group remains; without a selection the one with the shortest path)
+4059	{0} empty folders (if a folder above becomes empty as a result, it too)
+4060	Moved to the quarantine folder: {0}
+4061	 and 
+4062	Identical content: {0} groups, {1} surplus copies, {2} occupied twice · checked {3} files
+4063	References: {0} found, {1} of them into nowhere · checked {2} files
