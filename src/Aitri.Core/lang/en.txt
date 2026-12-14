@@ -3150,3 +3150,21 @@
 3974	search box find folder subfolders name explorer
 3975	Search in folder
 3976	Also search file contents (with search index)
+3977	Windows Explorer
+3981	Copy to other panel
+3982	Move to other panel
+3983	Cut
+3984	clipboard move
+3985	Copy to clipboard
+3986	clipboard copy
+3987	Paste
+3988	clipboard paste
+3989	1 item cut.
+3990	{0} items cut.
+3991	1 item copied to the clipboard.
+3992	{0} items copied to the clipboard.
+3993	The clipboard contains no files.
+3994	The cut items are already in this folder.
+3996	Copy to
+3997	Move to
+3999	Key t_emplate
