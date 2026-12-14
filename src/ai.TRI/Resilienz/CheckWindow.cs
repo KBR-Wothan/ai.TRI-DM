@@ -239,7 +239,7 @@ namespace Aitri.Views
             root.Children.Add(_list);
             Content = root;
 
-            _timer.Tick += (_, _) => { if (_progress != null) _status.Text = _progress.Text; };
+            _timer.Tick += (_, _) => { if (_progress is { Text.Length: > 0 } p) _status.Text = p.Text; };   // leer: noch kein Fortschritt (z. B. Dateiauswahl offen)
             _reeval.Tick += (_, _) => { _reeval.Stop(); Run(ReevaluateAsync); };
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
             Opened += (_, _) => _runButton.Focus(NavigationMethod.Tab);
@@ -271,6 +271,9 @@ namespace Aitri.Views
         internal Button RepairButton => _repairButton;
         internal Button NamesButton => _namesButton;
         internal Button PathsButton => _pathsButton;
+        internal Button MoreButton => _moreButton;
+        /// <summary>Die Punkte von „Weitere Prüfungen“ (ohne Trennlinien).</summary>
+        internal IReadOnlyList<MenuItem> MoreItems => ((MenuFlyout)_moreButton.Flyout!).Items.OfType<MenuItem>().ToList();
         /// <summary>Das Rechtsklickmenü der Befunde, solange es offen ist.</summary>
         internal ContextMenu? OpenMenu => _menu is { IsOpen: true } m ? m : null;
 
@@ -495,21 +498,27 @@ namespace Aitri.Views
             }
         }
 
-        async Task CheckAsync()
+        /// <summary>
+        /// Hält das Fenster beschäftigt, solange <paramref name="work"/> läuft – ab dem Start der Aktion, auch während sie noch auf die Auswahl
+        /// wartet (Netzlaufwerk): <see cref="Idle"/> ist falsch, alle Knöpfe und Menüpunkte sind gesperrt, „Abbrechen“ und Esc setzen
+        /// <see cref="Progress.Cancel"/>. <paramref name="text"/> (null: Statuszeile bleibt) steht in der Statuszeile, bis die Arbeit eigenen
+        /// Fortschritt meldet. Null: schon beschäftigt, sonst das Ergebnis von <paramref name="work"/>.
+        /// </summary>
+        async Task<T?> HoldAsync<T>(string? text, Func<Progress, Task<T?>> work) where T : class
         {
-            if (_closed || _progress != null || _job != null || _paths.Count == 0) return;
+            if (_closed || !Idle) return null;
             var p = new Progress();
+            if (text != null)
+            {
+                p.Text = L.T(text);
+                ShowStatus(p.Text, error: false);
+            }
             _progress = p;
-            IReadOnlyList<string> paths = _paths;
-            ShowStatus(L.T("Lese ein …"), error: false);
             UpdateButtons();
             _timer.Start();
             try
             {
-                if (await OptionsMapAsync(paths) is not { } options) return;
-                CheckResult r = await Task.Run(() => CheckRun.Run(paths, options, p, cache: true));
-                if (!ReferenceEquals(paths, _paths)) return;   // inzwischen neue Auswahl
-                ShowResult(r);
+                return await work(p);
             }
             finally
             {
@@ -518,6 +527,18 @@ namespace Aitri.Views
                 UpdateButtons();
             }
         }
+
+        async Task CheckAsync()
+        {
+            if (_paths.Count == 0) return;
+            IReadOnlyList<string> paths = _paths;
+            CheckResult? r = await HoldAsync("Lese ein …", async p => await OptionsMapAsync(paths) is { } options ? await ReadAsync(paths, options, p) : null);
+            if (r != null && !_closed && ReferenceEquals(paths, _paths)) ShowResult(r);   // sonst inzwischen neue Auswahl
+        }
+
+        /// <summary>Liest die Auswahl mit den schon abgefragten Grenzwerten ein (im Hintergrund) und speichert die Befundliste.</summary>
+        static async Task<CheckResult?> ReadAsync(IReadOnlyList<string> paths, Func<string, Options> options, Progress p)
+            => await Task.Run(() => CheckRun.Run(paths, options, p, cache: true));
 
         /// <summary>Zeitgrenze, bis zu der die Auswahl sagen muss, was Ordner ist (Tests verkürzen sie).</summary>
         internal static TimeSpan DirProbeLimit = TimeSpan.FromSeconds(10);
@@ -567,17 +588,20 @@ namespace Aitri.Views
             MaxSize = o.MaxSize, Deep = o.Deep, ICloud = o.ICloud, ByteNames = o.ByteNames, Exclude = o.Exclude,
         };
 
-        /// <summary>Beim Öffnen: liegt für alle gewählten Ordner eine gespeicherte Befundliste vor, gleich diese zeigen (mit Stand); sonst einlesen.</summary>
+        /// <summary>
+        /// Beim Öffnen: liegt für alle gewählten Ordner eine gespeicherte Befundliste vor, gleich diese zeigen (mit Stand); sonst einlesen – mit
+        /// denselben Grenzwerten, die Auswahl wird nur einmal abgefragt. Beschäftigt ab dem Start, ohne Lücke zwischen Abfrage und Einlesen.
+        /// </summary>
         async Task OpenAsync()
         {
-            if (_closed || !Idle || _paths.Count == 0) return;
+            if (_paths.Count == 0) return;
             IReadOnlyList<string> paths = _paths;
-            if (await OptionsMapAsync(paths) is not { } options) return;
-            if (_closed || !ReferenceEquals(paths, _paths) || !Idle) return;
-            CheckResult? cached = await Task.Run(() => CheckRun.FromCache(paths, options));
-            if (_closed || !ReferenceEquals(paths, _paths) || !Idle) return;
-            if (cached != null) ShowResult(cached);
-            else await CheckAsync();
+            CheckResult? r = await HoldAsync("Lese ein …", async p =>
+            {
+                if (await OptionsMapAsync(paths) is not { } options || _closed || !ReferenceEquals(paths, _paths) || p.Cancel) return null;
+                return await Task.Run(() => CheckRun.FromCache(paths, options)) ?? await ReadAsync(paths, options, p);
+            });
+            if (r != null && !_closed && ReferenceEquals(paths, _paths)) ShowResult(r);
         }
 
         void ScheduleReevaluate()
@@ -836,26 +860,11 @@ namespace Aitri.Views
         }
 
         /// <summary>Arbeit im Hintergrund mit Fortschritt in der Statuszeile und „Abbrechen“; null = abgebrochen oder schon beschäftigt.</summary>
-        async Task<T?> BusyAsync<T>(string text, Func<Progress, T> work) where T : class
+        Task<T?> BusyAsync<T>(string text, Func<Progress, T> work) where T : class => HoldAsync<T>(text, async p =>
         {
-            if (!Idle) return null;
-            var p = new Progress();
-            _progress = p;
-            ShowStatus(L.T(text), error: false);
-            UpdateButtons();
-            _timer.Start();
-            try
-            {
-                T result = await Task.Run(() => work(p));
-                return p.Cancel ? null : result;
-            }
-            finally
-            {
-                _timer.Stop();
-                _progress = null;
-                UpdateButtons();
-            }
-        }
+            T result = await Task.Run(() => work(p));
+            return p.Cancel ? null : result;
+        });
 
         /// <summary>Grenzwerte je Prüfordner, wie sie jetzt im Fenster stehen (auf dem UI-Thread gelesen).</summary>
         Func<string, Options> OptionsSnapshot(CheckResult r)
@@ -988,32 +997,45 @@ namespace Aitri.Views
         }
 
         /// <summary>Weitere Prüfung im Hintergrund; ihr Ergebnis ersetzt die Liste (F5 zeigt wieder das Audit).</summary>
-        async Task OtherAsync(string text, Func<IReadOnlyList<string>, Func<string, Options>, Progress, CheckResult> work)
+        Task OtherAsync(string text, Func<IReadOnlyList<string>, Func<string, Options>, Progress, CheckResult> work)
+            => OtherAsync(text, null, (paths, options, _, p) => work(paths, options, p));
+
+        /// <summary>
+        /// Wie oben, vorher wird auf Wunsch eine Datei gewählt (<paramref name="pick"/>; null = abgebrochen, nichts geschieht). Das Fenster ist ab
+        /// dem Start beschäftigt – auch während der Dateiauswahl und der Abfrage der Auswahl –, eine zweite Aktion startet in dieser Zeit nicht.
+        /// </summary>
+        async Task OtherAsync(string text, Func<Task<string?>>? pick, Func<IReadOnlyList<string>, Func<string, Options>, string?, Progress, CheckResult> work)
         {
             IReadOnlyList<string> paths = _paths;
             if (paths.Count == 0) return;
-            if (await OptionsMapAsync(paths) is not { } options) return;
-            CheckResult? r = await BusyAsync(text, p => work(paths, options, p));
-            if (_closed) return;
+            bool started = false;   // false: schon beschäftigt, keine Datei gewählt oder die Auswahl antwortet nicht (Hinweis steht schon da)
+            CheckResult? r = await HoldAsync(pick == null ? text : null, async p =>
+            {
+                string? file = null;
+                if (pick != null)
+                {
+                    if ((file = await pick()) == null || _closed) return null;
+                    p.Text = L.T(text);
+                    ShowStatus(p.Text, error: false);
+                }
+                if (await OptionsMapAsync(paths) is not { } options) return null;
+                started = true;
+                if (p.Cancel) return null;
+                CheckResult res = await Task.Run(() => work(paths, options, file, p));
+                return p.Cancel ? null : res;
+            });
+            if (_closed || !started) return;
             if (r == null) { ShowStatus(L.T("Abgebrochen."), error: true); return; }
             if (ReferenceEquals(paths, _paths)) ShowResult(r);
         }
 
         Task ContentAsync() => OtherAsync("Prüfe Dateiinhalte …", CheckProof.Content);
 
-        async Task ManifestAsync()
-        {
-            string? file = PickManifestSave != null ? await PickManifestSave() : await PickManifestSaveAsync();
-            if (file == null) return;
-            await OtherAsync("Berechne Prüfsummen …", (paths, options, p) => CheckProof.Manifest(paths, options, file, p));
-        }
+        Task ManifestAsync() => OtherAsync("Berechne Prüfsummen …", PickManifestSave ?? PickManifestSaveAsync,
+            (paths, options, file, p) => CheckProof.Manifest(paths, options, file!, p));
 
-        async Task VerifyAsync()
-        {
-            string? file = PickManifestOpen != null ? await PickManifestOpen() : await PickManifestOpenAsync();
-            if (file == null) return;
-            await OtherAsync("Prüfe gegen Prüfsummenliste …", (paths, options, p) => CheckProof.Verify(paths, options, file, p));
-        }
+        Task VerifyAsync() => OtherAsync("Prüfe gegen Prüfsummenliste …", PickManifestOpen ?? PickManifestOpenAsync,
+            (paths, options, file, p) => CheckProof.Verify(paths, options, file!, p));
 
         static FilePickerFileType Sha256Type => new(L.T("Prüfsummenliste (SHA-256)")) { Patterns = [@"*.sha256", @"*.txt"] };
 
