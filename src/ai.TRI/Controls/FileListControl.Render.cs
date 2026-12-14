@@ -47,7 +47,7 @@ namespace Aitri.Controls
         ColumnSlot[] _slots = [];
         double _slotsWidth = -1;
         int _slotsColumnsVersion = -1;
-        bool _slotsHits;
+        bool _slotsHits, _slotsFolders = true;
         bool _splitExt;
         bool _styleReady;
         Typeface _typeface, _markedTypeface;
@@ -276,12 +276,13 @@ namespace Aitri.Controls
 
         void EnsureSlots(double width)
         {
-            bool hits = ShowHits;
-            if (width == _slotsWidth && _columns.Version == _slotsColumnsVersion && hits == _slotsHits) return;
-            _slots = _columns.Layout(width, hits);
+            bool hits = ShowHits, folders = ShowFolders;
+            if (width == _slotsWidth && _columns.Version == _slotsColumnsVersion && hits == _slotsHits && folders == _slotsFolders) return;
+            _slots = _columns.Layout(width, hits, folders);
             _slotsWidth = width;
             _slotsColumnsVersion = _columns.Version;
             _slotsHits = hits;
+            _slotsFolders = folders;
             _splitExt = Array.Exists(_slots, s => s.Id == FileColumns.Ext);   // nach den gelegten Spalten: fällt "ext" weg, steht die Endung im Namen
             _layoutVersion++;
         }

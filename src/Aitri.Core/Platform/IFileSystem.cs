@@ -83,8 +83,16 @@ namespace Aitri
         /// Der Pfad nach Auflösung von Verknüpfungen, Verzweigungen (Junctions), Kurznamen (8.3), Laufwerkszuordnungen und Schreibweise – so,
         /// wie er auf dem Datenträger heißt (vollständig, ohne \\?\-Präfix). Null, wenn es ihn nicht gibt oder er nicht zugänglich ist (auch
         /// eine Verknüpfung, deren Ziel fehlt). Andere Fehler als <see cref="FsException"/>. Standard (ohne Auflösung): der Pfad selbst,
-        /// wenn es ihn gibt.
+        /// wenn es ihn gibt – aber null (vorsichtig „nicht gefunden“), sobald er selbst oder ein Ordner darüber eine Verknüpfung ist
+        /// (<see cref="FileEntry.IsLink"/>): ohne echte Auflösung könnte ein Link sonst aus einer MCP-Freigabe hinausführen. Eine Plattform
+        /// mit Links muss das überschreiben.
         /// </summary>
-        string? FinalPath(string path) => Stat(path) != null ? FsPath.Normalize(path) : null;
+        string? FinalPath(string path)
+        {
+            if (Stat(path) is not { } item || item.IsLink) return null;
+            for (string? p = FsPath.Parent(path); p != null; p = FsPath.Parent(p))
+                if (Stat(p) is { IsLink: true }) return null;
+            return FsPath.Normalize(path);
+        }
     }
 }

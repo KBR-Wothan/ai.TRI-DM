@@ -3097,3 +3097,9 @@
 3518	Ad_just AI programs (MCP) …
 3519	Allow MCP server, shared folders, document data per client, add to Claude Desktop, command line for Claude Code, history
 3520	The zip self-test needs a folder: dir=<empty folder>
+3521	Source and target of the selected action
+3522	Actions {0} to {1} of {2} – ↑/↓, Page Up/Down, Home and End page on.
+3523	Source: {0}
+3524	Target: {0}
+3525	The answer was shortened – please narrow the query.
+3526	Too many open plans – decide in ai.TRI first.

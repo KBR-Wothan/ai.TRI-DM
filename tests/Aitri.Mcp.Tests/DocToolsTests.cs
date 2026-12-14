@@ -311,6 +311,40 @@ namespace Aitri.Mcp.Tests
         }
 
         [Fact]
+        public async Task GetDocument_ProposedPayment_NoAccountCounterpartyPurpose()
+        {
+            // Betrag gleich, Absender in der Gegenseite, keine Nummer im Zweck: nur ein Vorschlag – der Umsatz stammt hier vom Konto eines nicht
+            // freigegebenen Mandanten („firma“)
+            string sha = Doc("Archiv/R-1043.pdf", "privat", "rechnung", "Musterwerk", ("brutto", "119.00"), ("belegdatum", "2026-05-01"),
+                ("rechnungsnummer", "R-1043"));
+            Doc("Archiv/F-7.pdf", "firma", "rechnung", "Anderswerk", ("brutto", "5.00"));
+            _store.ImportPayments(new BankParseResult([new BankTransaction(0, "Firmenkonto DE00 1234", new DateOnly(2026, 6, 2), -119m, "EUR",
+                "Musterwerk Vertrieb", "Abschlag Halle Musterstadt", "", "", "k2")], 0), "u.csv");
+            Assert.Equal(PaymentLinkState.Proposed, _store.Payments().Single().Links.Single(l => l.Sha == sha).State);
+
+            ToolOutcome o = await Call("get_document", new { id = sha });
+            Assert.False(o.IsError);
+            JsonObject pay = (JsonObject)Assert.Single(((JsonObject)o.Result)["payments"]!.AsArray())!;
+            Assert.Equal("proposed", (string)pay["state"]!);
+            Assert.Equal(-119m, (decimal)pay["amount"]!);
+            Assert.Equal("2026-06-02", (string)pay["date"]!);
+            Assert.False(pay.ContainsKey("account"));
+            Assert.False(pay.ContainsKey("counterparty"));
+            Assert.False(pay.ContainsKey("purpose"));
+            string line = Line(o);
+            Assert.DoesNotContain("Firmenkonto", line);
+            Assert.DoesNotContain("Halle Musterstadt", line);
+
+            // bestätigt: jetzt mit Konto, Gegenseite und Zweck
+            _store.ConfirmPayment(_store.Payments().Single().Tx.Id, sha);
+            JsonObject conf = (JsonObject)Assert.Single((await Ok("get_document", new { id = sha }))["payments"]!.AsArray())!;
+            Assert.Equal("confirmed", (string)conf["state"]!);
+            Assert.Equal("Musterwerk Vertrieb", (string)conf["counterparty"]!);
+            Assert.Equal("Abschlag Halle Musterstadt", (string)conf["purpose"]!);
+            Assert.Equal("Firmenkonto DE00 1234", (string)conf["account"]!);
+        }
+
+        [Fact]
         public async Task GetDocument_HugeValues_ClippedOrError_NeverOversize()
         {
             string sha = Doc("Archiv/R-1.pdf", "privat", "rechnung", "Musterwerk", ("objekt", new string('x', 50_000)));

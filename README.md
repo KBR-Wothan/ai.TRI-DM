@@ -164,7 +164,8 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 **Stand 5 (Version 0.5.0) – zip, Werkzeuge, eigene Übersichten, MCP-Server** (siehe die gleichnamigen Abschnitte):
 
 - **zip-Archive wie Ordner:** Eingabe auf einer `.zip`-Datei zeigt ihren Inhalt im Panel (nur lesend), Strg+Bild↓ öffnet auch `.docx`,
-  `.xlsx`, `.jar` … als Archiv; Ansehen, Schnellansicht, Kopieren ins andere Panel, Eigenschaften der Einträge. **Packen** (Alt+F5) und
+  `.xlsx`, `.jar` … als Archiv; Ansehen, Schnellansicht, Kopieren ins andere Panel, Eigenschaften der Einträge, Suchen nach Namen im
+  geöffneten zip (Alt+F7; Suche von außen und Suchindex gehen nicht hinein). **Packen** (Alt+F5) und
   **Entpacken** (Alt+F9) über die Warteschlange, sicher gegen präparierte Einträge, rückgängig mit Strg+Z.
 - **Ordnergrößen:** die Leertaste markiert und berechnet die Größe eines Ordners, „Alle Ordnergrößen“ (Alt+Umschalt+Eingabe) die aller
   Ordner – im Hintergrund, abbrechbar.
@@ -626,7 +627,8 @@ benennen bzw. verschieben (bei verschobenen Dateien und umbenannten Ordnern – 
   geprüft; entpackt sich ein Archiv auf mehr als das Hundertfache seiner gepackten Größe **und** über 10 GB („zip-Bombe“), fragt ai.TRI nach.
 - **Verschlüsselte Einträge** (ZipCrypto, AES) tragen ein Schloss-Symbol; Ansehen und Entpacken melden „verschlüsselt – mit einem anderen
   Programm entpacken“. Einen Passwortdialog gibt es nicht.
-- Suche (Alt+F7) und Suchindex gehen nicht in zip-Archive hinein.
+- **Suchen im zip:** Alt+F7 in einem geöffneten zip sucht nach **Namen** innerhalb dieses zip (ein Namensfeld, keine Inhaltssuche). Eine
+  Suche, die außerhalb startet, und der Suchindex gehen nie in zip-Archive hinein.
 
 ## Ordnergrößen
 

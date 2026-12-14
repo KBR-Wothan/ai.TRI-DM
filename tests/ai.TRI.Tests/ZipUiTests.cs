@@ -136,6 +136,35 @@ namespace Aitri.Tests
             Pump.Until(() => !Directory.Exists(folder));   // gelöscht im Hintergrund, das Beenden wartet nicht darauf
         }
 
+
+        /// <summary>
+        /// Die Ordneransicht eines zip zeigt eine Ebene wie ein Ordner: keine (immer leere) Spalte „Ordner“ – wie ein Listen-Tab ohne Fundstellen
+        /// keine „Fundstelle“ hat. Flach (Strg+B) stehen die Einträge in verschiedenen Ordnern des Archivs: dann ist „Ordner“ da und gefüllt.
+        /// </summary>
+        [AvaloniaFact]
+        public void Zip_FolderView_NoEmptyFolderColumn_FlatViewHasIt()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a"), b = env.Folder("b", "rechts.txt");
+            MakeZip(a);
+            var (w, rt, _) = Open(env, a, b);
+            PanelTab tab = OpenZip(w, rt);
+            FilePanel panel = PanelOf(w, "LeftPanel");
+            FileListControl list = Find<FileListControl>(panel, "List");
+            ColumnHeader header = Find<ColumnHeader>(panel, "Header");
+            Pump.Until(() => list.Slots.Length > 0 && header.DrawnTitles.Contains("Name"));
+            Assert.Contains("folder", rt.Services.Settings.ListColumns);   // gewählt ist sie …
+            Assert.DoesNotContain("folder", list.Slots.Select(s => s.Id));   // … gelegt nicht
+            Assert.DoesNotContain("Ordner", header.DrawnTitles);
+
+            // flach: Einträge aus verschiedenen Ordnern des Archivs, die Spalte ist da und gefüllt
+            Press(w, Key.B, PhysicalKey.B, RawInputModifiers.Control);
+            Pump.Until(() => tab.List is ZipSource { IsFlat: true } && tab.State == LoadState.Idle && tab.View.Visible.Count == 3);
+            w.SyncPanels();
+            Pump.Until(() => list.Slots.Any(s => s.Id == "folder") && header.DrawnTitles.Contains("Ordner"));
+            FileItem r = tab.View.Visible.Single(i => i.Entry.Name == "R-1043.pdf");
+            Pump.Until(() => list.DrawnText(r, "folder") == "Rechnungen");
+        }
         [AvaloniaFact]
         public void Zip_QuickView_ShowsEntry()
         {

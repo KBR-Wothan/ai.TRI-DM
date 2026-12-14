@@ -316,6 +316,8 @@ namespace Aitri
             {
                 // nicht freigegeben: ein Werkzeug, das nach der Zeitgrenze weiterläuft, hält seinen Abbruch noch (ohne Zeitgeber, nichts bleibt hängen)
                 var call = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                // lesende Werkzeuge 30 s, vorschlagende 120 s (sie prüfen bis zu 10.000 Aktionen, auch auf einer hängenden Netzfreigabe)
+                TimeSpan limit = tool.Changes ? McpProtocol.ProposeTimeout : McpProtocol.ReadTimeout;
                 Task<ToolOutcome> running = Task.Run(() => tool.CallAsync(args, new McpCall(Client, s, call.Token)), CancellationToken.None);
                 ToolOutcome? outcome = null;
                 string? failure = null;
@@ -324,7 +326,7 @@ namespace Aitri
                 {
                     var gave = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                     using CancellationTokenRegistration reg = stopWaiting.Token.Register(() => gave.TrySetResult());
-                    Task timeout = tool.Changes ? Task.Delay(Timeout.Infinite, stopWaiting.Token) : _clock.Delay(McpProtocol.ReadTimeout, stopWaiting.Token);
+                    Task timeout = _clock.Delay(limit, stopWaiting.Token);
                     Task first = await Task.WhenAny(running, timeout, gave.Task).ConfigureAwait(false);
                     stopWaiting.Cancel();   // beendet die Zeitgrenze
                     _ = timeout.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
@@ -350,7 +352,7 @@ namespace Aitri
                         call.Cancel();   // abgebrochen oder Zeitgrenze: das Werkzeug soll aufhören; sein Platz ist frei
                         _ = running.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
                         if (ct.IsCancellationRequested) cancelled = true;
-                        else failure = L.F("Das Werkzeug „{0}“ antwortet nicht (über {1} s).", tool.Name, (int)McpProtocol.ReadTimeout.TotalSeconds);
+                        else failure = L.F("Das Werkzeug „{0}“ antwortet nicht (über {1} s).", tool.Name, (int)limit.TotalSeconds);
                     }
                 }
                 Release();
@@ -365,7 +367,8 @@ namespace Aitri
                     return McpProtocol.Response(id, McpProtocol.ToolError(failure ?? L.T("Interner Fehler."), _version));
                 }
                 string version = _version;
-                string? line = Fit(outcome.Result, args, r => McpProtocol.Response(id, McpProtocol.ToolResult(r, outcome.IsError, version)));
+                string? line = Fit(outcome.Result, args, r => McpProtocol.Response(id, McpProtocol.ToolResult(r, outcome.IsError, version)),
+                    pageable: tool.InputSchema[@"properties"] is JsonObject props && props.ContainsKey(@"cursor"));
                 McpLogEntry log = outcome.Log with { Utc = started, Client = Client, Tool = tool.Name, Ms = sw.ElapsedMilliseconds };
                 if (line == null)
                 {
@@ -387,10 +390,12 @@ namespace Aitri
         /// Begrenzt die ganze Antwortzeile (JSON-RPC-Hülle, Text samt Maskierung und – ab 2025-06-18 – <c>structuredContent</c>) auf
         /// <see cref="McpProtocol.MaxResultBytes"/> Bytes UTF-8 (Konzept 5.6.8). <paramref name="render"/> macht aus einem Ergebnis die fertige Zeile.
         /// Passt sie nicht, wird die größte Liste (oberste Ebene) des Ergebnisses von hinten gekürzt, bis sie passt, mit <c>truncated: true</c> und
-        /// <c>nextCursor</c> (Stelle nach dem letzten gelieferten Eintrag, gezählt ab dem <c>cursor</c> der Anfrage). Ohne Liste oder wenn auch ein
+        /// <c>nextCursor</c> (Stelle nach dem letzten gelieferten Eintrag, gezählt ab dem <c>cursor</c> der Anfrage) – <c>nextCursor</c> nur, wenn das
+        /// Werkzeug einen <c>cursor</c> annimmt (<paramref name="pageable"/>); sonst <c>truncated</c> mit dem Hinweis, die Anfrage einzugrenzen
+        /// (eine Fortsetzung, die das Werkzeug ablehnt, lädt nur zu Wiederholungen ein). Ohne Liste oder wenn auch ein
         /// Eintrag zu groß ist: nicht passend (null).
         /// </summary>
-        internal static string? Fit(JsonNode result, JsonElement args, Func<JsonNode, string> render)
+        internal static string? Fit(JsonNode result, JsonElement args, Func<JsonNode, string> render, bool pageable = true)
         {
             string full = render(result);
             if (Fits(full)) return full;
@@ -419,7 +424,7 @@ namespace Aitri
             while (lo <= hi)
             {
                 int keep = lo + (hi - lo) / 2;
-                string line = render(Cut(o, listName, keep, start + keep));
+                string line = render(Cut(o, listName, keep, pageable ? start + keep : null));
                 if (Fits(line))
                 {
                     best = line;
@@ -432,8 +437,8 @@ namespace Aitri
             static bool Fits(string line) => Encoding.UTF8.GetByteCount(line) <= McpProtocol.MaxResultBytes;
         }
 
-        /// <summary>Kopie des Ergebnisses mit den ersten <paramref name="keep"/> Einträgen der Liste, <c>truncated</c> und <c>nextCursor</c>.</summary>
-        static JsonObject Cut(JsonObject o, string listName, int keep, int next)
+        /// <summary>Kopie des Ergebnisses mit den ersten <paramref name="keep"/> Einträgen der Liste, <c>truncated</c> und <c>nextCursor</c> (ohne <paramref name="next"/>: Hinweis statt Fortsetzung).</summary>
+        static JsonObject Cut(JsonObject o, string listName, int keep, int? next)
         {
             var copy = new JsonObject();
             foreach (KeyValuePair<string, JsonNode?> kv in o)
@@ -448,7 +453,8 @@ namespace Aitri
                 else if (kv.Key is not (@"truncated" or @"nextCursor")) copy[kv.Key] = kv.Value?.DeepClone();
             }
             copy[@"truncated"] = true;
-            copy[@"nextCursor"] = McpProtocol.EncodeCursor(next);
+            if (next is int n) copy[@"nextCursor"] = McpProtocol.EncodeCursor(n);
+            else copy[@"hint"] = L.T("Die Antwort wurde gekürzt – bitte die Anfrage eingrenzen.");
             return copy;
         }
 

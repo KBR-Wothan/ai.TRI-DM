@@ -302,6 +302,34 @@ namespace Aitri.Mcp.Tests
             }
         }
 
+        [Fact]
+        public async Task FileInfo_DatabaseUnreadable_AnswersWithoutDocumentPart()
+        {
+            _t.File("Archiv/R-1043.pdf", "12345");
+            var settingsDir = _t.Dir("Einstellungen");
+            _docs = new DocStore(settingsDir);
+            _docs.Save(new string('a', 64), _t.P("Archiv/R-1043.pdf"), new DocData { Type = DocTypes.Other, Client = "privat" }, null, "Job");
+            _settings.DocsShared = true;
+            _settings.Clients.Add("privat");
+            Assert.True((bool)(await Ok("file_info", new { path = "Archiv/R-1043.pdf" }))["hasDocumentData"]!);
+
+            // die Datenbank lässt sich nicht lesen (hier: beschädigt; gesperrt endet nach der Wartezeit ebenso mit SqliteException, die DocStore als
+            // IOException meldet)
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            string db = _docs.FilePath;
+            foreach (string side in new[] { db + "-wal", db + "-shm" }) if (File.Exists(side)) File.Delete(side);
+            File.WriteAllBytes(db, Enumerable.Repeat((byte)0x5A, 8192).ToArray());
+            _docs = new DocStore(settingsDir);
+            ToolOutcome o = await Call("file_info", new { path = "Archiv/R-1043.pdf" });
+            Assert.False(o.IsError, o.Result.ToJsonString());
+            JsonObject r = Assert.IsType<JsonObject>(o.Result);
+            Assert.Equal("Archiv/R-1043.pdf", (string)r["path"]!);
+            Assert.Equal(5, (long)r["size"]!);
+            Assert.False(r.ContainsKey("hasDocumentData"));
+            Assert.Equal(L.T("Die Belegdaten lassen sich gerade nicht lesen (gesperrt, kein Zugriff oder beschädigt)."), (string)r["note"]!);
+            NoFullPaths(o);
+        }
+
         // ---------- search ----------
 
         [Fact]
