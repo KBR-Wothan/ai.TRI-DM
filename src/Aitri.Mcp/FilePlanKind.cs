@@ -143,6 +143,10 @@ namespace Aitri
                 if (entry == null) return (null, NotFound);
                 if (op != Copy && cmp.Equals(FsPath.Normalize(src.FullPath), FsPath.Normalize(src.Share.Root)))
                     return (null, L.T("Die Freigabe selbst lässt sich nicht ändern."));
+                // ein Ordner, in dem eine andere Freigabe liegt (nur lesen oder eine eigene Wurzel): Verschieben, Umbenennen und Papierkorb
+                // änderten diese Freigabe mit – verglichen werden aufgelöste Pfade
+                if (op != Copy && ctx.Guard.Shares.Any(s => !ReferenceEquals(s, src.Share) && FsPath.IsSameOrInside(src.FullPath, s.Root, cmp)))
+                    return (null, L.T("Darin liegt eine andere Freigabe – über MCP nicht änderbar."));
                 // seit dem Vorschlag: derselbe aufgelöste Pfad (keine neue Verknüpfung dazwischen) und derselbe Stempel
                 if (PlanText.Str(d, KFromFull) is { } fromFull && !cmp.Equals(FsPath.Normalize(fromFull), FsPath.Normalize(src.FullPath)))
                     return (null, PlanText.Changed);

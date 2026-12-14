@@ -418,6 +418,147 @@ namespace Aitri.Mcp.Tests
             Assert.Contains("Kein Papierkorb", o.Result.ToJsonString());
         }
 
+        // ---------- Fix-Runde 1: verschachtelte Freigaben, Dateiverknüpfungen ----------
+
+        [Fact]
+        public async Task ProposeFile_AncestorOfNestedShare_TrashMoveRename_Rejected()
+        {
+            _e.T.File("Archiv/Ablage/Steuer/a.txt", "steuer");
+            _e.T.File("Archiv/Projekte/Neu/b.txt", "neu");
+            _e.Settings.Shares.Add(new McpShare { Path = _e.T.P("Archiv/Ablage/Steuer"), Name = "Steuer", Access = McpAccess.Read });
+            _e.Settings.Shares.Add(new McpShare { Path = _e.T.P("Archiv/Projekte/Neu"), Name = "Neu", Access = McpAccess.Propose });
+            string[] before = _e.Snapshot();
+            ToolOutcome o = await _e.Call(PlanTools.ProposeFilePlan, new
+            {
+                actions = new object[]
+                {
+                    new { op = "trash", path = "Archiv/Ablage" },
+                    new { op = "move", from = "Archiv/Ablage", to = "Ablage/Weg" },
+                    new { op = "rename", from = "Archiv/Ablage", newName = "Anders" },
+                    new { op = "trash", path = "Archiv/Projekte" },
+                    new { op = "move", from = "Archiv/Projekte", to = "Ablage/Projekte" },
+                    new { op = "rename", from = "Archiv/Projekte", newName = "Alt" },
+                    new { op = "trash", path = "Neu" },
+                    new { op = "rename", from = "Archiv/Projekte/Neu", newName = "X" },
+                    new { op = "move", from = "Archiv", to = "Ablage/Archiv" },
+                },
+            });
+            Assert.True(o.IsError, o.Result.ToJsonString());
+            JsonObject[] rejected = Rejected((JsonObject)o.Result);
+            Assert.Equal(9, rejected.Length);
+            Assert.All(rejected, x => Assert.False(string.IsNullOrWhiteSpace((string?)x["reason"])));
+            Assert.Empty(_e.Store.Waiting());
+            Assert.Equal(before, _e.Snapshot());
+            Assert.Equal(0, _e.BinCount);
+        }
+
+        [Fact]
+        public async Task Execute_NestedShareAddedAfterProposal_Skipped()
+        {
+            _e.T.File("Archiv/Ablage/Steuer/a.txt", "steuer");
+            var (id, _) = await _e.Propose(new { op = "trash", path = "Archiv/Ablage" }, new { op = "move", from = "Archiv/Ablage", to = "Ablage/Weg" });
+            _e.Settings.Shares.Add(new McpShare { Path = _e.T.P("Archiv/Ablage/Steuer"), Name = "Steuer", Access = McpAccess.Read });
+            string[] before = _e.Snapshot();
+            await _e.ExecuteAll(id);
+            Assert.All(_e.Store.Get(id)!.Actions, a => Assert.Equal(ActionOutcome.Skipped, a.Outcome));
+            Assert.Equal(before, _e.Snapshot());
+            Assert.Equal(0, _e.BinCount);
+        }
+
+        /// <summary>Eine echte Dateiverknüpfung; ohne das Recht dazu wird der Test übersprungen.</summary>
+        static void FileLink(string link, string target)
+        {
+            try
+            {
+                File.CreateSymbolicLink(link, target);
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+            {
+                Assert.Skip("Symbolische Verknüpfungen nicht erlaubt: " + e.GetType().Name);
+            }
+        }
+
+        [Fact]
+        public async Task Execute_FolderCopy_FileLinkInside_NotFollowed()
+        {
+            _e.T.File("Privat/geheim.txt", "geheim");
+            _e.T.File("Archiv/Belege/a.txt", "a");
+            string link = _e.T.P("Archiv/Belege/verweis.txt");
+            FileLink(link, _e.T.P("Privat/geheim.txt"));
+            try
+            {
+                var (id, _) = await _e.Propose(new { op = "copy", from = "Archiv/Belege", to = "Ablage/Belege" });
+                await _e.ExecuteAll(id);
+                Assert.Equal("a", File.ReadAllText(_e.T.P("Ablage/Belege/a.txt")));
+                Assert.False(File.Exists(_e.T.P("Ablage/Belege/verweis.txt")));
+                Assert.DoesNotContain(Directory.EnumerateFiles(_e.T.P("Ablage"), "*", SearchOption.AllDirectories), f => File.ReadAllText(f) == "geheim");
+                PlanAction a = _e.Store.Get(id)!.Actions[0];
+                Assert.Equal(ActionOutcome.Failed, a.Outcome);
+                Assert.Contains("Verknüpfung", a.Reason);
+            }
+            finally
+            {
+                File.Delete(link);
+            }
+        }
+
+        [Fact]
+        public async Task Execute_FolderMoveAcrossVolumes_FileLinkInside_NotFollowed_SourceKept()
+        {
+            _e.Dispose();
+            _e = new PlanEnv(fs => new FaultyFileSystem(fs) { SameVolumeResult = false });
+            _e.T.File("Privat/geheim.txt", "geheim");
+            _e.T.File("Archiv/Belege/a.txt", "a");
+            string link = _e.T.P("Archiv/Belege/verweis.txt");
+            FileLink(link, _e.T.P("Privat/geheim.txt"));
+            try
+            {
+                var (id, _) = await _e.Propose(new { op = "move", from = "Archiv/Belege", to = "Ablage/Belege" });
+                await _e.ExecuteAll(id);
+                Assert.False(File.Exists(_e.T.P("Ablage/Belege/verweis.txt")));
+                Assert.DoesNotContain(Directory.EnumerateFiles(_e.T.P("Ablage"), "*", SearchOption.AllDirectories), f => File.ReadAllText(f) == "geheim");
+                Assert.True(File.Exists(_e.T.P("Archiv/Belege/a.txt")));   // Quelle bleibt
+                Assert.NotNull(new FileInfo(link).LinkTarget);
+                Assert.Equal(0, _e.BinCount);
+                PlanAction a = _e.Store.Get(id)!.Actions[0];
+                Assert.Equal(ActionOutcome.Failed, a.Outcome);
+                Assert.Contains("Verknüpfung", a.Reason);
+            }
+            finally
+            {
+                File.Delete(link);
+            }
+        }
+
+        [Fact]
+        public async Task Execute_SameVolumeMoveAndRename_MoveLinkItself()
+        {
+            _e.T.File("Privat/geheim.txt", "geheim");
+            _e.T.File("Archiv/Belege/a.txt", "a");
+            _e.T.File("Archiv/Akten/b.txt", "b");
+            string link1 = _e.T.P("Archiv/Belege/verweis.txt"), link2 = _e.T.P("Archiv/Akten/verweis.txt");
+            FileLink(link1, _e.T.P("Privat/geheim.txt"));
+            FileLink(link2, _e.T.P("Privat/geheim.txt"));
+            string moved = _e.T.P("Ablage/Belege/verweis.txt"), renamed = _e.T.P("Archiv/Akten2/verweis.txt");
+            try
+            {
+                var (id, _) = await _e.Propose(
+                    new { op = "move", from = "Archiv/Belege", to = "Ablage/Belege" },
+                    new { op = "rename", from = "Archiv/Akten", newName = "Akten2" });
+                await _e.ExecuteAll(id);
+                Assert.Equal(PlanState.Done, _e.Store.Get(id)!.State);
+                Assert.NotNull(new FileInfo(moved).LinkTarget);      // die Verknüpfung selbst, keine Kopie ihres Ziels
+                Assert.NotNull(new FileInfo(renamed).LinkTarget);
+                Assert.Equal("geheim", File.ReadAllText(_e.T.P("Privat/geheim.txt")));
+                Assert.Single(Directory.GetFiles(_e.T.P("Privat")));
+            }
+            finally
+            {
+                foreach (string l in new[] { link1, link2, moved, renamed })
+                    if (new FileInfo(l).LinkTarget != null) File.Delete(l);
+            }
+        }
+
         static string? Junction(string link, string target)
         {
             var psi = new ProcessStartInfo("cmd.exe", "/c mklink /J \"" + link + "\" \"" + target + "\"")

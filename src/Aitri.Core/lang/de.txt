@@ -3289,3 +3289,7 @@
 3353	Höchstens {0} Aktionen je Plan – bitte aufteilen.
 3354	Eine Aktion muss ein Objekt sein.
 3355	Plan nicht gefunden: {0}
+3356	Verknüpfung – nicht mitkopiert
+3357	Enthält Verknüpfungen – nicht mitkopiert, die Quelle bleibt
+3358	Enthält Verknüpfungen – nicht mitkopiert
+3359	Darin liegt eine andere Freigabe – über MCP nicht änderbar.
