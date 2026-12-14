@@ -29,12 +29,23 @@ namespace Aitri
     /// <see cref="PlanStore.Fingerprint"/> des gezeigten Plans geht an <see cref="PlanRunner.ExecuteAsync"/>; hat sich die Plan-Datei
     /// inzwischen geändert, geschieht nichts, das Fenster sagt es und liest neu. Fortschritt und Ergebnis je Aktion stehen in den Zeilen; das
     /// Fenster ist nicht modal (der Infobereich bleibt bedienbar). Abgelaufene Pläne verschwinden mit Hinweis (neu gelesen alle
-    /// <see cref="RefreshInterval"/>, bei jedem neuen Plan und nach jeder Entscheidung). Dateien und Belegdaten nur im Hintergrund.
+    /// <see cref="RefreshInterval"/>, bei jedem neuen Plan und nach jeder Entscheidung; ist der gezeigte Plan unverändert, wird dabei keine Zeile
+    /// neu gebaut). Die Liste zeigt höchstens <see cref="PageSize"/> Zeilen zugleich (ein Plan kann 10.000 Aktionen haben), „Quelle → Ziel“
+    /// bricht um, darunter stehen Quelle und Ziel der Aktion unter dem Cursor vollständig. Dateien und Belegdaten nur im Hintergrund.
     /// </summary>
     public sealed partial class PlanWindow : Window
     {
         /// <summary>So oft wird die Liste neu gelesen (Ablauf nach 24 h).</summary>
         internal static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(30);
+
+        /// <summary>
+        /// So viele Aktionen zeigt die Liste höchstens zugleich als Zeilen (eine Seite); ein Plan kann 10.000 haben. ↑/↓, Bild↑/↓, Pos1 und Ende
+        /// blättern über die Seitengrenzen hinweg.
+        /// </summary>
+        internal const int PageSize = 200;
+
+        /// <summary>Breite der Spalte „Ergebnis“: schmal, solange der Plan wartet (sie ist dann leer), breit für Fortschritt und Ergebnis.</summary>
+        const double ResultNarrow = 120, ResultWide = 260;
 
         /// <summary>So oft zeigt das Fenster den Fortschritt eines laufenden Plans (nur Speicher).</summary>
         static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(150);
@@ -58,7 +69,12 @@ namespace Aitri
         readonly ListBox _previewList = new() { MaxHeight = 200 };
         readonly StackPanel _diffPanel = new() { Spacing = 2 };
         readonly TextBlock _diffLabel = new() { Text = L.T("Was sich ändert"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
-        readonly List<TextBlock[]> _cells = [];
+        readonly List<TextBlock[]> _cells = [];   // Zellen der gezeigten Seite: _cells[i] gehört zur Plan-Zeile _pageStart + i
+        readonly Grid _columns = new() { Margin = new Thickness(10, 6, 10, 0) };   // Spaltenköpfe
+        readonly TextBlock _pageInfo = new() { TextWrapping = TextWrapping.Wrap, Classes = { MutedClass }, FontSize = 12, IsVisible = false };
+        readonly TextBlock _detail = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 6, 10, 0) };
+        int _pageStart;       // erste Plan-Zeile der gezeigten Seite (höchstens <see cref="PageSize"/> Zeilen als Steuerelemente)
+        int _rowsBuilt;       // für Tests: so viele Zeilen wurden bisher als Steuerelemente gebaut
         readonly Grid _right = new();   // rechte Seite: Kopf, Aktionen, Vorschau (gedimmt, solange ein anderer Plan geladen wird)
         string? _pending;              // angeforderter Plan, der noch nicht gezeigt ist: bis dahin keine Entscheidung
         IReadOnlyList<PlanItem> _items = [];
@@ -94,7 +110,7 @@ namespace Aitri
             AutomationProperties.SetName(_previewList, L.T("Vorschau der Tabelle"));
             _planList.SelectionChanged += (_, _) => OnPlanChosen();
             _actions.AddHandler(KeyDownEvent, OnActionsKeyDown, RoutingStrategies.Tunnel);
-            _actions.RowClicked += _ => ShowPreview();
+            _actions.RowClicked += _ => CursorMoved();
             _executeButton.Click += (_, _) => TryExecute();
             _rejectButton.Click += (_, _) => TryReject();
             ToolTip.SetShowOnDisabled(_executeButton, true);
@@ -115,7 +131,11 @@ namespace Aitri
         internal IReadOnlyList<string[]> Rows => _cells.Select(c => c.Select(t => t.Text ?? "").ToArray()).ToList();
         internal IReadOnlyList<bool> Checks => _shown?.Rows.Select(r => r.Selected).ToList() ?? [];
         internal string? ShownPlanId => _shown?.Id;
-        internal int CurrentRow => _actions.SelectedIndex;
+        internal int CurrentRow => CursorIndex;
+        internal string Detail => _detail.Text ?? "";
+        internal string PageInfo => _pageInfo.IsVisible ? _pageInfo.Text ?? "" : "";
+        internal int RowsBuilt => _rowsBuilt;
+        internal double ResultColumnWidth => _columns.ColumnDefinitions[3].Width.Value;
         internal string Status => _status.Text ?? "";
         internal string Notice => _notice.IsVisible ? _notice.Text ?? "" : "";
         internal Button ExecuteButton => _executeButton;
@@ -131,7 +151,12 @@ namespace Aitri
         /// <summary>Die Sperre nach dem Erscheinen eines Plans ist abgelaufen (wie <see cref="Overlay.AcceptsInput"/>).</summary>
         internal bool AcceptsInput => _pending == null && _shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) >= Overlay.PromptInputGuard;
 
-        OverviewPreview? CurrentPreview => _shown != null && _actions.SelectedIndex is int i && i >= 0 && i < _shown.Rows.Count ? _shown.Rows[i].Preview : null;
+        /// <summary>Die Plan-Zeile unter dem Cursor (-1 = keine); die Liste zeigt nur eine Seite ab <see cref="_pageStart"/>.</summary>
+        int CursorIndex => _actions.SelectedIndex < 0 ? -1 : _pageStart + _actions.SelectedIndex;
+
+        ActionRow? CursorRow => _shown != null && CursorIndex is int i && i >= 0 && i < _shown.Rows.Count ? _shown.Rows[i] : null;
+
+        OverviewPreview? CurrentPreview => CursorRow?.Preview;
 
         bool CanDecide => _pending == null && _shown != null && !_finished && !_running && _shown.State == PlanState.Waiting;
 
@@ -162,7 +187,8 @@ namespace Aitri
             left.Children.Add(plansLabel);
             left.Children.Add(_planList);
 
-            var columns = new Grid { ColumnDefinitions = new ColumnDefinitions(@"28,190,*,260"), Margin = new Thickness(10, 6, 10, 0) };
+            Grid columns = _columns;
+            columns.ColumnDefinitions = Columns(ResultNarrow);
             AddHead(columns, L.T("Art"), 1);
             AddHead(columns, L.T("Quelle → Ziel"), 2);
             AddHead(columns, L.T("Ergebnis"), 3);
@@ -182,7 +208,7 @@ namespace Aitri
             _previewPanel.Children.Add(_diffPanel);
 
             Grid right = _right;
-            right.RowDefinitions = new RowDefinitions(@"Auto,Auto,Auto,*,Auto");
+            right.RowDefinitions = new RowDefinitions(@"Auto,Auto,Auto,*,Auto,Auto");
             right.Children.Add(_header);
             Grid.SetRow(actionsLabel, 1);
             right.Children.Add(actionsLabel);
@@ -190,8 +216,17 @@ namespace Aitri
             right.Children.Add(columns);
             Grid.SetRow(_actions, 3);
             right.Children.Add(_actions);
+            // unter der Liste: welche Seite (bei mehr als PageSize Aktionen) und Quelle und Ziel der Aktion unter dem Cursor vollständig – auch
+            // allein mit der Tastatur lesbar (die Zeilen brechen um, das Tooltip gibt es nur für die Maus)
+            _pageInfo.Margin = new Thickness(10, 4, 10, 0);
+            AutomationProperties.SetName(_detail, L.T("Quelle und Ziel der gewählten Aktion"));
+            var below = new StackPanel();
+            below.Children.Add(_pageInfo);
+            below.Children.Add(_detail);
+            Grid.SetRow(below, 4);
+            right.Children.Add(below);
             var previewScroll = new ScrollViewer { Content = _previewPanel, MaxHeight = 330 };
-            Grid.SetRow(previewScroll, 4);
+            Grid.SetRow(previewScroll, 5);
             right.Children.Add(previewScroll);
 
             var middle = new Grid { ColumnDefinitions = new ColumnDefinitions(@"280,*") };
@@ -330,7 +365,8 @@ namespace Aitri
 
         /// <summary>
         /// Zeigt <paramref name="plan"/>: ein anderer Plan oder ein geänderter Stand (anderer Fingerabdruck) beginnt neu mit der Sperre nach dem
-        /// Erscheinen; derselbe behält die Häkchen.
+        /// Erscheinen; derselbe behält die Häkchen. Derselbe Plan mit demselben Fingerabdruck (das Neulesen alle 30 s, ein neuer Plan eines
+        /// anderen Programms) baut keine Zeile neu: nur Häkchen und Ergebnis werden übernommen, Cursor und Fokus bleiben.
         /// </summary>
         void ShowPlan(Shown? plan, bool finished)
         {
@@ -345,21 +381,29 @@ namespace Aitri
             _finished = finished;
             // neu erschienen (auch nach einer Anforderung, die beim selben Plan endet): die Sperre beginnt neu
             if (!same || _shownAt == 0) _shownAt = plan != null && !finished ? Stopwatch.GetTimestamp() : 0;
-            int row = same ? _actions.SelectedIndex : 0;
-            Render(row);
+            if (same && _cells.Count > 0)
+            {
+                RefreshCells();
+                if (CurrentPreview != null) ShowPreview();   // die Belegdaten der Vorschau können sich geändert haben
+                return;
+            }
+            Render(0);
         }
 
         // ---- Zeilen ----
 
+        /// <summary>Kopf und die Seite mit der Plan-Zeile <paramref name="select"/> neu aufbauen (Cursor auf ihr).</summary>
         void Render(int select)
         {
-            _cells.Clear();
-            var content = new List<(Control, bool)>();
             if (_shown is not { } p)
             {
                 _header.Text = _items.Count == 0 ? L.T("Keine Pläne warten auf Bestätigung.") : L.T("Kein Plan gewählt.");
-                _actions.SetRows(content, 0);
-                ShowPreview();
+                _cells.Clear();
+                _pageStart = 0;
+                _actions.SetRows([], 0);
+                _pageInfo.IsVisible = false;
+                ApplyResultWidth();
+                CursorMoved();
                 UpdateButtons();
                 return;
             }
@@ -375,39 +419,107 @@ namespace Aitri
                     _ => "",
                 });
             _header.Text = head;
-            foreach (ActionRow r in p.Rows)
+            ApplyResultWidth();
+            BuildPage(Math.Max(0, Math.Min(select, p.Rows.Count - 1)));
+            UpdateButtons();
+        }
+
+        /// <summary>
+        /// Baut die Seite (höchstens <see cref="PageSize"/> Zeilen), auf der die Plan-Zeile <paramref name="cursor"/> liegt, und setzt den Cursor
+        /// darauf. So entstehen auch bei 10.000 Aktionen nie mehr als eine Seite Steuerelemente auf dem UI-Thread.
+        /// </summary>
+        void BuildPage(int cursor)
+        {
+            _cells.Clear();
+            var content = new List<(Control, bool)>();
+            if (_shown is not { } p || p.Rows.Count == 0)
             {
-                ActionRow row = r;
-                var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(@"28,190,*,260") };
+                _pageStart = 0;
+                _actions.SetRows(content, 0);
+                _pageInfo.IsVisible = false;
+                CursorMoved();
+                return;
+            }
+            _pageStart = cursor / PageSize * PageSize;
+            int end = Math.Min(p.Rows.Count, _pageStart + PageSize);
+            for (int i = _pageStart; i < end; i++)
+            {
+                ActionRow r = p.Rows[i];
+                int index = r.Index;
+                var grid = new Grid { ColumnDefinitions = Columns(ResultWidth) };
                 TextBlock[] cells =
                 [
                     Cell(r.Selected ? Checked : Unchecked, 0),
                     Cell(r.Art, 1),
-                    Cell(r.What, 2),
+                    Cell(r.What, 2, wrap: true),
                     Cell(StateText(r, _running), 3),
                 ];
                 foreach (TextBlock c in cells) grid.Children.Add(c);
                 cells[0].PointerPressed += (_, _) => Dispatcher.UIThread.Post(() =>
                 {
-                    if (!_closed && AcceptsInput && _actions.SelectedIndex == row.Index) Toggle();
+                    if (!_closed && AcceptsInput && CursorIndex == index) Toggle();
                 });
                 _cells.Add(cells);
                 Style(r, cells);
                 AutomationProperties.SetName(grid, string.Join(@", ", cells.Skip(1).Select(c => c.Text).Where(t => !string.IsNullOrEmpty(t))));
                 content.Add((grid, true));
             }
-            _actions.SetRows(content, Math.Max(0, Math.Min(select, p.Rows.Count - 1)));
-            ShowPreview();
-            UpdateButtons();
+            _rowsBuilt += end - _pageStart;
+            _actions.SetRows(content, cursor - _pageStart);
+            _pageInfo.IsVisible = p.Rows.Count > PageSize;
+            if (_pageInfo.IsVisible)
+                _pageInfo.Text = L.F("Aktionen {0} bis {1} von {2} – ↑/↓, Bild↑/↓, Pos1 und Ende blättern weiter.", _pageStart + 1, end, p.Rows.Count);
+            CursorMoved();
         }
 
-        static TextBlock Cell(string text, int column)
+        /// <summary>Den Cursor auf die Plan-Zeile <paramref name="row"/> (begrenzt); liegt sie auf einer anderen Seite, wird diese gebaut.</summary>
+        void SetCursor(int row)
         {
-            var t = new TextBlock
+            if (_shown is not { } p || p.Rows.Count == 0) return;
+            row = Math.Clamp(row, 0, p.Rows.Count - 1);
+            if (row < _pageStart || row >= _pageStart + _cells.Count) BuildPage(row);
+            else
             {
-                Text = text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
-            };
-            ToolTip.SetTip(t, text.Length > 30 ? text : null);
+                _actions.Select(row - _pageStart);
+                CursorMoved();
+            }
+        }
+
+        /// <summary>Der Cursor steht auf einer anderen Aktion: Quelle und Ziel vollständig darunter, die Vorschau dazu.</summary>
+        void CursorMoved()
+        {
+            ActionRow? r = CursorRow;
+            _detail.Text = r == null ? ""
+                : r.Target is { Length: > 0 } target ? L.F("Quelle: {0}", r.Source) + "\n" + L.F("Ziel: {0}", target)
+                : L.F("Quelle: {0}", r.Source);
+            _detail.IsVisible = r != null;
+            ShowPreview();
+        }
+
+        static ColumnDefinitions Columns(double result) => new(@"28,160,*," + result.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        /// <summary>Solange der Plan wartet, ist „Ergebnis“ leer: schmal; während und nach dem Ausführen breit.</summary>
+        double ResultWidth => _running || _finished || (_shown != null && _shown.State != PlanState.Waiting) ? ResultWide : ResultNarrow;
+
+        /// <summary>Die Breite von „Ergebnis“ in Kopf und Zeilen der Seite anpassen (höchstens eine Seite).</summary>
+        void ApplyResultWidth()
+        {
+            var width = new GridLength(ResultWidth);
+            if (_columns.ColumnDefinitions.Count > 3 && _columns.ColumnDefinitions[3].Width == width) return;
+            if (_columns.ColumnDefinitions.Count > 3) _columns.ColumnDefinitions[3].Width = width;
+            foreach (TextBlock[] c in _cells)
+                if (c[0].Parent is Grid g && g.ColumnDefinitions.Count > 3) g.ColumnDefinitions[3].Width = width;
+        }
+
+        static TextBlock Cell(string text, int column, bool wrap = false)
+        {
+            var t = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            if (wrap) t.TextWrapping = TextWrapping.Wrap;   // „Quelle → Ziel“ ganz: das ist, was bestätigt wird
+            else
+            {
+                t.TextTrimming = TextTrimming.CharacterEllipsis;
+                ToolTip.SetTip(t, text.Length > 30 ? text : null);
+            }
             Grid.SetColumn(t, column);
             return t;
         }
@@ -419,13 +531,14 @@ namespace Aitri
             cells[3].Classes.Set(ErrorClass, r.Outcome is ActionOutcome.Failed or ActionOutcome.Skipped);
         }
 
-        /// <summary>Häkchen und Ergebnis aller Zeilen neu (ohne die Liste neu aufzubauen).</summary>
+        /// <summary>Häkchen und Ergebnis der Zeilen der Seite neu (ohne die Liste neu aufzubauen).</summary>
         void RefreshCells()
         {
             if (_shown is not { } p) return;
-            for (int i = 0; i < p.Rows.Count && i < _cells.Count; i++)
+            ApplyResultWidth();
+            for (int i = 0; _pageStart + i < p.Rows.Count && i < _cells.Count; i++)
             {
-                ActionRow r = p.Rows[i];
+                ActionRow r = p.Rows[_pageStart + i];
                 TextBlock[] c = _cells[i];
                 c[0].Text = r.Selected ? Checked : Unchecked;
                 string state = StateText(r, _running);
@@ -521,26 +634,27 @@ namespace Aitri
         void OnActionsKeyDown(object? sender, KeyEventArgs e)
         {
             if (e.Handled || e.KeyModifiers != KeyModifiers.None) return;
+            int last = (_shown?.Rows.Count ?? 0) - 1;
             switch (e.Key)
             {
-                case Key.Down: _actions.Move(1); break;
-                case Key.Up: _actions.Move(-1); break;
-                case Key.PageDown: _actions.Page(1); break;
-                case Key.PageUp: _actions.Page(-1); break;
-                case Key.Home: _actions.Select(0); break;
-                case Key.End: _actions.Select(_actions.Count - 1); break;
+                // in Plan-Zeilen gezählt, über die Seiten hinweg
+                case Key.Down: SetCursor(CursorIndex + 1); break;
+                case Key.Up: SetCursor(CursorIndex - 1); break;
+                case Key.PageDown: SetCursor(CursorIndex + _actions.RowsPerPage); break;
+                case Key.PageUp: SetCursor(CursorIndex - _actions.RowsPerPage); break;
+                case Key.Home: SetCursor(0); break;
+                case Key.End: SetCursor(last); break;
                 case Key.Space: Toggle(); break;
                 default: return;
             }
             e.Handled = true;
-            if (e.Key != Key.Space) ShowPreview();
         }
 
         /// <summary>Leertaste: die Aktion unter dem Cursor ab- bzw. wieder anwählen (nur solange der Plan wartet).</summary>
         void Toggle()
         {
-            if (!CanDecide || _shown == null || _actions.SelectedIndex is not (>= 0 and var i) || i >= _shown.Rows.Count) return;
-            _shown.Rows[i].Selected = !_shown.Rows[i].Selected;
+            if (!CanDecide || CursorRow is not { } r) return;
+            r.Selected = !r.Selected;
             RefreshCells();
         }
 
@@ -666,7 +780,7 @@ namespace Aitri
                 int ok = p.Rows.Count(r => r.Outcome == ActionOutcome.Done), skipped = p.Rows.Count(r => r.Outcome == ActionOutcome.Skipped),
                     failed = p.Rows.Count(r => r.Outcome == ActionOutcome.Failed);
                 SetStatus(L.F("Fertig: {0} ausgeführt, {1} übersprungen, {2} fehlgeschlagen.", ok, skipped, failed), error: skipped + failed > 0);
-                Render(_actions.SelectedIndex);
+                Render(CursorIndex);
             }
             finally
             {
