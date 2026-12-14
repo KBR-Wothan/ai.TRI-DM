@@ -44,6 +44,15 @@ namespace Aitri.Tests
 
         static (MainWindow, CheckWindow, AppRuntime) Open(TestEnv env, string folder)
         {
+            var (w, cw, rt) = Start(env, folder);
+            Pump.Until(() => cw.Result != null && !cw.Busy, 20000);
+            Pump.Until(() => cw.FindingList.ContainerFromIndex(0) != null);
+            return (w, cw, rt);
+        }
+
+        /// <summary>Öffnet das Prüfen-Fenster, ohne auf das Ergebnis zu warten.</summary>
+        static (MainWindow, CheckWindow, AppRuntime) Start(TestEnv env, string folder)
+        {
             env.Store.Save(SettingsStore.SettingsFile, new AppSettings { Language = "de" });
             env.Session(env.Data, env.Data);
             var rt = env.Start(new FakePlatform());
@@ -53,9 +62,14 @@ namespace Aitri.Tests
             Pump.Loaded(rt);
             _ = w.Host.OpenCheckAsync(new[] { folder });
             CheckWindow? cw = null;
-            Pump.Until(() => (cw = w.Host.CheckWindow) != null && cw.Result != null && !cw.Busy, 20000);
-            Pump.Until(() => cw!.FindingList.ContainerFromIndex(0) != null);
+            Pump.Until(() => (cw = w.Host.CheckWindow) != null, 20000);
             return (w, cw!, rt);
+        }
+
+        static void ClickItem(MenuItem item)
+        {
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Pump.Until(() => true);
         }
 
         static void Category(CheckWindow cw, string startsWith)
@@ -181,6 +195,122 @@ namespace Aitri.Tests
                 w.Close();
             }
             finally { CheckWindow.DirExists = before; }
+        }
+
+        /// <summary>
+        /// Eine weitere Prüfung sperrt das Fenster ab ihrem Start, schon während die Auswahl noch antworten muss (hängendes Netzlaufwerk):
+        /// „Weitere Prüfungen“, „Bereinigen“ und F5 starten in dieser Zeit nichts Zweites.
+        /// </summary>
+        [AvaloniaFact]
+        public void OtherAsync_DuringProbe_BusyAndSecondActionBlocked()
+        {
+            using var env = new TestEnv();
+            Func<string, bool> before = CheckWindow.DirExists;
+            TimeSpan limit = CheckWindow.DirProbeLimit;
+            var gate = new System.Threading.Tasks.TaskCompletionSource();
+            int calls = 0;
+            try
+            {
+                var (w, cw, _) = Open(env, Sample(env));
+                Category(cw, "Datenmüll");
+                Assert.True(cw.CleanButton.IsEnabled);
+                CheckWindow.DirProbeLimit = TimeSpan.FromMinutes(1);
+                CheckWindow.DirExists = p =>
+                {
+                    System.Threading.Interlocked.Increment(ref calls);
+                    gate.Task.Wait();
+                    return Directory.Exists(p);
+                };
+
+                ClickItem(cw.MoreItems[0]);                             // „Geschützte oder beschädigte Dateien finden“
+                Pump.Until(() => System.Threading.Volatile.Read(ref calls) == 1);
+                Assert.True(cw.Busy);
+                Assert.False(cw.MoreButton.IsEnabled);
+                Assert.False(cw.CleanButton.IsEnabled);
+
+                ClickItem(cw.MoreItems[1]);                             // eine zweite weitere Prüfung
+                ClickButton(cw.CleanButton);
+                Press(cw, Key.F5, PhysicalKey.F5);
+                Pump.Until(() => true);
+                Assert.Equal(1, System.Threading.Volatile.Read(ref calls));
+                Assert.Empty(cw.OwnedWindows.OfType<ConfirmDialog>());
+
+                gate.SetResult();
+                Pump.Until(() => !cw.Busy, 20000);
+                Assert.Equal(1, System.Threading.Volatile.Read(ref calls));
+                Assert.True(cw.MoreButton.IsEnabled);
+                cw.Close();
+                w.Close();
+            }
+            finally
+            {
+                gate.TrySetResult();
+                CheckWindow.DirExists = before;
+                CheckWindow.DirProbeLimit = limit;
+            }
+        }
+
+        /// <summary>Öffnen ohne gespeicherte Befundliste fragt die Auswahl nur einmal, ob sie Ordner ist (nicht noch einmal fürs Einlesen).</summary>
+        [AvaloniaFact]
+        public void Open_NoCache_ProbesOnce()
+        {
+            using var env = new TestEnv();
+            Func<string, bool> before = CheckWindow.DirExists;
+            var counts = new System.Collections.Concurrent.ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            CheckWindow.DirExists = p =>
+            {
+                counts.AddOrUpdate(p, 1, (_, n) => n + 1);
+                return Directory.Exists(p);
+            };
+            try
+            {
+                string root = Sample(env);
+                var (w, cw, _) = Open(env, root);
+                Assert.Null(cw.Result!.CachedAt);                        // wirklich eingelesen, nicht aus dem Speicher
+                Assert.Equal(new[] { root }, counts.Keys.ToArray());
+                Assert.All(counts, c => Assert.Equal(1, c.Value));
+                cw.Close();
+                w.Close();
+            }
+            finally { CheckWindow.DirExists = before; }
+        }
+
+        /// <summary>Hängt die Abfrage der Auswahl beim Öffnen, ist das Fenster schon beschäftigt (alles gesperrt).</summary>
+        [AvaloniaFact]
+        public void Open_DuringProbe_Busy()
+        {
+            using var env = new TestEnv();
+            Func<string, bool> before = CheckWindow.DirExists;
+            TimeSpan limit = CheckWindow.DirProbeLimit;
+            var gate = new System.Threading.Tasks.TaskCompletionSource();
+            int calls = 0;
+            CheckWindow.DirProbeLimit = TimeSpan.FromMinutes(1);
+            CheckWindow.DirExists = p =>
+            {
+                System.Threading.Interlocked.Increment(ref calls);
+                gate.Task.Wait();
+                return Directory.Exists(p);
+            };
+            try
+            {
+                var (w, cw, _) = Start(env, Sample(env));
+                Pump.Until(() => System.Threading.Volatile.Read(ref calls) == 1, 20000);
+                Pump.Until(() => true);
+                Assert.True(cw.Busy);
+                Assert.False(cw.MoreButton.IsEnabled);
+
+                gate.SetResult();
+                Pump.Until(() => cw.Result != null && !cw.Busy, 20000);
+                Assert.True(cw.MoreButton.IsEnabled);
+                cw.Close();
+                w.Close();
+            }
+            finally
+            {
+                gate.TrySetResult();
+                CheckWindow.DirExists = before;
+                CheckWindow.DirProbeLimit = limit;
+            }
         }
 
         // ---- Mehrfachauswahl ----
