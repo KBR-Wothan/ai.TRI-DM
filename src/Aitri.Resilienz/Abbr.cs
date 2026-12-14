@@ -44,7 +44,7 @@ namespace Aitri.Resilienz
         {
             foreach (string line0 in (text ?? "").Split('\n'))
             {
-                string line = line0.Trim().TrimStart('﻿').Trim();
+                string line = line0.Trim().TrimStart('\uFEFF').Trim();
                 if (line.Length == 0 || line.StartsWith("#")) continue;
                 int i = line.IndexOf('=');
                 if (i <= 0) continue;

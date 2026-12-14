@@ -3613,7 +3613,6 @@
 4459	Files in a zip can only be viewed – extract them first to open them.
 4460	The AI does not work inside a zip – extract first.
 4461	mcp claude desktop claude code ai program share history log
-4462	details size attributes security file properties info packed date
 4463	A file in a zip can only be opened with another program after unpacking.
 4464	terminal console powershell command prompt cmd command line shell terminal here
 4465	A folder in a zip cannot be opened in a new tab.
@@ -3865,8 +3864,9 @@
 4714	_Uncompressed
 4715	_Pack
 4716	Enter: pack (queued) · Alt+N/F/U: compression · Esc: cancel
-4717	Ad_just AI programs (MCP) …
+4717	AI programs (MCP): shares and re_quests …
 4718	Allow MCP server, shared folders, document data per client, add to Claude Desktop, command line for Claude Code, history
 4719	_Directly into it
 4720	_Extract
 4721	Enter: extract (queued) · Alt+D/S: directly or into a subfolder · Esc: cancel
+4723	details size attributes security file properties info packed
