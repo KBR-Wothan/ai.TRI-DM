@@ -81,11 +81,11 @@ namespace Aitri.Views
         readonly TextBlock _detail = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 36 };
         readonly Button _showButton = new() { Content = L.T("In _Dateien zeigen") };
         readonly Button _exportButton = new() { Content = L.T("Als _CSV …") };
-        readonly Button _cleanButton = new() { Content = L.T("_Bereinigen …") };
-        readonly Button _deleteButton = new() { Content = L.T("_Endgültig löschen …") };
-        readonly Button _repairButton = new() { Content = L.T("Namen _reparieren …") };
-        readonly Button _namesButton = new() { Content = L.T("_Namen kürzen …") };
-        readonly Button _pathsButton = new() { Content = L.T("P_fade kürzen …") };
+        readonly Button _cleanButton = new();   // Beschriftung mit Zahl: UpdateButtons
+        readonly Button _deleteButton = new();   // Beschriftung mit Zahl: UpdateButtons
+        readonly Button _repairButton = new();   // Beschriftung mit Zahl: UpdateButtons
+        readonly Button _namesButton = new();   // Beschriftung mit Zahl: UpdateButtons
+        readonly Button _pathsButton = new();   // Beschriftung mit Zahl: UpdateButtons
         readonly CheckBox _kiBox = new() { Content = L.T("K_I beim Kürzen") };
         readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
         IReadOnlyList<string> _paths = [];
@@ -96,6 +96,7 @@ namespace Aitri.Views
         string? _lastAction;
         bool _lastActionError;
         ContextMenu? _menu;
+        bool _closed;
         Job? _job;   // Endgültig löschen läuft in der Warteschlange des Hauptfensters
 
         const string ContextMenuCommand = @"app.contextMenu", DeleteCommand = @"file.deletePermanent", CopyPathCommand = @"nav.copyPath";
@@ -160,7 +161,7 @@ namespace Aitri.Views
 
             var hint = new TextBlock
             {
-                Text = L.F("Mehrere Befunde wählen: Strg+Klick, Umschalt+Klick, Strg+A. Die Knöpfe Bereinigen, Reparieren und Kürzen wirken auf die gewählten Befunde – ist nur eine Zeile gewählt, auf alle angezeigten; das Menü (Rechtsklick) und Endgültig löschen nur auf die gewählten. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen",
+                Text = L.F("Mehrere Befunde wählen: Strg+Klick, Umschalt+Klick, Strg+A. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten; die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen",
                     KeyDisplay.First(host.Keys, ContextMenuCommand) ?? "–"),
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 6, 0, 0), Classes = { "muted" },
             };
@@ -178,11 +179,11 @@ namespace Aitri.Views
             _kiBox.VerticalAlignment = VerticalAlignment.Center;
             ToolTip.SetTip(_kiBox, L.T("Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade."));
             bottom.Children.Add(_kiBox);
-            _cleanButton.Click += (_, _) => Run(() => CleanAsync(Scope));
-            _deleteButton.Click += (_, _) => Run(() => DeletePermanentAsync(Picked));
-            _repairButton.Click += (_, _) => Run(() => RenameAsync(CheckFix.Repair, Scope));
-            _namesButton.Click += (_, _) => Run(() => RenameAsync(CheckFix.ShortNames, Scope));
-            _pathsButton.Click += (_, _) => Run(() => RenameAsync(CheckFix.ShortPaths, Scope));
+            _cleanButton.Click += (_, _) => { var s = Scope; Run(() => CleanAsync(s.Recs, s.Picked)); };
+            _deleteButton.Click += (_, _) => { var s = Scope; Run(() => DeletePermanentAsync(s.Recs, s.Picked)); };
+            _repairButton.Click += (_, _) => { var s = Scope; Run(() => RenameAsync(CheckFix.Repair, s.Recs, s.Picked)); };
+            _namesButton.Click += (_, _) => { var s = Scope; Run(() => RenameAsync(CheckFix.ShortNames, s.Recs, s.Picked)); };
+            _pathsButton.Click += (_, _) => { var s = Scope; Run(() => RenameAsync(CheckFix.ShortPaths, s.Recs, s.Picked)); };
             _kiBox.IsCheckedChanged += (_, _) => Remember();
             DockPanel.SetDock(bottom, Dock.Bottom);
             var detail = new Border { Child = _detail, Padding = new Thickness(6), Margin = new Thickness(0, 6, 0, 0), BorderThickness = new Thickness(1), BorderBrush = Brushes.Gray };
@@ -222,7 +223,7 @@ namespace Aitri.Views
             _timer.Tick += (_, _) => { if (_progress != null) _status.Text = _progress.Text; };
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
             Opened += (_, _) => _runButton.Focus(NavigationMethod.Tab);
-            Closed += (_, _) => { if (_progress != null) _progress.Cancel = true; _timer.Stop(); };
+            Closed += (_, _) => { _closed = true; _menu?.Close(); if (_progress != null) _progress.Cancel = true; _timer.Stop(); };
 
             LoadRemembered();
             SetPaths(paths, autoCheck);
@@ -371,8 +372,8 @@ namespace Aitri.Views
             if (!inList || AvaloniaKeys.ToChord(e) is not { } chord) return;
             KeyMap keys = _host.Keys;
             if (keys.Effective(ContextMenuCommand).Contains(chord)) { e.Handled = true; ShowMenu(atCursor: true); }
-            else if (keys.Effective(DeleteCommand).Contains(chord)) { e.Handled = true; Run(() => DeletePermanentAsync(Picked)); }
-            else if (keys.Effective(CopyPathCommand).Contains(chord)) { e.Handled = true; Run(() => CopyPathsAsync(Picked)); }
+            else if (keys.Effective(DeleteCommand).Contains(chord)) { e.Handled = true; var s = Scope; Run(() => DeletePermanentAsync(s.Recs, s.Picked)); }
+            else if (keys.Effective(CopyPathCommand).Contains(chord)) { e.Handled = true; Run(() => CopyPathsAsync(Scope.Recs)); }
         }
 
         /// <summary>Rechtsklick (oder die Kontextmenü-Taste, von Avalonia gemeldet): das Menü der gewählten Befunde.</summary>
@@ -394,10 +395,11 @@ namespace Aitri.Views
             if (picked.Count == 0) return;
             _menu?.Close();
             CheckResult? result = _result;
-            Rec? cur = Current;
+            Rec? cur = CurrentOf(picked);
             KeyMap keys = _host.Keys;
             string? busy = Idle ? null : BusyReason;
-            string? Fix(CheckFix fix) => busy ?? (CheckActions.Count(picked, fix) > 0 ? null : NothingFor(fix));
+            int[] counts = CheckActions.Counts(picked);
+            string? Fix(CheckFix fix) => busy ?? (counts[(int)fix] > 0 ? null : NothingFor(fix));
             Action Guarded(Func<Task> action) => () =>
             {
                 if (!ReferenceEquals(result, _result)) { ShowStatus(L.T("Die Befunde wurden inzwischen neu geprüft – bitte erneut wählen."), error: true); return; }
@@ -408,12 +410,12 @@ namespace Aitri.Views
                 new(@"check.show", L.T("In Dateien zeigen"), new KeyChord(Mods.None, @"Enter").Display(KeyDisplay.Mac), null, Guarded(() => ShowInFilesAsync(cur))),
                 new(@"check.copyPath", L.T("Pfad kopieren"), KeyDisplay.First(keys, CopyPathCommand), null, Guarded(() => CopyPathsAsync(picked))),
                 null,
-                new(@"check.clean", L.T("Bereinigen …"), null, Fix(CheckFix.Clean), Guarded(() => CleanAsync(picked))),
-                new(@"check.deletePermanent", L.T("Endgültig löschen …"), KeyDisplay.First(keys, DeleteCommand), busy, Guarded(() => DeletePermanentAsync(picked))),
+                new(@"check.clean", L.T("Bereinigen …"), null, Fix(CheckFix.Clean), Guarded(() => CleanAsync(picked, true))),
+                new(@"check.deletePermanent", L.T("Endgültig löschen …"), KeyDisplay.First(keys, DeleteCommand), busy, Guarded(() => DeletePermanentAsync(picked, true))),
                 null,
-                new(@"check.repair", L.T("Namen reparieren …"), null, Fix(CheckFix.Repair), Guarded(() => RenameAsync(CheckFix.Repair, picked))),
-                new(@"check.shortNames", L.T("Namen kürzen …"), null, Fix(CheckFix.ShortNames), Guarded(() => RenameAsync(CheckFix.ShortNames, picked))),
-                new(@"check.shortPaths", L.T("Pfade kürzen …"), null, Fix(CheckFix.ShortPaths), Guarded(() => RenameAsync(CheckFix.ShortPaths, picked))),
+                new(@"check.repair", L.T("Namen reparieren …"), null, Fix(CheckFix.Repair), Guarded(() => RenameAsync(CheckFix.Repair, picked, true))),
+                new(@"check.shortNames", L.T("Namen kürzen …"), null, Fix(CheckFix.ShortNames), Guarded(() => RenameAsync(CheckFix.ShortNames, picked, true))),
+                new(@"check.shortPaths", L.T("Pfade kürzen …"), null, Fix(CheckFix.ShortPaths), Guarded(() => RenameAsync(CheckFix.ShortPaths, picked, true))),
             };
             string title = picked.Count == 1 ? Format.Shorten(picked[0].Name) : L.F("{0} markierte Elemente", picked.Count);
             ContextMenu menu = CommandMenu.Build(title, actions);
@@ -464,7 +466,7 @@ namespace Aitri.Views
 
         async Task CheckAsync()
         {
-            if (_progress != null || _job != null || _paths.Count == 0) return;
+            if (_closed || _progress != null || _job != null || _paths.Count == 0) return;
             var p = new Progress();
             _progress = p;
             IReadOnlyList<string> paths = _paths;
@@ -544,59 +546,116 @@ namespace Aitri.Views
                 items.Add(g);
             }
             _list.ItemsSource = items;
-            _list.SelectedIndex = items.Count > 0 ? 0 : -1;
+            // nichts vorgewählt: ohne Auswahl wirken die Knöpfe auf alle angezeigten Befunde (die Beschriftung nennt die Zahl)
+            _list.SelectedIndex = -1;
             ShowDetail();
         }
 
         /// <summary>Die gewählten Befunde in der Reihenfolge der Liste.</summary>
-        IReadOnlyList<Rec> Picked => _list.Selection.SelectedIndexes.Where(i => i >= 0 && i < _shown.Count).Distinct().Order().Select(i => _shown[i]).ToList();
-
-        /// <summary>Worauf Bereinigen, Reparieren und Kürzen (Knöpfe) wirken: mehrere gewählt – diese, sonst alle angezeigten.</summary>
-        IReadOnlyList<Rec> Scope => Picked is { Count: > 1 } p ? p : _shown;
-
-        /// <summary>Die Cursorzeile: die zuletzt angeklickte bzw. mit der Tastatur erreichte, wenn sie gewählt ist, sonst die erste gewählte.</summary>
-        Rec? Current
+        IReadOnlyList<Rec> Picked
         {
             get
             {
-                int a = _list.Selection.AnchorIndex;
-                if (a >= 0 && a < _shown.Count && _list.Selection.IsSelected(a)) return _shown[a];
-                return Picked.FirstOrDefault();
+                IReadOnlyList<int> sel = _list.Selection.SelectedIndexes;
+                if (sel.Count == 0) return [];
+                var idx = new List<int>(sel.Count);
+                foreach (int i in sel) if (i >= 0 && i < _shown.Count) idx.Add(i);
+                idx.Sort();
+                var res = new List<Rec>(idx.Count);
+                for (int k = 0; k < idx.Count; k++) if (k == 0 || idx[k] != idx[k - 1]) res.Add(_shown[idx[k]]);
+                return res;
             }
+        }
+
+        /// <summary>
+        /// Worauf eine Aktion wirkt (eine Regel für Knöpfe, Tasten und Menü): die gewählten Befunde; ist nichts gewählt, alle angezeigten.
+        /// <c>Picked</c>: ob es die gewählten sind.
+        /// </summary>
+        (IReadOnlyList<Rec> Recs, bool Picked) Scope
+        {
+            get
+            {
+                IReadOnlyList<Rec> p = Picked;
+                return p.Count > 0 ? (p, true) : (_shown, false);
+            }
+        }
+
+        /// <summary>„3 markierte Befunde“ bzw. „alle 12 angezeigten Befunde“ – für Hinweise und Rückfragen.</summary>
+        static string ScopeText(int n, bool picked)
+            => picked ? (n == 1 ? L.T("1 markierter Befund") : L.F("{0} markierte Befunde", n)) : L.F("alle {0} angezeigten Befunde", n);
+
+        /// <summary>Die Cursorzeile: die zuletzt angeklickte bzw. mit der Tastatur erreichte, wenn sie gewählt ist, sonst die erste gewählte.</summary>
+        Rec? Current => CurrentOf(Picked);
+
+        Rec? CurrentOf(IReadOnlyList<Rec> picked)
+        {
+            int a = _list.Selection.AnchorIndex;
+            if (a >= 0 && a < _shown.Count && _list.Selection.IsSelected(a)) return _shown[a];
+            return picked.Count > 0 ? picked[0] : null;
         }
 
         void ShowDetail()
         {
-            UpdateButtons();
-            int n = _list.Selection.SelectedIndexes.Count;
-            _detail.Text = Current is { } r
-                ? (n > 1 ? L.F("{0} markierte Elemente", n) + "\n" : "")
+            IReadOnlyList<Rec> picked = Picked;
+            Rec? cur = CurrentOf(picked);
+            UpdateButtons(picked, cur);
+            _detail.Text = cur is { } r
+                ? (picked.Count > 1 ? L.F("{0} markierte Elemente", picked.Count) + "\n" : "")
                   + L.T(r.Cat) + " · " + L.T(r.Problem) + (r.Detail.Length > 0 ? " – " + r.Detail : "") + "\n" + r.FullPath
                   + (r.IsDir ? "" : "\n" + Fmt.Size(r.Size))
                 : "";
         }
 
-        void UpdateButtons()
+        void UpdateButtons() => UpdateButtons(Picked, null);
+
+        /// <summary>Knöpfe nach Zustand und Auswahl: Beschriftung mit der Zahl der betroffenen Befunde, Hinweis worauf sie wirken bzw. warum nicht.</summary>
+        void UpdateButtons(IReadOnlyList<Rec> picked, Rec? cur)
         {
             bool idle = Idle;
             _runButton.IsEnabled = idle && _paths.Count > 0;
             _cancelButton.IsEnabled = _progress != null;
-            _showButton.IsEnabled = Current != null;
+            _showButton.IsEnabled = (cur ?? CurrentOf(picked)) != null;
             _exportButton.IsEnabled = idle && _shown.Count > 0;
-            _deleteButton.IsEnabled = idle && _list.Selection.SelectedIndexes.Count > 0;
-            IReadOnlyList<Rec> scope = Scope;
+            bool isPicked = picked.Count > 0;
+            IReadOnlyList<Rec> scope = isPicked ? picked : _shown;
+            string on = L.F("Wirkt auf {0}.", ScopeText(scope.Count, isPicked));
+            _deleteButton.Content = L.F("_Endgültig löschen ({0}) …", scope.Count);
+            _deleteButton.IsEnabled = idle && scope.Count > 0;
+            ToolTip.SetTip(_deleteButton, scope.Count > 0 ? on : null);
+            int[] counts = CheckActions.Counts(scope);
             bool ready = idle && _result != null;
-            void Fix(Button b, CheckFix fix)
+            void Fix(Button b, CheckFix fix, string label)
             {
-                bool any = CheckActions.Count(scope, fix) > 0;
-                b.IsEnabled = ready && any;
-                ToolTip.SetTip(b, ready && !any ? NothingFor(fix) : null);
+                int n = counts[(int)fix];
+                b.Content = L.F(label, n);
+                b.IsEnabled = ready && n > 0;
+                ToolTip.SetTip(b, !ready ? null : n > 0 ? on : NothingFor(fix));
             }
-            Fix(_cleanButton, CheckFix.Clean);
-            Fix(_repairButton, CheckFix.Repair);
-            Fix(_namesButton, CheckFix.ShortNames);
-            Fix(_pathsButton, CheckFix.ShortPaths);
+            Fix(_cleanButton, CheckFix.Clean, "_Bereinigen ({0}) …");
+            Fix(_repairButton, CheckFix.Repair, "Namen _reparieren ({0}) …");
+            Fix(_namesButton, CheckFix.ShortNames, "_Namen kürzen ({0}) …");
+            Fix(_pathsButton, CheckFix.ShortPaths, "P_fade kürzen ({0}) …");
             _kiBox.IsEnabled = _host.Ki != null;
+        }
+
+        /// <summary>
+        /// Die obersten der Pfade (ohne Doppelte; was in einem anderen liegt, geht mit diesem) – sortiert, in einem Durchgang (O(n log n)).
+        /// Der Trenner sortiert vor allen anderen Zeichen, damit der Inhalt eines Ordners direkt auf ihn folgt („a“, „a\x“, „a b“).
+        /// </summary>
+        internal static List<string> TopMost(IEnumerable<string> paths)
+        {
+            static string Key(string p) => p.TrimEnd('\\').Replace('\\', '\u0001');
+            var sorted = paths.Select(p => (Path: p, Key: Key(p))).OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase).ToList();
+            var res = new List<string>(sorted.Count);
+            string? last = null;
+            foreach (var (path, key) in sorted)
+            {
+                if (last != null && (string.Equals(key, last, StringComparison.OrdinalIgnoreCase)
+                    || key.StartsWith(last + "\u0001", StringComparison.OrdinalIgnoreCase))) continue;
+                res.Add(path);
+                last = key;
+            }
+            return res;
         }
 
         void ShowStatus(string text, bool error)
@@ -621,20 +680,27 @@ namespace Aitri.Views
         /// Abbrechen, „lässt sich nicht rückgängig machen“), dann <see cref="DeleteJob"/> in der Warteschlange; danach Zusammenfassung mit
         /// den Fehlern je Eintrag und neu prüfen. Was in einem gewählten Ordner liegt, geht mit diesem.
         /// </summary>
-        async Task DeletePermanentAsync(IReadOnlyList<Rec> recs)
+        async Task DeletePermanentAsync(IReadOnlyList<Rec> recs, bool picked)
         {
-            if (!Idle || recs.Count == 0) return;
-            List<string> all = recs.Select(r => r.FullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            List<string> paths = all.Where(p => !all.Any(o => p.StartsWith(o.TrimEnd('\\') + @"\", StringComparison.OrdinalIgnoreCase))).ToList();
+            if (_closed || !Idle || recs.Count == 0) return;
+            string? what = recs.Count == 1 ? null : ScopeText(recs.Count, picked);
+            string[] full = recs.Select(r => r.FullPath).ToArray();
             IFileSystem fs = _host.Fs;
-            DeleteSummary summary = await Task.Run(() => DeleteJob.Measure(fs, paths, CancellationToken.None));
-            if (!Idle) return;
-            if (await OverlayWindow.ShowAsync(this, new DeleteDialog(summary, permanent: true, noRecycle: false)) is not true) return;
-            if (!Idle) return;
+            (List<string> paths, DeleteSummary summary) = await Task.Run(() =>
+            {
+                List<string> top = TopMost(full);
+                return (top, DeleteJob.Measure(fs, top, CancellationToken.None));
+            });
+            if (_closed) return;
+            if (!Idle) { ShowStatus(BusyReason, error: true); return; }
+            if (await OverlayWindow.ShowAsync(this, new DeleteDialog(summary, permanent: true, noRecycle: false, what)) is not true) return;
+            if (_closed) return;
+            if (!Idle) { ShowStatus(BusyReason, error: true); return; }
             Job? job = _host.DeletePermanent(paths);
+            if (_closed) return;   // die Warteschlange arbeitet ihn ab; dieses Fenster ist zu
             if (job == null) { ShowStatus(L.T("Endgültig löschen ist gerade nicht möglich."), error: true); return; }
             _job = job;
-            ShowStatus(L.T("Lösche …"), error: false);
+            ShowStatus(L.T("Lösche … (abbrechen lässt es sich in den Aufträgen des Hauptfensters)"), error: false);
             UpdateButtons();
             try
             {
@@ -643,8 +709,9 @@ namespace Aitri.Views
             finally
             {
                 _job = null;
-                UpdateButtons();
+                if (!_closed) UpdateButtons();
             }
+            if (_closed) return;
             IReadOnlyList<JobIssue> issues = job.Issues;
             int gone = job.PathChanges.Count;
             var lines = new List<string> { L.F("{0}: {1} von {2} gelöscht, {3} Fehler", L.T("Endgültig löschen"), gone, paths.Count, issues.Count) };
@@ -687,22 +754,22 @@ namespace Aitri.Views
         }
 
         /// <summary>„Bereinigen“: Datenmüll nach Rückfrage in die Quarantäne (ein Unterordner je Lauf, darunter der Ursprungspfad).</summary>
-        async Task CleanAsync(IReadOnlyList<Rec> scope)
+        async Task CleanAsync(IReadOnlyList<Rec> scope, bool picked)
         {
-            if (_result == null || !Idle) return;
+            if (_closed || _result == null || !Idle) return;
             List<Rec> items = scope.Where(x => x.Cat == C.Junk).ToList();
             if (items.Count == 0) return;
             string q = ResilienzPaths.Quarantine;
-            string msg = L.F("{0} Elemente (Datenmüll) werden in den Quarantäne-Ordner verschoben:", items.Count.ToString(@"N0", CultureInfo.CurrentCulture))
+            string msg = L.F("Betrifft {0}.", ScopeText(scope.Count, picked)) + "\n" + L.F("{0} Elemente (Datenmüll) werden in den Quarantäne-Ordner verschoben:", items.Count.ToString(@"N0", CultureInfo.CurrentCulture))
                 + "\n" + q + "\n\n" + L.T("Von dort lassen sie sich über Rückgängig wiederherstellen.");
-            if (!await ConfirmDialog.AskAsync(this, msg, L.T("_Verschieben"), L.T("Abbrechen"), yesIsDefault: false)) return;
+            if (!await ConfirmDialog.AskAsync(this, msg, L.T("_Verschieben"), L.T("Abbrechen"), yesIsDefault: false) || _closed) return;
             string run = Path.Combine(q, DateTime.Now.ToString(@"yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture));
             List<Rec>? res = await BusyAsync("Verschiebe in Quarantäne …", p => Engine.ExecDelete(items, run, false, p));
             await FinishAsync(L.T("Bereinigen (Quarantäne)"), res);
         }
 
         /// <summary>Namen reparieren bzw. kürzen: Vorschläge planen (beim Kürzen auf Wunsch mit KI), zeigen, die gewählten umbenennen.</summary>
-        async Task RenameAsync(CheckFix fix, IReadOnlyList<Rec> scope)
+        async Task RenameAsync(CheckFix fix, IReadOnlyList<Rec> scope, bool picked)
         {
             if (_result is not { } r || !Idle) return;
             string title = fix switch
@@ -742,7 +809,9 @@ namespace Aitri.Views
                 if (props == null) { ShowStatus(L.T("Abgebrochen – es wurde nichts geändert."), error: false); return; }
             }
             if (props.Count == 0) { ShowStatus(L.F("{0}: keine Vorschläge – es wurde nichts geändert.", title), error: false); return; }
-            var dialog = new ProposalsWindow(title, props, note);
+            if (_closed) return;
+            string scopeNote = L.F("Betrifft {0}.", ScopeText(scope.Count, picked));
+            var dialog = new ProposalsWindow(title, props, note == null ? scopeNote : scopeNote + "\n" + note);
             if (!await dialog.ShowDialog<bool>(this)) { ShowStatus(L.T("Abgebrochen – es wurde nichts geändert."), error: false); return; }
             List<RenameProposal> chosen = props.Where(x => x.Checked && !string.Equals(x.OldName, x.NewName, StringComparison.Ordinal)).ToList();
             if (chosen.Count == 0) return;

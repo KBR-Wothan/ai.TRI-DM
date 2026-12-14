@@ -64,6 +64,9 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(0, CheckActions.Count(junk, CheckFix.ShortNames));
             Assert.Equal(1, CheckActions.Count(junk, CheckFix.Clean));
             Assert.Equal(1, CheckActions.Count(r.Recs, CheckFix.ShortNames));
+            int[] counts = CheckActions.Counts(r.Recs);
+            foreach (CheckFix fix in Enum.GetValues<CheckFix>()) Assert.Equal(CheckActions.Count(r.Recs, fix), counts[(int)fix]);
+            Assert.Equal(new[] { 1, 0, 0, 0 }, CheckActions.Counts(junk));
             var none = new List<KeyValuePair<string, string>>();
             Assert.Empty(CheckActions.Plan(r, CheckFix.ShortNames, junk, Opt, none, new Progress(), null));
             Assert.Empty(CheckActions.Plan(r, CheckFix.Repair, junk, Opt, none, new Progress(), null));
