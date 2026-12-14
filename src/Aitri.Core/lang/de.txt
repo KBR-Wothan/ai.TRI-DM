@@ -2799,9 +2799,7 @@
 2866	Lang- und Kurzform dürfen keines dieser Zeichen enthalten: \\ / : * ? \" < > | =
 2867	Die Kurzform muss kürzer sein als die Langform.
 2868	„{0}“ steht schon in der Liste.
-2869	CSS ArchiveManager – Abkürzungen
 2870	Format: Langform=Kurzform; leere Kurzform = Wort darf beim Kürzen wegfallen
-2874	CSS ArchiveManager
 2894	type
 2895	object
 2896	properties
@@ -2836,7 +2834,6 @@
 2934	jobs.json
 2935	regulär
 2936	Probelauf
-2937	CSS ArchiveManager – Sicherungsprotokoll
 2938	Ziel: {0}
 2939	Beginn: {0}
 2940	yyyy-MM-dd HH:mm:ss
@@ -2897,7 +2894,6 @@
 2995	filter.txt
 2996	lauf.lock
 2997	#CSAM-JOB 1
-2998	CSS ArchiveManager – Sicherung\r\n==============================\r\n\r\nAufbau dieses Ordners:\r\n  aktuell\\<Quelle>\\…                 der aktuelle Stand aller gesicherten Dateien\r\n  versionen\\<Datum>\\<Quelle>\\…       ältere Fassungen geänderter und gelöschter Dateien;\r\n                                     <Datum> (JJJJ-MM-TT_HHMMSS) ist der Lauf, der sie dorthin verschoben hat\r\n  _archivemanager\\staende            welche Datei zu welchem Stand gehörte (eine Liste je Lauf)\r\n  _archivemanager\\verschoben         welche Dateien ein Lauf nach versionen verschoben hat\r\n  _archivemanager\\job.txt            zu welchem Job dieser Ordner gehört; jeder Job braucht einen eigenen Zielordner\r\n\r\nWiederherstellen ohne Programm (z. B. im Explorer):\r\n  Den aktuellen Stand einfach aus „aktuell“ kopieren.\r\n  Ältere Versionen liegen in „versionen\\<Datum>“: Eine Datei, die am Datum X geändert oder\r\n  gelöscht wurde, findet sich dort in ihrer Fassung von vor diesem Lauf.\r\n  Welche Datei zu welchem Stand gehörte, steht in „_archivemanager\\staende“.\r\n\r\nBitte in diesem Ordner nichts von Hand ändern.\r\n\r\n\r\nCSS ArchiveManager – Backup\r\n===========================\r\n\r\nLayout of this folder:\r\n  aktuell\\<source>\\…                 the current state of all backed-up files\r\n  versionen\\<date>\\<source>\\…       older versions of changed and deleted files;\r\n                                     <date> (YYYY-MM-DD_HHMMSS) is the run that moved them there\r\n  _archivemanager\\staende            which file belonged to which state (one list per run)\r\n  _archivemanager\\verschoben         which files a run moved to versionen\r\n  _archivemanager\\job.txt            which job this folder belongs to; each job needs its own target folder\r\n\r\nRestoring without the program (e.g. in Explorer):\r\n  Simply copy the current state from \"aktuell\".\r\n  Older versions are in \"versionen\\<date>\": a file that was changed or deleted on date X\r\n  can be found there as it was before that run.\r\n  Which file belonged to which state is listed in \"_archivemanager\\staende\".\r\n\r\nPlease do not change anything in this folder by hand.\r\n
 2999	Am Ziel gibt es diesen Namen mehrfach: {0}
 3000	.tsv.gz
 3001	Die Aufträge sind nicht lesbar – ob ein Ziel eines anderen Auftrags in diesem Ziel liegt, wurde nicht geprüft: {0}
@@ -3003,7 +2999,6 @@
 3101	Der Auftrag konnte nicht gelöscht werden:
 3102	Der Auftrag ist gelöscht, sein lokaler Zustand aber nicht vollständig: {0} ({1})
 3103	Befundlisten
-3104	CSS Archivschleuse
 3105	.scan
 3106	*.scan
 3107	Die Kontenliste ließ sich nicht speichern:
@@ -3157,14 +3152,9 @@
 3255	Das Ziel „{0}“ wird schon vom Auftrag „{1}“ verwendet. Ein Zielordner gehört genau einem Auftrag.
 3256	Ihre Dateien werden beim nächsten Lauf am Ziel nach „versionen“ verschoben und bleiben dort erhalten.
 3257	Ihr Ordner wird beim nächsten Lauf aus dem Spiegel entfernt.
-3258	CSS ArchiveManager.ini
-3259	CSS Archivschleuse.ini
-3260	ToxischesArchiv.ini
 3261	#CSAM-MIRROR 1
 3262	stand=
 3263	quellen=
-3264	Automatisch erstellte Kopie (CSS ArchiveManager, Auftrag „{0}“), Stand {1}. Nur lesen – Änderungen in diesem Ordner werden beim nächsten Abgleich überschrieben.
-3265	Automatically created copy (CSS ArchiveManager, job \"{0}\"), as of {1}. Read only – changes in this folder are overwritten by the next full run.
 3266	Löschung steht aus, die Datei bleibt bis zum nächsten Lauf am Ziel: {0}
 3267	Im Zielordner liegt eine Sicherung mit Zeitreise ({0}) – bitte einen eigenen Zielordner wählen.
 3268	Die Verwaltungsdatei im Zielordner ist nicht lesbar: {0} ({1})
@@ -3569,7 +3559,6 @@
 3667	Die rclone-Konfiguration ist nicht lesbar.
 3668	Lokales Laufwerk oder Ordner
 3669	Diesen Namen hat schon ein anderes Ziel des Auftrags.
-3670	Im Browser fragt {0}, ob „rclone“ auf Ihre Dateien zugreifen darf. rclone ist das Übertragungsprogramm, das CSS ArchiveManager für Cloud-Ziele mitbringt – die Freigabe gilt also diesem Programm. Die Anmeldedaten bleiben verschlüsselt auf diesem Rechner. Den Zugriff können Sie jederzeit in den Kontoeinstellungen von {0} widerrufen.
 3671	Google: Die gemeinsame Client-ID von rclone wird 2026 eingestellt und ist gedrosselt. Mit einer eigenen Client-ID (einmalig, etwa 10 Minuten):
 3672	In der Google Cloud Console ein Projekt anlegen.
 3673	Die „Google Drive API“ aktivieren.
@@ -3577,7 +3566,6 @@
 3675	Den Status auf „In Produktion“ setzen – im Status „Testen“ laufen Anmeldungen nach 7 Tagen still ab.
 3676	Unter „Anmeldedaten“ eine OAuth-Client-ID vom Typ „Desktop-App“ erstellen; Client-ID und Clientschlüssel (Client-Geheimnis) hier eintragen.
 3677	„{0}“ wird von {1} Ziel(en) genutzt. Zum Abmelden erst diese Ziele aus ihren Aufträgen entfernen.
-3678	CSSAM_DATA
 3679	entscheidungen.txt
 3680	Woerter
 3681	*.words
@@ -3730,3 +3718,13 @@
 3828	Nichts übernehmen – die Absenderliste lässt sich später jederzeit befüllen
 3829	Klick auf den Haken oder Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: alle angehakten übernehmen · Esc: nichts übernehmen
 3830	Später ändern: Einstellungen (Zahnrad) → Benennung → „Benennung und Abkürzungen verwalten …“ → „Absenderliste …“ – oder im Job-Fenster ganz unten „Absenderliste …“. Dort lassen sich Einträge bearbeiten, zusammenführen, löschen und mit „Aus dem Archiv …“ wieder ergänzen.
+3831	ai.TRI – Abkürzungen
+3832	ai.TRI – Sicherungsprotokoll
+3833	ai.TRI – Sicherung\r\n==================\r\n\r\nAufbau dieses Ordners:\r\n  aktuell\\<Quelle>\\…                 der aktuelle Stand aller gesicherten Dateien\r\n  versionen\\<Datum>\\<Quelle>\\…       ältere Fassungen geänderter und gelöschter Dateien;\r\n                                     <Datum> (JJJJ-MM-TT_HHMMSS) ist der Lauf, der sie dorthin verschoben hat\r\n  _archivemanager\\staende            welche Datei zu welchem Stand gehörte (eine Liste je Lauf)\r\n  _archivemanager\\verschoben         welche Dateien ein Lauf nach versionen verschoben hat\r\n  _archivemanager\\job.txt            zu welchem Job dieser Ordner gehört; jeder Job braucht einen eigenen Zielordner\r\n\r\nWiederherstellen ohne Programm (z. B. im Explorer):\r\n  Den aktuellen Stand einfach aus „aktuell“ kopieren.\r\n  Ältere Versionen liegen in „versionen\\<Datum>“: Eine Datei, die am Datum X geändert oder\r\n  gelöscht wurde, findet sich dort in ihrer Fassung von vor diesem Lauf.\r\n  Welche Datei zu welchem Stand gehörte, steht in „_archivemanager\\staende“.\r\n\r\nBitte in diesem Ordner nichts von Hand ändern.\r\n\r\n\r\nai.TRI – Backup\r\n===============\r\n\r\nLayout of this folder:\r\n  aktuell\\<source>\\…                 the current state of all backed-up files\r\n  versionen\\<date>\\<source>\\…       older versions of changed and deleted files;\r\n                                     <date> (YYYY-MM-DD_HHMMSS) is the run that moved them there\r\n  _archivemanager\\staende            which file belonged to which state (one list per run)\r\n  _archivemanager\\verschoben         which files a run moved to versionen\r\n  _archivemanager\\job.txt            which job this folder belongs to; each job needs its own target folder\r\n\r\nRestoring without the program (e.g. in Explorer):\r\n  Simply copy the current state from \"aktuell\".\r\n  Older versions are in \"versionen\\<date>\": a file that was changed or deleted on date X\r\n  can be found there as it was before that run.\r\n  Which file belonged to which state is listed in \"_archivemanager\\staende\".\r\n\r\nPlease do not change anything in this folder by hand.\r\n
+3834	resilienz.ini
+3835	Automatisch erstellte Kopie (ai.TRI, Auftrag „{0}“), Stand {1}. Nur lesen – Änderungen in diesem Ordner werden beim nächsten Abgleich überschrieben.
+3836	Automatically created copy (ai.TRI, job \"{0}\"), as of {1}. Read only – changes in this folder are overwritten by the next full run.
+3837	Im Browser fragt {0}, ob „rclone“ auf Ihre Dateien zugreifen darf. rclone ist das Übertragungsprogramm, das ai.TRI für Cloud-Ziele mitbringt – die Freigabe gilt also diesem Programm. Die Anmeldedaten bleiben verschlüsselt auf diesem Rechner. Den Zugriff können Sie jederzeit in den Kontoeinstellungen von {0} widerrufen.
+3838	AITRI_PRUEFEN_DATA
+3839	Pruefen
+3840	Sicherung

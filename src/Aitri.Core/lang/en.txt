@@ -2444,7 +2444,6 @@
 2866	Long and short form must not contain any of these characters: \\ / : * ? \" < > | =
 2867	The short form must be shorter than the long form.
 2868	“{0}” is already in the list.
-2869	CSS ArchiveManager – abbreviations
 2870	Format: long form=short form; empty short form = word may be dropped when shortening
 2921	Path contains a tab or line break: {0}
 2922	No backup state (header line missing).
@@ -2455,7 +2454,6 @@
 2928	Invalid number in journal: {0}
 2935	regular
 2936	Dry run
-2937	CSS ArchiveManager – Backup log
 2938	Target: {0}
 2939	Start: {0}
 2941	End: {0}
@@ -2887,7 +2885,6 @@
 3667	The rclone configuration is not readable.
 3668	Local drive or folder
 3669	Another target of this job already has this name.
-3670	In the browser, {0} asks whether “rclone” may access your files. rclone is the transfer program that CSS ArchiveManager brings along for cloud targets – so the permission is for this program. The login data stays encrypted on this computer. You can revoke the access at any time in the account settings of {0}.
 3671	Google: rclone's shared client ID will be retired in 2026 and is throttled. With your own client ID (once, about 10 minutes):
 3672	Create a project in the Google Cloud Console.
 3673	Enable the “Google Drive API”.
@@ -3038,3 +3035,6 @@
 3828	Apply nothing – the sender list can be filled later at any time
 3829	Click the check box or Space: check or uncheck a group · type a short form or choose a spelling · Enter: apply all checked · Esc: apply nothing
 3830	Change later: Settings (gear) → Naming → “Adjust naming and abbreviations …” → “Sender list …” – or in the job window at the very bottom “Sender list …”. There entries can be edited, merged, deleted and added again with “From the archive …”.
+3831	ai.TRI – abbreviations
+3832	ai.TRI – Backup log
+3837	In the browser, {0} asks whether “rclone” may access your files. rclone is the transfer program that ai.TRI brings along for cloud targets – so the permission is for this program. The login data stays encrypted on this computer. You can revoke the access at any time in the account settings of {0}.

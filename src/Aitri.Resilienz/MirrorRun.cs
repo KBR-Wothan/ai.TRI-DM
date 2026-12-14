@@ -48,8 +48,8 @@ namespace Aitri.Resilienz
         const string Header = "#CSAM-MIRROR 1", StandKey = "stand=", SourcesKey = "quellen=";
 
         // Lesetext, fest und bewusst nicht übersetzt (jeder Leser am Ziel sieht dasselbe). {0} Auftrag, {1} Stand
-        const string ReaderDe = "Automatisch erstellte Kopie (CSS ArchiveManager, Auftrag „{0}“), Stand {1}. Nur lesen – Änderungen in diesem Ordner werden beim nächsten Abgleich überschrieben.";
-        const string ReaderEn = "Automatically created copy (CSS ArchiveManager, job \"{0}\"), as of {1}. Read only – changes in this folder are overwritten by the next full run.";
+        const string ReaderDe = "Automatisch erstellte Kopie (ai.TRI, Auftrag „{0}“), Stand {1}. Nur lesen – Änderungen in diesem Ordner werden beim nächsten Abgleich überschrieben.";
+        const string ReaderEn = "Automatically created copy (ai.TRI, job \"{0}\"), as of {1}. Read only – changes in this folder are overwritten by the next full run.";
 
         // Was die Verwaltungsdatei über das Ziel sagt
         sealed class Marker
