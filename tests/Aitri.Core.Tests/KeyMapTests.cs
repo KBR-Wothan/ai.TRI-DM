@@ -236,6 +236,7 @@ namespace Aitri.Core.Tests
                 ["search.recognize"] = "",
                 ["search.recognizeAgain"] = "",
                 ["search.locations"] = "",
+                ["index.create"] = "",   // #40: Index für den Ordner des Tabs anlegen – nur Palette, Suchkopfzeile und Einstellungen
                 // Ordnervergleich: Umschalt+F2 (Mac Cmd+Umschalt+K)
                 ["compare.folders"] = "Shift+F2",
                 ["tasks.open"] = "",
