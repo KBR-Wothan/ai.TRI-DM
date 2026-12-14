@@ -249,9 +249,41 @@ namespace Aitri.Core.Tests
         [Fact]
         public void Filter_Ops_AllCovered()
         {
-            // jede Art des Vergleichs steht in der Theorie oben
-            var covered = new HashSet<FilterOp> { FilterOp.Eq, FilterOp.Ne, FilterOp.Contains, FilterOp.StartsWith, FilterOp.Gt, FilterOp.Lt, FilterOp.Between, FilterOp.Empty, FilterOp.NotEmpty, FilterOp.In };
-            Assert.Equal(Enum.GetValues<FilterOp>().Length, covered.Count);
+            // jede Art des Vergleichs steht mit erwarteter Treffermenge in den Daten der Theorie Filter_Ops (gelesen aus ihren InlineData)
+            var data = typeof(CustomOverviewTests).GetMethod(nameof(Filter_Ops))?.GetCustomAttributes(typeof(InlineDataAttribute), false)
+                .OfType<InlineDataAttribute>().Select(a => a.Data).ToList() ?? [];
+            Assert.All(data, d => Assert.NotEmpty(Assert.IsType<string>(d[3])));
+            Assert.Equal(Enum.GetValues<FilterOp>().OrderBy(o => o), data.Select(d => Assert.IsType<FilterOp>(d[0])).Distinct().OrderBy(o => o));
+        }
+
+        [Fact]
+        public void Sort_ByMeasure_PerCurrency_NeverAdded()
+        {
+            // A: EUR 100 + CHF 1.000, B: EUR 1.000 – absteigend nach Summe steht B vorn (EUR zuerst verglichen, CHF nie dazugerechnet)
+            DocRecord[] docs =
+            [
+                Bill("a1", "Absender A", "2025-01-01", "100.00"), Bill("a2", "Absender A", "2025-01-02", "1000.00", currency: "CHF"),
+                Bill("b1", "Absender B", "2025-01-03", "1000.00"),
+            ];
+            var grouped = new OverviewDef
+            {
+                Name = "G", Layout = OverviewLayout.Grouped, GroupBy = ["@absender"], Measures = [Sum("@betrag")],
+                Sort = [new() { By = OverviewDef.ByMeasure, Desc = true }],
+            };
+            Assert.Equal(["Absender B", "Absender A", "Absender A"], Run(grouped, docs).Table.Rows.Where(r => !r.Total).Select(r => r.Cells[0]));
+            var cross = new OverviewDef
+            {
+                Name = "K", Layout = OverviewLayout.Crosstab, GroupBy = ["@absender"], ColumnsBy = "@jahr", Measures = [Sum("@betrag")],
+                Sort = [new() { By = OverviewDef.ByMeasure, Desc = true }],
+            };
+            OverviewResult k = Run(cross, docs);
+            Assert.Equal([("Absender B", "EUR"), ("Absender A", "CHF"), ("Absender A", "EUR")], k.Table.Rows.Where(r => !r.Total).Select(r => (r.Cells[0], r.Cells[1])));
+            // aufsteigend: A vorn; gleicher EUR-Wert → die nächste Währung entscheidet
+            cross.Sort = [new() { By = OverviewDef.ByMeasure }];
+            Assert.Equal("Absender A", Run(cross, docs).Table.Rows[0].Cells[0]);
+            DocRecord[] tie = [.. docs.Take(2), Bill("b1", "Absender B", "2025-01-03", "100.00")];
+            cross.Sort = [new() { By = OverviewDef.ByMeasure, Desc = true }];
+            Assert.Equal("Absender A", Run(cross, tie).Table.Rows[0].Cells[0]);
         }
 
         [Fact]
