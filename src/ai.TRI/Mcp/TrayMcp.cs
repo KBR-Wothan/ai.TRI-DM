@@ -69,16 +69,23 @@ namespace Aitri
         IDisposable? _owned;
 
         /// <summary>
-        /// Der Gastgeber des Infobereichs mit den lesenden Datei-Werkzeugen (<see cref="FileTools"/>): Index nur lesend und eigene Leseprozesse
-        /// (<see cref="TrayFiles"/>, beides erst beim ersten Bedarf), Sucheinstellungen je Suche frisch aus settings.json, Belegdaten über
-        /// <paramref name="docs"/> (nur für <c>file_info</c>).
+        /// Der Gastgeber des Infobereichs mit den lesenden Datei-Werkzeugen (<see cref="FileTools"/>) und den lesenden Belegdaten-Werkzeugen
+        /// (<see cref="DocTools"/>): Index nur lesend und eigene Leseprozesse (<see cref="TrayFiles"/>, beides erst beim ersten Bedarf),
+        /// Sucheinstellungen je Suche frisch aus settings.json, Belegdaten <b>nur lesend</b> (<see cref="DocStore.ReadOnlyFor"/> – der Infobereich
+        /// schreibt über MCP nie in die Datenbank) und die eigenen Übersichten (nur <see cref="OverviewStore.LoadAll"/>), je Aufruf frisch.
         /// </summary>
-        internal static TrayMcp ForTray(string settingsDir, IPlatform platform, Func<DocStore?> docs)
+        internal static TrayMcp ForTray(string settingsDir, IPlatform platform, JobStore jobs)
         {
             ArgumentNullException.ThrowIfNull(platform);
-            ArgumentNullException.ThrowIfNull(docs);
+            ArgumentNullException.ThrowIfNull(jobs);
             var files = new TrayFiles(settingsDir, platform);
-            return new TrayMcp(settingsDir, () => FileTools.Create(files.Deps(docs))) { _owned = files };
+            Func<DocStore?> docs = () => DocStore.ReadOnlyFor(jobs);
+            Func<OverviewStore?> overviews = () => jobs.CanSave ? new OverviewStore(jobs.SettingsDir, null) : null;
+            return new TrayMcp(settingsDir, () =>
+                [.. FileTools.Create(files.Deps(docs)), .. DocTools.Create(docs, overviews, s => new ShareGuard(platform.Fs, s.Shares), SystemClock.Instance)])
+            {
+                _owned = files,
+            };
         }
 
         /// <summary>Eine Sitzung für eine Verbindung der Pipe.</summary>

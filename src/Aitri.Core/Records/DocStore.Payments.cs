@@ -95,7 +95,7 @@ VALUES ($k, $konto, $d, $b, $w, $g, $z, $gid, $m, $q, $now);",
         public IReadOnlyList<PaymentEntry> Payments()
         {
             if (!File.Exists(FilePath)) return [];
-            return Run(write: true, c =>   // schreibend: hebt eine ältere Fassung an (Tabellen)
+            return Run(write: Upgrade, c =>   // schreibend (außer nur lesend): hebt eine ältere Fassung an
             {
                 var links = new Dictionary<long, List<PaymentLink>>();
                 using (SqliteCommand q = Cmd(c, null, @"SELECT umsatz_id, sha, sicher, status, grund FROM zuordnung ORDER BY rowid;"))
@@ -116,7 +116,7 @@ VALUES ($k, $konto, $d, $b, $w, $g, $z, $gid, $m, $q, $now);",
         public IReadOnlyCollection<string> PaidShas()
         {
             if (!File.Exists(FilePath)) return [];
-            return Run(write: true, c =>
+            return Run(write: Upgrade, c =>
             {
                 var set = new HashSet<string>(StringComparer.Ordinal);
                 using SqliteCommand q = Cmd(c, null, @"SELECT sha FROM zuordnung WHERE status = $s;", (@"$s", LinkConfirmed));

@@ -434,7 +434,7 @@ namespace Aitri.Mcp.Tests
         public async Task ReadText_EscapedChars_LineWithin1MB_PagedWithoutLoss(string kind)
         {
             string path = _t.File("Archiv/Zeichen.txt", "x");
-            string whole = kind == "privat" ? new string('', 100_000) : string.Concat(Enumerable.Repeat("😀", 100_000));
+            string whole = kind == "privat" ? new string('\uE000', 100_000) : string.Concat(Enumerable.Repeat("😀", 100_000));
             _reader.Texts[_fs.FinalPath(path)!] = Text(whole);
             using var host = new TestHost(Tools().ToArray()) { Settings = _settings };
             using McpTestClient c = McpTestClient.ForSession(host);
