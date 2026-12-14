@@ -106,7 +106,8 @@ namespace Aitri
                     await _namingSaved;
                 }
                 Resilienz.Settings.Set(Abbr.KeyFactoryMoved, true);
-                Resilienz.Settings.Save();
+                // Schreiben im Hintergrund: der Einstellungsordner kann auf einem hängenden Netzlaufwerk liegen (Save sperrt selbst)
+                await Task.Run(Resilienz.Settings.Save);
             }
             return senders.Terms.Select(t => new KeyValuePair<string, string>(t.Long, t.Short)).ToList();
         }
