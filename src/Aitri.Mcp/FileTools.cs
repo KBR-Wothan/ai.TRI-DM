@@ -588,13 +588,51 @@ namespace Aitri
                 IndexText t = FromIndex(ctx, r.FullPath, e) ?? await ReadAsync(ctx, r.FullPath).ConfigureAwait(false);
                 string whole = t.State == TextState.Indexed ? Clean(string.Join('\f', t.Pages)) : "";
                 int start = Math.Min(offset, whole.Length);
-                int end = Math.Min(whole.Length, start + MaxChars);
-                if (end < whole.Length && end > start && char.IsHighSurrogate(whole[end - 1])) end--;   // kein halbes Ersatzpaar
+                int end = FitEnd(whole, start, Math.Min(whole.Length, start + MaxChars));
                 var o = new JsonObject { [@"text"] = whole.Substring(start, end - start), [@"offset"] = start };
                 if (end < whole.Length) o[@"nextOffset"] = end;
                 if (t.Paged && t.State == TextState.Indexed) o[@"pages"] = t.Pages.Count;
                 o[@"state"] = Camel(t.State.ToString());
                 return o;
+            }
+
+            /// <summary>
+            /// So viele Bytes darf der Text in der Antwortzeile höchstens kosten – einmal als JSON-Text in <c>structuredContent</c> und noch einmal
+            /// doppelt maskiert in <c>content[0].text</c> zusammen; der Rest von <see cref="McpProtocol.MaxResultBytes"/> bleibt für Hülle und
+            /// übrige Felder. Zeichen, die als <c>\uXXXX</c> maskiert werden (private Zeichen, Emoji), kosten so bis zu 13 Bytes je UTF-16-Einheit.
+            /// </summary>
+            internal const int MaxTextBytes = 800_000;
+
+            /// <summary>Die Bytes eines Textstücks in der Antwortzeile (beide Darstellungen, siehe <see cref="MaxTextBytes"/>).</summary>
+            static int Cost(string s)
+            {
+                string once = McpProtocol.Line(JsonValue.Create(s));
+                return Encoding.UTF8.GetByteCount(once) + McpProtocol.ByteCount(JsonValue.Create(once));
+            }
+
+            /// <summary>
+            /// Das Ende des Stücks ab <paramref name="start"/>: höchstens <paramref name="max"/> (≤ 100.000 Zeichen), so weit, dass es
+            /// <see cref="MaxTextBytes"/> nicht übersteigt; nie mitten in einem Ersatzpaar. Größte passende Stelle durch Halbieren.
+            /// </summary>
+            static int FitEnd(string whole, int start, int max)
+            {
+                int Safe(int end) => end < whole.Length && end > start + 1 && char.IsHighSurrogate(whole[end - 1]) ? end - 1 : end;
+                max = Safe(max);
+                if (max <= start || Cost(whole.Substring(start, max - start)) <= MaxTextBytes) return max;
+                // mindestens ein Zeichen bzw. ein ganzes Ersatzpaar: es geht immer voran
+                int least = start + 2 <= max && char.IsHighSurrogate(whole[start]) ? start + 2 : start + 1;
+                int lo = least, hi = max - 1, best = least;
+                while (lo <= hi)
+                {
+                    int mid = Safe(lo + (hi - lo) / 2);
+                    if (Cost(whole.Substring(start, mid - start)) <= MaxTextBytes)
+                    {
+                        best = Math.Max(best, mid);
+                        lo = lo + (hi - lo) / 2 + 1;
+                    }
+                    else hi = mid - 1;
+                }
+                return best;
             }
 
             /// <summary>
