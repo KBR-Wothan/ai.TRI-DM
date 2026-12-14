@@ -54,6 +54,18 @@ namespace Aitri
         public async Task<UnpackRequest?> AskUnpackAsync(UnpackRequest proposal)
             => await _window.ShowOverlayAsync(new UnpackDialog(proposal, _rt.Platform.Fs)) as UnpackRequest;
 
+        /// <summary>Prüfsummen erstellen (Palette, Rechtsklickmenü): <see cref="ChecksumDialog"/> mit dem Vorschlag; liefert die bestätigte Anfrage.</summary>
+        public async Task<ChecksumRequest?> AskChecksumAsync(ChecksumRequest proposal)
+            => await _window.ShowOverlayAsync(new ChecksumDialog(proposal)) as ChecksumRequest;
+
+        /// <summary>Enter auf einer Prüfsummendatei: <see cref="ChecksumOpenDialog"/> – Prüfen (Vorgabe) oder Öffnen; Esc = null.</summary>
+        public async Task<ChecksumOpen?> AskChecksumOpenAsync(string fileName)
+            => await _window.ShowOverlayAsync(new ChecksumOpenDialog(fileName)) is ChecksumOpen choice ? choice : null;
+
+        /// <summary>Das Ergebnis einer Prüfung (<see cref="ChecksumResultWindow"/>, Daten vom fertigen Auftrag); fertig, wenn das Fenster zu ist.</summary>
+        public async Task ShowChecksumResultAsync(ChecksumVerifyJob job)
+            => await _window.ShowOverlayAsync(new ChecksumResultWindow(job, _rt.Platform.Fs));
+
         /// <summary>
         /// F8 / Umschalt+F8: Rückfrage vor dem Löschen (Wortlaut und Standardknopf siehe <see cref="DeleteDialog"/>). „Nicht mehr fragen“
         /// (nur beim Papierkorb, nur mit Ja) schaltet <see cref="AppSettings.ConfirmRecycle"/> ab und speichert gleich (nicht auf dem UI-Thread).

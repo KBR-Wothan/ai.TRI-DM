@@ -76,6 +76,23 @@ namespace Aitri
         Task<UnpackRequest?> AskUnpackAsync(UnpackRequest proposal);
 
         /// <summary>
+        /// Prüfsummen erstellen: Dialog mit dem Vorschlag (SHA-256, eine gemeinsame Datei im Ordner des Tabs), Art und „je Datei“ änderbar; liefert
+        /// die bestätigte Anfrage, null = abgebrochen. Nur Eingaben, kein Dateizugriff.
+        /// </summary>
+        Task<ChecksumRequest?> AskChecksumAsync(ChecksumRequest proposal);
+
+        /// <summary>
+        /// Enter auf einer Prüfsummendatei: „Prüfen“ (Vorgabe) oder „Öffnen“ (Standardprogramm); Esc = null, nichts geschieht. Nur eine Frage.
+        /// </summary>
+        Task<ChecksumOpen?> AskChecksumOpenAsync(string fileName);
+
+        /// <summary>
+        /// Das Ergebnis einer Prüfung in einem eigenen Fenster: Zähler, Liste (Probleme oben), Filter, Export als Text. Die Daten kommen vom
+        /// fertigen <paramref name="job"/> (<see cref="ChecksumVerifyJob.Results"/>), das Zeigen liest keine Dateien; fertig, wenn das Fenster zu ist.
+        /// </summary>
+        Task ShowChecksumResultAsync(ChecksumVerifyJob job);
+
+        /// <summary>
         /// Rückfrage vor dem Löschen; true = löschen, false = nichts löschen.
         /// <list type="bullet">
         /// <item><paramref name="permanent"/>: endgültiges Löschen (Umschalt+F8); <paramref name="s"/> ist vollständig gezählt (samt Ordnerinhalt).</item>

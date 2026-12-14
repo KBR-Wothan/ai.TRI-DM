@@ -24,6 +24,7 @@ namespace Aitri.Core.Tests
             SearchCommands.Register(r);
             CompareCommands.Register(r);
             ArchiveCommands.Register(r);
+            ChecksumCommands.Register(r);
             return r;
         }
 
@@ -227,6 +228,9 @@ namespace Aitri.Core.Tests
                 // Packen und Entpacken (Stand 5)
                 ["zip.pack"] = "Alt+F5",
                 ["zip.unpack"] = "Alt+F9",
+                // Prüfsummen (Stand 5): nur über die Palette und das Rechtsklickmenü
+                ["checksum.create"] = "",
+                ["checksum.verify"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

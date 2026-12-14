@@ -1,0 +1,33 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.ChecksumDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="640">
+  <!-- Prüfsummen erstellen (Befehlspalette, Rechtsklickmenü): was berechnet wird, die Art, eine gemeinsame Datei oder je Datei eine; Enter erstellt (Warteschlange) -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" />
+      <TextBlock x:Name="SourceBlock" Classes="muted" TextWrapping="Wrap" />
+      <TextBlock x:Name="Summary" TextWrapping="Wrap" />
+      <TextBlock Text="{l:Tr 'Art'}" Margin="0,4,0,0" />
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <RadioButton x:Name="Sha256Radio" GroupName="ChecksumKind" IsChecked="True" Content="{l:Tr '_SHA-256'}" />
+        <RadioButton x:Name="Md5Radio" GroupName="ChecksumKind" Content="{l:Tr '_MD5'}" />
+        <RadioButton x:Name="Sha1Radio" GroupName="ChecksumKind" Content="{l:Tr 'SHA-_1'}" />
+      </StackPanel>
+      <TextBlock Text="{l:Tr 'Ausgabe'}" Margin="0,4,0,0" />
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <RadioButton x:Name="CommonRadio" GroupName="ChecksumOutput" IsChecked="True" Content="{l:Tr 'Eine _gemeinsame Datei'}" />
+        <RadioButton x:Name="PerFileRadio" GroupName="ChecksumOutput" Content="{l:Tr '_Je Datei eine Datei'}" />
+      </StackPanel>
+      <TextBlock x:Name="TargetInfo" Classes="muted" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+        <Button x:Name="CreateButton" Classes="accent" MinWidth="130" IsDefault="True" Content="{l:Tr '_Erstellen'}" />
+        <Button x:Name="CancelButton" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Eingabe: erstellen (in die Warteschlange) · Alt+S/M/1: Art · Alt+G/J: Ausgabe · Esc: abbrechen'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>

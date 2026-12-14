@@ -148,11 +148,11 @@ namespace Aitri.Tests
             string[] ids =
             {
                 "nav.open", "view.file", "edit.file", "file.copy", "file.move", "file.rename", "file.delete", "file.deletePermanent",
-                "nav.copyPath", "file.mkdir",
+                "nav.copyPath", "checksum.create", "checksum.verify", "file.mkdir",
             };
             Assert.Equal(ids, Ids(m));
             Assert.Equal(new[] { "Öffnen", "Ansehen", "Bearbeiten", "Kopieren", "Verschieben", "Umbenennen", "In den Papierkorb", "Endgültig löschen",
-                "Pfad kopieren", "Neuer Ordner" }, CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
+                "Pfad kopieren", "Prüfsummen erstellen", "Prüfsummen prüfen", "Neuer Ordner" }, CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
             foreach (string id in ids)
                 Assert.Equal(KeyDisplay.First(w.Keys, id), CommandMenu.HeaderOf(Item(m, id)).Key);
             Assert.Equal("F5", CommandMenu.HeaderOf(Item(m, "file.copy")).Key);
