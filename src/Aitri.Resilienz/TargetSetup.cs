@@ -72,7 +72,7 @@ namespace Aitri.Resilienz
                     c = fs.Check();
                     if (!c.Ok) return c;
                 }
-                byte[] data = Encoding.UTF8.GetBytes(@"CSS ArchiveManager " + DateTime.UtcNow.ToString("o") + " " + probe);
+                byte[] data = Encoding.UTF8.GetBytes(@"ai.TRI " + DateTime.UtcNow.ToString("o") + " " + probe);
                 written = true;   // ab hier aufräumen, auch nach einem abgebrochenen Hochladen
                 fs.WriteAtomic(probe, data);
                 byte[] back = fs.Read(probe);
@@ -446,7 +446,7 @@ namespace Aitri.Resilienz
         /// fragt, ob „rclone“ zugreifen darf.</summary>
         public static string RcloneHint(TargetKind k)
         {
-            return L.F("Im Browser fragt {0}, ob „rclone“ auf Ihre Dateien zugreifen darf. rclone ist das Übertragungsprogramm, das CSS ArchiveManager für Cloud-Ziele mitbringt – die Freigabe gilt also diesem Programm. Die Anmeldedaten bleiben verschlüsselt auf diesem Rechner. Den Zugriff können Sie jederzeit in den Kontoeinstellungen von {0} widerrufen.", KindText(k));
+            return L.F("Im Browser fragt {0}, ob „rclone“ auf Ihre Dateien zugreifen darf. rclone ist das Übertragungsprogramm, das ai.TRI für Cloud-Ziele mitbringt – die Freigabe gilt also diesem Programm. Die Anmeldedaten bleiben verschlüsselt auf diesem Rechner. Den Zugriff können Sie jederzeit in den Kontoeinstellungen von {0} widerrufen.", KindText(k));
         }
 
         /// <summary>Kurzanleitung für eine eigene Google-Client-ID (übersetzt), Zeilen mit CRLF.</summary>

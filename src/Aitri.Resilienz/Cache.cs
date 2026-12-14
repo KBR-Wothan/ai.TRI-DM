@@ -20,7 +20,7 @@ namespace Aitri.Resilienz
 
     /// <summary>
     /// Merkt sich das Ergebnis des Einlesens je Ordner, damit es nach einem Programmstart sofort wieder da ist.
-    /// Ablage: %LOCALAPPDATA%\CSS ArchiveManager\Befundlisten, eine komprimierte Datei je geprüftem Ordner.
+    /// Ablage: ResilienzPaths.Check\Befundlisten, eine komprimierte Datei je geprüftem Ordner.
     /// </summary>
     public static class ScanCache
     {
@@ -28,21 +28,7 @@ namespace Aitri.Resilienz
 
         static string Folder()
         {
-            string app = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string dir = Path.Combine(AppPaths.Data, "Befundlisten");
-            // Befundlisten aus der Zeit vor der Umbenennung einmalig übernehmen (nicht, wenn der Datenordner für Tests umgelenkt ist)
-            string old = Path.Combine(app, "CSS Archivschleuse", "Befundlisten");
-            try
-            {
-                if (string.Equals(AppPaths.Data, Path.Combine(app, "CSS ArchiveManager"), StringComparison.OrdinalIgnoreCase)
-                    && !Directory.Exists(dir) && Directory.Exists(old))
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(dir));
-                    Directory.Move(old, dir);
-                }
-            }
-            catch (Exception) { }
-            return dir;
+            return Path.Combine(ResilienzPaths.Check, "Befundlisten");
         }
 
         /// <summary>Kurzer, stabiler Dateiname je Ordner (auch für die Wortzählung des Ideenspeichers).</summary>

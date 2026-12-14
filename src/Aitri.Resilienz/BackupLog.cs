@@ -23,7 +23,7 @@ namespace Aitri.Resilienz
             if (r.DryRun) kind = L.T("Probelauf") + " (" + kind + ")";
             TimeSpan dur = r.End >= r.Start ? r.End - r.Start : TimeSpan.Zero;
 
-            line(L.T("CSS ArchiveManager – Sicherungsprotokoll"));
+            line(L.T("ai.TRI – Sicherungsprotokoll"));
             line(L.F("Job: {0}", r.JobName));
             line(L.F("Ziel: {0}", r.TargetName));
             line(L.F("Beginn: {0}", r.Start.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)));

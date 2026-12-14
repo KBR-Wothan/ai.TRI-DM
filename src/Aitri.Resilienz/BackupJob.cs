@@ -111,7 +111,7 @@ namespace Aitri.Resilienz
             {
                 string d = DataDirOverride;
                 if (string.IsNullOrEmpty(d))
-                    d = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CSS ArchiveManager");
+                    d = ResilienzPaths.Backup;
                 Directory.CreateDirectory(d);
                 return d;
             }
