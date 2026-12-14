@@ -3249,3 +3249,43 @@
 3313	Der Beleg ist zu groß für eine Antwort.
 3314	Übersicht nicht gefunden: {0}
 3315	Die Übersicht ist zu groß für eine Antwort.
+3316	{0}: Plan {1} ({2} Aktionen)
+3317	Zugriff verweigert
+3318	Von einem anderen Programm geöffnet
+3319	Pfad zu lang
+3320	Kein Platz mehr auf dem Datenträger
+3321	Ungültiger Name
+3322	Netzlaufwerk nicht erreichbar
+3323	Fehler beim Ausführen
+3324	Nicht vollständig kopiert – die Quelle bleibt
+3325	Nicht vollständig kopiert
+3326	Kopiert; die Quelle wurde dabei geändert und bleibt
+3327	Kopiert; die Quelle ließ sich nicht in den Papierkorb legen und bleibt
+3328	Kein Papierkorb – über MCP nicht möglich
+3329	Nicht gefunden oder nicht freigegeben
+3330	Freigabe nur lesen – Pläne sind dort nicht erlaubt.
+3331	Nicht lesbar (gesperrt, kein Zugriff oder nicht erreichbar)
+3332	Unbekannte Aktion (möglich: {0})
+3333	Angabe fehlt: {0}
+3334	Die Freigabe selbst lässt sich nicht ändern.
+3335	Der Name ist unverändert.
+3336	Das Ziel liegt in der Quelle.
+3337	Die Übersicht ließ sich nicht lesen (gesperrt oder kein Zugriff).
+3338	Die Übersicht ließ sich nicht speichern (gesperrt oder kein Zugriff).
+3339	Eigene Übersichten über MCP sind ausgeschaltet (Einstellungen → KI-Programme).
+3340	Eigene Übersichten sind hier nicht verfügbar.
+3341	Unbekannte Aktionsart – nicht ausgeführt
+3342	Plan nicht gefunden.
+3343	Der Plan ist abgelaufen.
+3344	Der Plan wartet nicht mehr auf Bestätigung.
+3345	Ziel ist belegt – nichts überschrieben
+3346	Abgebrochen – nicht ausgeführt
+3347	Ein Plan hat 1 bis {0} Aktionen.
+3348	Der Plan ließ sich nicht speichern oder lesen.
+3349	Unbekannte Aktionsart
+3350	Keine gültige Aktion – es wurde kein Plan angelegt.
+3351	Der Plan wartet auf Bestätigung in ai.TRI. Den Stand liefert get_plan.
+3352	Der Plan enthält keine Aktion.
+3353	Höchstens {0} Aktionen je Plan – bitte aufteilen.
+3354	Eine Aktion muss ein Objekt sein.
+3355	Plan nicht gefunden: {0}

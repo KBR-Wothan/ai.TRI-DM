@@ -20,7 +20,7 @@ namespace Aitri
         (bool Exists, DateTime Written, DateTime Created, long Length) _stamp;
         IReadOnlyList<IMcpTool>? _tools;
 
-        /// <param name="settingsDir">Der Einstellungsort (mcp.json, MCP-Verlauf).</param>
+        /// <param name="settingsDir">Der Einstellungsort (mcp.json, MCP-Verlauf, MCP-Pläne).</param>
         /// <param name="buildTools">Baut die Werkzeuge (einmal, beim ersten Bedarf); ohne: noch keine.</param>
         public TrayMcp(string settingsDir, Func<IReadOnlyList<IMcpTool>>? buildTools = null)
         {
@@ -28,9 +28,43 @@ namespace Aitri
             _settingsDir = settingsDir;
             _buildTools = buildTools ?? (() => []);
             History = new McpHistory(settingsDir, () => DateTime.UtcNow);
+            _plans = new Lazy<PlanStore>(() =>
+            {
+                var store = new PlanStore(settingsDir, SystemClock.Instance, History);
+                ExpireWaiting(store);   // Start: was aus einem früheren Lauf noch wartet, ist abgelaufen
+                return store;
+            }, System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
         }
 
         public McpHistory History { get; }
+
+        readonly Lazy<PlanStore> _plans;
+
+        /// <summary>
+        /// Die Pläne (<c>MCP-Plaene</c>); beim ersten Zugriff – nicht auf dem UI-Thread – werden die noch wartenden eines früheren Laufs
+        /// abgelaufen (Konzept 5.6.2: endet ai.TRI, gelten offene Pläne als abgelaufen). Vorher kostet nichts.
+        /// </summary>
+        internal PlanStore Plans => _plans.Value;
+
+        /// <summary>
+        /// Die eigene Warteschlange für bestätigte Dateipläne (Konzept 5.6.2): ohne Konfliktdialog – ein belegtes Ziel wird übersprungen, ein
+        /// Fehler ebenso (<see cref="AutoSkipPrompt"/>). Anlegen kostet nichts.
+        /// </summary>
+        internal JobQueue PlanQueue { get; } = new(new AutoSkipPrompt(), TimeSpan.FromMilliseconds(250));
+
+        Lazy<PlanRunner>? _runner;
+
+        /// <summary>Führt bestätigte Pläne aus (Planfenster); null ohne Werkzeuge (Gastgeber ohne <see cref="ForTray"/>).</summary>
+        internal PlanRunner? Runner => _runner?.Value;
+
+        static void ExpireWaiting(PlanStore store)
+        {
+            try { store.ExpireAllWaiting(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                System.Diagnostics.Trace.TraceWarning(@"TrayMcp: plans " + e.GetType().Name);
+            }
+        }
 
         /// <summary>Für Tests: so oft wurde mcp.json wirklich gelesen.</summary>
         internal int SettingsReads { get; private set; }
@@ -81,17 +115,37 @@ namespace Aitri
             var files = new TrayFiles(settingsDir, platform);
             Func<DocStore?> docs = () => DocStore.ReadOnlyFor(jobs);
             Func<OverviewStore?> overviews = () => jobs.CanSave ? new OverviewStore(jobs.SettingsDir, null) : null;
-            return new TrayMcp(settingsDir, () =>
-                [.. FileTools.Create(files.Deps(docs)), .. DocTools.Create(docs, overviews, s => new ShareGuard(platform.Fs, s.Shares), SystemClock.Instance)])
+            // Pläne: Rückgängig über das gemeinsame undo.jsonl (Strg+Z auch im Hauptfenster); Übersichten über einen Speicher mit Papierkorb, der
+            // von der Prüfung beim Vorschlag bis zum Ausführen derselbe bleibt
+            UndoJournal? undo = jobs.CanSave ? new UndoJournal(jobs.SettingsDir) : null;
+            var planOverviews = new Lazy<OverviewStore?>(() => jobs.CanSave ? new OverviewStore(jobs.SettingsDir, platform.Shell) : null);
+            TrayMcp? self = null;
+            PlanContext PlanContext()
+            {
+                McpSettings s = self!.LoadSettings();
+                return new PlanContext(new ShareGuard(platform.Fs, s.Shares), platform, planOverviews.Value, s);
+            }
+            self = new TrayMcp(settingsDir, () =>
+                [.. FileTools.Create(files.Deps(docs)), .. DocTools.Create(docs, overviews, s => new ShareGuard(platform.Fs, s.Shares), SystemClock.Instance),
+                    .. PlanTools.Create(self!.Plans, self.PlanKinds, PlanContext)])
             {
                 _owned = files,
             };
+            self.PlanKinds = [new FilePlanKind(self.PlanQueue, undo), new OverviewPlanKind()];
+            self._runner = new Lazy<PlanRunner>(() => new PlanRunner(self.Plans, self.PlanKinds, PlanContext));
+            return self;
         }
+
+        /// <summary>Die Aktionsarten der Pläne (Datei, eigene Übersicht).</summary>
+        internal IReadOnlyList<IPlanActionKind> PlanKinds { get; private set; } = [];
 
         /// <summary>Eine Sitzung für eine Verbindung der Pipe.</summary>
         public McpSession NewSession(Func<string, Task> sendLine) => new(this, sendLine);
 
-        /// <summary>Gibt frei, was die Werkzeuge an Index, Lesern und Datenbank halten.</summary>
+        /// <summary>
+        /// Gibt frei, was die Werkzeuge an Index, Lesern und Datenbank halten; laufende Pläne werden abgebrochen, wartende laufen ab (im
+        /// Hintergrund – nie auf dem UI-Thread; was dabei nicht mehr geschieht, holt der nächste Start nach).
+        /// </summary>
         public void Dispose()
         {
             IReadOnlyList<IMcpTool>? tools;
@@ -99,6 +153,12 @@ namespace Aitri
             {
                 tools = _tools;
                 _tools = [];
+            }
+            PlanQueue.Cancel(null);
+            if (_plans.IsValueCreated)
+            {
+                PlanStore plans = _plans.Value;
+                _ = Task.Run(() => ExpireWaiting(plans));
             }
             _owned?.Dispose();
             if (tools == null) return;

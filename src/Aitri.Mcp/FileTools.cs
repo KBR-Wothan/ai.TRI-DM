@@ -108,14 +108,6 @@ namespace Aitri
 
         static ToolError NotFound(string request) => new(L.F("Nicht gefunden: {0}", Short(request)), McpLogEntry.Denied, Short(request));
 
-        /// <summary>Ein alternativer Datenstrom („datei.txt:strom“): ein Doppelpunkt nach der Wurzel (bzw. überhaupt, ohne vollständigen Pfad).</summary>
-        static bool HasStream(string request)
-        {
-            if (string.IsNullOrEmpty(request)) return false;
-            string rest = FsPath.IsFullyQualified(request) ? request.Substring(Math.Min(request.Length, FsPath.Root(request).Length)) : request;
-            return rest.Contains(':');
-        }
-
         /// <summary>Gemeinsamer Rahmen: Parameter prüfen, ausführen, Fehler übersetzen, Verlaufseintrag bilden.</summary>
         abstract class FileTool(McpFiles deps, string name, string description, JsonObject properties, params string[] required) : IMcpTool
         {

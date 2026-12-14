@@ -2892,3 +2892,43 @@
 3313	The document is too large for one answer.
 3314	Overview not found: {0}
 3315	The overview is too large for one answer.
+3316	{0}: Plan {1} ({2} actions)
+3317	Access denied
+3318	Open in another program
+3319	Path too long
+3320	No space left on the drive
+3321	Invalid name
+3322	Network drive not reachable
+3323	Error while executing
+3324	Not copied completely – the source stays
+3325	Not copied completely
+3326	Copied; the source changed meanwhile and stays
+3327	Copied; the source could not be moved to the recycle bin and stays
+3328	No recycle bin – not possible via MCP
+3329	Not found or not shared
+3330	Share is read-only – plans are not allowed there.
+3331	Not readable (locked, no access or not reachable)
+3332	Unknown action (possible: {0})
+3333	Missing: {0}
+3334	The share itself cannot be changed.
+3335	The name is unchanged.
+3336	The target lies inside the source.
+3337	The overview could not be read (locked or no access).
+3338	The overview could not be saved (locked or no access).
+3339	Custom overviews via MCP are turned off (Settings → AI programs).
+3340	Custom overviews are not available here.
+3341	Unknown kind of action – not executed
+3342	Plan not found.
+3343	The plan has expired.
+3344	The plan is no longer waiting for confirmation.
+3345	Target is taken – nothing overwritten
+3346	Cancelled – not executed
+3347	A plan has 1 to {0} actions.
+3348	The plan could not be saved or read.
+3349	Unknown kind of action
+3350	No valid action – no plan was created.
+3351	The plan is waiting for confirmation in ai.TRI. get_plan returns its state.
+3352	The plan contains no action.
+3353	At most {0} actions per plan – please split it.
+3354	An action must be an object.
+3355	Plan not found: {0}
