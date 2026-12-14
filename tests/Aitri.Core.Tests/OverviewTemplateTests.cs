@@ -59,7 +59,8 @@ namespace Aitri.Core.Tests
                 Assert.Equal(["rechnung", "immobilienrechnung", "gebuehrenbescheid", "versorgerabrechnung", "gesundheitsrechnung", "fahrzeugbeleg"], def.Types);
                 Assert.NotSame(def, OverviewTemplates.For(k));   // jede Kopie eigenständig
             }
-            Assert.Equal("Rechnungen (Kopie)", Template(OverviewKind.Invoices).Name);
+            Assert.Equal("Kopie von Rechnungen", Template(OverviewKind.Invoices).Name);
+            Assert.Equal("Kopie von Rechnungen je Jahr nach Absender", Template(OverviewKind.InvoicesBySender).Name);
             OverviewDef bySender = Template(OverviewKind.InvoicesBySender);
             Assert.Equal((OverviewLayout.Crosstab, "@absender", "@jahr", MeasureFn.Sum, "@betrag"),
                 (bySender.Layout, bySender.GroupBy.Single(), bySender.ColumnsBy, bySender.Measures.Single().Fn, bySender.Measures.Single().Field));
