@@ -176,6 +176,10 @@ namespace Aitri
                 keywords: "kopie klonen");
             Add(r, "tab.closeOthers", "Andere Tabs schließen", TabsCat, MoreThanOneTab, c => Sync(() => CloseOtherTabs(c.Ws.Active)),
                 whyNot: OnlyOneTab);
+            // Doppelklick auf den Reiter; Rechtsklickmenü des Tabs
+            Add(r, @"tab.favorite", "Favoritenreiter an/aus", TabsCat, c => !c.Ws.Active.Active.IsList,
+                c => Sync(() => c.Ws.Active.ToggleFavorite(c.Ws.Active.ActiveIndex)), keywords: "herz anheften merken immer öffnen start",
+                whyNot: _ => L.T("Nur ein Tab mit einem Ordner kann Favoritenreiter sein."));
             Add(r, "tab.next", "Nächster Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(1)), kiDirect: true,
                 whyNot: OnlyOneTab);
             Add(r, "tab.prev", "Voriger Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(-1)), kiDirect: true,
@@ -200,12 +204,12 @@ namespace Aitri
             side.ActiveIndex = at + 1;
         }
 
-        /// <summary>Schließt alle Tabs der Seite außer dem aktiven (und gibt ihre Ordnerüberwachung frei).</summary>
+        /// <summary>Schließt alle Tabs der Seite außer dem aktiven und den Favoritenreitern (und gibt ihre Ordnerüberwachung frei).</summary>
         static void CloseOtherTabs(PanelSide side)
         {
             PanelTab keep = side.Active;
             for (int i = side.Tabs.Count - 1; i >= 0; i--)
-                if (!ReferenceEquals(side.Tabs[i], keep)) side.CloseTab(i);
+                if (!ReferenceEquals(side.Tabs[i], keep) && !side.Tabs[i].IsFavorite) side.CloseTab(i);   // Favoritenreiter bleiben
         }
 
         static bool MoreThanOneTab(CommandContext c) => c.Ws.Active.Tabs.Count > 1;

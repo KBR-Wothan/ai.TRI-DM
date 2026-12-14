@@ -252,6 +252,7 @@ namespace Aitri
                     if (v.Descending != st.Descending) v.SetSort(st.Sort);   // gleicher Schlüssel kehrt die Richtung um
                 }
                 v.ShowHidden = showHidden;
+                side.Tabs[i].IsFavorite = st.Favorite;
             }
             side.ActiveIndex = Math.Clamp(active, 0, side.Tabs.Count - 1);
         }

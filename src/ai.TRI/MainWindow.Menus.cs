@@ -73,14 +73,16 @@ namespace Aitri
                     break;
                 case PanelMenu.Tab:
                     target = panel.Tabs;
+                    // der Tab, auf den geklickt wurde (er ist jetzt aktiv): wird bis zum Klick ein anderer aktiv, wirkt das Menü nicht mehr
+                    PanelTab clicked = (ReferenceEquals(panel, LeftPanel) ? _rt.Ws.Left : _rt.Ws.Right).Active;
                     entries = new[]
                     {
                         new CommandMenuEntry("tab.close", "Schließen"),
                         new CommandMenuEntry("tab.duplicate", "Duplizieren"),
                         new CommandMenuEntry("tab.closeOthers", "Andere schließen"),
+                        Sep,
+                        new CommandMenuEntry(@"tab.favorite", "Favoritenreiter", () => clicked.IsFavorite),
                     };
-                    // der Tab, auf den geklickt wurde (er ist jetzt aktiv): wird bis zum Klick ein anderer aktiv, wirkt das Menü nicht mehr
-                    PanelTab clicked = (ReferenceEquals(panel, LeftPanel) ? _rt.Ws.Left : _rt.Ws.Right).Active;
                     unchanged = () => ReferenceEquals(_rt!.Ws.Active.Active, clicked);
                     gone = L.T("Der Tab ist nicht mehr aktiv.");
                     break;
