@@ -171,6 +171,34 @@ namespace Aitri.Core.Tests
             Assert.Single(e.S.Searches!.All);
         }
 
+        /// <summary>
+        /// Suchfeld oben rechts: Namen im aktuellen Ordner samt Unterordnern (neuer Listen-Tab); erneut aus dem Ergebnis heraus ersetzt die Liste
+        /// im selben Tab (Ausgangsordner bleibt); mit „Inhalt“ im Dateitext; leerer Text sucht nicht.
+        /// </summary>
+        [Fact]
+        public async Task QuickSearch_Names_ThenContent_ReplacesOwnResult()
+        {
+            await using Env e = await Setup();
+            Assert.False(SearchCommands.QuickSearch(e.C, "   ", content: false));
+            Assert.Single(e.Ws.Left.Tabs);
+
+            Assert.True(SearchCommands.QuickSearch(e.C, "rechn", content: false));
+            Assert.Equal(2, e.Ws.Left.Tabs.Count);
+            PanelTab tab = e.Ws.Left.Active;
+            var names = Assert.IsType<SearchSource>(tab.List);
+            Assert.True(names.FromBox);
+            await Until(() => tab.State == LoadState.Idle && !names.Running, "Namenssuche fertig");
+            Assert.Equal(new[] { "Rechnung.pdf" }, tab.View.Visible.Select(i => i.Entry.Name));
+
+            Assert.True(SearchCommands.QuickSearch(e.C, "Rechnung", content: true));
+            Assert.Equal(2, e.Ws.Left.Tabs.Count);                      // derselbe Tab, keine neuen
+            var text = Assert.IsType<SearchSource>(tab.List);
+            Assert.Equal(new[] { _t.P("Archiv") }, text.Query.Folders);
+            await Until(() => tab.State == LoadState.Idle && !text.Running, "Inhaltssuche fertig");
+            Assert.Equal(new[] { "Notiz.txt", "Rechnung.pdf" }, tab.View.Visible.Select(i => i.Entry.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(2, e.S.Searches!.All.Count);
+        }
+
         /// <summary>F3 auf einem Treffer: Betrachter mit dem ersten gesuchten Begriff und den Seiten aus dem Leseprozess (ohne Index).</summary>
         [Fact]
         public async Task ViewFile_InSearchResult_FindTextAndDocumentPages()

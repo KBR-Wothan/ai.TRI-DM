@@ -396,6 +396,12 @@ namespace Aitri
         }
 
         /// <summary>Strg+K, Strg+Enter, Strg+Umschalt+Enter: Fokus in die Befehlszeile, ggf. mit Text an der Einfügemarke.</summary>
+        public Task FocusSearchBoxAsync()
+        {
+            _window.FocusSearchBox();
+            return Task.CompletedTask;
+        }
+
         public Task FocusCommandLineAsync(string? insert)
         {
             _window.FocusCommandLine(insert);

@@ -218,6 +218,7 @@ namespace Aitri.Core.Tests
                 ["index.pause"] = "",
                 // Suche: Alt+F7 (Mac Cmd+F); die Lückenliste über die Palette (und Klick auf die Lückenzeile)
                 ["search.open"] = "Alt+F7",
+                ["search.box"] = "Ctrl+F, Ctrl+E",   // Suchfeld oben rechts wie im Explorer
                 ["search.gaps"] = "",
                 ["search.recognize"] = "",
                 ["search.recognizeAgain"] = "",
