@@ -94,6 +94,7 @@ namespace Aitri
 
         /// <summary>
         /// Ordner: hinein; "..": hinauf (Cursor auf den verlassenen Ordner); <c>.zip</c>: als Archiv zeigen (<see cref="ZipCommands.OpenAsync"/>);
+        /// Prüfsummendatei (.sha256, .md5, .sha1): Rückfrage prüfen oder öffnen (<see cref="ChecksumCommands.OpenFileAsync"/>);
         /// andere Datei: mit dem Standardprogramm öffnen (nicht auf dem UI-Thread, siehe <see cref="FileCommands.OpenWithDefaultAsync"/>). Im zip:
         /// <see cref="ZipCommands.OpenEntryAsync"/> (Ordner, inneres zip, sonst Ansehen).
         /// </summary>
@@ -107,6 +108,7 @@ namespace Aitri
             string path = tab.PathOf(cur);
             if (cur.Entry.IsDir) return tab.NavigateAsync(path);   // verlässt eine Liste im selben Tab
             if (ZipCatalog.IsZipName(cur.Entry.Name)) return ZipCommands.OpenAsync(c, path, path, outer: null, anyName: false);
+            if (ChecksumFormat.IsChecksumFile(cur.Entry.Name)) return ChecksumCommands.OpenFileAsync(c, path);   // Prüfen (Vorgabe) oder Öffnen
             return FileCommands.OpenWithDefaultAsync(c, path);
         }
 

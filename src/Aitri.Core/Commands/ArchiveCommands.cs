@@ -75,7 +75,7 @@ namespace Aitri
         }
 
         /// <summary>Der tiefste Ordner, in dem alle <paramref name="paths"/> liegen; null, wenn es keinen gibt (verschiedene Laufwerke).</summary>
-        static string? CommonFolder(IReadOnlyList<string> paths, StringComparer cmp)
+        internal static string? CommonFolder(IReadOnlyList<string> paths, StringComparer cmp)
         {
             string? common = FsPath.Parent(paths[0]);
             while (common != null && !paths.All(p => FsPath.RelativeTo(common, p, cmp) is { Length: > 0 })) common = FsPath.Parent(common);
