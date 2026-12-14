@@ -234,6 +234,84 @@ namespace Aitri.Mcp.Tests
             Assert.Equal(PlanStore.MaxWaitingPerClient, _e.Store.Waiting().Count);
         }
 
+        [Fact]
+        public async Task GetPlan_AtTheCap_StillAnswers_WaitingAndFinished()
+        {
+            (string done, _) = await _e.Propose(new { op = "mkdir", path = "Archiv/Fertig" });
+            await _e.ExecuteAll(done);
+            Assert.Equal("done", (string)(await _e.GetPlan(done))["state"]!);
+            string waiting = "";
+            for (int i = 0; i < PlanStore.MaxWaitingPerClient; i++) (waiting, _) = await _e.Propose(new { op = "mkdir", path = "Archiv/N" + i });
+            Assert.True(_e.Store.LimitReached("Test"));
+
+            // der Stand bleibt lesbar: sonst sähe das Programm nie, dass entschieden wurde
+            Assert.Equal("waiting", (string)(await _e.GetPlan(waiting))["state"]!);
+            JsonObject d = await _e.GetPlan(done);
+            Assert.Equal("done", (string)d["state"]!);
+            Assert.Equal("done", (string)((JsonArray)d["actions"]!)[0]!["outcome"]!);
+            // auch ein anderes Programm, das selbst an keiner Grenze steht
+            ToolOutcome other = await _e.Call(PlanTools.GetPlan, new { plan = waiting }, client: "Anderes");
+            Assert.False(other.IsError, other.Result.ToJsonString());
+        }
+
+        /// <summary>Reicht an ein Werkzeug durch und merkt sich die zuletzt laufende Ausführung (läuft nach der Zeitgrenze weiter).</summary>
+        sealed class Watched(IMcpTool inner) : IMcpTool
+        {
+            public string Name => inner.Name;
+            public string Description => inner.Description;
+            public JsonObject InputSchema => inner.InputSchema;
+            public bool NeedsDocs => inner.NeedsDocs;
+            public bool Changes => inner.Changes;
+            public Task<ToolOutcome>? Last;
+
+            public Task<ToolOutcome> CallAsync(JsonElement args, McpCall call)
+            {
+                Task<ToolOutcome> t = Task.Run(() => inner.CallAsync(args, call));
+                Last = t;
+                return t;
+            }
+        }
+
+        [Fact]
+        public async Task Propose_TimedOut_ThenShareReturns_NoPlanWritten()
+        {
+            CancellationToken ct = TestContext.Current.CancellationToken;
+            FaultyFileSystem? faulty = null;
+            using var e = new PlanEnv(fs => faulty = new FaultyFileSystem(fs));
+            using var hangs = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            faulty!.BeforeCall = (_, p) =>
+            {
+                if (!p.Contains("Haengt", StringComparison.Ordinal) || release.IsSet) return;
+                hangs.Set();
+                release.Wait(TimeSpan.FromSeconds(60));   // eine Netzfreigabe, die erst nach der Zeitgrenze zurückkommt
+            };
+            var propose = new Watched(e.Tools().Single(t => t.Name == PlanTools.ProposeFilePlan));
+            var clock = new FakeClock(new DateTime(2026, 12, 14, 9, 0, 0, DateTimeKind.Utc)) { HoldDelays = true };
+            using var host = new TestHost(propose);
+            using McpTestClient c = McpTestClient.ForSession(host, clock);
+            await c.InitializeAsync(ct: ct);
+
+            int id = c.NextId();
+            var actions = new JsonArray(
+                new JsonObject { ["op"] = "mkdir", ["path"] = "Archiv/Haengt" },
+                new JsonObject { ["op"] = "mkdir", ["path"] = "Archiv/Danach" });
+            await c.SendLineAsync(McpTestClient.Request(id, "tools/call",
+                new JsonObject { ["name"] = PlanTools.ProposeFilePlan, ["arguments"] = new JsonObject { ["actions"] = actions } }));
+            Assert.True(hangs.Wait(PlanEnv.Timeout, ct), "die Prüfung hängt");
+            await Until.True(() => clock.Waiting(McpProtocol.ProposeTimeout) == 1, "die Zeitgrenze läuft");
+            clock.Advance(McpProtocol.ProposeTimeout);
+            JsonElement r = await c.WaitForAsync(x => McpTestClient.IsResponseTo(x, id), ct);
+            Assert.True(McpTestClient.IsToolError(r));
+
+            release.Set();   // die Freigabe ist wieder da: der abgebrochene Vorschlag darf trotzdem keinen Plan anlegen
+            Task<ToolOutcome> late = propose.Last!;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => late.WaitAsync(PlanEnv.Timeout, ct));
+            Assert.Empty(e.Store.Waiting());
+            string dir = Path.Combine(e.SettingsDir, PlanStore.Folder);
+            Assert.False(Directory.Exists(dir) && Directory.EnumerateFiles(dir).Any());
+        }
+
         /// <summary>Eine Testart „dummy“: Prüfung, Anzeige und Ausführung laufen über die Schnittstelle, ohne dass PlanRunner sie kennt.</summary>
         sealed class DummyKind : IPlanActionKind
         {

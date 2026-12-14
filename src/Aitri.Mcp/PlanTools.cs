@@ -100,6 +100,8 @@ namespace Aitri
                 var rejected = new JsonArray();
                 for (int i = 0; i < items.Count; i++)
                 {
+                    // abgebrochen (Zeitgrenze, notifications/cancelled, Verbindung weg): nicht weiterprüfen, keinen Plan anlegen
+                    call.Ct.ThrowIfCancellationRequested();
                     (PlanAction? action, string? reason) = items[i];
                     if (action != null && reason == null)
                     {
@@ -142,6 +144,8 @@ namespace Aitri
                     return (result, true);
                 }
                 Plan plan;
+                // das Programm hat schon „antwortet nicht“ bekommen: ein später angelegter Plan wäre verwaist und doppelt
+                call.Ct.ThrowIfCancellationRequested();
                 try { plan = Deps.Store.Add(call.Client, accepted); }
                 catch (PlanLimitException e) { throw new ToolError(e.Message, McpLogEntry.Denied); }
                 log.Plan = plan.Id;
@@ -264,8 +268,7 @@ namespace Aitri
                 int offset = a.Cursor();
                 Plan plan = Deps.Store.Get(id) ?? throw new ToolError(L.F("Plan nicht gefunden: {0}", Short(id)), McpLogEntry.Denied);
                 log.Plan = plan.Id;
-                // Grenze der offenen Pläne vorab (billig: nur Dateiköpfe), damit kein großer Vorschlag umsonst geprüft wird; Add prüft sie erneut
-                if (Deps.Store.LimitReached(call.Client)) throw new ToolError(new PlanLimitException().Message, McpLogEntry.Denied);
+                // keine Grenze der offenen Pläne hier: den Stand (auch entschiedener Pläne) muss das Programm gerade an der Grenze lesen können
                 PlanContext ctx = Deps.Ctx();
                 var actions = new JsonArray();
                 for (int i = offset; i < plan.Actions.Count; i++)
