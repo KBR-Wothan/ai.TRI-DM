@@ -161,14 +161,18 @@ namespace Aitri.Core.Tests
                 instances.Add(s);
                 connected.Add(s.WaitForConnectionAsync(stop.Token));
             }
-            // Die Zeitgrenze des Produkts ist klein; die Obergrenze hier fängt nur ein echtes Hängen ab (großzügig, damit ein belasteter
-            // Rechner nichts umwirft) – keine Messung der Dauer.
+            // Ping und Lauf ohne Warten müssen unter dem Doppelten der Produktgrenze (ResponseTimeout) aufgeben; hang fängt nur ein echtes Hängen ab (großzügig, damit ein belasteter
+            // Rechner nichts umwirft).
             TimeSpan wait = TimeSpan.FromMilliseconds(300), hang = TimeSpan.FromSeconds(60);
             try
             {
+                var sw = Stopwatch.StartNew();
                 Assert.False(await JobChannelClient.TryPingAsync(pipe, wait, Ct).WaitAsync(hang, Ct));
+                Assert.True(sw.Elapsed < 2 * JobChannelClient.ResponseTimeout, "ping: " + sw.Elapsed.TotalMilliseconds + " ms");
 
+                sw.Restart();
                 RunResult? r = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, wait: false, wait, Ct).WaitAsync(hang, Ct);
+                Assert.True(sw.Elapsed < 2 * JobChannelClient.ResponseTimeout, "run: " + sw.Elapsed.TotalMilliseconds + " ms");
                 Assert.Equal(RunOutcome.Failed, r!.Outcome);
 
                 // mit Warten: keine Zeitgrenze (ein Lauf darf lange dauern)
