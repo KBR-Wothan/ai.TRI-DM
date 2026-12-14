@@ -6,7 +6,7 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 5 (Version 0.5.0) liegt vor: zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
+**Stand 5 (Version 0.5.0, aktuell 0.5.1) liegt vor: zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
 Übersichten** beschreibt man aus Bausteinen; ai.TRI rechnet sie bei jedem Öffnen aus den Belegdaten neu. Als **MCP-Server** lässt ai.TRI
@@ -183,6 +183,9 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
 
+**Version 0.5.1:** Die Einstellungen von „Prüfen“ (Grenzwerte, Ziele, Ablage, Abkürzungsliste) werden im Hintergrund gespeichert –
+liegt der Einstellungsordner auf einem hängenden Netzlaufwerk, friert das Fenster dabei nicht mehr ein.
+
 **Stand 5 (Version 0.5.0) – zip, Werkzeuge, eigene Übersichten, MCP-Server** (siehe die gleichnamigen Abschnitte):
 
 - **zip-Archive wie Ordner:** Eingabe auf einer `.zip`-Datei zeigt ihren Inhalt im Panel (nur lesend), Strg+Bild↓ öffnet auch `.docx`,
@@ -218,7 +221,7 @@ Noch **nicht** enthalten: ein bestehendes zip ändern, Passwörter für verschl�
 ## Start
 
 1. `ai.TRI-<Version>-win-x64.zip` herunterladen. Wer mag, vergleicht die Prüfsumme mit der auf der Release-Seite
-   (PowerShell: `Get-FileHash ai.TRI-0.5.0-win-x64.zip -Algorithm SHA256`).
+   (PowerShell: `Get-FileHash ai.TRI-0.5.1-win-x64.zip -Algorithm SHA256`).
 2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry
    (einzige Ausnahme: der Autostart des Infobereichs, wenn man ihn einschaltet – siehe *Infobereich und Autostart*).
 3. `ai.TRI.exe` im Ordner `ai.TRI` starten.

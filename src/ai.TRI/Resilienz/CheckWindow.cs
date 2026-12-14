@@ -370,7 +370,8 @@ namespace Aitri.Views
             Resilienz.Settings.Set(KeyLimits, string.Join("|", new[] { _maxPath, _maxName, _maxSize, _maxDepth, _maxItems }.Select(x => Val(x).ToString(CultureInfo.InvariantCulture))));
             Resilienz.Settings.Set(KeyPrefix, _prefix.Text ?? "");
             Resilienz.Settings.Set(KeyKi, _kiBox.IsChecked == true);
-            Resilienz.Settings.Save();
+            // Schreiben im Hintergrund (Anti-Freeze): Save sperrt selbst und schreibt immer den neuesten Stand
+            _ = Task.Run(Resilienz.Settings.Save);
         }
 
         Options OptionsFor(string root)
