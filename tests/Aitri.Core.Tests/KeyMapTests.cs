@@ -197,6 +197,8 @@ namespace Aitri.Core.Tests
                 ["inbox.runNow"] = "",
                 ["inbox.newJob"] = "",
                 ["inbox.editJob"] = "",
+                ["inbox.senders"] = "",
+                ["naming.settings"] = "",
                 // KI (Stand 4.1)
                 ["ki.summarize"] = "Ctrl+Shift+Q",
                 ["ki.organize"] = "Ctrl+Shift+O",

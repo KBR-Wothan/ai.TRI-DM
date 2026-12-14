@@ -165,6 +165,18 @@ namespace Aitri
         Task<InboxJob?> EditJobAsync(InboxJob? job);
 
         /// <summary>
+        /// Absenderliste eines Jobs (die eigene oder die mitbenutzte eines anderen Jobs) ansehen und bearbeiten – direkt, ohne das Job-Fenster;
+        /// mit „Aus dem Archiv …“, wenn der Archivbestand des Jobs eingelesen ist. Fertig, wenn der Dialog zu ist.
+        /// </summary>
+        Task EditSendersAsync(InboxJob job);
+
+        /// <summary>
+        /// Benennung für alle Jobs (Vorlage, Hinweise, Höchstlänge, Seiten an die KI, Abkürzungen) im eigenen Fenster ansehen und ändern;
+        /// gespeichert in naming.json. Fertig, wenn das Fenster zu ist.
+        /// </summary>
+        Task EditNamingAsync();
+
+        /// <summary>
         /// Belegeingang-Fenster (Konzept 5.8) öffnen – oder, ist es schon offen, nach vorn holen – mit dem Job <paramref name="jobName"/> (null =
         /// der schon gewählte bzw. der erste). Fertig, sobald das Fenster offen ist.
         /// </summary>

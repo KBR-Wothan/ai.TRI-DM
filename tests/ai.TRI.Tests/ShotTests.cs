@@ -1255,7 +1255,7 @@ namespace Aitri.Tests
             var store = new JobStore(new SettingsPlace(env.SettingsDir, true, true, null));
             store.Save(job, null);
             string jobDir = store.DirOf(job.Name);
-            var senders = new JobSenders(jobDir);
+            var senders = JobSenders.For(new InboxJob(), jobDir);
             foreach (var (l, s) in x.Senders) senders.Add(l, s);
             ArchiveIndex index = ArchiveIndex.BuildAsync(platform.Fs, x.ArchiveRoot, job.Excluded, job.Naming.Template, null, null, CancellationToken.None)
                 .GetAwaiter().GetResult();
@@ -1417,7 +1417,7 @@ namespace Aitri.Tests
                     Shoot(w, lang, file);
                     break;
                 case JobShot.Naming:
-                    ScrollTo(jw.TemplateBox);
+                    ScrollTo(jw.NamingButton);
                     Shoot(w, lang, file);
                     break;
                 case JobShot.Ki:

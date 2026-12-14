@@ -39,8 +39,9 @@ namespace Aitri
 
         /// <param name="root">Archivwurzel, normalisiert (<see cref="FsPath.Normalize"/>); leer = keine eingestellt.</param>
         /// <param name="text">Ordner relativ zur Wurzel, Trenner „\“ oder „/“.</param>
+        /// <param name="folderOnly">Ordner, die selbst ausgeschlossen sind, ihre Unterordner aber nicht (<see cref="InboxJob.ExcludedFolderOnly"/>).</param>
         internal static ResolvedFolder Resolve(IFileSystem fs, string root, IReadOnlyList<string>? excluded, string? text, bool repair,
-            Func<string[], int, string>? spelling = null)
+            Func<string[], int, string>? spelling = null, IReadOnlyList<string>? folderOnly = null)
         {
             ArgumentNullException.ThrowIfNull(fs);
             if (string.IsNullOrEmpty(root)) return new ResolvedFolder("", "", FolderState.Outside, L.T("Keine Archivwurzel eingestellt."), false);
@@ -54,7 +55,7 @@ namespace Aitri
             string rel = string.Join(Sep, names);
             string full = FsPath.Combine(root, rel);
             if (FsPath.Root(rel).Length > 0 || !FsPath.IsSameOrInside(root, full, cmp) || cmp.Equals(FsPath.Normalize(full), root)) return Outside();
-            if (IsExcluded(names, excluded, cmp)) return Bad(FolderState.Excluded, L.T("Ordner ist vom Archiv ausgeschlossen"));
+            if (IsExcluded(names, excluded, cmp, folderOnly)) return Bad(FolderState.Excluded, L.T("Ordner ist vom Archiv ausgeschlossen"));
 
             // Schritt für Schritt: vorhandene Ebenen (nie über eine Verknüpfung, nie versteckt), dann höchstens eine neue
             string cur = root;
@@ -85,19 +86,27 @@ namespace Aitri
             ResolvedFolder Bad(FolderState state, string problem) => new(rel, full, state, problem, false);
         }
 
-        /// <summary>In einem ausgeschlossenen Teilbaum (der Ordner selbst oder darunter), verglichen mit <paramref name="cmp"/>?</summary>
-        internal static bool IsExcluded(string[] names, IReadOnlyList<string>? excluded, StringComparer cmp)
+        /// <summary>
+        /// Ausgeschlossen? In einem ausgeschlossenen Teilbaum (<paramref name="excluded"/>: der Ordner selbst oder darunter) oder genau ein
+        /// Ordner aus <paramref name="folderOnly"/> (nur der Ordner selbst, seine Unterordner nicht); verglichen mit <paramref name="cmp"/>.
+        /// </summary>
+        internal static bool IsExcluded(string[] names, IReadOnlyList<string>? excluded, StringComparer cmp, IReadOnlyList<string>? folderOnly = null)
         {
             foreach (string e in excluded ?? [])
-            {
-                if (e == null) continue;
-                string[] ex = e.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
-                if (ex.Length == 0 || ex.Length > names.Length) continue;
-                bool inside = true;
-                for (int i = 0; i < ex.Length && inside; i++) inside = cmp.Equals(ex[i], names[i]);
-                if (inside) return true;
-            }
+                if (Matches(names, e, cmp, exact: false)) return true;
+            foreach (string e in folderOnly ?? [])
+                if (Matches(names, e, cmp, exact: true)) return true;
             return false;
+        }
+
+        static bool Matches(string[] names, string? entry, StringComparer cmp, bool exact)
+        {
+            if (entry == null) return false;
+            string[] ex = entry.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
+            if (ex.Length == 0 || ex.Length > names.Length || (exact && ex.Length != names.Length)) return false;
+            for (int i = 0; i < ex.Length; i++)
+                if (!cmp.Equals(ex[i], names[i])) return false;
+            return true;
         }
     }
 }

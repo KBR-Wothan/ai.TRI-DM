@@ -353,7 +353,7 @@ namespace Aitri
             string root = (_job.ArchiveRoot ?? "").Trim();
             root = root.Length > 0 && FsPath.IsFullyQualified(root) ? FsPath.Normalize(root) : "";
             if (root.Length > 0 && _fs.Stat(root) is not { IsDir: true }) return (null, L.F("Archivwurzel nicht erreichbar: {0}", root));
-            ResolvedFolder f = ArchiveFolder.Resolve(_fs, root, _job.Excluded, row.Folder, repair: false);
+            ResolvedFolder f = ArchiveFolder.Resolve(_fs, root, _job.Excluded, row.Folder, repair: false, folderOnly: _job.ExcludedFolderOnly);
             switch (f.State)
             {
                 case FolderState.Existing:

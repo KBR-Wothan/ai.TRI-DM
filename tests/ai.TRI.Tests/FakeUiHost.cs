@@ -46,6 +46,8 @@ namespace Aitri.Tests
         public Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)
         { Calls.Add(nameof(ConfirmKiSendAsync)); return Task.FromResult(KiConsentChoice.Cancel); }
         public Task<InboxJob?> EditJobAsync(InboxJob? job) => None<InboxJob>(nameof(EditJobAsync));
+        public Task EditNamingAsync() => Done(nameof(EditNamingAsync));
+        public Task EditSendersAsync(InboxJob job) => Done(nameof(EditSendersAsync));
         public Task OpenInboxAsync(string? jobName) => Done(nameof(OpenInboxAsync));
         public Task OpenTasksAsync() => Done(nameof(OpenTasksAsync));
         public Task OpenOverviewsAsync() => Done(nameof(OpenOverviewsAsync));

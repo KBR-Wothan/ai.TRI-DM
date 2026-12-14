@@ -41,115 +41,113 @@
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="NameLabel" Content="{l:Tr '_Name'}" />
-            <TextBox x:Name="NameBox" Grid.Column="1" PlaceholderText="{l:Tr 'z. B. Belegeingang privat'}" />
+            <TextBox x:Name="NameBox" Grid.Column="1" PlaceholderText="{l:Tr 'z. B. Belegeingang privat'}"
+                     ToolTip.Tip="{l:Tr 'Unter diesem Namen erscheint der Job in der Jobliste und im Menü „Belege“.'}" />
           </Grid>
 
-          <!-- Ordner: eintippen oder über „…“ wählen -->
+          <!-- Ordner in der Reihenfolge des Ablaufs: Scan (Eingang) → Texterkennung (Transfer, Originale) → Benennung und Ablage (Ablageordner) – und
+               was schiefgeht (Fehler). Eintippen oder über „…“ wählen. -->
           <TextBlock Classes="group" Text="{l:Tr 'Ordner'}" />
-          <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4" ColumnSpacing="6">
+          <Grid RowDefinitions="Auto,Auto" RowSpacing="4" ColumnSpacing="6">
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <Label x:Name="InputLabel" Content="{l:Tr '_Eingangsordner'}" />
-            <TextBox x:Name="InputBox" Grid.Column="1" PlaceholderText="{l:Tr 'dorthin scannt der Scanner'}" />
-            <Button x:Name="InputPick" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Eingangsordner wählen'}" />
-            <Label x:Name="ArchiveLabel" Grid.Row="1" Content="{l:Tr '_Archivordner'}" />
-            <TextBox x:Name="ArchiveBox" Grid.Row="1" Grid.Column="1" PlaceholderText="{l:Tr 'oberster Ordner der Ablage'}" />
-            <Button x:Name="ArchivePick" Grid.Row="1" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Archivordner wählen'}" />
-            <Label x:Name="TransferLabel" Grid.Row="2" Content="{l:Tr '_Transferordner'}" />
-            <TextBox x:Name="TransferBox" Grid.Row="2" Grid.Column="1" />
-            <Button x:Name="TransferPick" Grid.Row="2" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Transferordner wählen'}" />
-            <Label x:Name="ErrorLabel" Grid.Row="3" Content="{l:Tr '_Fehlerordner'}" />
-            <TextBox x:Name="ErrorBox" Grid.Row="3" Grid.Column="1" />
-            <Button x:Name="ErrorPick" Grid.Row="3" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Fehlerordner wählen'}" />
+            <TextBox x:Name="InputBox" Grid.Column="1" PlaceholderText="{l:Tr 'dorthin scannt der Scanner'}"
+                     ToolTip.Tip="{l:Tr '1. Scan: Hierhin legt der Scanner die PDFs. Der Job holt sie hier ab, sobald sie fertig geschrieben sind.'}" />
+            <Button x:Name="InputPick" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Eingangsordner wählen'}" ToolTip.Tip="{l:Tr 'Eingangsordner wählen'}" />
+            <Label x:Name="TransferLabel" Grid.Row="1" Content="{l:Tr '_Transferordner'}" />
+            <TextBox x:Name="TransferBox" Grid.Row="1" Grid.Column="1" PlaceholderText="{l:Tr 'leer = Unterordner „Transfer“ im Eingangsordner'}"
+                     ToolTip.Tip="{l:Tr '2. Texterkennung: Hier liegen die durchsuchbaren PDFs, bis die KI einen Namen vorgeschlagen hat und sie abgelegt sind. Leer = Unterordner „Transfer“ im Eingangsordner.'}" />
+            <Button x:Name="TransferPick" Grid.Row="1" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Transferordner wählen'}" ToolTip.Tip="{l:Tr 'Transferordner wählen'}" />
           </Grid>
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
-            <CheckBox x:Name="KeepOriginalsBox" Content="{l:Tr '_Originale aufheben'}" />
-            <NumericUpDown x:Name="KeepDaysBox" Minimum="1" Maximum="3650" Width="130" AutomationProperties.Name="{l:Tr 'Originale aufheben, Tage'}" />
+            <CheckBox x:Name="KeepOriginalsBox" Content="{l:Tr '_Originale aufheben'}"
+                      ToolTip.Tip="{l:Tr 'Original = der ursprüngliche Scan ohne Texterkennung. An: Er wird nach der Texterkennung für die eingestellten Tage aufgehoben – als Sicherheit, falls die Texterkennung etwas verdorben hat –, danach kommt er in den Papierkorb. Aus: sofort in den Papierkorb.'}" />
+            <NumericUpDown x:Name="KeepDaysBox" Minimum="1" Maximum="3650" Width="130" AutomationProperties.Name="{l:Tr 'Originale aufheben, Tage'}"
+                           ToolTip.Tip="{l:Tr 'So viele Tage bleiben die Originale aufgehoben.'}" />
             <TextBlock Classes="label" Text="{l:Tr 'Tage, danach in den Papierkorb'}" />
           </StackPanel>
-          <Grid ColumnSpacing="6">
+          <Grid RowDefinitions="Auto,Auto" RowSpacing="4" ColumnSpacing="6">
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <TextBlock Classes="label" Text="{l:Tr 'Ordner der Originale'}" />
-            <TextBox x:Name="OriginalsBox" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Ordner der Originale'}" />
-            <Button x:Name="OriginalsPick" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Ordner der Originale wählen'}" />
+            <TextBox x:Name="OriginalsBox" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Ordner der Originale'}"
+                     PlaceholderText="{l:Tr 'leer = Unterordner „Originale“ im Eingangsordner'}"
+                     ToolTip.Tip="{l:Tr 'Hier werden die ursprünglichen Scans aufgehoben, solange „Originale aufheben“ an ist. Leer = Unterordner „Originale“ im Eingangsordner.'}" />
+            <Button x:Name="OriginalsPick" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Ordner der Originale wählen'}" ToolTip.Tip="{l:Tr 'Ordner der Originale wählen'}" />
+            <Label x:Name="ArchiveLabel" Grid.Row="1" Content="{l:Tr '_Ablageordner'}" />
+            <TextBox x:Name="ArchiveBox" Grid.Row="1" Grid.Column="1" PlaceholderText="{l:Tr 'oberster Ordner der Ablage'}"
+                     ToolTip.Tip="{l:Tr '3. Benennen und Ablegen: oberster Ordner Ihrer Ablage. Die KI schlägt einen Ordner darin vor, beim Ablegen kommt der Beleg dorthin. Die Namen der vorhandenen Dateien dienen der KI als Beispiele.'}" />
+            <Button x:Name="ArchivePick" Grid.Row="1" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Ablageordner wählen'}" ToolTip.Tip="{l:Tr 'Ablageordner wählen'}" />
           </Grid>
-          <Grid>
+          <!-- Ausgeschlossene Ablageordner: je Eintrag Ordner (relativ zum Ablageordner), „Unterordner einschließen“, entfernen; + wählt einen Ordner -->
+          <Grid ColumnSpacing="6">
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <TextBlock Classes="label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{l:Tr 'Ausgeschlossene Archivordner'}" />
-            <TextBox x:Name="ExcludedBox" Grid.Column="1" AcceptsReturn="True" TextWrapping="NoWrap" Height="56"
-                     PlaceholderText="{l:Tr 'je Zeile ein Ordner relativ zum Archivordner, z. B. _Bilder'}"
-                     AutomationProperties.Name="{l:Tr 'Ausgeschlossene Archivordner'}" />
-          </Grid>
-
-          <!-- Zeitplan: Einschalten verlangt die Vorautorisierung; mit „Jedes Mal fragen“ gesperrt -->
-          <TextBlock Classes="group" Text="{l:Tr 'Zeitplan'}" />
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Label x:Name="ScheduleLabel" Content="{l:Tr '_Zeitplan'}" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-              <ComboBox x:Name="ScheduleBox" Width="200" />
-              <NumericUpDown x:Name="MinutesBox" Minimum="1" Maximum="10080" Width="130" IsVisible="False" AutomationProperties.Name="{l:Tr 'Minuten'}" />
-              <TextBlock x:Name="MinutesText" Classes="label" IsVisible="False" Text="{l:Tr 'Minuten'}" />
-              <TextBox x:Name="AtBox" Width="80" IsVisible="False" PlaceholderText="07:30" AutomationProperties.Name="{l:Tr 'Uhrzeit'}" />
-              <TextBlock x:Name="AtText" Classes="label" IsVisible="False" Text="{l:Tr 'Uhr (hh:mm)'}" />
+            <TextBlock x:Name="ExcludedLabel" Classes="label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{l:Tr 'Ausgeschlossene Ablageordner'}"
+                       ToolTip.Tip="{l:Tr 'Ordner der Ablage, in die nie ein Beleg kommen soll, z. B. _Bilder. Angegeben relativ zum Ablageordner.'}" />
+            <StackPanel Grid.Column="1" Spacing="4">
+              <StackPanel x:Name="ExcludedPanel" Spacing="4" />
+              <TextBlock x:Name="ExcludedEmpty" Classes="muted" Text="{l:Tr 'keine – jeder Ordner der Ablage kommt als Ziel in Frage'}" />
+              <Button x:Name="ExcludedAdd" Content="+" MinWidth="32" AutomationProperties.Name="{l:Tr 'Ausgeschlossenen Ablageordner hinzufügen'}"
+                      ToolTip.Tip="{l:Tr 'Einen Ordner der Ablage wählen, der nie Ziel sein soll'}" />
             </StackPanel>
           </Grid>
-          <CheckBox x:Name="RunOnStartBox" Content="{l:Tr 'Beim Öffnen von ai.TRI _prüfen'}" />
-          <TextBlock x:Name="AskEveryTimeHint" TextWrapping="Wrap" IsVisible="False" />
+          <Grid ColumnSpacing="6">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <Label x:Name="ErrorLabel" Content="{l:Tr '_Fehlerordner'}" />
+            <TextBox x:Name="ErrorBox" Grid.Column="1" PlaceholderText="{l:Tr 'leer = Unterordner „Fehler“ im Eingangsordner'}"
+                     ToolTip.Tip="{l:Tr 'Bei Problemen: Was sich nicht verarbeiten lässt (kein PDF, beschädigt, schon verarbeitet, Texterkennung dreimal gescheitert), kommt hierher – mit einer .txt-Datei, die den Grund nennt. Leer = Unterordner „Fehler“ im Eingangsordner.'}" />
+            <Button x:Name="ErrorPick" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Fehlerordner wählen'}" ToolTip.Tip="{l:Tr 'Fehlerordner wählen'}" />
+          </Grid>
 
           <TextBlock Classes="group" Text="{l:Tr 'Texterkennung'}" />
-          <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
+          <Grid RowDefinitions="Auto,Auto" RowSpacing="4" ColumnSpacing="6">
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Label x:Name="OcrLanguagesLabel" Content="{l:Tr 'Sprachen der Texter_kennung'}" />
-            <TextBox x:Name="OcrLanguagesBox" Grid.Column="1" HorizontalAlignment="Left" Width="200" ToolTip.Tip="{l:Tr 'Sprachen von Tesseract, mit + verbunden, z. B. deu+eng'}" />
-            <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'Auflösung (dpi)'}" />
-            <NumericUpDown x:Name="OcrDpiBox" Grid.Row="1" Grid.Column="1" Minimum="100" Maximum="600" Increment="50" AutomationProperties.Name="{l:Tr 'Auflösung (dpi)'}" />
-          </Grid>
-          <CheckBox x:Name="OcrRotateBox" Content="{l:Tr 'Seiten drehen und geraderücken'}" />
-          <CheckBox x:Name="OcrSkipTextBox" Content="{l:Tr 'Vorhandene Textebene überspringen'}" />
-
-          <!-- Benennung: Vorlage mit Bausteinknöpfen und Live-Beispiel aus den ersten Archivnamen -->
-          <TextBlock Classes="group" Text="{l:Tr 'Benennung'}" />
-          <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Label x:Name="TemplateLabel" Content="{l:Tr '_Vorlage der Benennung'}" />
-            <TextBox x:Name="TemplateBox" Grid.Column="1" />
-            <!-- unter der Vorlage, eingerückt wie die Felder: Bausteine, Fehler der Vorlage, Live-Beispiel -->
-            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
-              <WrapPanel x:Name="TokenPanel" />
-              <TextBlock x:Name="TemplateProblem" Classes="error" TextWrapping="Wrap" IsVisible="False" />
-              <TextBlock x:Name="TemplateExample" Classes="muted" TextWrapping="Wrap" />
+            <Label x:Name="OcrLanguagesLabel" VerticalAlignment="Top" Margin="0,6,0,0" Content="{l:Tr 'Sprachen der Texter_kennung'}"
+                   ToolTip.Tip="{l:Tr 'Sprachen, in denen die Belege geschrieben sind (Kürzel von Tesseract, z. B. deu = Deutsch, eng = Englisch). Jede weitere Sprache macht die Erkennung etwas langsamer.'}" />
+            <StackPanel Grid.Column="1" Spacing="4">
+              <StackPanel x:Name="OcrLanguagesPanel" Spacing="4" />
+              <Button x:Name="OcrLanguageAdd" Content="+" MinWidth="32" AutomationProperties.Name="{l:Tr 'Sprache der Texterkennung hinzufügen'}"
+                      ToolTip.Tip="{l:Tr 'Eine weitere Sprache der Texterkennung hinzufügen'}" />
             </StackPanel>
+            <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'Auflösung (dpi)'}" />
+            <NumericUpDown x:Name="OcrDpiBox" Grid.Row="1" Grid.Column="1" Minimum="100" Maximum="600" Increment="50" AutomationProperties.Name="{l:Tr 'Auflösung (dpi)'}"
+                           ToolTip.Tip="{l:Tr 'Mit dieser Auflösung werden die Seiten für die Texterkennung gelesen. 300 passt für die meisten Scans; mehr hilft bei kleiner Schrift, dauert aber länger.'}" />
           </Grid>
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Label x:Name="HintsLabel" VerticalAlignment="Top" Margin="0,6,0,0" Content="{l:Tr '_Hinweise für die KI'}" />
-            <TextBox x:Name="HintsBox" Grid.Column="1" AcceptsReturn="True" TextWrapping="Wrap" Height="64"
-                     PlaceholderText="{l:Tr 'z. B. Personenkürzel: MM = Max Mustermann'}" />
-          </Grid>
+          <CheckBox x:Name="OcrRotateBox" Content="{l:Tr 'Seiten drehen und geraderücken'}"
+                    ToolTip.Tip="{l:Tr 'Gedrehte oder schief gescannte Seiten vor der Texterkennung ausrichten.'}" />
+          <CheckBox x:Name="OcrSkipTextBox" Content="{l:Tr 'Vorhandene Textebene überspringen'}"
+                    ToolTip.Tip="{l:Tr 'Seiten, die schon Text enthalten (z. B. digital erzeugte PDFs), nicht noch einmal erkennen.'}" />
+
+          <!-- Benennung: gilt für alle Jobs (eigenes Fenster); hier nur die geltende Vorlage mit Beispiel aus den ersten Namen der Ablage -->
+          <TextBlock Classes="group" Text="{l:Tr 'Benennung (für alle Jobs)'}" />
           <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <TextBlock Classes="label" Text="{l:Tr 'Höchstlänge Name (ohne Endung)'}" />
-            <NumericUpDown x:Name="MaxNameBox" Grid.Column="1" Minimum="16" Maximum="251" AutomationProperties.Name="{l:Tr 'Höchstlänge Name'}" />
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock x:Name="NamingSummary" TextWrapping="Wrap" />
+              <TextBlock x:Name="TemplateExample" Classes="muted" TextWrapping="Wrap" />
+              <Button x:Name="NamingButton" HorizontalAlignment="Left" Content="{l:Tr 'Benennung für alle Jobs _verwalten …'}"
+                      ToolTip.Tip="{l:Tr 'Vorlage, Hinweise für die KI, Höchstlänge, Seiten an die KI und Abkürzungen – gilt für alle Jobs; auch unter Einstellungen → Benennung'}" />
+            </StackPanel>
             <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'Höchstlänge ganzer Zielpfad'}" />
-            <NumericUpDown x:Name="MaxPathBox" Grid.Row="1" Grid.Column="1" Minimum="60" Maximum="32000" AutomationProperties.Name="{l:Tr 'Höchstlänge ganzer Zielpfad'}" />
+            <NumericUpDown x:Name="MaxPathBox" Grid.Row="1" Grid.Column="1" Minimum="60" Maximum="32000" AutomationProperties.Name="{l:Tr 'Höchstlänge ganzer Zielpfad'}"
+                           ToolTip.Tip="{l:Tr 'Längster ganzer Pfad aus Ablageordner, Unterordner und Dateiname – sehr lange Pfade machen unter Windows Probleme.'}" />
           </Grid>
 
           <!-- KI: Anbieter und Modell, was die KI bekommt; „Was gesendet wird“ immer sichtbar -->
           <TextBlock Classes="group" Text="{l:Tr 'KI'}" />
-          <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+          <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="ProviderLabel" Content="{l:Tr 'KI-Anbiete_r'}" />
-            <ComboBox x:Name="ProviderBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+            <ComboBox x:Name="ProviderBox" Grid.Column="1" HorizontalAlignment="Stretch"
+                      ToolTip.Tip="{l:Tr 'Welche KI Namen und Ordner vorschlägt. „Wie in den KI-Einstellungen“ nimmt den Anbieter, der dort für den Belegeingang eingestellt ist.'}" />
             <Label x:Name="ModelLabel" Grid.Row="1" Content="{l:Tr '_Modell'}" />
             <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">
-              <TextBox x:Name="ModelBox" Width="240" />
+              <TextBox x:Name="ModelBox" Width="240" ToolTip.Tip="{l:Tr 'Modell des gewählten Anbieters; leer = Vorgabe des Anbieters.'}" />
               <CheckBox x:Name="AskEveryTimeBox" Content="{l:Tr '_Jedes Mal fragen'}"
                         ToolTip.Tip="{l:Tr 'Vor jedem Senden fragen – Läufe ohne Fenster senden dann nichts'}" />
             </StackPanel>
-            <Label x:Name="PagesLabel" Grid.Row="2" Content="{l:Tr 'Seiten an die KI (h_öchstens)'}" />
-            <NumericUpDown x:Name="PagesBox" Grid.Row="2" Grid.Column="1" Minimum="1" Maximum="50" />
           </Grid>
-          <CheckBox x:Name="ImagesBox" Content="{l:Tr 'Seitenbil_der zusätzlich senden'}" />
+          <CheckBox x:Name="ImagesBox" Content="{l:Tr 'Seitenbil_der zusätzlich senden'}"
+                    ToolTip.Tip="{l:Tr 'Zusätzlich Bilder der Seiten an die KI senden – hilft bei schlecht erkanntem Text, sendet aber mehr Daten.'}" />
           <Border x:Name="PrivacyBorder" BorderThickness="1" BorderBrush="{DynamicResource AitriPanelBorderBrush}" CornerRadius="4" Padding="10,8" Margin="0,4,0,0">
             <StackPanel Spacing="2">
               <TextBlock FontWeight="SemiBold" Text="{l:Tr 'Was gesendet wird'}" />
@@ -162,29 +160,49 @@
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="FilingLabel" Content="{l:Tr 'Ab_legen'}" />
-            <ComboBox x:Name="FilingBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+            <ComboBox x:Name="FilingBox" Grid.Column="1" HorizontalAlignment="Stretch"
+                      ToolTip.Tip="{l:Tr 'Vorschlagsliste: Sie prüfen jeden Vorschlag und geben ihn frei. Automatisch: sicher erkannte Belege werden ohne Rückfrage abgelegt – rückgängig machbar.'}" />
           </Grid>
           <TextBlock x:Name="PreauthText" TextWrapping="Wrap" />
           <Button x:Name="RevokeButton" Content="{l:Tr 'Erla_ubnis entziehen'}"
                   ToolTip.Tip="{l:Tr 'Vorautorisierung weg: Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen aus – ohne Fenster wird nichts gesendet'}" />
 
+          <!-- Zeitplan: Einschalten verlangt die Vorautorisierung; mit „Jedes Mal fragen“ gesperrt -->
+          <TextBlock Classes="group" Text="{l:Tr 'Zeitplan'}" />
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <Label x:Name="ScheduleLabel" Content="{l:Tr '_Zeitplan'}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <ComboBox x:Name="ScheduleBox" Width="200"
+                        ToolTip.Tip="{l:Tr 'Wann der Job von selbst läuft. Aus = nur über „Jetzt abarbeiten“. Einschalten verlangt eine Erlaubnis, weil dann ohne Fenster an die KI gesendet wird.'}" />
+              <NumericUpDown x:Name="MinutesBox" Minimum="1" Maximum="10080" Width="130" IsVisible="False" AutomationProperties.Name="{l:Tr 'Minuten'}"
+                             ToolTip.Tip="{l:Tr 'Abstand zwischen zwei Läufen in Minuten'}" />
+              <TextBlock x:Name="MinutesText" Classes="label" IsVisible="False" Text="{l:Tr 'Minuten'}" />
+              <TextBox x:Name="AtBox" Width="80" IsVisible="False" PlaceholderText="07:30" AutomationProperties.Name="{l:Tr 'Uhrzeit'}"
+                       ToolTip.Tip="{l:Tr 'Uhrzeit des täglichen Laufs, z. B. 07:30'}" />
+              <TextBlock x:Name="AtText" Classes="label" IsVisible="False" Text="{l:Tr 'Uhr (hh:mm)'}" />
+            </StackPanel>
+          </Grid>
+          <CheckBox x:Name="RunOnStartBox" Content="{l:Tr 'Beim Öffnen von ai.TRI _prüfen'}"
+                    ToolTip.Tip="{l:Tr 'Bei jedem Start von ai.TRI einmal den Eingangsordner prüfen und abarbeiten.'}" />
+          <TextBlock x:Name="AskEveryTimeHint" TextWrapping="Wrap" IsVisible="False" />
+
           <TextBlock Classes="group" Text="{l:Tr 'Grenzen'}" />
           <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <TextBlock Classes="label" Text="{l:Tr 'PDF höchstens (MB)'}" />
-            <NumericUpDown x:Name="MaxMbBox" Grid.Column="1" Minimum="1" Maximum="10000" AutomationProperties.Name="{l:Tr 'PDF höchstens (MB)'}" />
+            <NumericUpDown x:Name="MaxMbBox" Grid.Column="1" Minimum="1" Maximum="10000" AutomationProperties.Name="{l:Tr 'PDF höchstens (MB)'}"
+                           ToolTip.Tip="{l:Tr 'Größere PDFs verarbeitet der Job nicht; sie kommen in den Fehlerordner.'}" />
             <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'PDF höchstens (Seiten)'}" />
-            <NumericUpDown x:Name="MaxPdfPagesBox" Grid.Row="1" Grid.Column="1" Minimum="1" Maximum="100000" AutomationProperties.Name="{l:Tr 'PDF höchstens (Seiten)'}" />
+            <NumericUpDown x:Name="MaxPdfPagesBox" Grid.Row="1" Grid.Column="1" Minimum="1" Maximum="100000" AutomationProperties.Name="{l:Tr 'PDF höchstens (Seiten)'}"
+                           ToolTip.Tip="{l:Tr 'PDFs mit mehr Seiten verarbeitet der Job nicht; sie kommen in den Fehlerordner.'}" />
             <TextBlock Grid.Row="2" Classes="label" Text="{l:Tr 'Beispiele für die KI (höchstens)'}" />
-            <NumericUpDown x:Name="MaxExamplesBox" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="500" AutomationProperties.Name="{l:Tr 'Beispiele für die KI (höchstens)'}" />
+            <NumericUpDown x:Name="MaxExamplesBox" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="500" AutomationProperties.Name="{l:Tr 'Beispiele für die KI (höchstens)'}"
+                           ToolTip.Tip="{l:Tr 'So viele vorhandene Dateinamen aus der Ablage gehen höchstens als Beispiele an die KI.'}" />
           </Grid>
 
           <TextBlock Classes="group" Text="{l:Tr 'Absenderliste und Gelerntes'}" />
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Label x:Name="SendersOfLabel" Content="{l:Tr '_Welche Absenderliste'}" />
-            <ComboBox x:Name="SendersOfBox" Grid.Column="1" HorizontalAlignment="Stretch" />
-          </Grid>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{l:Tr 'Die Absenderliste gilt für alle Jobs.'}" />
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
             <Button x:Name="SendersButton" Content="{l:Tr 'A_bsenderliste …'}" />
             <Button x:Name="LearnedButton" Content="{l:Tr '_Gelernt …'}" />
@@ -195,13 +213,16 @@
         <TextBlock x:Name="StatusText" TextWrapping="Wrap" MinHeight="18" />
         <StackPanel x:Name="ReadPanel" Orientation="Horizontal" Spacing="8" IsVisible="False">
           <TextBlock x:Name="ReadText" VerticalAlignment="Center" />
-          <Button x:Name="CancelReadButton" Content="{l:Tr 'E_inlesen abbrechen'}" />
+          <Button x:Name="CancelReadButton" Content="{l:Tr 'E_inlesen abbrechen'}"
+                  ToolTip.Tip="{l:Tr 'Das Einlesen der Ablage abbrechen – der nächste Lauf liest sie dann ein.'}" />
         </StackPanel>
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
           <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
                      Text="{l:Tr 'Eingabe: speichern · Alt+Buchstabe: Feld · Esc: schließen'}" />
-          <Button x:Name="SaveButton" Grid.Column="1" Classes="accent" MinWidth="110" IsDefault="True" Content="{l:Tr '_Speichern'}" />
-          <Button x:Name="CloseButton" Grid.Column="2" MinWidth="110" Content="{l:Tr 'S_chließen'}" />
+          <Button x:Name="SaveButton" Grid.Column="1" Classes="accent" MinWidth="110" IsDefault="True" Content="{l:Tr '_Speichern'}"
+                  ToolTip.Tip="{l:Tr 'Einstellungen prüfen und speichern (Eingabe)'}" />
+          <Button x:Name="CloseButton" Grid.Column="2" MinWidth="110" Content="{l:Tr 'S_chließen'}"
+                  ToolTip.Tip="{l:Tr 'Fenster schließen (Esc) – bei ungespeicherten Änderungen wird nachgefragt'}" />
         </Grid>
       </StackPanel>
     </Grid>
