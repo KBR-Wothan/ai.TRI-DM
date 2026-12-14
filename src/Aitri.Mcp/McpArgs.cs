@@ -24,6 +24,17 @@ namespace Aitri
             return s.Length <= 260 ? s : s.Substring(0, char.IsHighSurrogate(s[259]) ? 259 : 260) + @"…";
         }
 
+        /// <summary>
+        /// Ein alternativer Datenstrom („datei.txt:strom“): ein Doppelpunkt nach der Wurzel (bzw. überhaupt, ohne vollständigen Pfad). Für alle
+        /// Pfade aus Anfragen (lesende Werkzeuge und Pläne): so eine Anfrage ist „nicht gefunden“.
+        /// </summary>
+        public static bool HasStream(string request)
+        {
+            if (string.IsNullOrEmpty(request)) return false;
+            string rest = FsPath.IsFullyQualified(request) ? request.Substring(Math.Min(request.Length, FsPath.Root(request).Length)) : request;
+            return rest.Contains(':');
+        }
+
         public static JsonObject Schema(JsonObject properties, string[] required)
         {
             var o = new JsonObject { [@"type"] = @"object", [@"properties"] = properties };

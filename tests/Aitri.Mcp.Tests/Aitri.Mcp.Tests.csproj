@@ -18,5 +18,8 @@
     <Compile Include="..\Aitri.Core.Tests\FakeFileSystem.cs" Link="FakeFileSystem.cs" />
     <Compile Include="..\Aitri.Core.Tests\TempTree.cs" Link="TempTree.cs" />
     <Compile Include="..\Aitri.Core.Tests\FakeClock.cs" Link="FakeClock.cs" />
+    <!-- Pläne: Ersatz-Papierkorb und Dateisystem mit eingebauten Fehlern bzw. „anderem Laufwerk“ -->
+    <Compile Include="..\Aitri.Core.Tests\StubShell.cs" Link="StubShell.cs" />
+    <Compile Include="..\Aitri.Core.Tests\FaultyFileSystem.cs" Link="FaultyFileSystem.cs" />
   </ItemGroup>
 </Project>

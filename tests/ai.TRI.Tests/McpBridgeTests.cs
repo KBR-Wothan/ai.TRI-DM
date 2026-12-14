@@ -743,5 +743,33 @@ namespace Aitri.Tests
             Pump.Until(() => exited && client.Ended);
             Assert.Null(Task.Run(() => TryConnect(name, 300)).GetAwaiter().GetResult());
         }
+
+        /// <summary>
+        /// Pläne im Infobereich: Anlegen des Gastgebers fasst sie nicht an; beim ersten Zugriff (Start) laufen die wartenden eines früheren Laufs ab,
+        /// beim Beenden die eigenen (im Hintergrund). Die eigene Warteschlange beantwortet Rückfragen ohne Nutzer.
+        /// </summary>
+        [Fact]
+        public async Task TrayMcp_Plans_WaitingExpireAtStartAndExit()
+        {
+            Directory.CreateDirectory(_env.SettingsDir);
+            static List<PlanAction> Actions() => [new PlanAction { Kind = FilePlanKind.Name, Data = new JsonObject { ["op"] = "mkdir", ["path"] = "Archiv/Neu" } }];
+            var earlier = new PlanStore(_env.SettingsDir, SystemClock.Instance);
+            Plan old = earlier.Add("Claude Desktop", Actions());
+
+            var mcp = new TrayMcp(_env.SettingsDir);
+            Assert.Equal(PlanState.Waiting, earlier.Get(old.Id)!.State);   // Anlegen kostet nichts
+            Plan fresh = await Task.Run(() =>
+            {
+                Assert.Equal(PlanState.Expired, mcp.Plans.Get(old.Id)!.State);   // erster Zugriff = Start
+                return mcp.Plans.Add("Claude Desktop", Actions());
+            }, TestContext.Current.CancellationToken);
+            Assert.IsType<AutoSkipPrompt>(typeof(JobQueue).GetField("_prompt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(mcp.PlanQueue));
+
+            mcp.Dispose();   // Beenden
+            var sw = Stopwatch.StartNew();
+            while (earlier.Get(fresh.Id)!.State == PlanState.Waiting && sw.Elapsed < LineChannel.Hang)
+                await Task.Delay(20, TestContext.Current.CancellationToken);
+            Assert.Equal(PlanState.Expired, earlier.Get(fresh.Id)!.State);
+        }
     }
 }
