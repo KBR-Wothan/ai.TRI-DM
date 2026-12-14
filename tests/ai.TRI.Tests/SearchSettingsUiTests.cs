@@ -466,6 +466,22 @@ namespace Aitri.Tests
             Pump.Until(() => s.SearchLocationsButton.IsFocused);
         }
 
+        /// <summary>„Index anlegen“ im Suchfeld der Einstellungen findet beide Wege: den direkten Knopf und die Suchorte.</summary>
+        [AvaloniaFact]
+        public void Settings_IndexAnlegen_FindsCreateIndex()
+        {
+            using var env = new TestEnv();
+            Ui ui = Open(env);
+            ui.W.Execute("app.settings");
+            var host = ui.W.FindControl<OverlayHost>("Overlays")!;
+            SettingsWindow? s = null;
+            Pump.Until(() => (s = host.Current as SettingsWindow) != null);
+            s!.SearchBox.Text = "Index anlegen";
+            Pump.Until(() => true);
+            Assert.True(s.GroupVisible("search"));
+            Assert.Equal(new[] { "searchLocations", "createIndex" }, s.VisibleOptions);
+        }
+
         /// <summary>Jeder Knopf und jede Beschriftung der Gruppe hat eine eigene Zugriffstaste – deutsch wie englisch.</summary>
         [AvaloniaTheory]
         [InlineData("de")]

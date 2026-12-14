@@ -130,6 +130,7 @@ namespace Aitri.Tests
         static FilePanel PanelOf(Window w, string name = "LeftPanel") => w.FindControl<FilePanel>(name)!;
         static SearchBars HeadOf(Window w) => PanelOf(w).FindControl<SearchBars>("SearchHead")!;
         static SearchBars GapsOf(Window w) => PanelOf(w).FindControl<SearchBars>("SearchFoot")!;
+        static string PartialOf(Window w) => PanelOf(w).FindControl<PanelStatus>("Status")!.FindControl<TextBlock>("PartialText")!.Text ?? "";
         static FileListControl ListOf(Window w) => PanelOf(w).FindControl<FileListControl>("List")!;
 
         static string File(string dir, string name, string content = "x")
@@ -251,6 +252,13 @@ namespace Aitri.Tests
                 Assert.Matches(new Regex("^Rechnung · " + Regex.Escape(a) + @" · ohne Index · [0-9]+,[0-9] s · 2 Treffer$"), HeadOf(w).HeadText);
                 Assert.False(HeadOf(w).CancelButton.IsEffectivelyVisible);
                 Assert.False(GapsOf(w).IsVisible);                            // keine Lücken: keine Lückenzeile
+                // ohne Index und der Ordner kann einen bekommen: „Index für diesen Ordner anlegen“ – ein Klick legt den Suchort an
+                Assert.True(HeadOf(w).IndexOffered);
+                Button index = HeadOf(w).FindControl<Button>("IndexButton")!;
+                index.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.False(HeadOf(w).IndexOffered);
+                Pump.Until(() => ui.Index.Added.Any(x => x.Path == a));
+                Assert.Contains(ui.Rt.Services.Settings.Search!.Locations, l => l.Path == a);
                 // im Ordner-Tab keine Kopfzeile
                 ui.Rt.Ws.Left.ActiveIndex = 0;
                 w.SyncPanels();
@@ -289,6 +297,8 @@ namespace Aitri.Tests
                 Assert.Equal(new[] { "Rechnung.pdf" }, tab.View.Visible.Select(i => i.Entry.Name));   // Gefundenes bleibt
                 Pump.Until(() => HeadOf(w).HeadText.EndsWith(" · 1 Treffer · unvollständig", StringComparison.Ordinal));
                 Assert.False(HeadOf(w).CancelButton.IsEffectivelyVisible);
+                // die Statuszeile sagt, wodurch abgebrochen wurde (es gibt kein Zeit- oder Trefferlimit) und wie es weitergeht
+                Assert.StartsWith("Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig", PartialOf(w));
             }
             finally { gate.TrySetResult(); }
             w.Close();

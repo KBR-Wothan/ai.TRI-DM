@@ -25,6 +25,10 @@
       <DockPanel>
         <Button x:Name="CancelButton" Classes="bar" DockPanel.Dock="Right" Focusable="False" IsTabStop="False" IsVisible="False"
                 Content="{l:Tr 'Abbrechen'}" ToolTip.Tip="Esc" />
+        <!-- fertig ohne Index und der Ordner kann einen bekommen: gleich hier anlegen (Befehl index.create) -->
+        <Button x:Name="IndexButton" Classes="bar" DockPanel.Dock="Right" Focusable="False" IsTabStop="False" IsVisible="False"
+                Content="{l:Tr 'Index für diesen Ordner anlegen'}"
+                ToolTip.Tip="{l:Tr 'Nimmt den Ordner als Suchort auf und baut den Index im Hintergrund auf; danach sucht ai.TRI hier über den Index, statt jede Datei neu zu lesen.'}" />
         <TextBlock x:Name="HeadLine" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AitriForeground}" />
       </DockPanel>
     </Border>

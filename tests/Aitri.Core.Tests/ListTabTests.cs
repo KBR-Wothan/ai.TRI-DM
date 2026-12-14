@@ -673,6 +673,28 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { P("Archiv", "A", "a.pdf"), P("Archiv", "B", "b.pdf") }, Paths(tab).Order(StringComparer.OrdinalIgnoreCase));
         }
 
+        /// <summary>
+        /// Ein Abbruch, den niemand angefordert hat (interner Zeitablauf o. Ä.), ist kein „Abgebrochen“: der Tab meldet einen Fehler mit Grund,
+        /// das Gefundene bleibt stehen.
+        /// </summary>
+        [Fact]
+        public async Task Cancel_NotRequested_IsFailure_NotCancelled()
+        {
+            var (tab, _) = await Archive();
+            using var __ = tab;
+            var src = Search();
+            src.Script = (sink, ct) => Task.Run(() =>
+            {
+                sink.Add([E(P("Archiv", "A"), "a.pdf")]);
+                throw new TaskCanceledException("intern");
+            });
+            await tab.ShowListAsync(src).WaitAsync(Timeout, Ct);
+
+            Assert.False(tab.Cancelled);
+            Assert.Equal(LoadState.Failed, tab.State);
+            Assert.Equal(L.T("Die Liste wurde unerwartet beendet (interner Abbruch, nicht von Ihnen) – Liste unvollständig."), tab.Error);
+        }
+
         /// <summary>M4: Umbenennen eines Eintrags kopiert alle übrigen Angaben (auch künftige Felder) – keine Kopie Feld für Feld.</summary>
         [Fact]
         public void FileEntry_WithName_KeepsEveryOtherProperty()

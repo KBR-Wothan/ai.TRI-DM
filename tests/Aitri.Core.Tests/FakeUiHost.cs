@@ -196,6 +196,16 @@ namespace Aitri.Core.Tests
         /// <summary>Gezeigte Lückenlisten (die Suche des Listen-Tabs).</summary>
         public List<SearchSource> GapsShown { get; } = new();
 
+        /// <summary>Ordner, für die ein Index angelegt werden sollte (<see cref="CreateIndexAsync"/>).</summary>
+        public List<string> IndexCreated { get; } = new();
+
+        public Task CreateIndexAsync(string folder)
+        {
+            Calls.Add(nameof(CreateIndexAsync));
+            IndexCreated.Add(folder);
+            return Task.CompletedTask;
+        }
+
         public Task ShowGapsAsync(SearchSource s)
         {
             Calls.Add(nameof(ShowGapsAsync));
