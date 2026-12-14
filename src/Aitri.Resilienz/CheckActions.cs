@@ -32,6 +32,25 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>
+        /// <see cref="Count(IEnumerable{Rec}, CheckFix)"/> für alle vier Änderungen in einem Durchgang (Knöpfe bei jeder Auswahländerung);
+        /// Index ist <see cref="CheckFix"/>.
+        /// </summary>
+        public static int[] Counts(IEnumerable<Rec> recs)
+        {
+            var res = new int[4];
+            var repair = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Rec x in recs)
+            {
+                if (x.Cat == C.Junk) res[(int)CheckFix.Clean]++;
+                if (x.Cat == C.Name && x.Problem != P.Dup) repair.Add(x.FullPath);
+                if (x.Problem == P.LongName) res[(int)CheckFix.ShortNames]++;
+                else if (x.Problem == P.LongPath) res[(int)CheckFix.ShortPaths]++;
+            }
+            res[(int)CheckFix.Repair] = repair.Count;
+            return res;
+        }
+
+        /// <summary>
         /// Umbenennungsvorschläge: Reparieren über alle Befunde, Kürzen je Prüfordner (<see cref="CheckResult.Parts"/>) mit dessen Grenzwerten.
         /// <paramref name="ai"/> sammelt beim ersten Aufruf die Namen für die KI (Collecting) und liefert danach ihre Vorschläge.
         /// </summary>

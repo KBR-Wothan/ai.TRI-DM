@@ -42,7 +42,7 @@ namespace Aitri.Tests
             return root;
         }
 
-        static (MainWindow, CheckWindow) Open(TestEnv env, string folder)
+        static (MainWindow, CheckWindow, AppRuntime) Open(TestEnv env, string folder)
         {
             env.Store.Save(SettingsStore.SettingsFile, new AppSettings { Language = "de" });
             env.Session(env.Data, env.Data);
@@ -55,7 +55,7 @@ namespace Aitri.Tests
             CheckWindow? cw = null;
             Pump.Until(() => (cw = w.Host.CheckWindow) != null && cw.Result != null && !cw.Busy, 20000);
             Pump.Until(() => cw!.FindingList.ContainerFromIndex(0) != null);
-            return (w, cw!);
+            return (w, cw!, rt);
         }
 
         static void Category(CheckWindow cw, string startsWith)
@@ -128,7 +128,7 @@ namespace Aitri.Tests
         public void ShortNames_OnlyWhenLongNameVisible()
         {
             using var env = new TestEnv();
-            var (w, cw) = Open(env, Sample(env));
+            var (w, cw, _) = Open(env, Sample(env));
 
             Assert.True(cw.NamesButton.IsEnabled);                      // „Alle Kategorien“: der überlange Name ist zu sehen
             Category(cw, "Datenmüll");
@@ -162,7 +162,7 @@ namespace Aitri.Tests
         public void MultiSelect_CtrlShift_CopyPathCopiesAllSelected()
         {
             using var env = new TestEnv();
-            var (w, cw) = Open(env, Sample(env));
+            var (w, cw, _) = Open(env, Sample(env));
             Category(cw, "Datenmüll");
 
             Click(cw, 0);
@@ -193,7 +193,7 @@ namespace Aitri.Tests
         public void Clean_TwoSelected_ConfirmationNamesTwo()
         {
             using var env = new TestEnv();
-            var (w, cw) = Open(env, Sample(env));
+            var (w, cw, _) = Open(env, Sample(env));
             Category(cw, "Datenmüll");
             Click(cw, 0);
             Click(cw, 1, RawInputModifiers.Control);
@@ -201,11 +201,124 @@ namespace Aitri.Tests
             ClickButton(cw.CleanButton);
             ConfirmDialog? d = null;
             Pump.Until(() => (d = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
-            Assert.StartsWith("2 Elemente", d!.Message);
+            Assert.StartsWith("Betrifft 2 markierte Befunde.\n2 Elemente", d!.Message);
             d.Close(false);
             Pump.Until(() => !cw.OwnedWindows.Any());
             Assert.All(cw.Shown, r => Assert.True(File.Exists(r.FullPath)));
             cw.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// Eine Regel für alle Aktionen: die gewählten Befunde, ohne Auswahl alle angezeigten. Nichts ist vorgewählt; die Knöpfe nennen die
+        /// Zahl, Hinweis und Rückfragen sagen „markierte“ bzw. „alle angezeigten“.
+        /// </summary>
+        [AvaloniaFact]
+        public void Scope_NothingSelected_AllShown_OneRow_OnlyThatRow()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Sample(env));
+            Category(cw, "Datenmüll");
+            Assert.Empty(Selected(cw));                                  // nicht vorgewählt
+            Assert.Equal("_Bereinigen (3) …", cw.CleanButton.Content);
+            Assert.Equal("_Endgültig löschen (3) …", cw.DeleteButton.Content);
+            Assert.Equal("_Namen kürzen (0) …", cw.NamesButton.Content);
+            Assert.Equal("Wirkt auf alle 3 angezeigten Befunde.", ToolTip.GetTip(cw.CleanButton));
+
+            ClickButton(cw.CleanButton);
+            ConfirmDialog? c = null;
+            Pump.Until(() => (c = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
+            Assert.StartsWith("Betrifft alle 3 angezeigten Befunde.\n3 Elemente", c!.Message);
+            c.Close(false);
+            Pump.Until(() => !cw.OwnedWindows.Any());
+
+            ClickButton(cw.DeleteButton);
+            DeleteDialog d = WaitForDelete(cw);
+            Assert.StartsWith("alle 3 angezeigten Befunde\n", d.AffectedText);
+            ClickButton(d.CancelButton);
+            Pump.Until(() => !cw.OwnedWindows.Any());
+
+            // eine Zeile angeklickt: nur sie – auch nach Strg+A und zurück auf eine
+            Click(cw, 1);
+            Assert.Equal("_Bereinigen (1) …", cw.CleanButton.Content);
+            Assert.Equal("Wirkt auf 1 markierter Befund.", ToolTip.GetTip(cw.CleanButton));
+            cw.FindingList.Focus();
+            Press(cw, Key.A, PhysicalKey.A, RawInputModifiers.Control);
+            Assert.Equal("_Bereinigen (3) …", cw.CleanButton.Content);
+            Click(cw, 0, RawInputModifiers.Control);
+            Click(cw, 2, RawInputModifiers.Control);
+            Assert.Equal(new[] { 1 }, Selected(cw));
+            Assert.Equal("_Bereinigen (1) …", cw.CleanButton.Content);
+            ClickButton(cw.CleanButton);
+            Pump.Until(() => (c = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
+            Assert.StartsWith("Betrifft 1 markierter Befund.\n1 Elemente", c!.Message);
+            c.Close(false);
+            Pump.Until(() => !cw.OwnedWindows.Any());
+
+            ClickButton(cw.DeleteButton);
+            d = WaitForDelete(cw);
+            Assert.StartsWith("1 Element: desktop.ini", d.AffectedText);
+            ClickButton(d.CancelButton);
+            Pump.Until(() => !cw.OwnedWindows.Any());
+            Assert.All(cw.Shown, r => Assert.True(File.Exists(r.FullPath)));
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Oberste Pfade: Doppelte und Enthaltenes fallen weg, „a b“ neben „a\x“ bleibt; 20 000 Pfade in kurzer Zeit (O(n log n)).</summary>
+        [AvaloniaFact]
+        public void TopMost_ReducesNested_Fast()
+        {
+            Assert.Equal(new[] { @"d:\a", @"d:\a b" }, CheckWindow.TopMost(new[] { @"D:\a b", @"D:\a\x", @"D:\A", @"D:\a\x\y.txt", @"D:\a" }).Select(p => p.ToLowerInvariant()).Order(StringComparer.Ordinal));
+            Assert.Equal(new[] { @"D:\a b\c", @"D:\ab" }, CheckWindow.TopMost(new[] { @"D:\ab", @"D:\a b\c" }).OrderBy(p => p, StringComparer.Ordinal));
+
+            var many = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < 10_000; i++)
+            {
+                many.Add(@"D:\Archiv\Ordner " + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                many.Add(@"D:\Archiv\Ordner " + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + @"\desktop.ini");
+            }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var top = CheckWindow.TopMost(many);
+            sw.Stop();
+            Assert.Equal(10_000, top.Count);
+            Assert.DoesNotContain(top, p => p.EndsWith("desktop.ini", StringComparison.Ordinal));
+            Assert.True(sw.ElapsedMilliseconds < 2000, sw.ElapsedMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// Das Fenster schließt, während der Löschauftrag läuft: der Auftrag läuft in der Warteschlange zu Ende (die Dateien sind weg), das
+        /// geschlossene Fenster zeigt nichts mehr an und prüft nicht neu.
+        /// </summary>
+        [AvaloniaFact]
+        public void DeletePermanent_WindowClosedWhileJobRuns_JobFinishes_NoUiUpdates()
+        {
+            using var env = new TestEnv();
+            var (w, cw, rt) = Open(env, Sample(env));
+            Category(cw, "Datenmüll");
+            string[] all = cw.Shown.Select(r => r.FullPath).ToArray();
+            Click(cw, 0);
+            Click(cw, 1, RawInputModifiers.Control);
+            JobQueue queue = rt.Services.Queue!;
+            bool closed = false;
+            queue.Changed += _ =>
+            {
+                if (closed || !Dispatcher.UIThread.CheckAccess()) return;
+                closed = true;
+                cw.Close();                                             // gleich beim Einreihen, bevor der Auftrag fertig ist
+            };
+            string before = cw.Status;
+            ClickButton(cw.DeleteButton);
+            DeleteDialog d = WaitForDelete(cw);
+            ClickButton(d.DeleteButton);
+            Pump.Until(() => closed);
+            Pump.Until(() => queue.Jobs.Count == 1 && queue.Jobs[0].IsFinished, 20000);
+            Pump.Until(() => true);
+            Assert.False(File.Exists(all[0]));
+            Assert.False(File.Exists(all[1]));
+            Assert.True(File.Exists(all[2]));
+            Assert.Equal(before, cw.Status);                            // keine Zusammenfassung, kein neues Prüfen
+            Assert.Null(w.Host.CheckWindow);
             w.Close();
         }
 
@@ -215,7 +328,7 @@ namespace Aitri.Tests
         public void RightClick_OpensMenu_EntriesAndStates()
         {
             using var env = new TestEnv();
-            var (w, cw) = Open(env, Sample(env));
+            var (w, cw, _) = Open(env, Sample(env));
             Category(cw, "Datenmüll");
             Click(cw, 0);
             Click(cw, 2, RawInputModifiers.Control);
@@ -267,7 +380,7 @@ namespace Aitri.Tests
         public void ShiftF10_And_AppsKey_OpenMenuForCursorRow()
         {
             using var env = new TestEnv();
-            var (w, cw) = Open(env, Sample(env));
+            var (w, cw, _) = Open(env, Sample(env));
             Category(cw, "Datenmüll");
             Click(cw, 1);
 
@@ -292,7 +405,7 @@ namespace Aitri.Tests
         public void DeletePermanent_Selected_ConfirmNo_Then_Yes()
         {
             using var env = new TestEnv();
-            var (w, cw) = Open(env, Sample(env));
+            var (w, cw, _) = Open(env, Sample(env));
             Category(cw, "Datenmüll");
             string[] all = cw.Shown.Select(r => r.FullPath).ToArray();
             Click(cw, 0);
@@ -302,7 +415,7 @@ namespace Aitri.Tests
             // Umschalt+Entf (Taste des Hauptfensters): Rückfrage mit Anzahl, „nicht rückgängig“; Abbrechen löscht nichts
             Press(cw, Key.Delete, PhysicalKey.Delete, RawInputModifiers.Shift);
             DeleteDialog d = WaitForDelete(cw);
-            Assert.StartsWith("2 markierte Elemente", d.AffectedText);
+            Assert.StartsWith("2 markierte Befunde\n", d.AffectedText);
             Assert.Contains("nicht rückgängig", d.MessageText, StringComparison.Ordinal);
             Assert.True(d.CancelButton.IsDefault);
             ClickButton(d.CancelButton);
