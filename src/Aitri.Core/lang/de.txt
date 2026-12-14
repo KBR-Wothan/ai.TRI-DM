@@ -3061,3 +3061,16 @@
 3119	Dateiname
 3120	{0} (Kopie)
 3121	Kopie der eingebauten Übersicht „{0}“.
+3122	Die Datei enthält keine Übersicht.
+3123	Die Datei ist keine gültige Übersicht (JSON nicht lesbar).
+3124	Die Datei ist keine gültige Übersicht (bei ‚{0}‘).
+3125	Die Datei ist keine gültige Übersicht.
+3126	Die Übersicht hat keinen Namen.
+3127	Die Datei lässt sich nicht lesen.
+3128	Die Übersicht wurde inzwischen geändert (oder gelöscht) – neu laden und erneut ändern.
+3129	Ein ähnlicher Name ist schon vergeben.
+3130	Die Übersicht gibt es nicht mehr – neu laden.
+3131	Die Übersicht ließ sich nicht in den Papierkorb legen: {0}
+3132	Es gibt nichts, was sich zurücknehmen ließe.
+3133	Die Übersicht wurde seither geändert – Rückgängig überschreibt sie nicht.
+3134	Die gesicherte Fassung fehlt im Verlauf.
