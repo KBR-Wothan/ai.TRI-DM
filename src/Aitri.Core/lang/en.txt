@@ -2989,3 +2989,4 @@
 3410	Review plans from AI programs
 3411	{0} proposes a plan ({1} actions)
 3412	The plan has changed since it was shown – nothing executed. Please review it again.
+3413	Loading plan …

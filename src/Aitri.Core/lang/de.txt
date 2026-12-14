@@ -3346,3 +3346,4 @@
 3410	Pläne von KI-Programmen prüfen
 3411	{0} schlägt einen Plan vor ({1} Aktionen)
 3412	Der Plan hat sich seit der Anzeige geändert – nichts ausgeführt. Bitte erneut prüfen.
+3413	Plan wird geladen …
