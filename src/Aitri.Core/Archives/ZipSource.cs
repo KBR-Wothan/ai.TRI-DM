@@ -92,6 +92,9 @@ namespace Aitri
 
         public override ListKind Kind => ListKind.Zip;
 
+        /// <summary>Nur flach und im Suchergebnis haben die Einträge einen Ordner im Archiv; die Ordneransicht zeigt eine Ebene wie ein Ordner-Tab.</summary>
+        public override bool HasFolders => IsFlat || NameFilter != null;
+
         /// <summary>Der Ordner, in dem das (äußerste) Archiv liegt.</summary>
         public override string? HomeDir => Outer?.HomeDir ?? FsPath.Parent(DisplayPath);
 

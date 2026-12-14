@@ -364,9 +364,50 @@ namespace Aitri.Mcp.Tests
 
             // die Sitzung ist frei, obwohl die zehn nie zurückkamen
             Assert.False(McpTestClient.IsToolError(await c.ToolAsync("quick", ct: Ct)));
-            // ein Plan-Werkzeug (ändernd) hat keine Zeitgrenze
+            // ein Plan-Werkzeug (vorschlagend) hat seine eigene, längere Zeitgrenze
             Assert.False(McpTestClient.IsToolError(await c.ToolAsync("propose", ct: Ct)));
             Assert.Equal(10, host.Log().Count(e => e.Tool == "hanging" && e.Result == McpLogEntry.Failed));
+        }
+
+        [Fact]
+        public async Task ProposeTimeout_ToolErrorAfter120s_SlotFreed_ToolCancelled()
+        {
+            Assert.Equal(TimeSpan.FromSeconds(120), McpProtocol.ProposeTimeout);
+            var clock = new FakeClock(new DateTime(2026, 12, 14, 9, 0, 0, DateTimeKind.Utc)) { HoldDelays = true };
+            var never = new TaskCompletionSource<ToolOutcome>();   // z. B. eine hängende Netzfreigabe beim Prüfen
+            int sawCancel = 0;
+            var propose = new TestTool("propose_file_plan", changes: true)
+            {
+                Run = (_, call) =>
+                {
+                    call.Ct.Register(() => Interlocked.Increment(ref sawCancel));
+                    return never.Task;
+                },
+            };
+            var quick = new TestTool("quick");
+            using var host = new TestHost(propose, quick);
+            using McpTestClient c = McpTestClient.ForSession(host, clock);
+            await c.InitializeAsync(ct: Ct);
+
+            var ids = Enumerable.Range(0, 10).Select(_ => c.NextId()).ToList();
+            foreach (int id in ids)
+                await c.SendLineAsync(McpTestClient.Request(id, "tools/call", new JsonObject { ["name"] = "propose_file_plan" }));
+            await Until.True(() => clock.Waiting(McpProtocol.ProposeTimeout) == 10, "zehn Zeitgrenzen laufen");
+            clock.Advance(McpProtocol.ReadTimeout);
+            clock.Advance(TimeSpan.FromSeconds(119) - McpProtocol.ReadTimeout);
+            await Task.Delay(100, Ct);
+            Assert.DoesNotContain(c.Received, e => ids.Any(id => McpTestClient.IsResponseTo(e, id)));
+
+            clock.Advance(TimeSpan.FromSeconds(1));
+            foreach (int id in ids)
+            {
+                JsonElement r = await c.WaitForAsync(e => McpTestClient.IsResponseTo(e, id), Ct);
+                Assert.True(McpTestClient.IsToolError(r));
+                Assert.Equal(L.F("Das Werkzeug „{0}“ antwortet nicht (über {1} s).", "propose_file_plan", 120), McpTestClient.ToolText(r));
+            }
+            Assert.Equal(10, Volatile.Read(ref sawCancel));
+            Assert.False(McpTestClient.IsToolError(await c.ToolAsync("quick", ct: Ct)));   // die Plätze sind frei
+            Assert.Equal(10, host.Log().Count(e => e.Tool == "propose_file_plan" && e.Result == McpLogEntry.Failed));
         }
 
         [Fact]
@@ -419,7 +460,7 @@ namespace Aitri.Mcp.Tests
                 ["path"] = "Archiv/2025/R-" + i.ToString("D5") + ".pdf",
                 ["note"] = string.Concat(Enumerable.Repeat("\"\\\u0001\tä", 200)),
             };
-            var list = new TestTool("list_folder")
+            var list = new TestTool("list_folder", cursor: true)
             {
                 Run = (_, _) => Task.FromResult(TestTool.Ok(new JsonObject
                 {
@@ -428,7 +469,15 @@ namespace Aitri.Mcp.Tests
                 })),
             };
             var big = new TestTool("read_text") { Run = (_, _) => Task.FromResult(TestTool.Ok(new JsonObject { ["text"] = new string('"', 400_000) })) };
-            using var host = new TestHost(list, big);
+            // ein Werkzeug ohne cursor im Eingabeschema (wie search): gekürzt, aber ohne nextCursor, den es nicht annähme
+            var search = new TestTool("search")
+            {
+                Run = (_, _) => Task.FromResult(TestTool.Ok(new JsonObject
+                {
+                    ["hits"] = new JsonArray(Enumerable.Range(0, 2000).Select(i => (JsonNode)Entry(i)).ToArray()),
+                })),
+            };
+            using var host = new TestHost(list, big, search);
             using McpTestClient c = McpTestClient.ForSession(host);
             await c.InitializeAsync(version: version, ct: Ct);
             bool structured = McpProtocol.HasStructuredContent(version);
@@ -463,6 +512,16 @@ namespace Aitri.Mcp.Tests
             Assert.True(Encoding.UTF8.GetByteCount(line2) <= McpProtocol.MaxResultBytes);
             Assert.True(McpProtocol.TryDecodeCursor(Result(r2, structured).GetProperty("nextCursor").GetString(), out int next2));
             Assert.Equal(100 + kept, next2);
+
+            // ohne cursor im Schema: truncated mit Hinweis, kein nextCursor
+            (JsonElement r4, string line4) = await Call(4, "search", new JsonObject());
+            Assert.False(McpTestClient.IsToolError(r4));
+            Assert.True(Encoding.UTF8.GetByteCount(line4) <= McpProtocol.MaxResultBytes);
+            JsonElement s4 = Result(r4, structured);
+            Assert.InRange(s4.GetProperty("hits").GetArrayLength(), 10, 1999);
+            Assert.True(s4.GetProperty("truncated").GetBoolean());
+            Assert.False(s4.TryGetProperty("nextCursor", out _));
+            Assert.Equal(L.T("Die Antwort wurde gekürzt – bitte die Anfrage eingrenzen."), s4.GetProperty("hint").GetString());
 
             // ohne Liste: Fehler statt einer abgeschnittenen Antwort (400.000 Anführungszeichen passen roh, maskiert nicht)
             (JsonElement e, string errLine) = await Call(3, "read_text", new JsonObject());

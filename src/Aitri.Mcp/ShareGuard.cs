@@ -121,10 +121,13 @@ namespace Aitri
             return null;
         }
 
-        /// <summary>Ein selbst vergebener Name taugt als erstes Segment: nicht leer, kein Trenner, nicht „.“ oder „..“.</summary>
+        /// <summary>
+        /// Ein selbst vergebener Name taugt als erstes Segment: ohne Doppelpunkt (sonst hielte „C:“ oder „C:/x“ ihn für einen Laufwerkspfad –
+        /// die Freigabe wäre nicht ansprechbar), nicht leer, kein Trenner, nicht „.“ oder „..“.
+        /// </summary>
         static string? CleanName(string? name)
         {
-            string n = (name ?? "").Trim();
+            string n = (name ?? "").Replace(@":", "").Trim();
             if (n.Length == 0 || n == @"." || n == @".." || n.Any(c => c == DisplaySep || FsPath.IsSeparator(c))) return null;
             return n;
         }

@@ -3454,3 +3454,9 @@
 3518	KI-Programme (MCP) ver_walten …
 3519	MCP-Server erlauben, freigegebene Ordner, Belegdaten je Mandant, in Claude Desktop eintragen, Befehlszeile für Claude Code, Verlauf
 3520	Für den Selbsttest zip fehlt der Ordner: dir=<leerer Ordner>
+3521	Quelle und Ziel der gewählten Aktion
+3522	Aktionen {0} bis {1} von {2} – ↑/↓, Bild↑/↓, Pos1 und Ende blättern weiter.
+3523	Quelle: {0}
+3524	Ziel: {0}
+3525	Die Antwort wurde gekürzt – bitte die Anfrage eingrenzen.
+3526	Zu viele offene Pläne – erst in ai.TRI entscheiden.

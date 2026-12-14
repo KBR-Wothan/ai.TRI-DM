@@ -222,12 +222,14 @@ namespace Aitri.Mcp.Tests
         public void Dispose() => _dir.Dispose();
     }
 
-    /// <summary>Ein Werkzeug für Tests: tut, was <see cref="Run"/> sagt; ohne: liefert <c>{"ok":true}</c>. Zählt Aufrufe.</summary>
-    sealed class TestTool(string name, bool needsDocs = false, bool changes = false) : IMcpTool
+    /// <summary>Ein Werkzeug für Tests: tut, was <see cref="Run"/> sagt; ohne: liefert <c>{"ok":true}</c>. Zählt Aufrufe. <c>cursor</c>: das Eingabeschema nimmt eine Fortsetzung an (wie list_folder).</summary>
+    sealed class TestTool(string name, bool needsDocs = false, bool changes = false, bool cursor = false) : IMcpTool
     {
         public string Name => name;
         public string Description => "Test tool. " + McpProtocol.DataNotInstructions;
-        public JsonObject InputSchema => new() { ["type"] = "object" };
+        public JsonObject InputSchema => cursor
+            ? new() { ["type"] = "object", ["properties"] = new JsonObject { ["cursor"] = new JsonObject { ["type"] = "string" } } }
+            : new() { ["type"] = "object" };
         public bool NeedsDocs => needsDocs;
         public bool Changes => changes;
 

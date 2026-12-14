@@ -126,14 +126,16 @@ namespace Aitri.Controls
         /// Spalten von links nach rechts für eine Gesamtbreite (abzüglich des Platzes der Bildlaufleiste). Der Name hat Vorrang:
         /// reicht der Platz nicht für <see cref="NameComfortWidth"/>, werden zuerst Datum und Größe schmaler (<see cref="ColumnSlot.Compact"/>),
         /// dann Spalten in <see cref="HideOrder"/> weggelassen (sie fehlen im Ergebnis); der Name bekommt den Rest, mindestens
-        /// <see cref="MinNameWidth"/>. Ohne <paramref name="hits"/> (die Liste hat keine Fundstellen) wird „Fundstelle“ nicht gelegt.
+        /// <see cref="MinNameWidth"/>. Ohne <paramref name="hits"/> (die Liste hat keine Fundstellen) wird „Fundstelle“ nicht gelegt, ohne
+        /// <paramref name="folders"/> (Ordneransicht eines zip: alle Einträge in einem Ordner) „Ordner“ nicht.
         /// Gespeicherte Breiten und die Auswahl bleiben unverändert.
         /// </summary>
-        public ColumnSlot[] Layout(double totalWidth, bool hits = true)
+        public ColumnSlot[] Layout(double totalWidth, bool hits = true, bool folders = true)
         {
             double avail = Math.Max(0, totalWidth - ScrollBarReserve);
             var shown = new List<string>(_visible);
             if (!hits) shown.Remove(Hit);
+            if (!folders) shown.Remove(Folder);
             bool compact = false;
             if (avail - FixedSum(shown, false) < NameComfortWidth)
             {
