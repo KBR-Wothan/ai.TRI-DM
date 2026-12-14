@@ -21,6 +21,9 @@ namespace Aitri.Controls
     /// </summary>
     public sealed class InlineRename : Overlay
     {
+        /// <summary>Leichte Auswahl am Ort: das Fenster bleibt hell.</summary>
+        public override bool DimsBackground => false;
+
         const string InvalidClass = "invalid";
 
         readonly TextBox _box;

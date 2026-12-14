@@ -13,3 +13,5 @@ secrets.dat.*
 # Tesseract wird von tools/get-tools.ps1 aus der Werkzeug-Release geladen (nie ins Repository); .neu = Zwischenordner dabei
 tools/tesseract/
 tools/tesseract.neu/
+# rclone wird von tools/get-rclone.ps1 geladen (rclone.exe faellt unter *.exe); dazu seine Lizenzhinweise
+tools/licenses/

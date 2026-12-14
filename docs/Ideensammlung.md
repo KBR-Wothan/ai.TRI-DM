@@ -169,3 +169,41 @@ Dateien und Belegdaten, ändern dürfen sie nur Dateien, und das nur über einen
   Übernahme vor, statt dass ai.TRI selbst eine bezahlte API anfragt. Die Ergebnisse landen in derselben Prüfliste wie bei
   „Bestand auswerten“ (Stufe D) und werden erst nach Übernahme gespeichert.
 - Es gelten dieselben Regeln wie für Dateien: nur freigegebene Mandanten, alles im Verlauf, jede Änderung rückgängig machbar.
+
+### C2. Aufteilung in Apps oder Module (offen, mit dem Autor gemeinsam zu entwickeln; aufgenommen am 2026-12-13)
+
+Festgelegt ist: Der CSS ArchiveManager geht in ai.TRI DM auf (Konzept Abschnitt 6: Stand 6 „Prüfen“, Stand 7 „Sichern“,
+danach Ablösung des WinForms-ArchiveManagers). Offen ist, wie das gemeinsame Programm später geschnitten wird:
+
+- **Mehrere Apps unter einer Oberfläche:** eigene Programme je Funktionsbereich (z. B. Dateien, Belege, Resilienz), die eine
+  gemeinsame Oberfläche startet und zusammenhält.
+- **Module in einem Programm:** ein Programm, dessen Bereiche sich einzeln ein- und ausschalten oder nachinstallieren lassen.
+
+Die Funktionsbereiche nach dem Autor (Stand 2026-12-13): Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen
+(Spiegeln ein- oder zweiseitig, verschlüsselt oder nicht), Resilienz (Prüfen; Daten sichern mit Versionierung und
+Zeitleiste auf mehrere Ziele, lokal oder in der Cloud, verschlüsselt oder nicht). Zu klären sind u. a. gemeinsame
+Einstellungen, Job-Modell und Infobereich, Installation und Lizenz je Teil, und ob „Daten verteilen“ ein eigener Bereich
+wird oder Teil von „Sichern“ bleibt (so im Konzept, Abschnitt 5.2a).
+
+### C3. Datei aufspalten und zusammensetzen wie im Total Commander (aufgenommen am 2026-12-14)
+
+- **Aufspalten:** Eine Datei wird ohne Kompression in gleich große Teile zerlegt: `name.ext.001`, `.002` … Die Teilgröße ist
+  wählbar, mit Vorgaben wie Diskette, CD oder frei in KB/MB. Dazu kommt eine Prüfsummendatei `name.crc`.
+- **Zusammensetzen:** Das Programm setzt die Teile in Reihenfolge zusammen und prüft dabei die Prüfsumme (CRC32) und die Größe.
+  Fehlt ein Teil oder stimmt die Prüfsumme nicht, meldet es das, und es bleibt keine halbe Datei liegen.
+- **Kompatibel zu Total Commander:** Teile und `.crc` sollen sich in beiden Programmen öffnen lassen. Das Format von Total
+  Commander nach Vorlage prüfen. Bekannt ist eine Textdatei mit den Zeilen `filename=…`, `size=…` und `crc32=…`.
+- **Einbindung:** als Befehle (Palette, Rechtsklickmenü der Datei bzw. der `.001`) und als Job in der Warteschlange mit
+  Fortschritt und Abbrechen.
+
+### C4. Explorer-Rechtsklickmenü: offene Punkte (aufgenommen am 2026-12-14)
+
+Leitlinie des Autors: Wer vom Explorer kommt, soll möglichst wenig umlernen müssen. Diese Punkte aus dem Explorer-Menü
+fehlen noch:
+
+- **Eigene Stufe:** Symbolansichten, Liste, Kacheln und Inhalt unter „Ansicht“, mit Strg+Umschalt+1–8 und Vorschaubildern,
+  wo es sinnvoll ist.
+- **Zwischenablage für Dateien:** Ausschneiden, Kopieren und Einfügen (Strg+X/C/V), austauschbar mit dem Explorer.
+- **ZIP:** „Alle extrahieren“ und „Komprimieren in“.
+- **„Weitere Optionen anzeigen“:** das klassische Shell-Menü von Windows, mit den Einträgen anderer Programme.
+- **Vorerst nicht:** Gruppieren nach, Neues Fenster, An „Start“ anheften.

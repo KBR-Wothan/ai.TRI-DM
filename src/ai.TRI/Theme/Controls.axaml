@@ -28,10 +28,10 @@
   <!-- Überlagerungen (Befehlspalette, Schnellsprung, Laufwerksmenü, Musterabfrage) und ihre Auswahllisten -->
   <Style Selector="Border.overlay">
     <Setter Property="Background" Value="{DynamicResource AitriPanelBackground}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource AitriPanelBorderBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AitriOverlayBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="BoxShadow" Value="0 6 24 0 #59000000" />
+    <Setter Property="BoxShadow" Value="0 8 32 0 #66000000" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource AitriForeground}" />
   </Style>
   <Style Selector="Border.pickrow, Border.pickinfo">

@@ -120,7 +120,7 @@ namespace Aitri
         /// nichts zurückzunehmen (kein Schritt); lässt er sich nicht lesen, wird ohne Stempel aufgezeichnet – die Vorprüfung der Rücknahme
         /// lehnt ihn dann ab, statt etwas Unbekanntes anzufassen.
         /// </summary>
-        internal void AddAt(IFileSystem fs, UndoStepKind kind, string from, string to)
+        public void AddAt(IFileSystem fs, UndoStepKind kind, string from, string to)
         {
             if (_journal == null) return;
             FileStamp? stamp;

@@ -211,16 +211,15 @@ namespace Aitri.Tests
             CommandContext c = w.NewContext();
             Assert.Equal(rt.Commands.All.Count(d => d.InPalette && rt.Commands.CanExecute(d.Id, c)), palette.Items.Count);
 
-            // gleiche Wertung für alle fünf (nach Ordner sortieren gibt es nur in Listen): zuletzt benutzter zuerst, dann nach Name
+            // gleiche Wertung für alle sieben (nach Ordner sortieren gibt es nur in Listen): zuletzt benutzter zuerst, dann nach Name
             w.KeyTextInput("sortieren");
-            Pump.Until(() => palette.Items.Count == 5);
-            Assert.Equal(new[] { "view.sortSize", "view.sortDate", "view.sortExt", "view.sortCreated", "view.sortName" },
-                palette.Items.Select(i => i.Id));
+            Pump.Until(() => palette.Items.Count == 7);
+            Assert.Equal(new[] { "view.sortSize", "view.sortDescending", "view.sortAscending", "view.sortDate", "view.sortExt", "view.sortCreated",
+                "view.sortName" }, palette.Items.Select(i => i.Id));
 
             // Pfeiltasten wählen, Enter führt den gewählten aus
-            Press(w, Key.Down, PhysicalKey.ArrowDown);
-            Press(w, Key.Down, PhysicalKey.ArrowDown);
-            Assert.Equal(2, palette.SelectedIndex);
+            for (int i = 0; i < 4; i++) Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Assert.Equal(4, palette.SelectedIndex);
             Press(w, Key.Up, PhysicalKey.ArrowUp);
             Press(w, Key.Enter, PhysicalKey.Enter);
             WaitClosed(w);

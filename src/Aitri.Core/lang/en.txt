@@ -725,7 +725,6 @@
 1086	_Add
 1087	_Change
 1088	_Delete
-1089	Enter in the fields: add · select a row: into the fields, then Change · Del in the list: delete · Enter elsewhere: apply · Esc: discard
 1091	Page images are not possible: the PDF library PDFium is missing.
 1092	Sender list saved – the naming template was not, it is invalid: {0}
 1093	Applies to this run: {0} files, one request per file.
@@ -813,7 +812,6 @@
 1184	Choose columns …
 1186	Duplicate
 1188	Close others
-1189	Hidden files
 1190	Columns …
 1191	Duplicate tab
 1192	copy clone duplicate
@@ -976,9 +974,6 @@
 1359	Off – this job does not use AI
 1360	local
 1361	{0} (no longer set up)
-1362	this job’s own list
-1363	the list of the job “{0}”
-1364	the list of the job “{0}” (not found)
 1365	The template is invalid: {0}
 1366	Example from the archive: “{0}” becomes “{1}”
 1367	City Utilities
@@ -994,7 +989,6 @@
 1378	Allowed on {0}: {1} – to {2}, model {3}.
 1379	It does not cover the current settings (e.g. another provider, another model or more data) – without confirming again, the job sends nothing without a window.
 1380	Choose input folder
-1381	Choose archive folder
 1382	Choose transfer folder
 1383	Choose error folder
 1384	Choose originals folder
@@ -1184,7 +1178,6 @@
 1572	“{0}” is not a receipt inbox job.
 1573	The settings are read-only (self-test) – no run, nothing written.
 1574	The job “{0}” has no valid input folder.
-1575	The job “{0}” has no valid archive folder.
 1576	The job “{0}” is already running – this run is skipped.
 1577	The run could not be started: {0}
 1578	started
@@ -1258,7 +1251,6 @@
 1646	{0} “{1}” is not readable ({2}) – if files are still there, the job keeps showing them unless they are moved.
 1647	In the {0} “{1}” there are still {2}.
 1648	{0}: now “{1}” (previously “{2}”).
-1649	Archive folder changed: the example index is read anew; learned entries with targets outside the new root are no longer used, but not deleted.
 1650	The archive index is read anew with the new settings.
 1651	Proposals already in the proposal list stay as they are and are marked “created before the settings changed”; “Propose again” creates them with the new settings.
 1652	Files already filed are not renamed or moved afterwards.
@@ -1272,9 +1264,7 @@
 1660	The files are moved to “{0}”.
 1661	The files stay there; the job keeps processing them.
 1662	Please enter an input folder.
-1663	Please enter an archive folder.
 1664	the input folder
-1665	the archive folder
 1666	the transfer folder
 1667	the error folder
 1668	the originals folder
@@ -1407,7 +1397,6 @@
 1798	Na_me
 1799	Name of the receipt without extension
 1800	Target
-1801	Target folder below the archive folder
 1802	_Folder … (Ctrl+O)
 1803	Proposal list
 1804	Rejected files
@@ -1415,15 +1404,12 @@
 1806	e.g. Receipt inbox private
 1807	_Input folder
 1808	where the scanner scans to
-1809	_Archive folder
 1810	top folder of the filing
 1811	_Transfer folder
 1812	_Error folder
 1813	_Keep originals
 1814	Keep originals, days
 1815	days, then to the Recycle Bin
-1816	Excluded archive folders
-1817	one folder per line relative to the archive folder, e.g. _Pictures
 1818	Schedule
 1819	Sched_ule
 1820	minutes
@@ -1431,7 +1417,6 @@
 1822	o’clock (hh:mm)
 1823	Check when ai.TRI o_pens
 1824	Te_xt recognition languages
-1825	Tesseract languages joined with +, e.g. deu+eng
 1826	Resolution (dpi)
 1827	Rotate and straighten pages
 1828	Skip existing text layer
@@ -1443,7 +1428,6 @@
 1834	Maximum target path length
 1835	AI p_rovider
 1836	Ask ever_y time
-1837	Num_ber of AI pages (at most)
 1838	Also send page ima_ges
 1839	What is sent
 1840	Filing and permission
@@ -1455,7 +1439,6 @@
 1846	PDF at most (pages)
 1847	Examples for the AI (at most)
 1848	Sender list and what was learned
-1849	Sender list from _job
 1850	Sen_der list …
 1851	_What was learned …
 1852	St_op reading
@@ -1465,7 +1448,6 @@
 1856	Learned approvals
 1857	Del: delete the selected entry · Enter or Esc: close
 1858	Without a window: the job runs on schedule or when ai.TRI opens and then sends without asking.
-1859	What is changed without asking: confidently recognized receipts are renamed and moved into existing archive folders – undoable and logged. New folders are never created automatically.
 1860	The permission applies only to this job, this provider and this model; it can be revoked in the job window at any time.
 1861	I _allow this for this job
 1862	_Confirm
@@ -1476,7 +1458,6 @@
 1867	Spe_lling
 1868	Spelling as short form
 1869	_Apply
-1870	Space: select or deselect a group · type a short form or choose a spelling · Enter: apply · Esc: apply nothing
 1871	Message from ai.TRI
 1872	Click or Enter opens the receipt inbox · Esc closes
 1874	Start automaticall_y in the notification area at sign-in
@@ -2450,657 +2431,1442 @@
 2846	Sent: names, size and date of the files and the names of the subfolders – no contents.
 2847	_Get suggestion
 2848	Tidy up folder only works in a folder.
-2849	1 action cannot be undone (no recycle bin).
-2850	The page {0} cannot be opened: {1}
-2852	Check for updates
-2853	update upgrade new version release download
-2854	Folder {0} stays – something else has been put in it since
-2855	Check for _updates
-2856	Bullet points
-2858	The archive is damaged or not a zip archive
-2861	The entry has an absolute path
-2862	The entry names a drive
-2863	The path contains the part \"{0}\"
-2864	encrypted
-2865	Properties: {0}
-2866	Path in zip
-2867	Size unpacked
-2868	Size packed
-2869	Encrypted
-2870	no
-2871	Files: {0}, size: {1}
-2872	Larger than {0} – view with F3.
-2873	{0} could not be read: {1}
-2874	Folders cannot be extracted individually.
-2875	{0}: encrypted – extract with another program
-2876	{0} cannot be extracted: {1}
-2877	zip archives cannot be changed – pack anew ({0}).
-2878	zip archives cannot be changed – pack anew.
-2881	Open as archive
-2882	archive zip open extract unpack contents
-2883	Open as archive only works with a file.
-2884	Properties
-2885	properties info details size packed date
-2887	Files in a zip can only be viewed – extract them first to open them.
-2888	Checking the archive …
-2889	Not a zip file: {0}
-2890	The inner zip is larger than 512 MB – extract it first.
-2891	Extracting {0} …
-2892	Search in zip
-2893	Please enter a name or a pattern, e.g. *.pdf
-2894	Inside a zip, only names are searched.
-2895	{0} is larger than {1} – extract it first.
-2896	{0} unpacks to {1} – more than a hundred times its size; not extracted.
-2897	{0} contains more data than declared – not extracted.
-2898	The AI does not work inside a zip – extract first.
-2899	Enter: {0} · Esc: answer later (the job waits, see the job list)
-2900	Pack
-2901	Pack \"{0}\" to:
-2902	Pack {0} marked items to:
-2903	Please enter a file name for the archive.
-2904	Extract
-2905	Extract 1 entry to:
-2906	Extract {0} entries to:
-2907	Extract \"{0}\" to:
-2908	Extract {0} archives to:
-2909	into _subfolder \"{0}\"
-2910	into one _subfolder per archive, named after it
-2912	Extract to {0}
-2913	Please enter a complete target folder.
-2914	{0}: very large content
-2915	The archive unpacks to {0} – more than a hundred times its size. Extract anyway?
-2916	_Extract anyway
-2917	Do_n't extract
-2918	\"{0}\" not extracted: {1}
-2919	Pack to {0}
-2920	Please enter a complete path for the archive.
-2921	Not inside the source folder – not packed
-2922	Link is not packed
-2923	zip pack compress archive create
-2924	zip extract unpack unzip archive
-2925	Entries of a zip cannot be packed – extract them first.
-2926	The entries are on different drives – they cannot be packed together.
-2927	Only zip files can be extracted – mark zip files.
-2928	Nothing to extract – mark entries first.
-2929	Compression
-2930	_Normal
-2931	_Fast
-2932	_Uncompressed
-2933	_Pack
-2934	Enter: pack (queued) · Alt+N/F/U: compression · Esc: cancel
-2935	_Directly into it
-2936	_Extract
-2937	Enter: extract (queued) · Alt+D/S: directly or into a subfolder · Esc: cancel
-2938	min. {0}
-2939	Files: {0}
-2941	Calculating folder sizes (Esc cancels)
-2943	All folder sizes
-2944	size foldersize disk space used calculate
-2945	There are no folders here whose size could be calculated.
-2946	Mark and folder size
-2947	size foldersize disk space used calculate spacebar
-2949	Create checksums
-2950	Calculate \"{0}\":
-2951	Calculate {0} marked items:
-2952	A file with the extension \"{0}\" is created next to each file.
-2953	\"{0}\" will be created in {1}
-2954	Checksum file
-2955	_Verify
-2956	_Open
-2957	Enter: verify · Alt+V/O: verify or open · Esc: do nothing
-2958	Verify or open \"{0}\"?
-2959	Saved: {0}
-2960	Not saved: {0}
-2961	Text file
-2962	Save result as text
-2965	Tools
-2966	checksum hash sha256 md5 sha1 integrity compare verify
-2967	Verify checksums
-2968	The entries are on different drives – they cannot be calculated together.
-2969	In a zip only files on disk can be verified – extract the checksum file first.
-2970	Verify checksums works with a file – the checksum file.
-2971	The verification failed.
-2972	Create checksums ({0} files)
-2973	Please enter a complete path.
-2974	No files to calculate
-2975	Not inside the source folder – not calculated
-2976	Link is not followed
-2977	\"{0}\" already exists. Replace the file? The old file goes to the recycle bin.
-2978	{0} checksum files already exist, e.g. \"{1}\". Replace them? The old files go to the recycle bin.
-2979	Replace checksum file?
-2980	_Cancel
-2981	Verify checksums: {0}
-2982	OK
-2983	Mismatch
-2984	Missing
-2985	Unreadable
-2986	The file contains no checksums.
-2987	The kind of checksum cannot be recognized (extension .sha256, .md5 or .sha1, or a hex text of 64, 32 or 40 characters).
-2988	The length of the checksum does not match the kind
-2989	calculated: {0}
-2990	Line {0}
-2991	Line not readable
-2992	This is a folder.
-2993	The file is too large for a checksum file.
-2994	Link in the path – not read
-2995	Is a folder
-2996	Path outside
-3000	_SHA-256
-3001	_MD5
-3002	SHA-_1
-3003	Output
-3004	One _common file
-3005	One file _per file
-3006	_Create
-3007	Enter: create (queued) · Alt+S/M/1: kind · Alt+C/P: output · Esc: cancel
-3008	Show
-3009	Results
-3010	Save as _text …
-3011	Tab: filter, list, buttons · ↑/↓: list · Ctrl+S: save as text · Enter or Esc: close
-3012	… and {0} more unreadable lines
-3013	The Windows menu is not responding (e.g. network drive or an extension) – try again later.
-3014	There is no Windows menu for this selection.
-3015	Terminal here
-3016	terminal console powershell command prompt cmd command line
-3017	More options (Windows)
-3018	context menu windows explorer extensions send to open with more options
-3019	The system does not show properties here.
-3020	There is no Windows menu inside a zip.
-3021	The entries are in different folders – only the row under the cursor is used.
-3025	The properties window is not responding (e.g. network drive) – try again later.
-3026	Custom overview
-3027	This overview comes from a newer version of ai.TRI – not everything is understood.
-3028	Source ‘{0}’ does not exist (yet) – showing the documents.
-3029	Unknown layout – shown as a list.
-3030	Document type ‘{0}’ no longer exists – ignored.
-3031	1 document without a date lies outside the period.
-3032	{0} documents without a date lie outside the period.
-3033	Period: date ‘{0}’ invalid – ignored.
-3034	Period: “last {0} years” invalid – ignored.
-3035	More than {0} filters – the rest ignored.
-3036	Field ‘{0}’ no longer exists – filter ignored.
-3037	Choice value ‘{1}’ no longer exists for ‘{0}’ – value ignored.
-3038	Choice value ‘{1}’ no longer exists for ‘{0}’ – filter ignored.
-3039	Unknown comparison for ‘{0}’.
-3040	Unknown comparison for ‘{0}’ – filter ignored.
-3041	Filter on ‘{0}’ without a suitable value – ignored.
-3042	“between” for ‘{0}’ needs exactly two values.
-3043	“is one of” for ‘{0}’ needs at least one value.
-3044	Filter on ‘{0}’ needs exactly one value.
-3045	“greater”, “less” and “between” do not work for ‘{0}’ (choice).
-3046	“greater”, “less” and “between” do not work for ‘{0}’ (choice) – filter ignored.
-3047	Filter on ‘{0}’: value ‘{1}’ does not fit the field – ignored.
-3048	Filter on ‘{0}’: ‘{1}’ is not a date (YYYY-MM-DD).
-3049	Filter on ‘{0}’: ‘{1}’ is not a number.
-3050	A building block has no field.
-3051	Field ‘{0}’ does not exist.
-3052	The overview needs a name.
-3053	The name is too long ({0} characters at most).
-3054	The description is too long ({0} characters at most).
-3055	Format version {0} is not supported.
-3056	Source ‘{0}’ does not exist.
-3057	Document type ‘{0}’ does not exist.
-3058	Period: date ‘{0}’ invalid.
-3059	Period: “from” is after “to”.
-3060	Period: “last {0} years” is not possible (1 to {1}).
-3061	Too many filters ({0} at most).
-3062	Choice value ‘{1}’ does not exist for ‘{0}’.
-3063	Unknown layout.
-3064	The list needs at least one column.
-3065	Too many columns ({0} at most).
-3066	Grouped needs one or two grouping fields.
-3067	Two groupings at most.
-3068	At least one measure.
-3069	The crosstab needs exactly one row field.
-3070	The crosstab needs a column field.
-3071	The crosstab shows exactly one measure.
-3072	Too many measures ({0} at most).
-3073	Unknown measure.
-3074	Measure “{0}” needs a field.
-3075	Measure “{0}” needs an amount or number field ({1} is neither).
-3076	Too many sort orders ({0} at most).
-3077	Sorting by the measure is only available when grouped and in the crosstab.
-3078	Sorting by ‘{0}’ is only possible here by a grouping field or the measure.
-3079	Average
-3080	Minimum
-3081	Maximum
-3082	(not stated)
-3083	Average {0}
-3084	Minimum {0}
-3085	Maximum {0}
-3086	(too large)
-3087	More than {0} measures – the rest ignored.
-3088	Unknown measure – ignored.
-3089	Measure “{0}” without a field – ignored.
-3090	Field ‘{0}’ no longer exists – measure ignored.
-3091	Measure “{0}” needs an amount or number field ({1} is neither) – ignored.
-3092	No measure – showing the count.
-3093	Amounts in {0} currencies – totalled separately.
-3094	1 document without {0} not totalled.
-3095	{0} documents without {1} not totalled.
-3096	1 document without {0} is listed under “(not stated)”.
-3097	{0} documents without {1} are listed under “(not stated)”.
-3098	All documents
-3099	More than {0} sort orders – the rest ignored.
-3100	Sorting by ‘{0}’ is only possible here by a grouping field or the measure – ignored.
-3101	Field ‘{0}’ no longer exists – sort order ignored.
-3102	Field ‘{0}’ no longer exists – grouping ignored.
-3103	More than {0} columns – the rest ignored.
-3104	Field ‘{0}’ no longer exists – column ignored.
-3105	No columns – showing date, sender, type and amount.
-3106	Sorting by the measure is only available when grouped and in the crosstab – ignored.
-3107	Two groupings at most – the rest ignored.
-3108	Grouped without a grouping field – one row for all documents.
-3109	The crosstab has one row field – the rest ignored.
-3110	Crosstab without a row field – one row for all documents.
-3111	Crosstab without a column field – columns by year.
-3112	Field ‘{0}’ no longer exists – columns by year.
-3113	The crosstab shows only the first measure.
-3114	Overall
-3115	More than {0} columns – the rest is under “(more)”.
-3116	(more)
-3117	Year
-3118	Month
-3119	File name
-3121	Copy of the built-in overview “{0}”.
-3122	The file does not contain an overview.
-3123	The file is not a valid overview (JSON not readable).
-3124	The file is not a valid overview (at ‘{0}’).
-3125	The file is not a valid overview.
-3126	The overview has no name.
-3127	The file cannot be read.
-3128	The overview has been changed (or deleted) in the meantime – reload it and make your change again.
-3129	A similar name is already taken.
-3130	The overview no longer exists – reload.
-3131	The overview could not be moved to the recycle bin: {0}
-3132	There is nothing that could be undone.
-3133	The overview has been changed since – Undo does not overwrite it.
-3134	The saved version is missing from the history.
-3135	The overviews folder cannot be read – nothing was changed.
-3136	The overview could not be renamed because the file ‘{0}’ is locked – everything stays as it was.
-3137	The overview could not be renamed: the file ‘{0}’ is locked and the new file ‘{1}’ has already been created – please delete one of the two by hand.
-3141	The overview could not be removed because the file ‘{0}’ is locked.
-3142	Renaming back only half succeeded: the files ‘{0}’ and ‘{1}’ both exist – please delete one by hand.
-3143	The overview could not be renamed back because the file ‘{0}’ is locked – everything stays as it was.
-3144	comma-separated – empty: all clients
-3145	YYYY-MM-DD
-3146	Add filter
-3147	Add column
-3148	Add measure
-3149	Add sort order
-3150	Show _totals
-3151	Document _types (none ticked: all)
-3152	_Filters (all must apply)
-3153	Colu_mns
-3154	_Grouping
-3155	_Measures
-3156	S_ort order
-3157	{0} (derived)
-3158	{0} (document data)
-3159	(none)
-3160	by the measure
-3161	‘{0}’ (unknown)
-3162	List (one row per document)
-3163	Grouped (up to two levels)
-3164	Crosstab
-3165	not equal
-3166	contains
-3167	starts with
-3168	greater than
-3169	less than
-3170	between
-3171	not empty
-3172	is one of
-3173	Grouping
-3174	Second group
-3175	Columns by
-3176	Clients
-3177	Period from
-3178	Period to
-3179	last n years
-3180	Show totals
-3181	Layout
-3182	Descri_ption (optional)
-3183	_Clients
-3184	Period (by the document date)
-3185	_from
-3186	t_o
-3187	or the last
-3188	_years
-3189	_Layout
-3190	Second gro_up
-3191	Columns _by
-3192	_Grouping (rows of the crosstab)
-3193	Column {0}
-3194	Measure {0}
-3195	Measure {0}: field
-3196	Sort order {0}
-3197	Sort order {0}: descending
-3198	Remove {0}
-3199	Filter: field
-3200	Filter: comparison
-3201	Column
-3202	Measure
-3203	Measure: field
-3204	Sort order
-3205	descending
-3206	Values, separated by ;
-3207	from
-3208	Value
-3209	to
-3210	Possible values: {0}
-3211	Filter {0}: field
-3212	Filter {0}: comparison
-3213	Filter {0}: value
-3214	Filter {0}: to
-3215	Remove filter {0}
-3216	Period: “last n years” needs a whole number.
-3217	The file names {0} grouping fields – the form takes the first {1}.
-3218	_Reload
-3219	Tab: next · Alt+underlined letter: go to building block · {0}: save · Esc: close (asks if there are changes)
-3220	New custom overview
-3221	Edit custom overview “{0}”
-3222	Custom overviews cannot be saved here (no settings location to write to).
-3223	Saving blocked: {0}
-3224	(and {0} more)
-3225	The changes to the overview have not been saved.
-3226	“Reload” brings the saved version into the form – the changes made here will be lost.
-3227	Reloading replaces the form with the saved version – the changes made here will be lost.
-3228	Reloaded: the form shows the saved version.
-3229	The overview no longer exists – saving creates it anew.
-3231	Preview of the table
-3232	Previe_w
-3233	Calculating preview …
-3234	Without document data there is no preview.
-3235	{0} rows – calculated from the saved document data.
-3236	{0} rows – calculated from the saved document data, client {1}.
-3237	Reading the document data …
-3238	The preview could not be calculated: {0}
-3239	_Edit
-3240	_New …
-3241	_Edit …
-3242	_Copy …
-3243	Re_name …
-3244	Problems of the custom overview
-3245	Custom overviews:
-3246	Custom overviews – {0}: new · {1}: edit · {2}: copy · {3}: rename · {4}: delete · {5}: undo
-3247	{0} (unreadable)
-3248	Custom overviews
-3249	(none yet – {0}: new)
-3250	The file “{0}” cannot be read: {1}
-3251	It can only be deleted ({0}).
-3252	This built-in overview cannot be described with the building blocks – copying is only available for the invoice overviews.
-3253	_Undo: {0}
-3254	“{0}” created
-3255	“{0}” changed
-3256	“{0}” renamed to “{1}”
-3257	“{0}” deleted
-3258	(by {0})
-3259	Rename custom overview “{0}”
-3260	Not renamed: {0}
-3261	Renamed: {0}
-3262	Delete the custom overview “{0}”?
-3263	It goes to the recycle bin; {0} in the overview window brings it back.
-3264	Deleted: {0} – {1}: undo.
-3265	Not undone: {0}
-3266	Undone: {0}
-3267	Copy of {0}
-3268	Reloading failed: {0}
-3269	Reloading …
-3270	Undo now concerns: {0}
-3271	Changed meanwhile – the change shown is no longer the most recent one. Nothing was undone.
-3272	Usage: ai.TRI.exe --mcp
-3273	The message is too long (at most {0} bytes).
-3274	The message is not valid UTF-8.
-3275	The message is not JSON.
-3276	ai.TRI was closed.
-3277	ai.TRI is not responding – is ai.TRI running? (notification area)
-3278	Another process is already serving the MCP server for this settings location.
-3279	The MCP server is turned off in ai.TRI – Settings → AI programs.
-3280	unknown program
-3282	Invalid request.
-3283	Invalid request: the id must be a string or a number.
-3284	Invalid request: “jsonrpc” must be “2.0”.
-3285	Invalid parameters.
-3286	Invalid request: this id is already being processed.
-3287	Internal error.
-3288	Unknown method: {0}
-3289	Unknown tool: {0}
-3290	The tool stopped with an error.
-3291	The tool “{0}” is not responding (over {1} s).
-3292	The response is too large (over {0} bytes).
-3293	Share “{0}”: not a full path
-3294	Share “{0}”: not reachable (missing or no access)
-3295	Share “{0}”: not a folder
-3296	Share “{0}”: {1}
-3297	Share
-3298	Not found: {0}
-3299	The entry could not be read (locked, no access or not reachable).
-3300	Unknown parameter: {0}
-3301	Missing parameter: {0}
-3302	Invalid value for {0}
-3303	Invalid continuation (cursor).
-3304	A folder is not allowed, only files: {0}
-3305	The reader process for document text cannot be started right now.
-3306	Client not found: {0}
-3307	Document data is not shared.
-3308	The document data cannot be read right now (locked, no access or damaged).
-3309	Unknown document type: {0}. Valid types: {1}
-3310	Unknown field: {0}. Valid fields: {1}
-3311	Unknown comparison: {0}. Valid: {1}
-3312	Document not found: {0}
-3313	The document is too large for one answer.
-3314	Overview not found: {0}
-3315	The overview is too large for one answer.
-3316	{0}: Plan {1} ({2} actions)
-3317	Access denied
-3318	Open in another program
-3319	Path too long
-3320	No space left on the drive
-3321	Invalid name
-3322	Network drive not reachable
-3323	Error while executing
-3324	Not copied completely – the source stays
-3325	Not copied completely
-3326	Copied; the source changed meanwhile and stays
-3327	Copied; the source could not be moved to the recycle bin and stays
-3328	No recycle bin – not possible via MCP
-3329	Not found or not shared
-3330	Share is read-only – plans are not allowed there.
-3331	Not readable (locked, no access or not reachable)
-3332	Unknown action (possible: {0})
-3333	Missing: {0}
-3334	The share itself cannot be changed.
-3335	The name is unchanged.
-3336	The target lies inside the source.
-3337	The overview could not be read (locked or no access).
-3338	The overview could not be saved (locked or no access).
-3339	Custom overviews via MCP are turned off (Settings → AI programs).
-3340	Custom overviews are not available here.
-3341	Unknown kind of action – not executed
-3342	Plan not found.
-3343	The plan has expired.
-3344	The plan is no longer waiting for confirmation.
-3345	Target is taken – nothing overwritten
-3346	Cancelled – not executed
-3347	A plan has 1 to {0} actions.
-3348	The plan could not be saved or read.
-3349	Unknown kind of action
-3350	No valid action – no plan was created.
-3351	The plan is waiting for confirmation in ai.TRI. get_plan returns its state.
-3352	The plan contains no action.
-3353	At most {0} actions per plan – please split it.
-3354	An action must be an object.
-3355	Plan not found: {0}
-3356	Link – not copied
-3357	Contains links – not copied, the source stays
-3358	Contains links – not copied
-3359	Another share lies inside – cannot be changed via MCP.
-3360	Re_ject
-3361	What changes
-3362	Plans from AI programs
-3363	Waiting plans
-3364	Actions of the plan
-3365	↑/↓: action · Space: deselect or select · ⌘A: select all · Enter: execute · Esc: close (the plan keeps waiting)
-3366	↑/↓: action · Space: deselect or select · Ctrl+A: select all · Enter: execute · Esc: close (the plan keeps waiting)
-3367	_Plans
-3368	Source → target
-3369	Result
-3370	A_ctions
-3371	Preview of the table (current document data, shared clients only)
-3372	The plans could not be read: {0}
-3373	The plan has changed – please review it again.
-3374	No plans are waiting for confirmation.
-3375	No plan selected.
-3376	from {0} · {1} · {2} actions
-3377	executed
-3378	partly executed
-3379	rejected
-3380	expired
-3381	running …
-3382	{0} rows – calculated from the current document data of the shared clients.
-3383	before: {0}
-3384	after: {0}
-3385	{0}: before {1}, after {2}
-3386	Executing the plan …
-3387	No action selected.
-3388	Executing the plan … {0} of {1} actions done
-3389	Done: {0} executed, {1} skipped, {2} failed.
-3390	Plan from {0} rejected – nothing changed.
-3391	{0} · {1} · {2} actions
-3392	Plan from {0} ({1}) has expired and was removed.
-3393	Create folder
-3394	Create overview
-3395	Change overview
-3396	Rename overview
-3397	Delete overview
-3398	Without shared document data there is no preview.
-3399	The document data could not be read – no preview.
-3400	The overview no longer exists.
-3401	The definition is missing.
-3402	Document types
-3403	Measures
-3404	Format
-3405	skipped: {0}
-3406	failed: {0}
-3407	Review plan
-3408	Click or Enter opens the plan for review · Esc closes
-3409	Click or Enter opens the document inbox or the plan · Esc closes
-3410	Review plans from AI programs
-3411	{0} proposes a plan ({1} actions)
-3412	The plan has changed since it was shown – nothing executed. Please review it again.
-3413	Loading plan …
-3414	Export as _CSV …
-3415	Cl_ose
-3416	MCP history
-3417	Last 7 days
-3418	Last 30 days
-3419	Last 12 months
-3420	All
-3421	_Program
-3422	_Tool
-3423	Time _range
-3424	Time · Program · Tool · Paths or query · Hits · Duration · Result · Plan · Decision
-3425	Every request of an AI program – without contents.
-3426	Reading history …
-3427	The history could not be read: {0}
-3428	All programs
-3429	All tools
-3430	1 entry
-3431	{0} ms
-3432	proposed
-3433	running
-3434	The Claude Desktop configuration could not be read: {0}
-3435	Claude Desktop was not found.
-3436	Claude Desktop has no configuration yet – “Add” creates it: {0}
-3437	Not added to Claude Desktop ({0}).
-3438	Added to Claude Desktop ({0}).
-3439	The entry in Claude Desktop points to a different ai.TRI.exe – “Add” corrects it ({0}).
-3440	The Claude Desktop configuration is not strictly valid JSON – ai.TRI does not change it ({0}).
-3441	If Claude Desktop is installed, paste this text into its configuration (claude_desktop_config.json):
-3442	Paste this text into the Claude Desktop configuration by hand (ai.TRI does not change the file):
-3443	Claude Desktop was not found – nothing written. Add the text to paste by hand.
-3444	The configuration is not strictly valid JSON – nothing written. Add the text to paste by hand.
-3445	Add ai.TRI to Claude Desktop?\nFile: {0}\nA backup copy is created next to it first; other entries and settings stay unchanged.
-3446	Add ai.TRI to Claude Desktop?\nThe file will be created: {0}
-3447	_Add
-3448	Added to Claude Desktop – restart Claude Desktop for the entry to take effect.
-3449	Remove ai.TRI from Claude Desktop?\nFile: {0}\nOnly the “ai.TRI” entry is removed; a backup copy is created next to it first.
-3450	_Remove
-3451	Removed from Claude Desktop – restart Claude Desktop for this to take effect.
-3452	The Claude Desktop configuration could not be written: {0}
-3453	Backup copy: {0}
-3454	Allow MCP _server
-3455	Reading settings …
-3456	The settings location is not writable – changes are not saved.
-3457	Looking for Claude Desktop …
-3458	_Add to Claude Desktop
-3459	Co_py text to paste
-3460	Copy command li_ne
-3461	Copy _JSON entry
-3462	Folders shared _with AI programs
-3463	No folder shared yet – an AI program sees no files.
-3464	_Browse for folder …
-3465	Add current _folder
-3466	Remo_ve
-3467	Permissions of the selec_ted folder
-3468	Share _document data
-3469	_Let AI programs create and change custom overviews via MCP
-3470	Open _history
-3471	Clear histor_y
-3472	AI programs (MCP)
-3473	read only
-3474	read and propose plans
-3475	Shared folders
-3476	Command line for Claude Code
-3477	Text to paste
-3478	Text to paste copied.
-3479	Command line copied.
-3480	JSON entry copied.
-3481	What an AI program reads through ai.TRI goes to the provider of that program (for Claude Desktop, to Anthropic); ai.TRI itself sends nothing.
-3482	Claude Desktop
-3483	For Claude Code and other programs
-3484	The path to ai.TRI.exe is stored in the AI program's configuration. If the (portable) ai.TRI folder is moved, the entry must be written again – ai.TRI detects an outdated entry in Claude Desktop at startup and offers to correct it.
-3485	Shares
-3486	An AI program only sees what is in these folders. It can only make changes through plans you confirm – never overwriting, never deleting permanently.
-3487	Document data
-3488	An AI program only sees document data once at least one client is ticked – and only that of these clients. Custom overviews only work with shared document data; every change needs a confirmed plan.
-3489	History
-3490	Every request of an AI program is kept in the history (without contents) for twelve months.
-3491	_Allow MCP server
-3492	The MCP server is allowed – AI programs only see the shares below.
-3493	The MCP server is turned off.
-3494	The active panel shows no folder.
-3495	“{0}” is already shared.
-3496	Shared (read only): {0}
-3497	Share removed: {0}
-3498	Reading clients …
-3499	No clients in the document data yet.
-3500	Clients whose document data AI programs see:
-3501	Clients (selectable once “Share document data” is on):
-3502	Delete the whole MCP history? This cannot be undone.
-3503	_Clear history
-3504	The MCP history has been cleared.
-3505	The history could not be cleared completely: {0}
-3506	The entry in Claude Desktop points to a different ai.TRI.exe – correct it?
-3507	File: {0}
-3508	New: {0}
-3509	_Correct
-3510	The Claude Desktop configuration is not strictly valid JSON – ai.TRI does not change it. Settings → AI programs (MCP) shows the text to paste.
-3511	The entry in Claude Desktop has been corrected – restart Claude Desktop for it to take effect.
-3512	The entry in Claude Desktop could not be corrected: {0}
-3513	Export MCP history
-3514	CSV file
-3515	The active panel shows a list or a zip – no folder can be shared there. Open a folder first.
-3516	The AI program (MCP) settings could not be saved: {0}
-3517	mcp claude desktop claude code ai program share history log
-3518	Ad_just AI programs (MCP) …
-3519	Allow MCP server, shared folders, document data per client, add to Claude Desktop, command line for Claude Code, history
-3520	The zip self-test needs a folder: dir=<empty folder>
-3521	Source and target of the selected action
-3522	Actions {0} to {1} of {2} – ↑/↓, Page Up/Down, Home and End page on.
-3523	Source: {0}
-3524	Target: {0}
-3525	The answer was shortened – please narrow the query.
-3526	Too many open plans – decide in ai.TRI first.
-3527	Actions {0} to {1} of {2} – ↑/↓, ⇞/⇟, ↖ and ↘ page on.
+2851	Knowledge
+2852	Goals & tasks
+2853	Distribute data
+2854	Mirror (coming soon)
+2855	Resilience
+2857	Back up data (coming soon)
+2858	Feature areas
+2865	The long form must not start with #.
+2866	Long and short form must not contain any of these characters: \\ / : * ? \" < > | =
+2867	The short form must be shorter than the long form.
+2868	“{0}” is already in the list.
+2870	Format: long form=short form; empty short form = word may be dropped when shortening
+2921	Path contains a tab or line break: {0}
+2922	No backup state (header line missing).
+2923	Invalid line in state: {0}
+2924	Invalid number in state: {0}
+2926	No move journal (header line missing).
+2927	Invalid line in journal: {0}
+2928	Invalid number in journal: {0}
+2935	regular
+2936	Dry run
+2938	Target: {0}
+2939	Start: {0}
+2941	End: {0}
+2942	Duration: {0}
+2944	Type: {0}
+2945	new: {0}
+2946	changed: {0}
+2947	versioned: {0}
+2948	deleted: {0}
+2949	skipped: {0}
+2950	online only: {0}
+2951	Data volume: {0}
+2952	corrected at target: {0}
+2953	Planned changes:
+2954	  … and {0} more
+2955	Corrected at target:
+2956	Warnings ({0}):
+2957	Errors ({0}):
+2958	Result: {0}
+2959	No problems
+2960	With warnings
+2961	Target not reachable
+2962	Login expired
+2963	Not signed in
+2964	Storage full
+2965	Blocked by the organization
+2966	Run already in progress
+2971	The job file cannot be read: {0} ({1})
+2972	Job not found: {0}
+2974	Target not found: {0}
+2975	rclone is missing: {0}
+2978	Log not written: {0}
+2979	Log not written at the target: {0}
+2980	History not written: {0}
+2982	Cancelled.
+2999	This name exists more than once at the target: {0}
+3001	The jobs cannot be read – it was not checked whether a target of another job lies within this target: {0}
+3002	The source folder “{0}” cannot be backed up: a folder name in its path ends with a space or a dot. Please rename that folder or choose the folder above it as the source.
+3003	The source name “{0}” is not allowed as a folder name at the target – please remove the source from the job and add it again.
+3004	Two sources have the same name “{0}” – please remove one of them from the job and add it again.
+3005	Target does not match the local state – full sync run
+3006	File locked, the previous version stays backed up: {0}
+3007	Moving changed and deleted files to versions …
+3010	File not transferred: {0}
+3011	Transferring files …
+3013	Calculating checksums …
+3015	Checksum not calculated: {0} ({1})
+3016	Writing state …
+3018	Making the target match the source …
+3026	rclone reports errors while syncing “{0}”: {1}
+3027	Reading the state at the target …
+3029	The expected version is missing in “aktuell” and is not in the state: {0}
+3030	Deletion pending, the file stays in “aktuell” until the next run: {0}
+3031	File in “aktuell” cannot be removed, sync cancelled: {0} ({1})
+3032	no message
+3033	Reading source …
+3034	Source not readable, its previous state is kept: {0} ({1})
+3035	Source not readable: {0} ({1})
+3036	A different version than expected was in “aktuell”; this one was versioned: {0}
+3037	The previous version is missing at the target and cannot be versioned: {0}
+3038	Previous version not versioned, it stays in “aktuell”: {0}
+3039	State at the target not readable: {0} ({1})
+3040	The target folder is a mirror ({0}) – please choose a separate target folder.
+3041	The job marker in the target folder is not readable: {0} ({1})
+3042	unknown format
+3043	The target folder belongs to job “{0}” ({1}) – please choose a separate target folder.
+3044	The target folder contains a backup without a job marker – please choose a separate target folder.
+3050	Folder not readable: {0} ({1})
+3051	Never backed up
+3052	OK
+3053	Warnings
+3054	Login missing
+3055	Provider storage full
+3056	Blocked by the organization
+3057	Running
+3058	1 warning
+3059	{0} warnings
+3060	not completed – the next run continues
+3061	planned:
+3062	Sync run
+3063	Network
+3064	Local
+3065	Mirror
+3066	with time travel
+3067	1 file would be transferred as new
+3068	{0} would be transferred as new
+3069	1 changed file would be transferred
+3070	{0} changed files would be transferred
+3071	{0} deleted in the source
+3072	nothing to transfer
+3073	{0} new
+3074	{0} changed
+3075	{0} deleted
+3076	{0} corrected at the target
+3077	{0} skipped
+3078	no changes
+3082	{0} → {1}: waiting for another run (e.g. from the command line) …
+3083	{0} → {1}: waiting …
+3084	Dry run {0} → {1}: {2}
+3085	Sync run {0} → {1}: {2}
+3086	Backing up {0} → {1}: {2}
+3087	{0} more in the queue
+3088	cancelled – the next run continues from there.
+3089	nothing was changed.
+3090	new
+3091	changed
+3092	deleted
+3093	A backup is running – please wait or cancel it.
+3094	A backup is running. Signing in is possible only once it has finished or been cancelled: signing in changes the stored login data that the backup is using right now.
+3095	A check is running – please wait or cancel it.
+3096	A run of the job “{0}” is in progress. Please wait or cancel it in the status bar, then delete again.
+3097	A backup is running outside this window (e.g. from the command line). Please try again later.
+3098	The job ID is invalid – nothing is deleted.
+3099	The jobs cannot be read – nothing is deleted:
+3100	This job no longer exists.
+3101	The job could not be deleted:
+3102	The job is deleted, but its local state only partly: {0} ({1})
+3107	The account list could not be saved:
+3108	Yes
+3109	rclone's shared client ID will be retired in 2026; sign-ins with it are throttled and may then stop working.
+3110	“Yes”: continue with the shared client ID anyway. “No”: enter your own client ID and client secret here.
+3111	Your own client ID (created at the provider).
+3112	The client secret of your own client ID. It is stored encrypted.
+3113	Please choose the drive to back up to (e.g. personal or business).
+3114	rclone found this drive. Is it the right one?
+3115	rclone needs one more detail for the sign-in.
+3116	Comparing start and end of files of equal size … {0} of {1}
+3117	Comparing complete contents …
+3118	Group {0} · {1} identical files · SHA-256 {2}…
+3167	Typical of aborted copies or defective storage media – the file usually can no longer be opened
+3169	The PDF is encrypted: either with a password to open it or with restrictions (printing, copying). Unsuitable for long-term archiving (PDF/A forbids encryption)
+3170	ZIP archive with password – without the password the content will not be readable later
+3171	Office file with a password to open – without the password the content will not be readable later
+3172	Old Office format under a new extension
+3173	A ZIP-based Office format is expected
+3175	Required part [Content_Types].xml is missing
+3177	Required part META-INF/manifest.xml is missing
+3179	OpenDocument file with password – without the password the content will not be readable later
+3180	ZIP structure defective
+3181	New Office format (ZIP) under an old extension
+3182	The old Office format (OLE) is expected
+3183	The first bytes do not match the format {0} – file damaged or misnamed
+3184	Checking file contents … {0} of {1}
+3185	Not in the list – reading would have triggered a download
+3186	The selected file contains no SHA-256 checksums.
+3187	Listed in the checksum list, but not present in the folder
+3188	Reading would have triggered a download
+3189	Checking against checksum list …
+3190	Expected {0}…, found {1}…
+3191	Present in the folder but not in the checksum list (newly added or renamed)
+3192	Quarantine
+3193	Folder is no longer empty
+3194	Became empty through the removal
+3196	Skipped
+3197	Creating suggestions …
+3198	Invalid characters replaced (e.g. : → -, ? → _) or spaces and dots at the edges removed
+3199	Counter added – the name is already taken in this folder
+3200	{0} ({1} → {2} characters)
+3201	Cannot be shortened automatically – please adjust manually
+3202	Folder shortened to shorten the overlong paths below it
+3203	Cannot be shortened automatically ({0} characters remain) – please adjust the folder structure manually
+3204	Renaming …
+3205	To be handled manually
+3206	No change
+3207	Not confirmed
+3208	no longer exists
+3209	target name has been taken in the meantime
+3210	Renamed
+3211	OK
+3212	not enough space at the target (free {0}, required {1})
+3213	original unchanged
+3214	copied and verified, but the original could not be deleted: {0}
+3215	contains a link ({0}) that cannot be moved across drives
+3216	contents moved, but the empty folder could not be removed
+3217	Deleting …
+3218	Moving to quarantine …
+3219	file is no longer empty
+3220	Deleted
+3221	Quarantine folder cannot be created
+3222	Moving {0} …
+3223	a file with this name already exists at the target
+3224	Target folder cannot be created
+3225	Moved
+3226	Copy confirmed by checksum
+3227	Copied and verified, but the original could not be deleted: {0}
+3228	Copying {0} … {1} % ({2})
+3229	Verifying copy of {0} … {1} %
+3230	Checksum of the copy does not match the original
+3231	The file is empty.
+3232	Old path
+3233	New path
+3234	Status
+3235	Size (bytes)
+3236	This is not a result file of this program (columns are missing).
+3237	Reference updated
+3238	(folder)
+3239	Undoing …
+3240	no longer exists at the new location
+3241	{0} reverted
+3242	Restored
+3243	original location is occupied in the meantime
+3244	Please enter a name for the job.
+3245	The name "{0}" is already used by another job.
+3246	The job needs at least one source.
+3247	The job needs at least one target.
+3248	The source "{0}" does not exist.
+3249	The source "{0}" is listed twice.
+3250	The target “{0}” and the target “{1}” of the job “{2}” lie inside one another. Each target needs its own folder that neither lies within another target nor contains one.
+3251	The target "{0}" is inside a source of this job. The backup would back itself up there - please choose a folder outside the sources.
+3252	A source of this job is inside the target "{0}". Please choose a different target folder.
+3253	The target "{0}" is listed twice in this job.
+3254	The targets “{0}” and “{1}” lie inside one another. Each target needs its own folder that neither lies within another target nor contains one.
+3255	The target "{0}" is already used by the job "{1}". A target folder belongs to exactly one job.
+3256	Your files will be moved to "versionen" at the target on the next run and kept there.
+3257	Your folder will be removed from the mirror on the next run.
+3266	Deletion pending, the file stays at the target until the next run: {0}
+3267	The target folder contains a backup with time travel ({0}) – please choose a separate target folder.
+3268	The management file in the target folder is not readable: {0} ({1})
+3269	The target folder contains several folders with the name of a source, differing only in upper/lower case: {0} – please merge them or choose another target folder.
+3270	The target folder already contains a folder with the name of a source, and it is not empty: {0} – please empty it or choose another target folder.
+3273	Removing deleted files at the target …
+3275	File not deleted at the target: {0}
+3277	Folder not removed at the target: {0} ({1})
+3282	Rules
+3283	Truncated
+3284	Manual
+3285	– please check it particularly carefully.
+3286	By fixed rules, without AI.
+3287	Still too long after applying the rules – cut off at the end. Please check whether the name is still understandable.
+3288	Entered manually.
+3289	Changed manually. Original suggestion ({0}): {1}
+3290	Source
+3291	instead of the “{0}” suggestion
+3292	Checking the target …
+3293	{0} of {1} transferred
+3294	The path contains characters that are not allowed in folder paths (< > | ? * \").
+3295	The path is incomplete. It must start with a drive letter (e.g. D:\\Data) or a network path (e.g. \\\\<Server>\\<Share>).
+3296	The path is not written correctly and cannot be evaluated.
+3297	The share is missing from the network path. Please specify server and share, e.g. \\\\<Server>\\<Share>.
+3298	The folder was not found. Please check the spelling – or the drive/NAS is not connected.
+3299	The network path cannot be reached. Is the NAS switched on and connected to the network? Is the share name correct?
+3300	Access to this folder was denied. Your user account has no permission there.
+3301	Signing in to the network storage failed. Please open the share once in Explorer and sign in.
+3302	The drive is not ready (no medium inserted or not connected).
+3303	The folder cannot be opened: {0}
+3304	The path points to a file, not to a folder. Please specify the folder to be checked.
+3305	The contents of the folder cannot be read (read permission missing): {0}
+3306	Your user account has no write permission here.
+3307	The medium is write-protected.
+3308	No files can be created or changed in this folder.
+3309	Checking and viewing is possible – deleting, renaming and moving is not.
+3310	This is a Windows system area ({0}). To protect the computer, only checking and viewing are allowed here.
+3311	System drive {0}
+3312	{0} of {1} transferred ({2} %)
+3313	less than 1 min left
+3314	about {0} left
+3315	Time
+3316	Function
+3317	Problem
+3318	Detail
+3323	{0} files, {1} folders checked – {2}
+3324	Name over 255 bytes (macOS/Linux)
+3325	Starts with a dot (iCloud)
+3326	{0} items (limit {1})
+3327	Level {0} (limit {1}) – everything below is also too deep
+3328	{0} (limit {1})
+3329	{0} characters without extension (limit {1})
+3330	{0} characters (limit {1})
+3331	{0} bytes – accented and special characters count several times; please shorten the name
+3332	iCloud Drive does not synchronise such items
+3333	Contains neither files nor subfolders
+3334	Link (symlink/junction)
+3335	Is not followed and not changed
+3336	Folder including contents
+3337	different accent encoding
+3338	differs only in upper/lower case
+3339	Collides with “{0}” ({1})
+3340	Please check – some empty files are intentional
+3341	Available only online – content checks skip this file to avoid triggering a download
+3343	In use
+3344	In use – currently used by another program or user
+3345	Not readable
+3346	Folder not readable – read permission missing
+3347	File not readable – read permission missing
+3348	Read-only
+3349	Read-only (attribute “Read-only” is set)
+3350	Not changeable
+3351	Not changeable – permission to change/delete is missing
+3354	{0} names sent to Claude (without asking – can be changed under the gear icon).
+3355	Ticked suggestions will be carried out. You can change the new name directly in the yellow column.
+3356	1 name could not be shortened enough with the rules and was cut off at the end (column “Source”: “Truncated”) – please check it.
+3357	{0} names could not be shortened enough with the rules and were cut off at the end (column “Source”: “Truncated”) – please check them.
+3358	1 suggestion comes from Claude (column “Source”: “AI”) – please check it particularly carefully.
+3359	{0} suggestions come from Claude (column “Source”: “AI”) – please check them particularly carefully.
+3360	{0} words will be sent to Claude – only the words and the enabled abbreviations as examples, no names and no paths.
+3375	Cloud account
+3398	rclone returned an unintelligible response.
+3411	The password of the rclone configuration is not readable.
+3416	The rclone configuration could not be encrypted.
+3418	The encrypted rclone configuration could not be read with the stored password.
+3419	The account could not be removed from the rclone configuration.
+3431	rclone failed.
+3454	rclone reports an error ({0}): {1}
+3455	Sign-in to {0} is missing – please sign in again.
+3456	Sign-in to {0} has expired - please sign in again.
+3457	The storage at {0} is full.
+3458	{0} is blocked by your organization or needs approval from an administrator.
+3459	{0} is not reachable.
+3460	Dropbox
+3462	Google Drive
+3463	Network drive
+3471	Excel link
+3473	Hyperlink
+3475	Document template
+3477	Linked object
+3479	Linked image
+3481	Subdocument
+3482	External reference
+3483	Password-protected – references not readable
+3492	Shortcut (.lnk)
+3494	Internet shortcut (.url)
+3495	Old Office format: links and hyperlinks in it are not detected. Tip: save in the new format (.xlsx/.docx).
+3496	Reading references … {0} of {1}
+3497	Available only online – reading would have triggered a download
+3498	Update reference
+3499	No URL line found
+3504	Part {0} not found
+3505	Reference {0} no longer present
+3506	Updating references … {0}
+3507	Searching for references to renamed files …
+3508	Junk
+3509	Name problem
+3510	Structure
+3511	Access
+3512	Duplicate
+3513	Reference
+3514	Result: OK
+3515	Result: error
+3516	Result: skipped
+3517	Overlong path
+3518	Overlong file name
+3519	Oversized file
+3520	Overfilled folder
+3521	Empty file (0 bytes)
+3522	Duplicate name
+3523	Empty folder
+3524	Nested too deeply
+3525	Cloud placeholder
+3526	Password-protected or encrypted
+3527	PDF with password or permission protection
+3528	Damaged
+3529	Content does not match the extension
+3530	Content consists only of null bytes
+3531	Not checked (online only)
+3532	File with identical content
+3533	Reference points nowhere
+3534	Reference to file in folder
+3535	Reference outside the folder
+3536	Old format – references not checkable
+3537	Document not checkable
+3538	Missing
+3539	Content differs
+3540	Not in the checksum list
+3561	_vti_ (FrontPage/SharePoint leftover)
+3562	Mac system folder
+3563	Lock file (~$)
+3570	Lock file (.lock)
+3572	Temporary file (.temp/.tmp)
+3575	Incomplete download
+3576	Mac companion file (._)
+3579	Mac folder icon (Icon)
+3580	control character
+3581	space
+3582	Invalid characters
+3583	Contains: {0}
+3584	Hidden Mac substitute character
+3585	Ends with space/dot
+3586	Ends with a space
+3587	Ends with a dot
+3588	Starts with a space
+3589	Reserved name
+3590	Reserved by Windows
+3591	Name blocked by OneDrive
+3592	Contains _vti_
+3593	Folder name starts with ~$
+3594	Accent encoding (Mac/NFD)
+3595	Accented letters are stored decomposed
+3598	Duplicate spaces and punctuation removed
+3599	Date shortened (e.g. 21.02.2024 → 240221)
+3600	“Copy” removed
+3601	Abbreviation: {0} → {1}
+3602	Word from the folder name left out: {0}
+3603	Filler word left out: {0}
+3606	Reading target: {0} …
+3607	→ source only
+3608	← target only
+3609	⊘ excluded
+3610	☁ online only
+3611	⚠ source not readable
+3612	≠ different
+3613	= same
+3614	⚠ 1 difference
+3615	⚠ {0} differences
+3616	{0} same
+3617	{0} source only
+3618	{0} target only
+3619	{0} different
+3620	{0} excluded
+3621	{0} online only
+3622	{0} not read
+3623	Please choose a complete folder path.
+3624	The folder is inside the source “{0}”. Copies from the target do not belong in a source – please choose a folder outside the sources and the target.
+3625	The folder contains the source “{0}”. Please choose a folder outside the sources and the target, ideally a new, empty folder.
+3626	The folder is inside the target “{0}”. Please choose a folder outside the sources and the target.
+3627	The folder contains the target “{0}”. Please choose a folder outside the sources and the target, ideally a new, empty folder.
+3628	Invalid path: {0}
+3629	This folder does not exist in the job: {0}
+3630	The folder cannot be created: {0} ({1})
+3631	Fetching files from the target …
+3632	Target folder is missing or not reachable: {0}
+3633	The file cannot be stored: {0} ({1})
+3634	Target not reachable: {0} ({1})
+3635	invalid path
+3661	Management name at the target must not end with a space or period: {0}
+3662	The test file could not be read back unchanged: {0}
+3663	Connection test cancelled.
+3664	The name must not contain / or \\ and must not be . or ..
+3665	The name is too long: {0} characters, at most {1} are allowed.
+3666	This name is not allowed: {0}
+3667	The rclone configuration is not readable.
+3668	Local drive or folder
+3669	Another target of this job already has this name.
+3671	Google: rclone's shared client ID will be retired in 2026 and is throttled. With your own client ID (once, about 10 minutes):
+3672	Create a project in the Google Cloud Console.
+3673	Enable the “Google Drive API”.
+3674	Set up the OAuth consent screen: user type “External”.
+3675	Set the publishing status to “In production” – in the status “Testing”, sign-ins silently expire after 7 days.
+3676	Under “Credentials”, create an OAuth client ID of type “Desktop app”; enter the client ID and client secret here.
+3677	“{0}” is used by {1} target(s). To sign out, first remove these targets from their jobs.
+3684	Shorten names
+3686	Asking the AI for suggestions … {0} of {1}
+3688	Asking the AI for abbreviations … {0} of {1}
+3689	Insert token {0} at the cursor
+3690	Term, e.g. Higher Regional Court
+3691	Term
+3692	The term as it appears in the sender name – replaced wherever it occurs as a whole word
+3693	Short form, e.g. HRC
+3694	Short form of the term
+3695	The file name shows the short form instead
+3696	Remove abbreviation
+3697	Remove this abbreviation
+3698	The term “{0}” appears twice in the list.
+3699	Abbreviation “{0}”: {1}
+3700	The naming settings could not be read: {0}
+3701	Naming for all jobs saved.
+3702	The naming settings could not be saved: {0}
+3703	{0} entries deleted.
+3705	View and edit known senders and their spelling
+3706	See what the job has learned from your corrections
+3707	Template: {0} · name at most {1} characters (without extension) · at most {2} pages to the AI
+3708	with hints for the AI
+3709	Choose filing folder
+3710	English
+3711	French
+3712	Italian
+3713	Spanish
+3714	Dutch
+3715	Polish
+3716	Portuguese
+3717	Danish
+3718	Swedish
+3719	Czech
+3720	Turkish
+3721	Fraktur
+3722	Folder relative to the filing folder, e.g. _Pictures
+3723	Excluded filing folder
+3724	Folder relative to the filing folder, e.g. _Pictures or Old\\2010
+3725	Include subfolders
+3726	On: the folder and all folders below it are excluded. Off: only this folder – its subfolders remain possible targets.
+3727	Remove excluded folder
+3728	e.g. deu
+3729	Text recognition language
+3730	Tesseract language code, e.g. deu, eng, fra, ita, spa, nld
+3731	Remove language
+3732	Please enter the filing folder first – the excluded folders are folders inside it.
+3733	Choose excluded filing folder
+3734	“{0}” is not inside the filing folder “{1}” – only folders inside it can be excluded.
+3735	Include group
+3736	Checked: {0} of {1} groups – “Apply” applies all checked ones.
+3737	sender senders list short form long form spelling companies names receipts
+3738	naming template file names abbreviations abbreviation terms acronyms hints ai rename sender
+3740	Receipt inbox: sender list …
+3741	Naming and abbreviations …
+3742	The job “{0}” has no valid filing folder.
+3743	Filing folder changed: the example index is read anew; learned entries with targets outside the new root are no longer used, but not deleted.
+3744	Please enter a filing folder.
+3745	the filing folder
+3746	The long form must not start with “*”.
+3747	Naming for all jobs
+3748	Save – applies to all jobs right away
+3749	Discard the changes
+3750	Applies to all receipt inbox jobs and to “Names from content” in multi-rename.
+3751	Structure of the new file names. The AI fills in the placeholders in curly braces; an example is shown below.
+3752	Additional hints sent to the AI with every request, e.g. abbreviations for people or properties.
+3753	Longest new file name without “.pdf” – longer proposals are shortened.
+3754	Pages to the AI (at most)
+3755	At most this many pages of each receipt go to the AI as text.
+3756	Abbreviations (terms)
+3757	A term is replaced wherever it occurs in the sender name, the rest stays: “Oberlandesgericht → OLG” turns “Oberlandesgericht Brandenburg” into “OLG Brandenburg”. Whole words only, case-insensitive. Whole senders (e.g. “Dentist Peter Miller → Dentist Miller”) belong in the sender list.
+3758	No abbreviations yet.
+3759	Add abbreviation
+3760	Another abbreviation: the term on the left, the short form on the right
+3761	View and edit whole senders and their short form – applies to all jobs
+3762	Ctrl+click: mark further entries · Shift+click: mark a range · Delete or Del deletes all marked
+3763	How the sender is written in receipts or old file names, e.g. Stadtwerke Musterstadt GmbH
+3764	How the AI writes the sender in new file names, e.g. Stadtwerke
+3765	Add long form and short form from the fields as a new entry
+3766	Replace the selected row with the fields
+3767	Delete all marked entries
+3768	Add entries from a text file “long form=short form”
+3769	Save the list as a text file “long form=short form”
+3770	Apply and save the changes
+3771	Enter in the fields: add · select a row: into the fields, then Change · Ctrl/Shift+click: mark several · Del in the list: delete marked · Enter elsewhere: apply · Esc: discard
+3772	Template, hints for the AI, abbreviations and sender list apply to all jobs and to “Names from content”. The sender list opens from the “Naming” window.
+3773	Ad_just naming and abbreviations …
+3774	File name template, hints for the AI, maximum length, pages to the AI, abbreviations such as “Oberlandesgericht → OLG” and the sender list
+3775	Target folder below the filing folder
+3776	The job appears under this name in the job list and in the “Documents” menu.
+3777	1. Scan: the scanner puts the PDFs here. The job picks them up as soon as they are completely written.
+3778	empty = subfolder “Transfer” in the input folder
+3779	2. Text recognition: the searchable PDFs wait here until the AI has proposed a name and they have been filed. Empty = subfolder “Transfer” in the input folder.
+3780	Original = the original scan without text recognition. On: after text recognition it is kept for the set number of days – as a safeguard in case text recognition spoiled something – then it goes to the recycle bin. Off: straight to the recycle bin.
+3781	The originals are kept for this many days.
+3782	empty = subfolder “Originale” in the input folder
+3783	The original scans are kept here while “Keep originals” is on. Empty = subfolder “Originale” in the input folder.
+3784	_Archive (filing folder)
+3785	3. Naming and filing: top folder of your filing system. The AI proposes a folder inside it; filing moves the receipt there. The names of the existing files serve the AI as examples.
+3786	Excluded filing folders
+3787	Folders of the filing system that should never receive a receipt, e.g. _Pictures. Given relative to the filing folder.
+3788	none – every folder of the filing system can be a target
+3789	Add excluded filing folder
+3790	Choose a folder of the filing system that should never be a target
+3791	empty = subfolder “Fehler” in the input folder
+3792	When something goes wrong: whatever cannot be processed (not a PDF, damaged, already processed, text recognition failed three times) ends up here – with a .txt file stating the reason. Empty = subfolder “Fehler” in the input folder.
+3793	Languages the receipts are written in (Tesseract codes, e.g. deu = German, eng = English). Each additional language makes recognition a little slower.
+3794	Add text recognition language
+3795	Add another text recognition language
+3796	Resolution at which pages are read for text recognition. 300 suits most scans; more helps with small print but takes longer.
+3797	Straighten rotated or skewed pages before text recognition.
+3798	Do not recognize pages again that already contain text (e.g. digitally created PDFs).
+3799	Naming (for all jobs)
+3800	Edit naming for all jo_bs …
+3801	Template, hints for the AI, maximum length, pages to the AI and abbreviations – applies to all jobs; also under Settings → Naming
+3802	Longest full path of filing folder, subfolder and file name – very long paths cause problems on Windows.
+3803	Which AI proposes names and folders. “As in the AI settings” uses the provider set there for receipt intake.
+3804	Model of the chosen provider; empty = the provider's default.
+3805	Also send images of the pages to the AI – helps with poorly recognized text, but sends more data.
+3806	Proposal list: you check and approve every proposal. Automatic: confidently recognized receipts are filed without asking – undoable.
+3807	When the job runs by itself. Off = only via “Process now”. Switching it on requires a permission, because the job then sends to the AI without a window.
+3808	Interval between two runs in minutes
+3809	Time of the daily run, e.g. 07:30
+3810	Check and process the input folder once every time ai.TRI starts.
+3811	The job does not process larger PDFs; they go to the error folder.
+3812	The job does not process PDFs with more pages; they go to the error folder.
+3813	At most this many existing file names from the filing system go to the AI as examples.
+3814	The sender list applies to all jobs.
+3815	Stop reading the filing system – the next run will read it then.
+3816	Check and save the settings (Enter)
+3817	Close the window (Esc) – asks if there are unsaved changes
+3818	What is changed without asking: confidently recognized receipts are renamed and moved into existing filing folders – undoable and logged. New folders are never created automatically.
+3819	What for: the AI writes senders in new file names the way this list says – many spellings (long forms) become one short form. Here the list is pre-filled once from the names in your filing system.
+3820	One group per line: short form ← spellings found (number of files). Checked = the group is applied, unchecked = the group is left out. The selected line shows its short form below for editing.
+3821	_Check all
+3822	Check all groups
+3823	_Uncheck all
+3824	Remove all checks – then check individual groups
+3825	Short form of the selected group – the AI will write this sender like this in file names.
+3826	Use one of the spellings found as the short form
+3827	Applies all checked groups (not just the selected line) to the job's sender list. Existing entries stay as they are; nothing is renamed in the archive.
+3828	Apply nothing – the sender list can be filled later at any time
+3829	Click the check box or Space: check or uncheck a group · type a short form or choose a spelling · Enter: apply all checked · Esc: apply nothing
+3830	Change later: Settings (gear) → Naming → “Adjust naming and abbreviations …” → “Sender list …” – or in the job window at the very bottom “Sender list …”. There entries can be edited, merged, deleted and added again with “From the archive …”.
+3831	ai.TRI – abbreviations
+3832	ai.TRI – Backup log
+3837	In the browser, {0} asks whether “rclone” may access your files. rclone is the transfer program that ai.TRI brings along for cloud targets – so the permission is for this program. The login data stays encrypted on this computer. You can revoke the access at any time in the account settings of {0}.
+3847	e.g. Company/Archive/2026/
+3848	_Check
+3849	Can_cel
+3850	Show in _files
+3851	Check (archive readiness)
+3852	Archive target:
+3853	Path (characters)
+3854	Longest allowed path in the archive, counted from the checked folder, including “Store under”.
+3855	Name (characters)
+3856	Longer file and folder names (without extension) count as too long.
+3857	File (GB)
+3858	Largest allowed file.
+3859	Levels
+3860	Deepest allowed folder level below the checked folder.
+3861	Items per folder
+3862	More entries in one folder are reported.
+3863	_Store under
+3864	Path under which the folder will be stored in the archive; its length counts toward the path limit.
+3865	Cate_gory
+3867	Findings
+3868	Checking: {0}
+3869	Checking {0} entries: {1}
+3870	default
+3871	Path {0} ({1})
+3872	File {0} GB ({1})
+3873	Levels {0} ({1})
+3874	Names over 255 bytes
+3875	Names starting with a dot
+3876	From the archive targets: {0}
+3877	Reading …
+3878	Checked: {0} files, {1} folders, {2} · {3} findings
+3879	Cancelled – the findings are incomplete.
+3880	All categories ({0})
+3881	Check
+3882	Export findings
+3883	Checking is only available on Windows so far.
+3884	audit archive archive-ready check verify onedrive sharepoint path length too long file name junk names cloud nas fat32
+3885	Check (archive readiness) …
+3886	Check folder (archive readiness) …
+3887	Nothing selected that could be checked.
+3888	A list (e.g. a search result) has no folder of its own to check.
+3890	OneDrive / SharePoint (Microsoft 365):\n• File at most 250 GB\n• Whole path including file name at most 400 characters, each single folder or file name at most 255\n• Forbidden characters: \" * : < > ? / \\ | and spaces at the start or end of the name\n• Blocked names: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ in the name, ~$ at the start\n• SharePoint: from 5,000 items in one folder the list view threshold applies – sorting, filtering and some views then stop working\nNote: Explorer and Office programs on Windows often cope with only 260 characters, even though OneDrive allows 400.
+3891	Dropbox:\n• File at most 2 TB via the desktop app; in the browser, uploads above 375 GB are unreliable\n• Dropbox recommends paths below 260 characters\n• Files with < > : \" | ? * in the name or with a space or dot at the end of the name are not synchronised on Windows computers\n• Upper and lower case are not distinguished: Brief.txt and brief.txt count as a conflict
+3892	Google Drive:\n• File at most 5 TB\n• At most 750 GB upload per day and user – a large archive therefore takes several days\n• A folder may directly contain at most 500,000 items\n• Nesting: at most 100 folder levels in “My Drive”, only 20 in shared drives\n• Shared drive in total: 400,000 to 500,000 items, depending on the version of Google's documentation\nThis program does not check the daily limit or the nesting depth.
+3894	iCloud Drive:\n• File at most 50 GB (only 10 GB when uploading via iCloud.com in the browser)\n• Names starting with a dot count as hidden and are not synchronised\n• Upper and lower case are not distinguished
+3896	Windows with NTFS or exFAT:\n• Classic path limit MAX_PATH: 260 characters including drive and terminator, so 259 usable. Longer paths (up to 32,767 characters) only work if they are enabled in Windows and the program in question supports them – Explorer and many applications do not.\n• Folder or file name at most 255 characters\n• Forbidden characters: \\ / : * ? \" < > | and control characters; names must not end with a space or dot\n• Reserved names: CON, PRN, AUX, NUL, COM1–COM9, LPT1–LPT9, also with an extension (CON.txt)\n• File size: NTFS 16 TB and more, exFAT practically unlimited\nTicking this sets the path limit to 259. The Windows naming rules are always checked anyway.
+3898	macOS with APFS:\n• Name at most 255 bytes in UTF-8. Accented letters such as ä or é take 2 bytes, many special characters 3, emojis 4 – a name of 130 accented letters is already too long.\n• Path at most 1,024 bytes (PATH_MAX)\n• Upper and lower case are not distinguished by default\n• The colon is not allowed in names\n• File size practically unlimited\nTicking this switches on the check “Name over 255 bytes” and limits the path length to 1,024.
+3899	Linux (ext4 etc.)
+3900	Linux with ext4, XFS or Btrfs:\n• Name at most 255 bytes in UTF-8 (accented letters count 2 bytes)\n• Path at most 4,096 bytes (PATH_MAX)\n• Only the slash / and the null character are forbidden\n• Upper and lower case ARE distinguished: Brief.txt and brief.txt are two different files\n• File size up to 16 TB with ext4\n• Older systems with ext3 (also some NAS devices): at most 31,998 subfolders per folder\nTicking this switches on the check “Name over 255 bytes”.
+3901	FAT32 (USB stick)
+3902	FAT32 (older USB sticks, SD cards up to 32 GB, many devices such as TVs, cameras, car radios):\n• File at most 4 GB minus 1 byte (4,294,967,295 bytes) – a larger file cannot be copied at all\n• At most 65,534 entries per folder. Long file names take several entries (one per 13 characters plus one for the short name); with names of 30 to 50 characters the limit is therefore reached at about 13,000 to 20,000 files.\n• Name at most 255 characters; upper and lower case are not distinguished\nTicking this sets the size limit to 4 GB. exFAT does not have these limits.
+3903	{0}: no parent folder
+3904	{0}: not found
+3905	Path
+3911	A_I when shortening
+3913	Names that cannot be shortened sensibly with the abbreviations are suggested by the AI. Only names and the folder name are sent – no contents, no full paths.
+3915	From there they can be restored via Undo.
+3916	Clean up (quarantine)
+3917	Repair names
+3918	Shorten paths
+3919	Cancelled – nothing was changed.
+3920	The rule-based suggestions are used.
+3921	{0} names were sent to the AI for shortening.
+3922	{0}: no suggestions – nothing was changed.
+3923	{0}: {1} done, {2} skipped, {3} errors
+3924	Current
+3925	New
+3926	New name for {0}
+3928	_All
+3929	_None
+3930	{0} of {1} selected
+3934	Nothing changes until “Rename”; everything can be undone afterwards via Undo in the main window.
+3935	Date modified
+3937	Date created
+3938	Ascending
+3939	Descending
+3940	Hidden items
+3941	Sort by
+3944	Properties
+3947	Copy as path
+3949	Sort ascending
+3950	direction a-z
+3951	Sort descending
+3952	direction z-a reverse
+3955	Folder properties
+3956	details size attributes security folder properties
+3957	Open with …
+3958	program choose other app
+3959	“Open with” is for files.
+3960	Open with
+3961	Open in Terminal
+3963	Open in new tab
+3964	tab register
+3965	“Open in new tab” is for folders.
+3966	This dialog is only available on Windows.
+3967	Favorite tab
+3968	Favorite tab: opens at every start. Double-click to undo.
+3969	Favorite tab on/off
+3970	heart pin remember always open start
+3971	Only a tab showing a folder can be a favorite tab.
+3972	Search {0}
+3973	Search in folder (search box)
+3974	search box find folder subfolders name explorer
+3975	Search in folder
+3976	Also search file contents (with search index)
+3977	Windows Explorer
+3981	Copy to other panel
+3982	Move to other panel
+3983	Cut
+3984	clipboard move
+3985	Copy to clipboard
+3986	clipboard copy
+3987	Paste
+3988	clipboard paste
+3989	1 item cut.
+3990	{0} items cut.
+3991	1 item copied to the clipboard.
+3992	{0} items copied to the clipboard.
+3993	The clipboard contains no files.
+3994	The cut items are already in this folder.
+3996	Copy to
+3997	Move to
+3999	Key template
+4002	The findings have been checked again in the meantime – please select again.
+4003	Show in files
+4004	Clean up …
+4005	Delete permanently …
+4006	Repair names …
+4007	Shorten names …
+4008	Shorten paths …
+4009	Only when the running operation has finished.
+4010	Nothing for \"{0}\" among the shown or selected findings.
+4011	Clean up
+4012	Deleting permanently is not possible right now.
+4013	{0}: {1} of {2} deleted, {3} errors
+4015	1 selected finding
+4016	{0} selected findings
+4017	all {0} shown findings
+4018	Acts on {0}.
+4019	_Delete permanently ({0}) …
+4020	_Clean up ({0}) …
+4021	_Repair names ({0}) …
+4022	Shorten _names ({0}) …
+4023	Shorten _paths ({0}) …
+4024	Deleting … (it can be cancelled in the main window's jobs)
+4025	Affects {0}.
+4027	Select several findings: Ctrl+click, Shift+click, Ctrl+A. All actions act on the selected findings – if nothing is selected, on all shown (delete permanently only on selected ones); the number is on the button. Clean up moves to quarantine; changes can be undone via Undo in the main window, permanent deletion cannot. Enter: show in files · {0}: menu · F5: check again · Esc: close
+4028	Select findings first – only what is selected is deleted permanently.
+4029	_More checks ▾
+4030	Find protected or damaged files
+4031	Reads the beginning (for PDF also the end) of every file and reports what can no longer be opened later in the archive: password, encrypted PDFs, damaged files, content does not match the extension. Changes nothing.
+4032	Create checksum list …
+4033	Proof that the archive is complete and unchanged: saves the SHA-256 checksum of every file (format “checksum *path”, also readable with 7-Zip and sha256sum).
+4034	Compare with checksum list …
+4035	Compares the selection with a checksum list created earlier – for example the copy at the archive target: missing, changed and newly added files. Changes nothing.
+4036	Re-evaluated with the changed limits, without reading again.
+4037	As of {0} (saved findings list) – later changes are missing; F5 checks again.
+4038	Checking file contents …
+4039	Checksum list (SHA-256)
+4040	Selection
+4041	Save checksum list
+4042	Checksums
+4043	Choose checksum list
+4044	Content checked: {0} files, {1} · {2} findings
+4045	{0} online-only files not read
+4046	The selection is on different drives – no common checksum list can be created for it.
+4047	Checksum list saved: {0} · {1} files, {2} · paths from {3}
+4048	The selection is on different drives – no common checksum list can be checked for it.
+4049	Compared with {0}: {1} of {2} files unchanged · {3} differences · paths from {4}
+4050	Find files with identical content
+4051	Searching for files with identical content …
+4052	Finds files with exactly the same content – regardless of name, date and folder (size, beginning and end, finally SHA-256). “Clean up” then moves the surplus copies to quarantine; one file per group always remains.
+4053	List references to files
+4054	Reading references …
+4055	Lists Excel links, hyperlinks and shortcut files (.lnk, .url): references into nowhere, to files in the folder (break when renaming) and out of the folder (probably do not work at the archive target). Changes nothing.
+4056	Nothing to clean up – of files with identical content, one per group always remains.
+4057	{0} items of junk
+4058	{0} files with identical content (one per group remains; without a selection the one with the shortest path)
+4059	{0} empty folders (if a folder above becomes empty as a result, it too)
+4060	Moved to the quarantine folder: {0}
+4061	 and 
+4062	Identical content: {0} groups, {1} surplus copies, {2} occupied twice · checked {3} files
+4063	References: {0} found, {1} of them into nowhere · checked {2} files
+4064	min. {0}
+4065	encrypted
+4066	Files: {0}
+4067	Create checksums
+4068	Calculate \"{0}\":
+4069	Calculate {0} marked items:
+4070	A file with the extension \"{0}\" is created next to each file.
+4071	\"{0}\" will be created in {1}
+4072	Checksum file
+4073	_Open
+4074	Enter: verify · Alt+V/O: verify or open · Esc: do nothing
+4075	Verify or open \"{0}\"?
+4076	Saved: {0}
+4077	Not saved: {0}
+4078	Text file
+4079	Save result as text
+4081	Enter: {0} · Esc: answer later (the job waits, see the job list)
+4082	Pack
+4083	Pack \"{0}\" to:
+4084	Pack {0} marked items to:
+4085	Please enter a file name for the archive.
+4086	1 action cannot be undone (no recycle bin).
+4087	Extract
+4088	Extract 1 entry to:
+4089	Extract {0} entries to:
+4090	Extract \"{0}\" to:
+4091	Extract {0} archives to:
+4092	into _subfolder \"{0}\"
+4093	into one _subfolder per archive, named after it
+4094	Properties: {0}
+4095	Path in zip
+4096	Size unpacked
+4097	Size packed
+4098	Encrypted
+4099	no
+4102	The Windows menu is not responding (e.g. network drive or an extension) – try again later.
+4103	There is no Windows menu for this selection.
+4104	Usage: ai.TRI.exe --mcp
+4105	The message is too long (at most {0} bytes).
+4106	The message is not valid UTF-8.
+4107	The message is not JSON.
+4108	ai.TRI was closed.
+4109	ai.TRI is not responding – is ai.TRI running? (notification area)
+4110	Export as _CSV …
+4111	Cl_ose
+4112	MCP history
+4113	Last 7 days
+4114	Last 30 days
+4115	Last 12 months
+4116	All
+4117	_Program
+4118	_Tool
+4119	Time _range
+4120	Time · Program · Tool · Paths or query · Hits · Duration · Result · Plan · Decision
+4121	Every request of an AI program – without contents.
+4122	Reading history …
+4123	The history could not be read: {0}
+4124	All programs
+4125	All tools
+4126	1 entry
+4127	{0} ms
+4128	rejected
+4129	proposed
+4130	executed
+4131	partly executed
+4132	expired
+4133	The Claude Desktop configuration could not be read: {0}
+4134	Claude Desktop was not found.
+4135	Claude Desktop has no configuration yet – “Add” creates it: {0}
+4136	Not added to Claude Desktop ({0}).
+4137	Added to Claude Desktop ({0}).
+4138	The entry in Claude Desktop points to a different ai.TRI.exe – “Add” corrects it ({0}).
+4139	The Claude Desktop configuration is not strictly valid JSON – ai.TRI does not change it ({0}).
+4140	If Claude Desktop is installed, paste this text into its configuration (claude_desktop_config.json):
+4141	Paste this text into the Claude Desktop configuration by hand (ai.TRI does not change the file):
+4142	Claude Desktop was not found – nothing written. Add the text to paste by hand.
+4143	The configuration is not strictly valid JSON – nothing written. Add the text to paste by hand.
+4144	Add ai.TRI to Claude Desktop?\nFile: {0}\nA backup copy is created next to it first; other entries and settings stay unchanged.
+4145	Add ai.TRI to Claude Desktop?\nThe file will be created: {0}
+4146	_Add
+4147	Added to Claude Desktop – restart Claude Desktop for the entry to take effect.
+4148	Remove ai.TRI from Claude Desktop?\nFile: {0}\nOnly the “ai.TRI” entry is removed; a backup copy is created next to it first.
+4149	_Remove
+4150	Removed from Claude Desktop – restart Claude Desktop for this to take effect.
+4151	The Claude Desktop configuration could not be written: {0}
+4152	Backup copy: {0}
+4153	Allow MCP _server
+4154	Reading settings …
+4155	The settings location is not writable – changes are not saved.
+4156	Looking for Claude Desktop …
+4157	_Add to Claude Desktop
+4158	Co_py text to paste
+4159	Copy command li_ne
+4160	Copy _JSON entry
+4161	Folders shared _with AI programs
+4162	No folder shared yet – an AI program sees no files.
+4163	_Browse for folder …
+4164	Add current _folder
+4165	Remo_ve
+4166	Permissions of the selec_ted folder
+4167	Share _document data
+4168	_Let AI programs create and change custom overviews via MCP
+4169	Open _history
+4170	Clear histor_y
+4171	AI programs (MCP)
+4172	read only
+4173	read and propose plans
+4174	Shared folders
+4175	Command line for Claude Code
+4176	Text to paste
+4177	Text to paste copied.
+4178	Command line copied.
+4179	JSON entry copied.
+4180	What an AI program reads through ai.TRI goes to the provider of that program (for Claude Desktop, to Anthropic); ai.TRI itself sends nothing.
+4181	Claude Desktop
+4182	For Claude Code and other programs
+4183	The path to ai.TRI.exe is stored in the AI program's configuration. If the (portable) ai.TRI folder is moved, the entry must be written again – ai.TRI detects an outdated entry in Claude Desktop at startup and offers to correct it.
+4184	Shares
+4185	An AI program only sees what is in these folders. It can only make changes through plans you confirm – never overwriting, never deleting permanently.
+4186	Document data
+4187	An AI program only sees document data once at least one client is ticked – and only that of these clients. Custom overviews only work with shared document data; every change needs a confirmed plan.
+4188	History
+4189	Every request of an AI program is kept in the history (without contents) for twelve months.
+4190	_Allow MCP server
+4191	The MCP server is allowed – AI programs only see the shares below.
+4192	The MCP server is turned off.
+4193	The active panel shows no folder.
+4194	“{0}” is already shared.
+4195	Shared (read only): {0}
+4196	Share removed: {0}
+4197	Reading clients …
+4198	No clients in the document data yet.
+4199	Clients whose document data AI programs see:
+4200	Clients (selectable once “Share document data” is on):
+4201	Delete the whole MCP history? This cannot be undone.
+4202	_Clear history
+4203	The MCP history has been cleared.
+4204	The history could not be cleared completely: {0}
+4205	Re_ject
+4206	What changes
+4207	Plans from AI programs
+4208	Waiting plans
+4209	Actions of the plan
+4210	Preview of the table
+4211	↑/↓: action · Space: deselect or select · ⌘A: select all · Enter: execute · Esc: close (the plan keeps waiting)
+4212	↑/↓: action · Space: deselect or select · Ctrl+A: select all · Enter: execute · Esc: close (the plan keeps waiting)
+4213	_Plans
+4214	Source → target
+4215	Result
+4216	A_ctions
+4217	Preview of the table (current document data, shared clients only)
+4218	Source and target of the selected action
+4219	Loading plan …
+4220	The plans could not be read: {0}
+4221	The plan has changed – please review it again.
+4222	No plans are waiting for confirmation.
+4223	No plan selected.
+4224	from {0} · {1} · {2} actions
+4225	running …
+4226	Actions {0} to {1} of {2} – ↑/↓, ⇞/⇟, ↖ and ↘ page on.
+4227	Actions {0} to {1} of {2} – ↑/↓, Page Up/Down, Home and End page on.
+4228	Source: {0}
+4229	{0} rows – calculated from the current document data of the shared clients.
+4230	before: {0}
+4231	after: {0}
+4232	{0}: before {1}, after {2}
+4233	Executing the plan …
+4234	The plan is no longer waiting for confirmation.
+4235	No action selected.
+4236	Executing the plan … {0} of {1} actions done
+4237	Done: {0} executed, {1} skipped, {2} failed.
+4238	Plan from {0} rejected – nothing changed.
+4239	{0} · {1} · {2} actions
+4240	Plan from {0} ({1}) has expired and was removed.
+4241	Create folder
+4242	Create overview
+4243	Change overview
+4244	Rename overview
+4245	Delete overview
+4246	Without shared document data there is no preview.
+4247	The document data could not be read – no preview.
+4248	The overview no longer exists.
+4249	The definition is missing.
+4250	The file is not a valid overview.
+4251	Document types
+4252	Clients
+4253	Layout
+4254	Grouping
+4255	Columns by
+4256	Measures
+4257	Sort order
+4258	Show totals
+4259	Format
+4260	failed: {0}
+4261	comma-separated – empty: all clients
+4262	YYYY-MM-DD
+4263	Add filter
+4264	Add column
+4265	Add measure
+4266	Add sort order
+4267	Show _totals
+4268	Document _types (none ticked: all)
+4269	_Filters (all must apply)
+4270	Colu_mns
+4271	_Grouping
+4272	_Measures
+4273	S_ort order
+4274	{0} (derived)
+4275	{0} (document data)
+4276	(none)
+4277	by the measure
+4278	‘{0}’ (unknown)
+4279	List (one row per document)
+4280	Grouped (up to two levels)
+4281	Crosstab
+4282	not equal
+4283	contains
+4284	starts with
+4285	greater than
+4286	less than
+4287	between
+4288	not empty
+4289	is one of
+4290	Average
+4291	Minimum
+4292	Maximum
+4293	Second group
+4294	Period from
+4295	Period to
+4296	last n years
+4297	Descri_ption (optional)
+4298	_Clients
+4299	Period (by the document date)
+4300	_from
+4301	t_o
+4302	or the last
+4303	_years
+4304	_Layout
+4305	Second gro_up
+4306	Columns _by
+4307	_Grouping (rows of the crosstab)
+4308	Column {0}
+4309	Measure {0}
+4310	Measure {0}: field
+4311	Sort order {0}
+4312	Sort order {0}: descending
+4313	Remove {0}
+4314	Filter: field
+4315	Filter: comparison
+4316	Column
+4317	Measure
+4318	Measure: field
+4319	descending
+4320	Values, separated by ;
+4321	from
+4322	Value
+4323	to
+4324	Possible values: {0}
+4325	Filter {0}: field
+4326	Filter {0}: comparison
+4327	Filter {0}: value
+4328	Filter {0}: to
+4329	Remove filter {0}
+4330	Period: “last n years” needs a whole number.
+4331	The file names {0} grouping fields – the form takes the first {1}.
+4332	_Reload
+4333	_Cancel
+4334	Tab: next · Alt+underlined letter: go to building block · {0}: save · Esc: close (asks if there are changes)
+4335	New custom overview
+4336	Edit custom overview “{0}”
+4337	Custom overviews cannot be saved here (no settings location to write to).
+4338	Saving blocked: {0}
+4339	(and {0} more)
+4340	The changes to the overview have not been saved.
+4341	“Reload” brings the saved version into the form – the changes made here will be lost.
+4342	Reloading replaces the form with the saved version – the changes made here will be lost.
+4343	Reloading …
+4344	Reloading failed: {0}
+4345	Reloaded: the form shows the saved version.
+4346	The overview no longer exists – saving creates it anew.
+4347	Previe_w
+4348	Calculating preview …
+4349	Without document data there is no preview.
+4350	{0} rows – calculated from the saved document data.
+4351	{0} rows – calculated from the saved document data, client {1}.
+4352	Reading the document data …
+4353	The preview could not be calculated: {0}
+4354	_Edit
+4355	_New …
+4356	_Edit …
+4357	_Copy …
+4358	Re_name …
+4359	Problems of the custom overview
+4360	Custom overviews:
+4361	Custom overviews – {0}: new · {1}: edit · {2}: copy · {3}: rename · {4}: delete · {5}: undo
+4362	{0} (unreadable)
+4363	Custom overviews
+4364	(none yet – {0}: new)
+4365	The file “{0}” cannot be read: {1}
+4366	It can only be deleted ({0}).
+4367	This built-in overview cannot be described with the building blocks – copying is only available for the invoice overviews.
+4368	_Undo: {0}
+4369	“{0}” created
+4370	“{0}” changed
+4371	“{0}” renamed to “{1}”
+4372	“{0}” deleted
+4373	(by {0})
+4374	A similar name is already taken.
+4375	Rename custom overview “{0}”
+4376	Not renamed: {0}
+4377	Renamed: {0}
+4378	Delete the custom overview “{0}”?
+4379	It goes to the recycle bin; {0} in the overview window brings it back.
+4380	Deleted: {0} – {1}: undo.
+4381	There is nothing that could be undone.
+4382	Not undone: {0}
+4383	Undo now concerns: {0}
+4384	Undone: {0}
+4385	The zip self-test needs a folder: dir=<empty folder>
+4386	The entry in Claude Desktop points to a different ai.TRI.exe – correct it?
+4387	File: {0}
+4388	New: {0}
+4389	_Correct
+4390	The Claude Desktop configuration is not strictly valid JSON – ai.TRI does not change it. Settings → AI programs (MCP) shows the text to paste.
+4391	The entry in Claude Desktop has been corrected – restart Claude Desktop for it to take effect.
+4392	The entry in Claude Desktop could not be corrected: {0}
+4393	Review plan
+4394	Click or Enter opens the plan for review · Esc closes
+4395	Click or Enter opens the document inbox or the plan · Esc closes
+4396	Review plans from AI programs
+4397	{0} proposes a plan ({1} actions)
+4398	The page {0} cannot be opened: {1}
+4399	Export MCP history
+4400	CSV file
+4401	The active panel shows a list or a zip – no folder can be shared there. Open a folder first.
+4402	The AI program (MCP) settings could not be saved: {0}
+4403	Calculating folder sizes (Esc cancels)
+4404	Files: {0}, size: {1}
+4405	Larger than {0} – view with F3.
+4406	The archive is damaged or not a zip archive
+4407	Extract to {0}
+4408	Please enter a complete target folder.
+4409	{0}: very large content
+4410	The archive unpacks to {0} – more than a hundred times its size. Extract anyway?
+4411	_Extract anyway
+4412	Do_n't extract
+4413	\"{0}\" not extracted: {1}
+4414	{0} contains more data than declared – not extracted.
+4415	{0} cannot be extracted: {1}
+4416	Pack to {0}
+4417	Please enter a complete path for the archive.
+4418	Not inside the source folder – not packed
+4419	Link is not packed
+4420	The entry has an absolute path
+4421	The entry names a drive
+4422	The path contains the part \"{0}\"
+4423	{0} could not be read: {1}
+4424	Folders cannot be extracted individually.
+4425	{0} is larger than {1} – extract it first.
+4426	{0} unpacks to {1} – more than a hundred times its size; not extracted.
+4427	{0}: encrypted – extract with another program
+4428	zip pack compress archive create
+4429	zip extract unpack unzip archive
+4430	Entries of a zip cannot be packed – extract them first.
+4431	The entries are on different drives – they cannot be packed together.
+4432	Only zip files can be extracted – mark zip files.
+4433	Checking the archive …
+4434	Nothing to extract – mark entries first.
+4435	Entries of a zip can only be checked after unpacking.
+4436	Tools
+4437	checksum hash sha256 md5 sha1 integrity compare verify
+4438	Verify checksums
+4439	The entries are on different drives – they cannot be calculated together.
+4440	In a zip only files on disk can be verified – extract the checksum file first.
+4441	Verify checksums works with a file – the checksum file.
+4442	The verification failed.
+4443	zip archives cannot be changed – pack anew ({0}).
+4444	zip archives cannot be changed – pack anew.
+4445	Copying out of a zip means unpacking ({0}).
+4446	Copying out of a zip means unpacking.
+4447	Open as archive
+4448	archive zip open extract unpack contents
+4449	Open as archive only works with a file.
+4451	All folder sizes
+4452	size foldersize disk space used calculate
+4453	There are no folders here whose size could be calculated.
+4454	Mark and folder size
+4455	size foldersize disk space used calculate spacebar
+4457	Check for updates
+4458	update upgrade new version release download
+4459	Files in a zip can only be viewed – extract them first to open them.
+4460	The AI does not work inside a zip – extract first.
+4461	mcp claude desktop claude code ai program share history log
+4462	details size attributes security file properties info packed date
+4463	A file in a zip can only be opened with another program after unpacking.
+4464	terminal console powershell command prompt cmd command line shell terminal here
+4465	A folder in a zip cannot be opened in a new tab.
+4466	More options (Windows)
+4467	context menu windows explorer extensions send to open with more options
+4468	The system does not show properties here.
+4469	There is no Windows menu inside a zip.
+4470	The entries are in different folders – only the row under the cursor is used.
+4471	Not a zip file: {0}
+4472	The inner zip is larger than 512 MB – extract it first.
+4473	Extracting {0} …
+4474	Search in zip
+4475	Please enter a name or a pattern, e.g. *.pdf
+4476	Inside a zip, only names are searched.
+4478	Custom overview
+4479	This overview comes from a newer version of ai.TRI – not everything is understood.
+4480	Source ‘{0}’ does not exist (yet) – showing the documents.
+4481	Unknown layout – shown as a list.
+4482	Document type ‘{0}’ no longer exists – ignored.
+4483	1 document without a date lies outside the period.
+4484	{0} documents without a date lie outside the period.
+4485	Period: date ‘{0}’ invalid – ignored.
+4486	Period: “last {0} years” invalid – ignored.
+4487	More than {0} filters – the rest ignored.
+4488	Field ‘{0}’ no longer exists – filter ignored.
+4489	Choice value ‘{1}’ no longer exists for ‘{0}’ – value ignored.
+4490	Choice value ‘{1}’ no longer exists for ‘{0}’ – filter ignored.
+4491	Unknown comparison for ‘{0}’.
+4492	Unknown comparison for ‘{0}’ – filter ignored.
+4493	Filter on ‘{0}’ without a suitable value – ignored.
+4494	“between” for ‘{0}’ needs exactly two values.
+4495	“is one of” for ‘{0}’ needs at least one value.
+4496	Filter on ‘{0}’ needs exactly one value.
+4497	“greater”, “less” and “between” do not work for ‘{0}’ (choice).
+4498	“greater”, “less” and “between” do not work for ‘{0}’ (choice) – filter ignored.
+4499	Filter on ‘{0}’: value ‘{1}’ does not fit the field – ignored.
+4500	Filter on ‘{0}’: ‘{1}’ is not a date (YYYY-MM-DD).
+4501	Filter on ‘{0}’: ‘{1}’ is not a number.
+4502	A building block has no field.
+4503	Field ‘{0}’ does not exist.
+4504	The overview needs a name.
+4505	The name is too long ({0} characters at most).
+4506	The description is too long ({0} characters at most).
+4507	Format version {0} is not supported.
+4508	Source ‘{0}’ does not exist.
+4509	Document type ‘{0}’ does not exist.
+4510	Period: date ‘{0}’ invalid.
+4511	Period: “from” is after “to”.
+4512	Period: “last {0} years” is not possible (1 to {1}).
+4513	Unknown layout.
+4514	The list needs at least one column.
+4515	Too many columns ({0} at most).
+4516	Grouped needs one or two grouping fields.
+4517	Two groupings at most.
+4518	At least one measure.
+4519	The crosstab needs exactly one row field.
+4520	The crosstab needs a column field.
+4521	The crosstab shows exactly one measure.
+4522	Too many measures ({0} at most).
+4523	Unknown measure.
+4524	Measure “{0}” needs a field.
+4525	Measure “{0}” needs an amount or number field ({1} is neither).
+4526	Too many sort orders ({0} at most).
+4527	Sorting by the measure is only available when grouped and in the crosstab.
+4528	Sorting by ‘{0}’ is only possible here by a grouping field or the measure.
+4529	Too many filters ({0} at most).
+4530	Choice value ‘{1}’ does not exist for ‘{0}’.
+4531	(not stated)
+4532	Average {0}
+4533	Minimum {0}
+4534	Maximum {0}
+4535	(too large)
+4536	More than {0} measures – the rest ignored.
+4537	Unknown measure – ignored.
+4538	Measure “{0}” without a field – ignored.
+4539	Field ‘{0}’ no longer exists – measure ignored.
+4540	Measure “{0}” needs an amount or number field ({1} is neither) – ignored.
+4541	No measure – showing the count.
+4542	Amounts in {0} currencies – totalled separately.
+4543	1 document without {0} not totalled.
+4544	{0} documents without {1} not totalled.
+4545	1 document without {0} is listed under “(not stated)”.
+4546	{0} documents without {1} are listed under “(not stated)”.
+4547	All documents
+4548	More than {0} sort orders – the rest ignored.
+4549	Sorting by ‘{0}’ is only possible here by a grouping field or the measure – ignored.
+4550	Field ‘{0}’ no longer exists – sort order ignored.
+4551	Field ‘{0}’ no longer exists – grouping ignored.
+4552	More than {0} columns – the rest ignored.
+4553	Field ‘{0}’ no longer exists – column ignored.
+4554	No columns – showing date, sender, type and amount.
+4555	Sorting by the measure is only available when grouped and in the crosstab – ignored.
+4556	Two groupings at most – the rest ignored.
+4557	Grouped without a grouping field – one row for all documents.
+4558	The crosstab has one row field – the rest ignored.
+4559	Crosstab without a row field – one row for all documents.
+4560	Crosstab without a column field – columns by year.
+4561	Field ‘{0}’ no longer exists – columns by year.
+4562	The crosstab shows only the first measure.
+4563	Overall
+4564	More than {0} columns – the rest is under “(more)”.
+4565	(more)
+4566	Year
+4567	Month
+4568	File name
+4569	The file does not contain an overview.
+4570	The file is not a valid overview (JSON not readable).
+4571	The file is not a valid overview (at ‘{0}’).
+4572	The overviews folder cannot be read – nothing was changed.
+4573	The overview has no name.
+4574	The file cannot be read.
+4575	The overview has been changed (or deleted) in the meantime – reload it and make your change again.
+4576	The overview no longer exists – reload.
+4577	The overview could not be renamed because the file ‘{0}’ is locked – everything stays as it was.
+4578	The overview could not be renamed: the file ‘{0}’ is locked and the new file ‘{1}’ has already been created – please delete one of the two by hand.
+4579	The overview could not be moved to the recycle bin: {0}
+4580	Changed meanwhile – the change shown is no longer the most recent one. Nothing was undone.
+4581	The overview has been changed since – Undo does not overwrite it.
+4582	The saved version is missing from the history.
+4583	The overview could not be removed because the file ‘{0}’ is locked.
+4584	Renaming back only half succeeded: the files ‘{0}’ and ‘{1}’ both exist – please delete one by hand.
+4585	The overview could not be renamed back because the file ‘{0}’ is locked – everything stays as it was.
+4586	Copy of {0}
+4587	Copy of the built-in overview “{0}”.
+4588	Create checksums ({0} files)
+4589	Please enter a complete path.
+4590	No files to calculate
+4591	Not inside the source folder – not calculated
+4592	Link is not followed
+4593	\"{0}\" already exists. Replace the file? The old file goes to the recycle bin.
+4594	{0} checksum files already exist, e.g. \"{1}\". Replace them? The old files go to the recycle bin.
+4595	Replace checksum file?
+4596	Verify checksums: {0}
+4597	Mismatch
+4598	The file contains no checksums.
+4599	The kind of checksum cannot be recognized (extension .sha256, .md5 or .sha1, or a hex text of 64, 32 or 40 characters).
+4600	The length of the checksum does not match the kind
+4601	calculated: {0}
+4602	Line {0}
+4603	Line not readable
+4604	… and {0} more unreadable lines
+4605	This is a folder.
+4606	The file is too large for a checksum file.
+4607	Link in the path – not read
+4608	Is a folder
+4609	Path outside
+4610	Folder {0} stays – something else has been put in it since
+4611	Client not found: {0}
+4612	Document data is not shared.
+4613	The document data cannot be read right now (locked, no access or damaged).
+4614	Unknown document type: {0}. Valid types: {1}
+4615	Invalid value for {0}
+4616	Missing parameter: {0}
+4617	Unknown field: {0}. Valid fields: {1}
+4618	Unknown comparison: {0}. Valid: {1}
+4619	Document not found: {0}
+4620	The document is too large for one answer.
+4621	Overview not found: {0}
+4622	The overview is too large for one answer.
+4623	{0}: Plan {1} ({2} actions)
+4624	Access denied
+4625	Open in another program
+4626	Path too long
+4627	No space left on the drive
+4628	Invalid name
+4629	Network drive not reachable
+4630	Error while executing
+4631	Link – not copied
+4632	Contains links – not copied, the source stays
+4633	Contains links – not copied
+4634	Not copied completely – the source stays
+4635	Not copied completely
+4636	Copied; the source changed meanwhile and stays
+4637	Copied; the source could not be moved to the recycle bin and stays
+4638	No recycle bin – not possible via MCP
+4639	Not found or not shared
+4640	Share is read-only – plans are not allowed there.
+4641	Not readable (locked, no access or not reachable)
+4642	Unknown action (possible: {0})
+4643	Missing: {0}
+4644	The share itself cannot be changed.
+4645	Another share lies inside – cannot be changed via MCP.
+4646	The name is unchanged.
+4647	The target lies inside the source.
+4648	Not found: {0}
+4649	The entry could not be read (locked, no access or not reachable).
+4650	A folder is not allowed, only files: {0}
+4651	The reader process for document text cannot be started right now.
+4652	Unknown parameter: {0}
+4653	Invalid continuation (cursor).
+4654	Another process is already serving the MCP server for this settings location.
+4655	The MCP server is turned off in ai.TRI – Settings → AI programs.
+4656	unknown program
+4657	Invalid request.
+4658	Invalid request: the id must be a string or a number.
+4659	Invalid request: “jsonrpc” must be “2.0”.
+4660	Invalid parameters.
+4661	Invalid request: this id is already being processed.
+4662	Internal error.
+4663	Unknown method: {0}
+4664	Unknown tool: {0}
+4665	The tool stopped with an error.
+4666	The tool “{0}” is not responding (over {1} s).
+4667	The response is too large (over {0} bytes).
+4668	The answer was shortened – please narrow the query.
+4669	The overview could not be read (locked or no access).
+4670	The overview could not be saved (locked or no access).
+4671	Custom overviews via MCP are turned off (Settings → AI programs).
+4672	Custom overviews are not available here.
+4673	The plan has changed since it was shown – nothing executed. Please review it again.
+4674	Unknown kind of action – not executed
+4675	Plan not found.
+4676	The plan has expired.
+4677	Target is taken – nothing overwritten
+4678	Cancelled – not executed
+4679	A plan has 1 to {0} actions.
+4680	Too many open plans – decide in ai.TRI first.
+4681	The plan could not be saved or read.
+4682	Unknown kind of action
+4683	No valid action – no plan was created.
+4684	The plan is waiting for confirmation in ai.TRI. get_plan returns its state.
+4685	The plan contains no action.
+4686	At most {0} actions per plan – please split it.
+4687	An action must be an object.
+4688	Plan not found: {0}
+4689	Share “{0}”: not a full path
+4690	Share “{0}”: not reachable (missing or no access)
+4691	Share “{0}”: not a folder
+4692	Share “{0}”: {1}
+4693	Share
+4696	The properties window is not responding (e.g. network drive) – try again later.
+4697	_SHA-256
+4698	_MD5
+4699	SHA-_1
+4700	Output
+4701	One _common file
+4702	One file _per file
+4703	_Create
+4704	Enter: create (queued) · Alt+S/M/1: kind · Alt+C/P: output · Esc: cancel
+4705	Show
+4706	Results
+4707	Save as _text …
+4708	Tab: filter, list, buttons · ↑/↓: list · Ctrl+S: save as text · Enter or Esc: close
+4709	Check for _updates
+4710	Bullet points
+4711	Compression
+4712	_Normal
+4713	_Fast
+4714	_Uncompressed
+4715	_Pack
+4716	Enter: pack (queued) · Alt+N/F/U: compression · Esc: cancel
+4717	Ad_just AI programs (MCP) …
+4718	Allow MCP server, shared folders, document data per client, add to Claude Desktop, command line for Claude Code, history
+4719	_Directly into it
+4720	_Extract
+4721	Enter: extract (queued) · Alt+D/S: directly or into a subfolder · Esc: cancel

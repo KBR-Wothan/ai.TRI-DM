@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Der Kern ruft die Windows-API direkt auf (Native.cs); unter Linux/macOS bricht schon der erste Durchlauf den Testlauf ab.
+         Ausführen: tools\test.ps1 Resilienz unter Windows (lädt vorher rclone nach tools\rclone.exe). -->
+    <IsTestProject Condition="'$(OS)' != 'Windows_NT'">false</IsTestProject>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Testsatz aus dem ArchiveManager (xunit 2); Umstieg auf xunit.v3 wie die übrigen Testprojekte später -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Aitri.Resilienz\Aitri.Resilienz.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- nachgebauter KI-Anbieter aus den Kerntests (Namen kürzen über KiService) -->
+    <Compile Include="..\Aitri.Core.Tests\FakeKiProvider.cs" Link="FakeKiProvider.cs" />
+  </ItemGroup>
+</Project>

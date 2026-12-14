@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Aitri.Controls;
 using Avalonia.Automation;
@@ -44,10 +45,19 @@ namespace Aitri.Dialogs
             }, RoutingStrategies.Tunnel);
         }
 
-        public DeleteDialog(DeleteSummary s, bool permanent, bool noRecycle) : this()
+        /// <param name="what">
+        /// Wahlweise eine eigene Kopfzeile statt „{n} markierte Elemente“ (etwa „alle 12 angezeigten Befunde“ im Prüffenster); die Namen
+        /// und die Zählung darunter bleiben.
+        /// </param>
+        public DeleteDialog(DeleteSummary s, bool permanent, bool noRecycle, string? what = null) : this()
         {
             bool measured = permanent || noRecycle;   // nur dann sind Ordner samt Inhalt gezählt (sonst nur die gewählten Einträge)
             AffectedBlock.Text = Affected(s, measured);
+            if (what != null)
+            {
+                int nl = AffectedBlock.Text.IndexOf('\n', StringComparison.Ordinal);
+                AffectedBlock.Text = what + (nl >= 0 ? AffectedBlock.Text[nl..] : "");
+            }
             string heading;
             if (measured)
             {

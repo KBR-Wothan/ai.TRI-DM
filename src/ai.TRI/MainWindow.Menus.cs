@@ -75,7 +75,7 @@ namespace Aitri
                     currentOnly = !item.Marked;
                     IReadOnlyList<FileItem> items = CommandSelection.Items(NewContext(currentOnly));
                     title = items.Count == 1 ? Format.Shorten(CommandSelection.DisplayName(tab, items[0])) : L.F("{0} markierte Elemente", items.Count);
-                    entries = RowEntries(items.Count > 1, tab.IsList, systemMenu);
+                    entries = RowEntries(items.Count > 1, tab.IsList, items.Count == 1 && items[0].Entry.IsDir, systemMenu);
                     // festhalten, worauf das Menü wirkt: ändert sich die Liste bis zum Klick, trifft der Befehl sonst die Nachbarzeile (R13);
                     // über die vollen Pfade – in einer Liste können gleiche Namen aus verschiedenen Ordnern stehen
                     string cursor = tab.PathOf(item);
@@ -90,30 +90,21 @@ namespace Aitri
                     break;
                 case PanelMenu.Tab:
                     target = panel.Tabs;
+                    // der Tab, auf den geklickt wurde (er ist jetzt aktiv): wird bis zum Klick ein anderer aktiv, wirkt das Menü nicht mehr
+                    PanelTab clicked = (ReferenceEquals(panel, LeftPanel) ? _rt.Ws.Left : _rt.Ws.Right).Active;
                     entries = new[]
                     {
                         new CommandMenuEntry("tab.close", "Schließen"),
                         new CommandMenuEntry("tab.duplicate", "Duplizieren"),
                         new CommandMenuEntry("tab.closeOthers", "Andere schließen"),
+                        Sep,
+                        new CommandMenuEntry(@"tab.favorite", "Favoritenreiter", () => clicked.IsFavorite),
                     };
-                    // der Tab, auf den geklickt wurde (er ist jetzt aktiv): wird bis zum Klick ein anderer aktiv, wirkt das Menü nicht mehr
-                    PanelTab clicked = (ReferenceEquals(panel, LeftPanel) ? _rt.Ws.Left : _rt.Ws.Right).Active;
                     unchanged = () => ReferenceEquals(_rt!.Ws.Active.Active, clicked);
                     gone = L.T("Der Tab ist nicht mehr aktiv.");
                     break;
                 default:
-                    var area = new List<CommandMenuEntry>
-                    {
-                        new CommandMenuEntry("file.mkdir"),
-                        new CommandMenuEntry("file.newFile"),
-                        Sep,
-                        new CommandMenuEntry("nav.refresh"),
-                        Sep,
-                        new CommandMenuEntry("view.hidden", "Ausgeblendete Dateien", () => tab.View.ShowHidden),
-                        new CommandMenuEntry("view.columns", "Spalten …"),
-                    };
-                    if (systemMenu) area.AddRange([Sep, new CommandMenuEntry(SystemMenuCommand)]);   // das Menü der freien Fläche des Ordners
-                    entries = area;
+                    entries = EmptyAreaEntries(tab, systemMenu);
                     break;
             }
             _menu?.Close();
@@ -142,36 +133,90 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Auf einem Eintrag: Öffnen · Ansehen · Bearbeiten | Kopieren · Verschieben · Umbenennen (bei mehreren: Mehrfach-Umbenennen) | In den
-        /// Papierkorb · Endgültig löschen | Pfad kopieren | Prüfsummen erstellen · prüfen | Neuer Ordner – in einer Liste statt „Neuer Ordner“ (dort gibt es keinen
-        /// Zielordner) „Gehe zu Ordner des Eintrags“ | zuletzt, mit <paramref name="systemMenu"/>, „Weitere Optionen (Windows)“.
+        /// Freie Fläche, aufgebaut wie im Explorer: Ansicht › · Sortieren nach › | Einfügen · Rückgängig | Neu › | Neu laden · Prüfen | In Terminal öffnen ·
+        /// Eigenschaften (des Ordners). Was es hier (noch) nicht gibt – Symbolansichten, Gruppieren –, fehlt statt ausgegraut zu sein.
+        /// Zuletzt, mit <paramref name="systemMenu"/>, „Weitere Optionen (Windows)“ (das Menü der freien Fläche des Ordners).
         /// </summary>
-        static IReadOnlyList<CommandMenuEntry> RowEntries(bool several, bool list, bool systemMenu)
+        IReadOnlyList<CommandMenuEntry> EmptyAreaEntries(PanelTab tab, bool systemMenu)
         {
-            CommandMenuEntry[] own = OwnRowEntries(several, list);
-            return systemMenu ? [.. own, Sep, new CommandMenuEntry(SystemMenuCommand)] : own;
+            DirectoryView v = tab.View;
+            CommandMenuEntry Sort(string id, string label, SortKey key) => new(id, label, () => v.Sort == key) { Radio = true };
+            var sort = new List<CommandMenuEntry>
+            {
+                Sort("view.sortName", "Name", SortKey.Name),
+                Sort("view.sortDate", "Änderungsdatum", SortKey.Modified),
+                Sort("view.sortExt", "Typ", SortKey.Ext),
+                Sort("view.sortSize", "Größe", SortKey.Size),
+                Sort("view.sortCreated", "Erstelldatum", SortKey.Created),
+            };
+            if (tab.IsList) sort.Add(Sort(@"view.sortFolder", "Ordner", SortKey.Folder));
+            sort.Add(Sep);
+            sort.Add(new CommandMenuEntry(@"view.sortAscending", "Aufsteigend", () => !v.Descending) { Radio = true });
+            sort.Add(new CommandMenuEntry(@"view.sortDescending", "Absteigend", () => v.Descending) { Radio = true });
+            var entries = new List<CommandMenuEntry>
+            {
+                CommandMenuEntry.Sub("Ansicht",
+                    new CommandMenuEntry("view.hidden", "Ausgeblendete Elemente", () => v.ShowHidden),
+                    new CommandMenuEntry(@"view.flat", "Flache Ansicht", () => tab.List is { Kind: ListKind.Flat }),
+                    new CommandMenuEntry("view.quick", "Schnellansicht", () => _rt!.Ws.QuickView),
+                    Sep,
+                    new CommandMenuEntry("view.columns", "Spalten …")),
+                CommandMenuEntry.Sub("Sortieren nach", sort.ToArray()),
+                Sep,
+                new CommandMenuEntry("clip.paste"),
+                new CommandMenuEntry("undo.last"),
+                Sep,
+                CommandMenuEntry.Sub("Neu",
+                    new CommandMenuEntry("file.mkdir", "Ordner"),
+                    new CommandMenuEntry("file.newFile", "Datei")),
+                Sep,
+                new CommandMenuEntry("nav.refresh"),
+                new CommandMenuEntry("check.auditFolder"),
+                Sep,
+                new CommandMenuEntry("nav.terminal"),
+                new CommandMenuEntry("nav.folderProperties", "Eigenschaften"),
+            };
+            if (systemMenu) entries.AddRange([Sep, new CommandMenuEntry(SystemMenuCommand)]);
+            return entries;
         }
 
-        static CommandMenuEntry[] OwnRowEntries(bool several, bool list) => new[]
+        /// <summary>
+        /// Auf einem Eintrag, aufgebaut wie im Explorer: Öffnen · Öffnen mit … (Datei) bzw. In neuem Tab öffnen (Ordner) · Ansehen · Bearbeiten |
+        /// Ausschneiden · Kopieren (Zwischenablage) · In anderes Panel kopieren/verschieben · Umbenennen (bei mehreren: Mehrfach-Umbenennen) | In den Papierkorb · Endgültig löschen | Als Pfad kopieren ·
+        /// Prüfen (Archivtauglichkeit) · Prüfsummen erstellen · prüfen | in einer Liste „Gehe zu Ordner des Eintrags“ | Eigenschaften | zuletzt, mit
+        /// <paramref name="systemMenu"/>, „Weitere Optionen (Windows)“. „Öffnen mit“ und „In neuem Tab öffnen“ stehen nur bei einem einzelnen
+        /// Eintrag der passenden Art.
+        /// </summary>
+        static IReadOnlyList<CommandMenuEntry> RowEntries(bool several, bool list, bool folder, bool systemMenu)
         {
-            new CommandMenuEntry("nav.open"),
-            new CommandMenuEntry("view.file"),
-            new CommandMenuEntry("edit.file"),
-            Sep,
-            new CommandMenuEntry("file.copy"),
-            new CommandMenuEntry("file.move"),
-            new CommandMenuEntry(several ? "file.multiRename" : "file.rename"),
-            Sep,
-            new CommandMenuEntry("file.delete"),
-            new CommandMenuEntry("file.deletePermanent"),
-            Sep,
-            new CommandMenuEntry("nav.copyPath"),
-            Sep,
-            new CommandMenuEntry("checksum.create"),
-            new CommandMenuEntry("checksum.verify"),
-            Sep,
-            new CommandMenuEntry(list ? @"nav.gotoFolder" : "file.mkdir"),
-        };
+            var entries = new List<CommandMenuEntry> { new("nav.open") };
+            if (!several) entries.Add(folder ? new CommandMenuEntry("nav.openInNewTab") : new CommandMenuEntry("file.openWith"));
+            entries.AddRange(new[]
+            {
+                new CommandMenuEntry("view.file"),
+                new CommandMenuEntry("edit.file"),
+                Sep,
+                new CommandMenuEntry("clip.cut"),
+                new CommandMenuEntry("clip.copy", "Kopieren"),
+                new CommandMenuEntry("file.copy", "In anderes Panel kopieren"),
+                new CommandMenuEntry("file.move", "In anderes Panel verschieben"),
+                new CommandMenuEntry(several ? "file.multiRename" : "file.rename"),
+                Sep,
+                new CommandMenuEntry("file.delete"),
+                new CommandMenuEntry("file.deletePermanent"),
+                Sep,
+                new CommandMenuEntry("nav.copyPath", "Als Pfad kopieren"),
+                new CommandMenuEntry("check.audit"),
+                new CommandMenuEntry("checksum.create"),
+                new CommandMenuEntry("checksum.verify"),
+                Sep,
+            });
+            if (list) entries.Add(new CommandMenuEntry(@"nav.gotoFolder"));
+            entries.Add(Sep);
+            entries.Add(new CommandMenuEntry("file.properties"));
+            if (systemMenu) entries.AddRange([Sep, new CommandMenuEntry(SystemMenuCommand)]);
+            return entries;
+        }
 
         /// <summary>
         /// Ein Eintrag wurde gewählt: erst nach dem Schließen des Menüs ausführen (seine Fokus-Rückgabe nähme einem Dialog sonst gleich den

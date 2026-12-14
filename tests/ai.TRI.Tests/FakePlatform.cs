@@ -132,6 +132,10 @@ namespace Aitri.Tests
         /// <summary>Zum Bearbeiten „geöffnete“ Pfade (es startet nichts).</summary>
         public ConcurrentQueue<string> Edited { get; } = new();
 
+        /// <summary>Pfade, für die „Eigenschaften“ bzw. „Öffnen mit“ des Systems gezeigt worden wäre.</summary>
+        public ConcurrentQueue<string> PropertiesShown { get; } = new();
+        public ConcurrentQueue<string> OpenWithShown { get; } = new();
+
         /// <summary>Aufrufe von Enumerate, Stat und OpenRead auf dem UI-Thread ("Methode Pfad"); das Dateisystem gehört nie dorthin.</summary>
         public ConcurrentQueue<string> FsUiThreadCalls { get; } = new();
 
@@ -234,9 +238,15 @@ namespace Aitri.Tests
         {
             public void RunInTerminal(string? command, string workingDir) => owner.TerminalRuns.Enqueue((command, workingDir));
 
-            // Eigenschaften und Windows-Menü wie unter Windows vorhanden, aber nur aufgezeichnet
+            // Eigenschaften, „Öffnen mit“ und Windows-Menü wie unter Windows vorhanden, aber nur aufgezeichnet (Eigenschaften je Aufruf und je Pfad)
             public bool CanShowProperties => true;
-            public void ShowProperties(IReadOnlyList<string> paths) => owner.PropertiesCalls.Enqueue(paths.ToArray());
+            public void ShowProperties(IReadOnlyList<string> paths)
+            {
+                owner.PropertiesCalls.Enqueue(paths.ToArray());
+                foreach (string p in paths) owner.PropertiesShown.Enqueue(p);
+            }
+            public bool HasSystemDialogs => true;
+            public void ShowOpenWith(string path) => owner.OpenWithShown.Enqueue(path);
             public bool HasSystemContextMenu => true;
             public System.Threading.Tasks.Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX,
                 int screenY, CancellationToken ct)

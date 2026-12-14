@@ -190,6 +190,24 @@ namespace Aitri
             await tab.ShowListAsync(zip.Search(name));
         }
 
+        /// <summary>
+        /// Suchfeld oben rechts im zip: wie Alt+F7 dort nur nach Namen (mit „Inhalt“ ein Hinweis, gesucht wird trotzdem nach Namen), das Ergebnis
+        /// als neuer Tab mit den passenden Dateien unter dem gezeigten Ordner; steht der Tab schon auf einer Namenssuche im zip, ersetzt das neue
+        /// Ergebnis sie (wie beim Suchfeld außerhalb). False: nichts gesucht (leerer Text).
+        /// </summary>
+        internal static bool QuickSearch(CommandContext c, ZipSource zip, string text, bool content)
+        {
+            text = text.Trim();
+            if (text.Length == 0) return false;
+            if (content) c.Ui.Notify(L.T("Im zip wird nur nach Namen gesucht."));
+            PanelTab active = c.Ws.Active.Active;
+            PanelTab tab = zip.NameFilter != null ? active : c.Ws.Active.NewTab(active.FolderPath, countVisit: false);
+            Task shown = tab.ShowListAsync(zip.Search(text));
+            _ = shown.ContinueWith(t => System.Diagnostics.Trace.TraceError(@"search.box zip: " + t.Exception?.GetBaseException()),
+                System.Threading.CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            return true;
+        }
+
         /// <summary>Eigenschaften im zip (Alt+Enter): gepackte und entpackte Größe, Datum, verschlüsselt, Pfad im Archiv.</summary>
         internal static Task ShowInfoAsync(CommandContext c)
             => Of(c) is { } zip && Current(c) is { } node ? c.Ui.ShowZipEntryInfoAsync(node, zip.DisplayPath) : Task.CompletedTask;

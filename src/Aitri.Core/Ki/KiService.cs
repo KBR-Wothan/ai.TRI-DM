@@ -222,7 +222,7 @@ namespace Aitri
 
             string model = ModelFor(provider, route);
             string effort = !string.IsNullOrWhiteSpace(route.Effort) ? route.Effort
-                : r.Feature is KiFeature.NameFromContent or KiFeature.Inbox or KiFeature.Organize ? EffortMedium : EffortLow;
+                : r.Feature is KiFeature.NameFromContent or KiFeature.Inbox or KiFeature.Organize or KiFeature.ShortenNames ? EffortMedium : EffortLow;
 
             ct.ThrowIfCancellationRequested();
             KiResult res;

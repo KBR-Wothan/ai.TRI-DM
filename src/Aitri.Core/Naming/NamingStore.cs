@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace Aitri
 {
@@ -9,6 +10,9 @@ namespace Aitri
     {
         public string Long = "";
         public string Short = "";
+
+        /// <summary>Begriff (wird als Teil des Absendernamens ersetzt, <see cref="SenderList.Abbreviate"/>), sonst ein Absender.</summary>
+        public bool Term;
     }
 
     /// <summary>Inhalt von naming.json: Profil und Absenderliste (Ruling R5).</summary>
@@ -16,6 +20,12 @@ namespace Aitri
     {
         public NamingProfile Profile = new();
         public List<SenderEntry> Senders = new();
+
+        /// <summary>
+        /// Benennung und Absenderlisten der Jobs sind übernommen (seit Benennung, Begriffe und Absender für alle Jobs gelten). Fehlt es, holt
+        /// das nächste Lesen sie einmal herein (<see cref="NamingStore"/>); jedes Schreiben setzt es.
+        /// </summary>
+        public bool FromJobs;
     }
 
     /// <summary>
@@ -110,6 +120,22 @@ namespace Aitri
             Remember(p, senders);   // der eigene Stand, nicht das Ergebnis der Zusammenführung: sonst gälten Zugänge anderer beim nächsten Speichern als eigene Löschungen
         }
 
+        /// <summary>
+        /// Speichert nur die Liste (Absender und Begriffe) dreifach zusammengeführt: <paramref name="baseline"/> = Liste beim Öffnen,
+        /// <paramref name="edited"/> = Ergebnis der Bearbeitung; das Profil bleibt, wie es in der Datei steht.
+        /// </summary>
+        public void SaveSenders(SenderList edited, SenderList baseline)
+        {
+            ArgumentNullException.ThrowIfNull(edited);
+            ArgumentNullException.ThrowIfNull(baseline);
+            if (!_settings.Place.CanSave) return;
+            using (Lock(create: true))
+            {
+                var (p, theirs) = LoadCore();
+                WriteCore(p, SenderList.Merge(baseline, edited, theirs));
+            }
+        }
+
         // ---------- innen ----------
 
         /// <summary>Die Sperre; ohne Speichererlaubnis keine (es wird nichts geschrieben); beim Lesen auch keine, solange es den Ordner nicht gibt.</summary>
@@ -125,6 +151,7 @@ namespace Aitri
         (NamingProfile Profile, SenderList Senders) LoadCore()
         {
             NamingFile f = _settings.Load<NamingFile>(FileName);
+            if (!f.FromJobs && FromJobs(f)) WriteCore(f.Profile, ListOf(f));
             var defaults = new NamingProfile();
             NamingProfile p = f.Profile ?? new NamingProfile();
             if (string.IsNullOrWhiteSpace(p.Template) || NamingTemplate.Check(p.Template) != null) p.Template = defaults.Template;
@@ -134,7 +161,55 @@ namespace Aitri
             return (p, ListOf(f));
         }
 
-        void WriteCore(NamingProfile p, SenderList senders) => _settings.Save(FileName, ToFile(p, senders));
+        void WriteCore(NamingProfile p, SenderList senders)
+        {
+            if (_settings.Place.CanSave && Directory.Exists(_settings.Place.Dir)) _settings.Save(FileName, ToFile(p, senders));
+        }
+
+        /// <summary>
+        /// Einmalige Übernahme aus den Jobs des Belegeingangs (früher je Job eine Benennung und eine Absenderliste &lt;Job-Ordner&gt;\Absender.txt):
+        /// Ist die Benennung noch die Vorgabe, gilt die häufigste der Jobs (bei Gleichstand die des ersten Jobs nach Namen); Absender und
+        /// Begriffe der Jobs kommen dazu, wo die Langform noch fehlt. Die Dateien der Jobs bleiben unverändert liegen. True, wenn es Jobs gab
+        /// (dann ist <paramref name="f"/> ergänzt und zu schreiben).
+        /// </summary>
+        bool FromJobs(NamingFile f)
+        {
+            IReadOnlyList<(string Name, InboxJob Job)> jobs = JobStore.InboxJobsIn(_settings.Place.Dir);
+            if (jobs.Count == 0) return false;
+            f.Profile ??= new NamingProfile();
+            var d = new NamingProfile();
+            NamingProfile p = f.Profile;
+            if (p.Template == d.Template && (p.Hints ?? "") == d.Hints && p.MaxPages == d.MaxPages && p.MaxNameLength == d.MaxNameLength)
+            {
+                NamingProfile best = jobs.Select(j => j.Job.Naming ?? new NamingProfile())
+                    .GroupBy(n => (n.Template, n.Hints, n.MaxPages, n.MaxNameLength))
+                    .OrderByDescending(g => g.Count()).First().First();
+                p.Template = best.Template;
+                p.Hints = best.Hints;
+                p.MaxPages = best.MaxPages;
+                p.MaxNameLength = best.MaxNameLength;
+            }
+            SenderList list = ListOf(f);
+            foreach (var (name, _) in jobs)
+            {
+                string file = Path.Combine(_settings.Place.Dir, JobStore.FolderName, name, JobSenders.FileName);
+                SenderList own;
+                try
+                {
+                    if (!File.Exists(file)) continue;
+                    own = SenderList.Import(File.ReadAllText(file, System.Text.Encoding.UTF8), out _);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    continue;   // nicht lesbar: bleibt liegen, beim nächsten Mal nicht noch einmal (die Übernahme ist einmalig)
+                }
+                foreach (SenderList.Item e in own.All)
+                    if (!list.Contains(e.Long)) list.Add(e.Long, e.Short, e.Term);
+            }
+            f.Senders = ToFile(p, list).Senders;
+            f.FromJobs = true;
+            return true;
+        }
 
         void Remember(NamingProfile p, SenderList senders)
         {
@@ -144,8 +219,8 @@ namespace Aitri
 
         static NamingFile ToFile(NamingProfile p, SenderList senders)
         {
-            var f = new NamingFile { Profile = p.Clone() };
-            foreach (var (longForm, shortForm) in senders.Entries) f.Senders.Add(new SenderEntry { Long = longForm, Short = shortForm });
+            var f = new NamingFile { Profile = p.Clone(), FromJobs = true };
+            foreach (SenderList.Item e in senders.All) f.Senders.Add(new SenderEntry { Long = e.Long, Short = e.Short, Term = e.Term });
             return f;
         }
 
@@ -160,7 +235,7 @@ namespace Aitri
                 if (e == null) continue;
                 try
                 {
-                    senders.Add(e.Long ?? "", e.Short ?? "");
+                    senders.Add(e.Long ?? "", e.Short ?? "", e.Term);
                 }
                 catch (ArgumentException)
                 {

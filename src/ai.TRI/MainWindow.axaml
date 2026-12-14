@@ -38,13 +38,38 @@
             <TextBlock x:Name="PaletteKeyText" Grid.Column="1" Classes="muted" VerticalAlignment="Center" IsHitTestVisible="False" />
           </Grid>
         </views:TitleBarButton>
+        <!-- Suchfeld wie oben rechts im Explorer: sucht im Ordner des aktiven Tabs samt Unterordnern (Namen, mit „Inhalt“ im Text);
+             Lupe vorn, damit es nicht mit „Befehl suchen …“ verwechselt wird (MainWindow.SearchBox.cs) -->
+        <Border x:Name="SearchBoxHost" Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,8,0"
+                chrome:WindowDecorationProperties.ElementRole="User">
+          <TextBox x:Name="SearchBox" Width="240" Height="24" MinHeight="24" Padding="4,2" VerticalContentAlignment="Center"
+                   AutomationProperties.Name="{l:Tr 'Im Ordner suchen'}">
+            <TextBox.InnerLeftContent>
+              <Path Margin="6,0,2,0" Width="12" Height="12" Stretch="Uniform" StrokeThickness="1.6" VerticalAlignment="Center"
+                    Stroke="{DynamicResource AitriMutedForeground}" Data="M 6.5 1 A 5.5 5.5 0 1 0 6.5 12 A 5.5 5.5 0 1 0 6.5 1 Z M 10.5 10.5 L 15 15" />
+            </TextBox.InnerLeftContent>
+            <TextBox.InnerRightContent>
+              <ToggleButton x:Name="SearchContentToggle" Content="{l:Tr 'Inhalt'}" Focusable="False" Padding="6,0" Margin="0,1,1,1"
+                            MinHeight="0" FontSize="11" VerticalAlignment="Stretch"
+                            ToolTip.Tip="{l:Tr 'Auch in Dateiinhalten suchen (mit Suchindex)'}" />
+            </TextBox.InnerRightContent>
+          </TextBox>
+        </Border>
         <!-- Einstellungen und Info (A1): Zahnrad U+E713, Info U+E946 -->
         <views:TitleBarButton x:Name="SettingsButton" Grid.Column="4" Width="42" Height="32" Glyph="&#xE713;" Fallback="⚙" />
         <views:TitleBarButton x:Name="InfoButton" Grid.Column="5" Width="42" Height="32" Glyph="&#xE946;" Fallback="ⓘ" />
       </Grid>
     </Border>
     <!-- Bereichsumschaltung (Strg+1 … Strg+3). Ein Bereich erscheint erst, wenn es ihn gibt; in Stand 1 bleibt die Zeile ausgeblendet. -->
-    <Border x:Name="AreaBar" Grid.Row="1" IsVisible="False" />
+    <!-- Darunter die Bereichsleiste: je Funktionsbereich ein Knopf mit Menü (Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen,
+         Resilienz); die Einträge sind die Befehle der Befehlspalette, Geplantes ist ausgegraut (MainWindow.FeatureBar.cs). -->
+    <StackPanel Grid.Row="1">
+      <Border x:Name="AreaBar" IsVisible="False" />
+      <Border x:Name="FeatureBarBorder" Padding="6,4,6,0">
+        <StackPanel x:Name="FeatureBar" Orientation="Horizontal" Spacing="6"
+                    AutomationProperties.Name="{l:Tr 'Funktionsbereiche'}" />
+      </Border>
+    </StackPanel>
     <Grid x:Name="PanelArea" Grid.Row="2" ColumnDefinitions="*,6,*" Margin="6,6,6,4">
       <views:FilePanel x:Name="LeftPanel" Grid.Column="0" AutomationProperties.Name="{l:Tr 'Linkes Panel'}" />
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" Focusable="False" />

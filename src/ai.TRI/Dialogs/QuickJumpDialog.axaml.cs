@@ -19,6 +19,9 @@ namespace Aitri.Dialogs
     /// </summary>
     public partial class QuickJumpDialog : Overlay
     {
+        /// <summary>Leichte Auswahl am Ort: das Fenster bleibt hell.</summary>
+        public override bool DimsBackground => false;
+
         public const int MaxHits = 50;
         const string Star = "★";
 
