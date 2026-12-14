@@ -89,6 +89,8 @@ namespace Aitri.Platform.Windows
         static extern bool GetFileInformationByHandle(SafeFileHandle h, out BY_HANDLE_FILE_INFORMATION info);
         [DllImport(K32, SetLastError = true)]
         static extern bool FlushFileBuffers(SafeFileHandle h);
+        [DllImport(K32, CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+        static extern uint GetFinalPathNameByHandleW(SafeFileHandle h, [Out] char[] buffer, uint len, uint flags);
 
         [StructLayout(LayoutKind.Sequential, Pack = 4)]
         struct BY_HANDLE_FILE_INFORMATION
@@ -284,6 +286,48 @@ namespace Aitri.Platform.Windows
             if (!GetFileInformationByHandle(h, out BY_HANDLE_FILE_INFORMATION info)) throw WinErrors.Make(Err(), path);
             return (info.dwVolumeSerialNumber, ((ulong)info.nFileIndexHigh << 32) | info.nFileIndexLow);
         }
+
+        /// <summary>
+        /// Öffnet den Pfad nur zum Abfragen (Verknüpfungen und Verzweigungen verfolgt, Ordner über Backup-Semantik, alles geteilt) und fragt
+        /// den Namen auf dem Datenträger ab (FILE_NAME_NORMALIZED mit Laufwerksbuchstaben: Kurznamen, subst und Netzlaufwerke aufgelöst).
+        /// \\?\ wird zum normalen Pfad, \\?\UNC\ zu \\. Nicht vorhanden oder kein Zugriff: null.
+        /// </summary>
+        public string? FinalPath(string path)
+        {
+            using SafeFileHandle h = CreateFileW(Lp(path), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
+            if (h.IsInvalid)
+            {
+                int e = Err();
+                if (IsMissingOrDenied(e)) return null;
+                throw WinErrors.Make(e, path);
+            }
+            char[] buf = new char[512];
+            while (true)
+            {
+                uint n = GetFinalPathNameByHandleW(h, buf, (uint)buf.Length, 0);   // FILE_NAME_NORMALIZED | VOLUME_NAME_DOS
+                if (n == 0)
+                {
+                    int e = Err();
+                    if (IsMissingOrDenied(e)) return null;
+                    throw WinErrors.Make(e, path);
+                }
+                if (n < buf.Length)
+                {
+                    string p = new(buf, 0, (int)n);
+                    if (p.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) p = @"\\" + p.Substring(8);
+                    else if (p.StartsWith(@"\\?\", StringComparison.Ordinal)) p = p.Substring(4);
+                    return FsPath.Normalize(p);
+                }
+                buf = new char[n];   // zu klein: n ist die nötige Länge samt Endzeichen
+            }
+        }
+
+        /// <summary>
+        /// Fehler, die für <see cref="FinalPath"/> „gibt es nicht“ heißen: nicht vorhanden, kein Zugriff, ungültiger Name bzw. Pfad, Ziel einer
+        /// Verknüpfung nicht zugänglich oder nicht auflösbar (Schleife).
+        /// </summary>
+        static bool IsMissingOrDenied(int e) => e is 2 or 3 or 5 or 123 or 161 or 1920 or 1921;
 
         public void DeleteFile(string path) => Delete(path, DeleteFileW);
 
