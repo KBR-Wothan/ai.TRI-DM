@@ -3206,3 +3206,23 @@
 3269	Wird neu geladen …
 3270	Rückgängig betrifft jetzt: {0}
 3271	Inzwischen geändert – die angezeigte Änderung ist nicht mehr die jüngste. Es wurde nichts zurückgenommen.
+3272	Aufruf: ai.TRI.exe --mcp
+3273	Die Nachricht ist zu lang (höchstens {0} Bytes).
+3274	Die Nachricht ist kein gültiges UTF-8.
+3275	Die Nachricht ist kein JSON.
+3276	ai.TRI wurde beendet.
+3277	ai.TRI antwortet nicht – läuft ai.TRI? (Infobereich)
+3278	Für diesen Einstellungsort bedient schon ein anderer Prozess den MCP-Server.
+3279	In ai.TRI ist der MCP-Server ausgeschaltet – Einstellungen → KI-Programme.
+3280	unbekanntes Programm
+3282	Ungültige Anfrage.
+3283	Ungültige Anfrage: die id muss Text oder Zahl sein.
+3284	Ungültige Anfrage: „jsonrpc“ muss „2.0“ sein.
+3285	Ungültige Parameter.
+3286	Ungültige Anfrage: diese id ist schon in Bearbeitung.
+3287	Interner Fehler.
+3288	Unbekannte Methode: {0}
+3289	Unbekanntes Werkzeug: {0}
+3290	Das Werkzeug ist mit einem Fehler abgebrochen.
+3291	Das Werkzeug „{0}“ antwortet nicht (über {1} s).
+3292	Die Antwort ist zu groß (über {0} Bytes).
