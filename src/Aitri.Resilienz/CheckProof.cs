@@ -118,6 +118,46 @@ namespace Aitri.Resilienz
             return result;
         }
 
+        /// <summary>„Inhaltlich gleiche Dateien finden“: Größe, dann Anfang/Ende, zuletzt SHA-256; je Datei ein Befund mit ihrer Gruppe.</summary>
+        public static CheckResult Duplicates(IReadOnlyList<string> paths, Func<string, Options> options, Progress p)
+        {
+            var result = new CheckResult();
+            DateTime start = DateTime.UtcNow;
+            string root;
+            List<ScanItem> files = Files(paths, options, p, result.Problems, out root);
+            if (!p.Cancel)
+            {
+                var problems = new List<Rec>();
+                result.Dups = Engine.FindDuplicates(files, false, p, problems);
+                result.Recs = Engine.DupRecs(result.Dups);
+                result.Recs.AddRange(problems);
+                long waste = result.Dups.Sum(g => g.Size * (g.Files.Count - 1));
+                result.Heading = L.F("Inhaltlich gleich: {0} Gruppen, {1} überzählige Kopien, {2} doppelt belegt · geprüft {3} Dateien",
+                    N(result.Dups.Count), N(result.Dups.Sum(g => g.Files.Count - 1)), Fmt.Size(waste), N(files.Count));
+            }
+            Finish(result, files, p, start);
+            return result;
+        }
+
+        /// <summary>„Verweise auf Dateien auflisten“: Excel-Verknüpfungen, Hyperlinks, .lnk/.url – ins Leere, im Ordner, außerhalb. Ändert nichts.</summary>
+        public static CheckResult References(IReadOnlyList<string> paths, Func<string, Options> options, Progress p)
+        {
+            var result = new CheckResult();
+            DateTime start = DateTime.UtcNow;
+            string root;
+            List<ScanItem> files = Files(paths, options, p, result.Problems, out root);
+            if (!p.Cancel)
+            {
+                var problems = new List<Rec>();
+                List<RefInfo> refs = Engine.FindRefs(files, false, p, problems);
+                result.Recs = Engine.RefRecs(refs, root.Length > 0 ? root : "?");
+                result.Recs.AddRange(problems);
+                result.Heading = L.F("Verweise: {0} gefunden, davon {1} ins Leere · geprüft {2} Dateien", N(refs.Count), N(refs.Count(x => !x.Exists)), N(files.Count));
+            }
+            Finish(result, files, p, start);
+            return result;
+        }
+
         static void Finish(CheckResult result, List<ScanItem> files, Progress p, DateTime start)
         {
             result.Files = files.Count;

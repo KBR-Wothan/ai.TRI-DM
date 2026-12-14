@@ -150,6 +150,10 @@ namespace Aitri.Views
             var more = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
             more.Items.Add(MoreItem(L.T("Geschützte oder beschädigte Dateien finden"), ContentAsync,
                 L.T("Liest den Anfang (bei PDF auch das Ende) jeder Datei und meldet, was sich später im Archiv nicht mehr öffnen lässt: Kennwort, verschlüsselte PDFs, beschädigte Dateien, Inhalt passt nicht zur Endung. Ändert nichts.")));
+            more.Items.Add(MoreItem(L.T("Inhaltlich gleiche Dateien finden"), () => OtherAsync("Suche inhaltlich gleiche Dateien …", CheckProof.Duplicates),
+                L.T("Findet Dateien mit genau gleichem Inhalt – unabhängig von Name, Datum und Ordner (Größe, Anfang und Ende, zuletzt SHA-256). „Bereinigen“ verschiebt danach die überzähligen Kopien in die Quarantäne; je Gruppe bleibt immer eine.")));
+            more.Items.Add(MoreItem(L.T("Verweise auf Dateien auflisten"), () => OtherAsync("Lese Verweise …", CheckProof.References),
+                L.T("Listet Excel-Verknüpfungen, Hyperlinks und Verknüpfungsdateien (.lnk, .url) auf: Verweise ins Leere, auf Dateien im Ordner (brechen beim Umbenennen) und aus dem Ordner heraus (funktionieren am Archivziel vermutlich nicht). Ändert nichts.")));
             more.Items.Add(new Separator());
             more.Items.Add(MoreItem(L.T("Prüfsummenliste erstellen …"), ManifestAsync,
                 L.T("Nachweis, dass das Archiv vollständig und unverändert ist: speichert für jede Datei die SHA-256-Prüfsumme (Format „Prüfsumme *Pfad“, lesbar auch mit 7-Zip und sha256sum).")));
@@ -831,18 +835,36 @@ namespace Aitri.Views
             return root => map[root];
         }
 
-        /// <summary>„Bereinigen“: Datenmüll nach Rückfrage in die Quarantäne (ein Unterordner je Lauf, darunter der Ursprungspfad).</summary>
+        /// <summary>„Bereinigen“: Datenmüll, leere Ordner und überzählige gleiche Kopien nach Rückfrage in die Quarantäne (ein Unterordner je Lauf, darunter der Ursprungspfad).</summary>
         async Task CleanAsync(IReadOnlyList<Rec> scope, bool picked)
         {
-            if (_closed || _result == null || !Idle) return;
-            List<Rec> items = scope.Where(x => x.Cat == C.Junk).ToList();
-            if (items.Count == 0) return;
+            if (_closed || _result is not { } r || !Idle) return;
+            List<Rec> junk = scope.Where(x => x.Cat == C.Junk).ToList();
+            List<Rec> empty = scope.Where(x => x.Problem == P.EmptyDir).ToList();
+            List<Rec> dups = CheckActions.DupsToRemove(r, scope);
+            if (junk.Count + empty.Count + dups.Count == 0) { ShowStatus(L.T("Nichts zu bereinigen – von inhaltlich gleichen Dateien bleibt je Gruppe immer eine."), error: false); return; }
             string q = ResilienzPaths.Quarantine;
-            string msg = L.F("Betrifft {0}.", ScopeText(scope.Count, picked)) + "\n" + L.F("{0} Elemente (Datenmüll) werden in den Quarantäne-Ordner verschoben:", items.Count.ToString(@"N0", CultureInfo.CurrentCulture))
+            var what = new List<string>();
+            if (junk.Count > 0) what.Add(L.F("{0} Elemente Datenmüll", junk.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
+            if (dups.Count > 0) what.Add(L.F("{0} inhaltlich gleiche Dateien (je Gruppe bleibt eine; ohne Auswahl die mit dem kürzesten Pfad)", dups.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
+            if (empty.Count > 0) what.Add(L.F("{0} leere Ordner (wird ein Ordner darüber dadurch leer, auch dieser)", empty.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
+            string msg = L.F("Betrifft {0}.", ScopeText(scope.Count, picked)) + "\n" + L.F("In den Quarantäne-Ordner verschoben werden: {0}", string.Join(L.T(" und "), what))
                 + "\n" + q + "\n\n" + L.T("Von dort lassen sie sich über Rückgängig wiederherstellen.");
             if (!await ConfirmDialog.AskAsync(this, msg, L.T("_Verschieben"), L.T("Abbrechen"), yesIsDefault: false) || _closed) return;
             string run = Path.Combine(q, DateTime.Now.ToString(@"yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture));
-            List<Rec>? res = await BusyAsync("Verschiebe in Quarantäne …", p => Engine.ExecDelete(items, run, false, p));
+            // leere Ordner je Prüfordner: ein dadurch leer gewordener Ordner darüber geht mit, höchstens bis unter den Prüfordner
+            var roots = r.Parts.Select(x => x.Key).ToList();
+            List<Rec>? res = await BusyAsync("Verschiebe in Quarantäne …", p =>
+            {
+                List<Rec> done = Engine.ExecDelete(junk.Concat(dups).ToList(), run, false, p);
+                foreach (var group in empty.GroupBy(x => roots.Where(k => x.FullPath.StartsWith(k.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(k => k.Length).FirstOrDefault() ?? x.Dir))
+                {
+                    if (p.Cancel) break;
+                    done.AddRange(Engine.ExecEmptyDirs(group.ToList(), group.Key, run, false, p));
+                }
+                return done;
+            });
             await FinishAsync(L.T("Bereinigen (Quarantäne)"), res);
         }
 

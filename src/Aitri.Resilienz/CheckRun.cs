@@ -22,6 +22,8 @@ namespace Aitri.Resilienz
         public DateTime? CachedAt;
         /// <summary>Kopfzeile statt der Zusammenfassung des Audits (Inhalt prüfen, Nachweis); null = Audit.</summary>
         public string Heading;
+        /// <summary>Gruppen inhaltlich gleicher Dateien (nur nach „Inhaltlich gleiche Dateien finden“), sonst leer.</summary>
+        public List<DupGroup> Dups = new List<DupGroup>();
     }
 
     /// <summary>Ein eingelesener Prüfordner: alle Befunde, das Verzeichnis seiner Einträge und (bei einzeln gewählten Dateien) welche zählen.</summary>

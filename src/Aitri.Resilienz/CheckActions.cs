@@ -16,6 +16,32 @@ namespace Aitri.Resilienz
         /// <summary>Datenmüll aus den Befunden (Thumbs.db, ~$-Dateien, .DS_Store …): das, was „Bereinigen“ in die Quarantäne verschiebt.</summary>
         public static List<Rec> Junk(CheckResult r) => r.Recs.Where(x => x.Cat == C.Junk).ToList();
 
+        /// <summary>Was „Bereinigen“ erfasst: Datenmüll, leere Ordner und inhaltlich gleiche Dateien (Teil 4; je Gruppe bleibt eine).</summary>
+        public static bool IsClean(Rec x) => x.Cat == C.Junk || x.Problem == P.EmptyDir || x.Cat == C.Dup && x.Problem == P.Same;
+
+        /// <summary>
+        /// Welche der inhaltlich gleichen Dateien in <paramref name="scope"/> weg dürfen: je Gruppe bleibt immer mindestens eine. Liegt die
+        /// ganze Gruppe im Wirkungsbereich, bleibt die mit dem kürzesten Pfad (bei Gleichstand die älteste); sonst bleiben die übrigen.
+        /// </summary>
+        public static List<Rec> DupsToRemove(CheckResult r, IEnumerable<Rec> scope)
+        {
+            var res = new List<Rec>();
+            var inScope = new HashSet<string>(scope.Where(x => x.Cat == C.Dup && x.Problem == P.Same).Select(x => x.FullPath), StringComparer.OrdinalIgnoreCase);
+            if (inScope.Count == 0) return res;
+            var recs = new Dictionary<string, Rec>(StringComparer.OrdinalIgnoreCase);
+            foreach (Rec x in r.Recs) if (x.Cat == C.Dup && x.Problem == P.Same) recs[x.FullPath] = x;
+            foreach (DupGroup g in r.Dups)
+            {
+                List<ScanItem> hit = g.Files.Where(f => inScope.Contains(f.Path)).ToList();
+                if (hit.Count == 0) continue;
+                ScanItem keep = hit.Count < g.Files.Count ? null
+                    : g.Files.OrderBy(f => f.Path.Length).ThenBy(f => f.WriteTime).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).First();
+                foreach (ScanItem f in hit)
+                    if (!ReferenceEquals(f, keep) && recs.TryGetValue(f.Path, out Rec x)) res.Add(x);
+            }
+            return res;
+        }
+
         /// <summary>Wie viele Befunde eine Änderung betrifft (für Knöpfe und Rückfragen).</summary>
         public static int Count(CheckResult r, CheckFix fix) => Count(r.Recs, fix);
 
@@ -24,7 +50,7 @@ namespace Aitri.Resilienz
         {
             switch (fix)
             {
-                case CheckFix.Clean: return recs.Count(x => x.Cat == C.Junk);
+                case CheckFix.Clean: return recs.Count(IsClean);
                 case CheckFix.Repair: return recs.Where(x => x.Cat == C.Name && x.Problem != P.Dup).Select(x => x.FullPath).Distinct(StringComparer.Ordinal).Count();
                 case CheckFix.ShortNames: return recs.Count(x => x.Problem == P.LongName);
                 default: return recs.Count(x => x.Problem == P.LongPath);
@@ -41,7 +67,7 @@ namespace Aitri.Resilienz
             var repair = new HashSet<string>(StringComparer.Ordinal);
             foreach (Rec x in recs)
             {
-                if (x.Cat == C.Junk) res[(int)CheckFix.Clean]++;
+                if (IsClean(x)) res[(int)CheckFix.Clean]++;
                 if (x.Cat == C.Name && x.Problem != P.Dup) repair.Add(x.FullPath);
                 if (x.Problem == P.LongName) res[(int)CheckFix.ShortNames]++;
                 else if (x.Problem == P.LongPath) res[(int)CheckFix.ShortPaths]++;

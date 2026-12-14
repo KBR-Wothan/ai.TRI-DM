@@ -1,6 +1,6 @@
-# Prüfliste „Resilienz › Prüfen“ (U3, Teil 1–3: Audit, Bereinigen, Umbenennen, Kürzen, Nachweis) – Test von Hand
+# Prüfliste „Resilienz › Prüfen“ (U3, Teil 1–4: Audit, Bereinigen, Umbenennen, Kürzen, Nachweis, Dubletten, Verweise) – Test von Hand
 
-Nur unter Windows. Teil 1 liest nur; Teil 2 (Abschnitt D) ändert Dateien – nur im Testordner prüfen. Dubletten, übergroße Dateien, Verweise und leere Ordner folgen.
+Nur unter Windows. Teil 1 liest nur; Teil 2 (Abschnitt D) ändert Dateien – nur im Testordner prüfen. Verweise reparieren und übergroße Dateien verschieben folgen bei Bedarf (bis dahin: über den Dateimanager).
 
 **Vorbereitung:** `tools\test.ps1` – alle Tests grün (insbesondere `CheckRunTests`, `CheckActionsTests`, `CheckProofTests`, `ArchiveTargetsTests`, `CheckCommandsTests`,
 `ContextMenuTests`, `TitleBarTests`). Einen Testordner anlegen mit: einer Datei mit sehr langem Namen (> 50 Zeichen ohne Endung), einem
@@ -72,3 +72,15 @@ Zusätzlich im Testordner: eine Datei `Angebot .pdf` (Leerzeichen vor dem Punkt)
 - [ ] Ordner kopieren (z. B. auf USB-Stick), dort „Mit Prüfsummenliste vergleichen …“ mit der gespeicherten Liste: 0 Abweichungen.
       Eine Datei ändern, eine löschen, eine hinzufügen: je ein Befund „verändert“, „fehlt“, „nicht in der Liste“.
 - [ ] Danach F5: wieder das Audit.
+
+## F. Leere Ordner, Dubletten, Verweise, Knopfleiste (Teil 4)
+
+- [ ] Testordner mit `leer\auch leer`: Audit meldet „auch leer“; „Bereinigen“ nennt „1 leere Ordner …“ und verschiebt beide (der darüber
+      wird dadurch leer) in die Quarantäne, nie den geprüften Ordner selbst. Rückgängig holt beide zurück.
+- [ ] „Weitere Prüfungen ▾ → Inhaltlich gleiche Dateien finden“: drei gleiche Dateien unter verschiedenen Namen bilden eine Gruppe
+      (Detail „Gruppe 1 · 3 gleiche Dateien …“), Kopfzeile nennt überzählige Kopien und Platz.
+- [ ] Ohne Auswahl „Bereinigen“: verschiebt je Gruppe alle bis auf die mit dem kürzesten Pfad. Mit Auswahl (Strg+Klick auf zwei Kopien):
+      genau diese. Alle drei gewählt: eine bleibt trotzdem. Rückgängig holt sie zurück.
+- [ ] „Verweise auf Dateien auflisten“: Excel-Datei mit Verknüpfung auf eine gelöschte Mappe → „Verweis ins Leere“; Verknüpfung (.lnk) auf
+      eine Datei außerhalb → „Verweis außerhalb des Ordners“. Ändert nichts.
+- [ ] Fenster auf 1180 px Breite (und schmaler): untere Knopfleiste bricht in eine zweite Zeile um, nichts wird abgeschnitten.

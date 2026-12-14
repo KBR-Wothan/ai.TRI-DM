@@ -184,7 +184,12 @@ hängen an ai.TRI. Bewusst **nicht** umgebaut:
   speichert jede eingelesene Ordnerliste (`ScanCache`); beim Öffnen einer reinen Ordnerauswahl erscheint sie sofort mit Stand-Zeile, F5
   liest neu. Geänderte Grenzwerte/Ziele bewerten ohne neues Einlesen neu (`CheckRun.Reevaluate`). Eigene Änderungen von ai.TRI
   (`OwnChanges`) verwerfen die Listen der betroffenen Ordner.
-  Offen in U3 (Teil 4): Dubletten (Gruppenfenster), übergroße Dateien (löschen/verschieben), Verweise (Liste + Reparatur), leere Ordner.
+- **Stand Teil 4:** „Bereinigen“ erfasst zusätzlich leere Ordner (`ExecEmptyDirs`, rückt bis unter den Prüfordner nach) und
+  inhaltlich gleiche Dateien (`CheckProof.Duplicates`; je Gruppe bleibt immer eine – ohne Auswahl die mit dem kürzesten Pfad,
+  `CheckActions.DupsToRemove`). „Verweise auf Dateien auflisten“ (`CheckProof.References`) liest nur. Untere Knopfleiste bricht um.
+  Bewusst nicht übernommen: eigenes Gruppenfenster für Dubletten (die Auswahl in der Befundliste ersetzt es), Verschieben übergroßer
+  Dateien (Dateimanager F6), Verweise reparieren (schreibt in Dokumente; Rückgängig dafür fehlt im Journal) – bei Bedarf später.
+  Damit ist U3 funktional abgeschlossen; offen bleibt der Windows-Testlauf.
 
 ### U4 – „Daten verteilen“: Ziele, Konten, Spiegeln, ein Auftragsmodell (L)
 Hier entsteht alles, was Spiegeln **und** später Sichern brauchen:

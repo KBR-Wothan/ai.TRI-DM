@@ -3092,7 +3092,6 @@
 3905	Path
 3911	A_I when shortening
 3913	Names that cannot be shortened sensibly with the abbreviations are suggested by the AI. Only names and the folder name are sent – no contents, no full paths.
-3914	{0} items (junk) will be moved to the quarantine folder:
 3915	From there they can be restored via Undo.
 3916	Clean up (quarantine)
 3917	Repair names
@@ -3209,3 +3208,17 @@
 4047	Checksum list saved: {0} · {1} files, {2} · paths from {3}
 4048	The selection is on different drives – no common checksum list can be checked for it.
 4049	Compared with {0}: {1} of {2} files unchanged · {3} differences · paths from {4}
+4050	Find files with identical content
+4051	Searching for files with identical content …
+4052	Finds files with exactly the same content – regardless of name, date and folder (size, beginning and end, finally SHA-256). “Clean up” then moves the surplus copies to quarantine; one file per group always remains.
+4053	List references to files
+4054	Reading references …
+4055	Lists Excel links, hyperlinks and shortcut files (.lnk, .url): references into nowhere, to files in the folder (break when renaming) and out of the folder (probably do not work at the archive target). Changes nothing.
+4056	Nothing to clean up – of files with identical content, one per group always remains.
+4057	{0} items of junk
+4058	{0} files with identical content (one per group remains; without a selection the one with the shortest path)
+4059	{0} empty folders (if a folder above becomes empty as a result, it too)
+4060	Moved to the quarantine folder: {0}
+4061	 and 
+4062	Identical content: {0} groups, {1} surplus copies, {2} occupied twice · checked {3} files
+4063	References: {0} found, {1} of them into nowhere · checked {2} files

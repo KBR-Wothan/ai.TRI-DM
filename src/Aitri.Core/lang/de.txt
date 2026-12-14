@@ -3792,7 +3792,6 @@
 3906	Pruefen.KI
 3911	K_I beim Kürzen
 3913	Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade.
-3914	{0} Elemente (Datenmüll) werden in den Quarantäne-Ordner verschoben:
 3915	Von dort lassen sie sich über Rückgängig wiederherstellen.
 3916	Bereinigen (Quarantäne)
 3917	Namen reparieren
@@ -3922,3 +3921,17 @@
 4047	Prüfsummenliste gespeichert: {0} · {1} Dateien, {2} · Pfade ab {3}
 4048	Die Auswahl liegt auf verschiedenen Laufwerken – dafür lässt sich keine gemeinsame Prüfsummenliste prüfen.
 4049	Verglichen mit {0}: {1} von {2} Dateien unverändert · {3} Abweichungen · Pfade ab {4}
+4050	Inhaltlich gleiche Dateien finden
+4051	Suche inhaltlich gleiche Dateien …
+4052	Findet Dateien mit genau gleichem Inhalt – unabhängig von Name, Datum und Ordner (Größe, Anfang und Ende, zuletzt SHA-256). „Bereinigen“ verschiebt danach die überzähligen Kopien in die Quarantäne; je Gruppe bleibt immer eine.
+4053	Verweise auf Dateien auflisten
+4054	Lese Verweise …
+4055	Listet Excel-Verknüpfungen, Hyperlinks und Verknüpfungsdateien (.lnk, .url) auf: Verweise ins Leere, auf Dateien im Ordner (brechen beim Umbenennen) und aus dem Ordner heraus (funktionieren am Archivziel vermutlich nicht). Ändert nichts.
+4056	Nichts zu bereinigen – von inhaltlich gleichen Dateien bleibt je Gruppe immer eine.
+4057	{0} Elemente Datenmüll
+4058	{0} inhaltlich gleiche Dateien (je Gruppe bleibt eine; ohne Auswahl die mit dem kürzesten Pfad)
+4059	{0} leere Ordner (wird ein Ordner darüber dadurch leer, auch dieser)
+4060	In den Quarantäne-Ordner verschoben werden: {0}
+4061	 und 
+4062	Inhaltlich gleich: {0} Gruppen, {1} überzählige Kopien, {2} doppelt belegt · geprüft {3} Dateien
+4063	Verweise: {0} gefunden, davon {1} ins Leere · geprüft {2} Dateien
