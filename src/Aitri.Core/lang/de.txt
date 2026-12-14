@@ -3182,9 +3182,9 @@
 3292	Prüfe das Ziel …
 3293	{0} von {1} übertragen
 3294	Der Pfad enthält Zeichen, die in Ordnerpfaden nicht erlaubt sind (< > | ? * \").
-3295	Der Pfad ist nicht vollständig. Er muss mit einem Laufwerksbuchstaben (z. B. D:\\Daten) oder einem Netzwerkpfad (z. B. \\\\NAS\\Freigabe) beginnen.
+3295	Der Pfad ist nicht vollständig. Er muss mit einem Laufwerksbuchstaben (z. B. D:\\Daten) oder einem Netzwerkpfad (z. B. \\\\<Server>\\<Freigabe>) beginnen.
 3296	Der Pfad ist nicht korrekt geschrieben und kann nicht ausgewertet werden.
-3297	Beim Netzwerkpfad fehlt die Freigabe. Bitte Server und Freigabe angeben, z. B. \\\\NAS\\Freigabe.
+3297	Beim Netzwerkpfad fehlt die Freigabe. Bitte Server und Freigabe angeben, z. B. \\\\<Server>\\<Freigabe>.
 3298	Der Ordner wurde nicht gefunden. Bitte Schreibweise prüfen – oder das Laufwerk/NAS ist nicht verbunden.
 3299	Der Netzwerkpfad ist nicht erreichbar. Ist das NAS eingeschaltet und im Netzwerk verbunden? Stimmt der Freigabename?
 3300	Der Zugriff auf diesen Ordner wurde verweigert. Ihr Benutzerkonto hat dort keine Berechtigung.
