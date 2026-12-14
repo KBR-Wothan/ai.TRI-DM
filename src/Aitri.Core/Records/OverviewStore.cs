@@ -45,6 +45,8 @@ namespace Aitri
 
         const string JournalFile = @"verlauf.jsonl", LockFile = @"lock", Extension = @".json";
         const int MaxFileStem = 100;
+        /// <summary>So lange bleibt eine Kopie ohne Verlaufszeile liegen, bevor sie als Rest eines abgebrochenen Vorgangs gilt.</summary>
+        static readonly TimeSpan OrphanAge = TimeSpan.FromDays(7);
         static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(15);
         static readonly UTF8Encoding Utf8 = new(false);
 
@@ -169,18 +171,47 @@ namespace Aitri
             return ms.ToArray();
         }
 
+        /// <summary>Ein liegen gebliebener Zwischenstand dieses Speichers: <c>&lt;Name&gt;.json.tmp</c> oder <c>verlauf.jsonl.tmp</c> (genau dieses Ende, keine Platzhalter).</summary>
+        static bool IsOwnTemp(string leaf) => leaf.EndsWith(Extension + @".tmp", StringComparison.OrdinalIgnoreCase) || leaf.Equals(JournalFile + @".tmp", StringComparison.OrdinalIgnoreCase);
+
         static void TryDelete(string path)
         {
             try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
 
-        List<Item> Scan()
+        static void TryMove(string from, string to)
+        {
+            try { File.Move(from, to); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+
+        /// <summary>Hat die Datei noch genau diesen Inhalt (Hash)? Nicht lesbar oder weg: nein.</summary>
+        static bool FileIs(string path, string? hash)
+        {
+            try { return hash != null && File.Exists(path) && HashOf(ReadShared(path)) == hash; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        }
+
+        /// <summary>Test: ersetzt das Auflisten des Ordners (um einen Lesefehler nachzustellen).</summary>
+        internal Func<string, IEnumerable<string>>? EnumerateFilesHook;
+
+        /// <summary>Test: läuft in Save/Delete nach dem Ersetzen der Datei, vor der Verlaufszeile.</summary>
+        internal Action? AfterReplaceHook;
+
+        /// <summary>
+        /// Liest den Ordner. <paramref name="strict"/>: ein Lesefehler beim Auflisten bricht mit einer übersetzten <see cref="IOException"/> ab (zum
+        /// Schreiben: ohne die Liste ließe sich ein gleichnamiges Vorhandenes nicht erkennen); sonst gilt der Ordner als leer.
+        /// </summary>
+        List<Item> Scan(bool strict = false)
         {
             var items = new List<Item>();
             if (!Directory.Exists(Dir)) return items;
             List<string> paths;
-            try { paths = Directory.EnumerateFiles(Dir).Where(p => p.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)).ToList(); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return items; }
+            try { paths = (EnumerateFilesHook?.Invoke(Dir) ?? Directory.EnumerateFiles(Dir)).Where(p => p.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)).ToList(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                if (strict) throw new IOException(L.T("Der Ordner der Übersichten lässt sich nicht lesen – es wurde nichts geändert."), e);
+                return items;
+            }
             foreach (string p in paths.OrderBy(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase))
             {
                 string leaf = Path.GetFileName(p);
@@ -251,8 +282,11 @@ namespace Aitri
             return FileLock.Acquire(Path.Combine(_historyDir, LockFile), LockTimeout);
         }
 
-        /// <summary>Atomar schreiben: erst &lt;Datei&gt;.tmp (geleert), dann über das Ziel verschieben.</summary>
-        static void WriteFileAtomic(string path, byte[] content)
+        /// <summary>
+        /// Atomar schreiben: erst &lt;Datei&gt;.tmp (geleert), dann über das Ziel verschieben. <paramref name="overwrite"/> false: ein vorhandenes Ziel
+        /// wird nie ersetzt (<see cref="IOException"/> „ähnlicher Name“), auch wenn es erst nach der Prüfung entstanden ist.
+        /// </summary>
+        static void WriteFileAtomic(string path, byte[] content, bool overwrite = true)
         {
             string tmp = path + @".tmp";
             try
@@ -262,7 +296,12 @@ namespace Aitri
                     fs.Write(content);
                     fs.Flush(true);
                 }
-                File.Move(tmp, path, overwrite: true);
+                File.Move(tmp, path, overwrite);
+            }
+            catch (IOException) when (!overwrite && File.Exists(path))
+            {
+                TryDelete(tmp);
+                throw Similar();
             }
             catch
             {
@@ -275,14 +314,23 @@ namespace Aitri
         /// Eine Übersichtsdatei atomar schreiben und Zeit und Hash merken. <paramref name="mustExceed"/>: die Zeit der Fassung davor – fiele die
         /// neue in denselben Zeitschritt, wird sie erkennbar später gesetzt, damit ein Fenster mit dem alten Stand die Änderung bemerkt.
         /// </summary>
-        void WriteTracked(string path, byte[] content, DateTime? mustExceed = null)
+        void WriteTracked(string path, byte[] content, DateTime? mustExceed = null, bool overwrite = true)
         {
-            WriteFileAtomic(path, content);
-            DateTime t = File.GetLastWriteTimeUtc(path);
-            if (mustExceed != null && t <= mustExceed.Value)
+            WriteFileAtomic(path, content, overwrite);
+            // ab hier ist die Datei ersetzt: nichts davon darf scheitern lassen (die Kopie der vorigen Fassung wäre sonst verwaist)
+            DateTime t = default;
+            try
             {
-                File.SetLastWriteTimeUtc(path, mustExceed.Value.AddMilliseconds(20));
                 t = File.GetLastWriteTimeUtc(path);
+                if (mustExceed != null && t <= mustExceed.Value)
+                {
+                    File.SetLastWriteTimeUtc(path, mustExceed.Value.AddMilliseconds(20));
+                    t = File.GetLastWriteTimeUtc(path);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Zeit nicht anhebbar (Virenscanner hält die Datei): der Hash im Merker erkennt die Änderung trotzdem
             }
             _seen[path] = (t, HashOf(content));
         }
@@ -309,37 +357,42 @@ namespace Aitri
         /// Liest den Verlauf, älteste Änderung zuerst. Zeilen, die sich nicht lesen lassen (z. B. halb geschrieben, von Hand zerstört), werden
         /// übersprungen. Ein Lesefehler der Datei selbst wird als <see cref="IOException"/> weitergegeben.
         /// </summary>
-        List<Entry> ReadJournal()
+        List<Entry> ReadJournal() => ReadJournal(out _);
+
+        /// <param name="skipped">Wie viele nicht leere Zeilen übersprungen wurden (0 = der Verlauf ist unversehrt lesbar).</param>
+        List<Entry> ReadJournal(out int skipped)
         {
             var entries = new List<Entry>();
             var undone = new HashSet<Guid>();
+            int bad = 0;
             foreach (string line in Lines(JournalPath))
             {
                 try
                 {
-                    if (JsonNode.Parse(line) is not JsonObject o) continue;
+                    if (JsonNode.Parse(line) is not JsonObject o) { bad++; continue; }
                     if (o[@"undoes"] is JsonNode u)
                     {
-                        if (Guid.TryParse(u.GetValue<string>(), out Guid target)) undone.Add(target);
+                        if (Guid.TryParse(u.GetValue<string>(), out Guid target)) undone.Add(target); else bad++;
                         continue;
                     }
                     Guid id = Guid.Parse(o[@"id"]!.GetValue<string>());
                     var kind = Enum.Parse<OverviewChangeKind>(o[@"kind"]!.GetValue<string>());
-                    if (!Enum.IsDefined(kind)) continue;
+                    if (!Enum.IsDefined(kind)) { bad++; continue; }
                     DateTime utc = DateTime.Parse(o[@"utc"]!.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToUniversalTime();
                     string file = o[@"file"]!.GetValue<string>();
-                    if (file.Length == 0 || file != Path.GetFileName(file)) continue;   // nie ein Pfad
+                    if (file.Length == 0 || file != Path.GetFileName(file) || !file.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)) { bad++; continue; }   // nie ein Pfad
                     string? oldFile = o[@"oldFile"]?.GetValue<string>();
-                    if (oldFile != null && oldFile != Path.GetFileName(oldFile)) continue;
+                    if (oldFile != null && (oldFile != Path.GetFileName(oldFile) || !oldFile.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))) { bad++; continue; }
                     entries.Add(new Entry(new OverviewChange(id, utc, kind, o[@"name"]?.GetValue<string>() ?? "", o[@"oldName"]?.GetValue<string>(),
                         o[@"origin"]?.GetValue<string>() ?? "", false), file, oldFile, o[@"copy"]?.GetValue<bool>() ?? false, o[@"hash"]?.GetValue<string>()));
                 }
                 catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or ArgumentException or NullReferenceException
                     or OverflowException)
                 {
-                    // Zeile übersprungen
+                    bad++;   // Zeile übersprungen
                 }
             }
+            skipped = bad;
             return entries.Select(e => undone.Contains(e.Change.Id) ? e with { Change = e.Change with { Undone = true } } : e).ToList();
         }
 
@@ -380,7 +433,7 @@ namespace Aitri
         {
             try
             {
-                List<Entry> entries = ReadJournal();   // schlägt das Lesen fehl, wird nichts gelöscht
+                List<Entry> entries = ReadJournal(out int skipped);   // schlägt das Lesen fehl, wird nichts gelöscht
                 if (trim && entries.Count > KeepHistory)
                 {
                     List<Entry> drop = entries.Take(entries.Count - KeepHistory).ToList();
@@ -390,18 +443,23 @@ namespace Aitri
                         if (IdOfLine(raw) is not { } id || !dropIds.Contains(id)) keep.Append(raw).Append('\n');
                     WriteFileAtomic(JournalPath, Utf8.GetBytes(keep.ToString()));
                     foreach (Entry e in drop) TryDelete(HistoryPath(e.Change.Id));
-                    entries = ReadJournal();
+                    entries = ReadJournal(out skipped);
                 }
+                // Kopien ohne Eintrag: nur wenn der Verlauf unversehrt und nicht leer gelesen wurde und nur nach OrphanAge - eine Kopie
+                // kann die einzige Fassung sein (Absturz nach dem Ersetzen, vor der Verlaufszeile; zerstörter Verlauf)
+                bool sweepCopies = skipped == 0 && entries.Count > 0;
                 var known = entries.Select(e => e.Change.Id.ToString(@"N")).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 foreach (string f in Directory.EnumerateFiles(_historyDir))
                 {
                     string leaf = Path.GetFileName(f), stem = Path.GetFileNameWithoutExtension(leaf);
-                    if (leaf.EndsWith(@".tmp", StringComparison.OrdinalIgnoreCase)) TryDelete(f);
-                    else if (leaf.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) && Guid.TryParseExact(stem, @"N", out _) && !known.Contains(stem))
+                    if (IsOwnTemp(leaf)) TryDelete(f);
+                    else if (sweepCopies && leaf.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) && Guid.TryParseExact(stem, @"N", out _) && !known.Contains(stem)
+                        && DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > OrphanAge)
                         TryDelete(f);
                 }
                 if (!trim)
-                    foreach (string f in Directory.EnumerateFiles(Dir, @"*.tmp")) TryDelete(f);
+                    foreach (string f in Directory.EnumerateFiles(Dir))
+                        if (IsOwnTemp(Path.GetFileName(f))) TryDelete(f);   // nur eigene, nie fremde .tmp-Dateien
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -453,7 +511,7 @@ namespace Aitri
 
             using IDisposable guard = Lock();
             Housekeeping(trim: false);
-            List<Item> items = Scan();
+            List<Item> items = Scan(strict: true);
             Item? old = null;
             if (oldName != null)
             {
@@ -472,25 +530,48 @@ namespace Aitri
             string path = Path.Combine(Dir, leaf);
             bool hasCopy = old?.Bytes != null;
             if (hasCopy) WriteFileAtomic(HistoryPath(id), old!.Bytes!);
+            // Die Kopie der vorigen Fassung wird nur gelöscht, solange die Datei sicher noch unverändert ist; sobald ersetzt wurde, bleibt sie
+            // (verwaist, bis Housekeeping sie nach OrphanAge entfernt) – sie kann dann die einzige Fassung sein.
+            void DropCopyIfUnchanged()
+            {
+                if (hasCopy && old != null && FileIs(old.Path, old.Hash)) TryDelete(HistoryPath(id));
+            }
             try
             {
-                if (old == null) WriteTracked(path, content);
+                if (old == null) WriteTracked(path, content, overwrite: false);   // Anlegen ersetzt nie etwas
                 else if (old.Leaf == leaf) WriteTracked(path, content, old.Changed);
                 else if (string.Equals(old.Leaf, leaf, StringComparison.OrdinalIgnoreCase))
                 {
                     File.Move(old.Path, path);   // nur Groß-/Kleinschreibung: dieselbe Datei umbenennen
-                    WriteTracked(path, content, old.Changed);
+                    try { WriteTracked(path, content, old.Changed); }
+                    catch
+                    {
+                        if (FileIs(path, old.Hash)) TryMove(path, old.Path);   // nicht ersetzt: zurückbenennen
+                        throw;
+                    }
                 }
                 else
                 {
-                    WriteTracked(path, content);
-                    TryDelete(old.Path);
+                    WriteTracked(path, content, overwrite: false);
+                    try { File.Delete(old.Path); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        // die alte Datei ist gesperrt: zurückrollen, damit nicht beide Übersichten bestehen
+                        bool rolledBack = false;
+                        try { File.Delete(path); rolledBack = true; } catch (Exception e2) when (e2 is IOException or UnauthorizedAccessException) { }
+                        _seen.TryRemove(path, out _);
+                        if (rolledBack) DropCopyIfUnchanged();
+                        throw new IOException(rolledBack
+                            ? L.F("Die Übersicht ließ sich nicht umbenennen, weil die Datei ‚{0}‘ gesperrt ist – es bleibt alles beim Alten.", old.Leaf)
+                            : L.F("Die Übersicht ließ sich nicht umbenennen: Die Datei ‚{0}‘ ist gesperrt, die neue ‚{1}‘ ist schon angelegt – bitte eine der beiden von Hand löschen.", old.Leaf, leaf), e);
+                    }
                     _seen.TryRemove(old.Path, out _);
                 }
+                AfterReplaceHook?.Invoke();
             }
             catch
             {
-                if (hasCopy) TryDelete(HistoryPath(id));
+                DropCopyIfUnchanged();
                 throw;
             }
 
@@ -510,7 +591,7 @@ namespace Aitri
             ArgumentNullException.ThrowIfNull(origin);
             using IDisposable guard = Lock();
             Housekeeping(trim: false);
-            Item item = Find(Scan(), name) ?? throw Gone();
+            Item item = Find(Scan(strict: true), name) ?? throw Gone();
             CheckExpected(item, expectedChangedUtc);
             if (item.Bytes == null) throw new IOException(item.Error ?? L.T("Die Datei lässt sich nicht lesen."));
 
@@ -525,10 +606,12 @@ namespace Aitri
                         throw new IOException(L.F("Die Übersicht ließ sich nicht in den Papierkorb legen: {0}", failed.Count > 0 ? failed[0].Message : item.Leaf));
                 }
                 else File.Delete(item.Path);
+                AfterReplaceHook?.Invoke();
             }
             catch
             {
-                TryDelete(HistoryPath(id));
+                // die Kopie ist die einzige Fassung, sobald die Datei weg ist: nur löschen, solange diese noch unverändert da liegt
+                if (FileIs(item.Path, item.Hash)) TryDelete(HistoryPath(id));
                 throw;
             }
             _seen.TryRemove(item.Path, out _);
@@ -587,7 +670,12 @@ namespace Aitri
             {
                 case OverviewChangeKind.Created:
                     if (!IsAfterState()) { problem = seither; return null; }
-                    File.Delete(path);
+                    try { File.Delete(path); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        problem = L.F("Die Übersicht ließ sich nicht entfernen, weil die Datei ‚{0}‘ gesperrt ist.", e.File);
+                        return null;
+                    }
                     _seen.TryRemove(path, out _);
                     break;
                 case OverviewChangeKind.Changed:
@@ -606,8 +694,21 @@ namespace Aitri
                     }
                     else
                     {
-                        WriteTracked(oldPath, prev);
-                        TryDelete(path);
+                        try { WriteTracked(oldPath, prev, overwrite: false); }
+                        catch (IOException) when (File.Exists(oldPath)) { problem = seither; return null; }
+                        try { File.Delete(path); }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            // die umbenannte Datei ist gesperrt: den eben angelegten alten Namen wieder entfernen, es bleibt alles beim Alten
+                            try { File.Delete(oldPath); }
+                            catch (Exception ex2) when (ex2 is IOException or UnauthorizedAccessException)
+                            {
+                                throw new IOException(L.F("Das Zurückbenennen ist nur halb gelungen: Die Dateien ‚{0}‘ und ‚{1}‘ bestehen beide – bitte eine von Hand löschen.", e.File, e.OldFile ?? ""), ex2);
+                            }
+                            _seen.TryRemove(oldPath, out _);
+                            problem = L.F("Die Übersicht ließ sich nicht zurückbenennen, weil die Datei ‚{0}‘ gesperrt ist – es bleibt alles beim Alten.", e.File);
+                            return null;
+                        }
                         _seen.TryRemove(path, out _);
                     }
                     break;
@@ -615,7 +716,8 @@ namespace Aitri
                     if (prev == null) { problem = missing; return null; }
                     if (File.Exists(path)) { problem = seither; return null; }
                     Directory.CreateDirectory(Dir);
-                    WriteTracked(path, prev);
+                    try { WriteTracked(path, prev, overwrite: false); }
+                    catch (IOException) when (File.Exists(path)) { problem = seither; return null; }
                     break;
             }
             AppendJournal(new JsonObject

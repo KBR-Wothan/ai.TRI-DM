@@ -2717,3 +2717,9 @@
 3132	There is nothing that could be undone.
 3133	The overview has been changed since – Undo does not overwrite it.
 3134	The saved version is missing from the history.
+3135	The overviews folder cannot be read – nothing was changed.
+3136	The overview could not be renamed because the file ‘{0}’ is locked – everything stays as it was.
+3137	The overview could not be renamed: the file ‘{0}’ is locked and the new file ‘{1}’ has already been created – please delete one of the two by hand.
+3141	The overview could not be removed because the file ‘{0}’ is locked.
+3142	Renaming back only half succeeded: the files ‘{0}’ and ‘{1}’ both exist – please delete one by hand.
+3143	The overview could not be renamed back because the file ‘{0}’ is locked – everything stays as it was.

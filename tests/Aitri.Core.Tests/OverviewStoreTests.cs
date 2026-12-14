@@ -680,18 +680,204 @@ namespace Aitri.Core.Tests
             Assert.Contains("MCP", journal);
         }
 
+        string HistDir(OverviewStore s) => Path.Combine(s.Dir, OverviewStore.HistoryFolder);
+
+        static void Age(string path, int days) => File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-days));
+
+        // ---------- Fehler mitten im Vorgang: die vorige Fassung geht nie verloren ----------
+
         [Fact]
-        public void History_OrphanCopyOfUnfinishedOperation_Removed()
+        public void Housekeeping_OrphanCopy_RemovedOnlyWhenOldAndJournalIntact()
         {
             OverviewStore s = Store();
             s.Save(Def("A"), null, "Fenster", null);
-            string orphan = Path.Combine(s.Dir, OverviewStore.HistoryFolder, Guid.NewGuid().ToString("N") + ".json");
-            File.WriteAllText(orphan, "{}");
-            File.WriteAllText(Path.Combine(s.Dir, "A.json.tmp"), "halb");
+            string old = Path.Combine(HistDir(s), Guid.NewGuid().ToString("N") + ".json");
+            string young = Path.Combine(HistDir(s), Guid.NewGuid().ToString("N") + ".json");
+            File.WriteAllText(old, "{}");
+            File.WriteAllText(young, "{}");
+            Age(old, 10);
             s.Save(Def("B"), null, "Fenster", null);
-            Assert.False(File.Exists(orphan));
-            Assert.False(File.Exists(Path.Combine(s.Dir, "A.json.tmp")));
+            Assert.False(File.Exists(old));    // Rest eines abgebrochenen Vorgangs, lange her
+            Assert.True(File.Exists(young));   // könnte eben erst entstanden sein
         }
+
+        [Fact]
+        public void Housekeeping_OwnTempRemoved_ForeignTmpFilesKept()
+        {
+            OverviewStore s = Store();
+            s.Save(Def("A"), null, "Fenster", null);
+            string[] foreign = ["Notiz.tmp", "Entwurf.tmpbak", "Bericht.txt", "x.json.tmpx"];
+            foreach (string n in foreign) File.WriteAllText(FileOf(s, n), "fremd");
+            File.WriteAllText(FileOf(s, "A.json.tmp"), "halb");
+            File.WriteAllText(Path.Combine(HistDir(s), "verlauf.jsonl.tmp"), "halb");
+            s.Save(Def("B"), null, "Fenster", null);
+            Assert.False(File.Exists(FileOf(s, "A.json.tmp")));
+            Assert.False(File.Exists(Path.Combine(HistDir(s), "verlauf.jsonl.tmp")));
+            foreach (string n in foreign) Assert.Equal("fremd", File.ReadAllText(FileOf(s, n)));
+        }
+
+        [Fact]
+        public void Save_FailureAfterReplace_PreviousCopyKept()
+        {
+            OverviewStore s = Store();
+            s.Save(Def("A", "eins"), null, "Fenster", null);
+            string v1 = File.ReadAllText(FileOf(s, "A.json"));
+            s.AfterReplaceHook = () => throw new IOException("Absturz zwischen Ersetzen und Verlauf");
+            Assert.Throws<IOException>(() => s.Save(Def("A", "zwei"), "A", "Fenster", null));
+            s.AfterReplaceHook = null;
+
+            Assert.Equal("zwei", s.LoadAll()[0].Def!.Description);   // die Änderung gilt
+            Assert.Equal(v1, File.ReadAllText(Assert.Single(Copies(s))));   // die vorige Fassung bleibt
+            s.Save(Def("B"), null, "Fenster", null);   // das nächste Aufräumen löscht sie nicht
+            Assert.Equal(v1, File.ReadAllText(Assert.Single(Copies(s))));
+        }
+
+        [Fact]
+        public void Save_JournalNotWritable_CopyKept()
+        {
+            OverviewStore s = Store();
+            s.Save(Def("A", "eins"), null, "Fenster", null);
+            string v1 = File.ReadAllText(FileOf(s, "A.json"));
+            string journal = Path.Combine(HistDir(s), "verlauf.jsonl");
+            string saved = File.ReadAllText(journal);
+            File.Delete(journal);
+            Directory.CreateDirectory(journal);   // Anhängen scheitert
+            Assert.ThrowsAny<Exception>(() => s.Save(Def("A", "zwei"), "A", "Fenster", null));
+            Directory.Delete(journal);
+            File.WriteAllText(journal, saved);
+
+            Assert.Equal("zwei", s.LoadAll()[0].Def!.Description);
+            Assert.Equal(v1, File.ReadAllText(Assert.Single(Copies(s))));
+            s.Save(Def("B"), null, "Fenster", null);
+            Assert.Equal(v1, File.ReadAllText(Assert.Single(Copies(s))));
+        }
+
+        [Fact]
+        public void Delete_NoRecycleBin_FailureAfterDelete_CopyKeepsOverview()
+        {
+            _shell.CanRecycleFunc = _ => false;
+            OverviewStore s = Store();
+            s.Save(Def("A", "Inhalt"), null, "Fenster", null);
+            string text = File.ReadAllText(FileOf(s, "A.json"));
+            s.AfterReplaceHook = () => throw new IOException("Absturz nach dem Löschen");
+            Assert.Throws<IOException>(() => s.Delete("A", "Fenster", null));
+            s.AfterReplaceHook = null;
+
+            Assert.False(File.Exists(FileOf(s, "A.json")));
+            Assert.Equal(text, File.ReadAllText(Assert.Single(Copies(s))));   // die einzige Fassung
+            s.Save(Def("B"), null, "Fenster", null);
+            Assert.Equal(text, File.ReadAllText(Assert.Single(Copies(s))));
+        }
+
+        [Theory]
+        [InlineData("garbled")]
+        [InlineData("zeroed")]
+        [InlineData("empty")]
+        public void Housekeeping_DamagedJournal_NoCopyDeleted(string damage)
+        {
+            OverviewStore s = Store();
+            s.Save(Def("A", "eins"), null, "Fenster", null);
+            s.Save(Def("A", "zwei"), "A", "Fenster", null);
+            s.Save(Def("A", "drei"), "A", "Fenster", null);
+            string[] copies = Copies(s);
+            Assert.Equal(2, copies.Length);
+            foreach (string c in copies) Age(c, damage == "empty" ? 1 : 30);   // zerstörter Verlauf: auch alte Kopien bleiben; leerer Verlauf: junge (unter OrphanAge)
+            string journal = Path.Combine(HistDir(s), "verlauf.jsonl");
+            File.WriteAllBytes(journal, damage switch
+            {
+                "garbled" => System.Text.Encoding.UTF8.GetBytes("{kaputt\n\u0001\u0002 Müll\n[]\n"),
+                "zeroed" => new byte[300],
+                _ => [],
+            });
+
+            s.Save(Def("B"), null, "Fenster", null);
+            s.Save(Def("C"), null, "Fenster", null);
+            foreach (string c in copies) Assert.True(File.Exists(c), "Kopie verloren: " + damage);
+        }
+
+        // ---------- Umbenennen mit gesperrter Datei ----------
+
+        [Fact]
+        public void Save_Rename_OldFileLocked_RolledBackAndReported()
+        {
+            if (!OperatingSystem.IsWindows()) return;   // Sperre über ein Handle ohne Löschfreigabe
+            OverviewStore s = Store();
+            s.Save(Def("Alt", "Inhalt"), null, "Fenster", null);
+            string oldFile = FileOf(s, "Alt.json");
+            string text = File.ReadAllText(oldFile);
+            StoredOverview opened = s.LoadAll()[0];
+
+            using (var hold = new FileStream(oldFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                IOException e = Assert.Throws<IOException>(() => s.Save(Def("Neu", "Inhalt"), "Alt", "Fenster", opened.ChangedUtc));
+                Assert.Contains("gesperrt", e.Message);
+                Assert.Contains("beim Alten", e.Message);
+                Assert.Equal(text, File.ReadAllText(oldFile));
+                Assert.False(File.Exists(FileOf(s, "Neu.json")));   // nicht beide Übersichten
+                Assert.Single(s.History());                            // der Verlauf behauptet keine Umbenennung
+                Assert.Empty(Copies(s));
+            }
+
+            OverviewChange c = s.Save(Def("Neu", "Inhalt"), "Alt", "Fenster", null);   // danach geht es
+            Assert.Equal(OverviewChangeKind.Renamed, c.Kind);
+            Assert.False(File.Exists(oldFile));
+        }
+
+        [Fact]
+        public void Undo_Rename_NewFileLocked_ProblemAndNothingChanged()
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            OverviewStore s = Store();
+            s.Save(Def("Alt", "Inhalt"), null, "Fenster", null);
+            s.Save(Def("Neu", "Inhalt"), "Alt", "Fenster", null);
+            string newFile = FileOf(s, "Neu.json");
+
+            using (var hold = new FileStream(newFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                Assert.Null(s.UndoLast(out string? problem));
+                Assert.Contains("gesperrt", problem);
+                Assert.True(File.Exists(newFile));
+                Assert.False(File.Exists(FileOf(s, "Alt.json")));
+                Assert.False(s.History()[0].Undone);
+            }
+
+            Assert.NotNull(s.UndoLast(out string? p2));   // freigegeben: geht
+            Assert.Null(p2);
+            Assert.Equal("Alt", Assert.Single(s.LoadAll()).Def!.Name);
+        }
+
+        // ---------- Auflistungsfehler, nie überschreiben ----------
+
+        [Fact]
+        public void Save_FolderListingFails_Refused_ExistingFileUntouched()
+        {
+            OverviewStore s = Store();
+            s.Save(Def("Rechnungen", "Original"), null, "Fenster", null);
+            string text = File.ReadAllText(FileOf(s, "Rechnungen.json"));
+            s.EnumerateFilesHook = _ => throw new IOException("Netzlaufwerk nicht erreichbar");
+
+            IOException e = Assert.Throws<IOException>(() => s.Save(Def("Rechnungen", "Anderes"), null, "Fenster", null));
+            Assert.Contains("lässt sich nicht lesen", e.Message);
+            Assert.Throws<IOException>(() => s.Delete("Rechnungen", "Fenster", null));
+            Assert.Empty(s.LoadAll());   // Anzeigen bleibt tolerant
+            s.EnumerateFilesHook = null;
+            Assert.Equal(text, File.ReadAllText(FileOf(s, "Rechnungen.json")));
+            Assert.Single(s.History());
+        }
+
+        [Fact]
+        public void Save_Create_NeverOverwritesExistingFile_EvenIfNotSeen()
+        {
+            OverviewStore s = Store();
+            s.Save(Def("Rechnungen", "Original"), null, "Fenster", null);
+            string text = File.ReadAllText(FileOf(s, "Rechnungen.json"));
+            s.EnumerateFilesHook = _ => [];   // die Liste übersieht die vorhandene Datei
+            IOException e = Assert.Throws<IOException>(() => s.Save(Def("Rechnungen", "Anderes"), null, "Fenster", null));
+            Assert.Contains("ähnlicher Name", e.Message);
+            Assert.Equal(text, File.ReadAllText(FileOf(s, "Rechnungen.json")));
+            Assert.Empty(Directory.GetFiles(s.Dir, "*.tmp"));
+        }
+
 
         // ---------- zwei Speicher, ein Ordner ----------
 
