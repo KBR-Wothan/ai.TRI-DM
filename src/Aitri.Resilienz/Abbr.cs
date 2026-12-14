@@ -128,7 +128,7 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>
-        /// Abkürzungen für das Kürzen in ai.TRI (U3, Entscheidung Knud 2026-12-14: eine Liste, Werksliste in Benennung): die Begriffe aus
+        /// Abkürzungen für das Kürzen in ai.TRI (U3, Entscheidung des Urhebers 2026-12-14: eine Liste, Werksliste in Benennung): die Begriffe aus
         /// Einstellungen → Benennung (<paramref name="own"/>) und dazu fest die Wörter zum Weglassen der Werksliste (dort ohne Kurzform nicht
         /// eintragbar). Längste Langform zuerst.
         /// </summary>
