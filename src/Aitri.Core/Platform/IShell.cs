@@ -20,11 +20,18 @@ namespace Aitri
     }
 
     /// <summary>
-    /// Ergebnis von <see cref="IShell.ShowSystemContextMenuAsync"/>: ein Eintrag gewählt (<c>Done</c>; ausgeführt wird er danach), das Menü
+    /// Ergebnis von <see cref="IShell.ShowSystemContextMenuAsync(IReadOnlyList{string}, nint, int, int, SystemMenuOptions, CancellationToken)"/>: ein Eintrag gewählt (<c>Done</c>; ausgeführt wird er danach), das Menü
     /// ohne Wahl geschlossen oder abgebrochen (<c>Dismissed</c>), für diese Pfade gibt es keins (<c>Unavailable</c>), oder der Aufbau
     /// dauerte zu lange (<c>TimedOut</c>, z. B. Netzlaufwerk oder eine hängende Erweiterung).
     /// </summary>
     public enum SystemMenuResult { Done, Dismissed, Unavailable, TimedOut }
+
+    /// <summary>
+    /// Wie das Kontextmenü des Systems aufgebaut wird: <c>Background</c> – das Menü der freien Fläche eines Ordners statt das seiner Einträge;
+    /// <c>ExtendedVerbs</c> – mit den erweiterten Einträgen (wie Umschalt+Rechtsklick im Explorer).
+    /// </summary>
+    [Flags]
+    public enum SystemMenuOptions { None = 0, Background = 1, ExtendedVerbs = 2 }
 
     /// <summary>Dienste des Betriebssystems rund um Papierkorb, Programme, Symbole, Sperren und Ordnerüberwachung.</summary>
     public interface IShell
@@ -92,7 +99,7 @@ namespace Aitri
         /// </summary>
         void ShowProperties(IReadOnlyList<string> paths) => throw new NotSupportedException();
 
-        /// <summary>Gibt es das Kontextmenü des Systems (<see cref="ShowSystemContextMenuAsync"/>, „Weitere Optionen (Windows)“)?</summary>
+        /// <summary>Gibt es das Kontextmenü des Systems (<see cref="ShowSystemContextMenuAsync(IReadOnlyList{string}, nint, int, int, SystemMenuOptions, CancellationToken)"/>, „Weitere Optionen (Windows)“)?</summary>
         bool HasSystemContextMenu => false;
 
         /// <summary>
@@ -103,6 +110,19 @@ namespace Aitri
         /// </summary>
         Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX, int screenY, CancellationToken ct)
             => Task.FromResult(SystemMenuResult.Unavailable);
+
+        /// <summary>
+        /// Wie <see cref="ShowSystemContextMenuAsync(IReadOnlyList{string}, nint, int, int, CancellationToken)"/> mit <paramref name="options"/>:
+        /// <see cref="SystemMenuOptions.Background"/> – <paramref name="paths"/> ist genau ein Ordner, gezeigt wird das Menü seiner freien
+        /// Fläche (Neu, Einfügen …), nie das des Ordners als Eintrag (dort stünde „Löschen“ für den Ordner, in dem man steht);
+        /// <see cref="SystemMenuOptions.ExtendedVerbs"/> – auch die erweiterten Einträge (Umschalt+Rechtsklick). Vorgabe: ohne Optionen wie
+        /// die Grundform, ein Hintergrundmenü gibt es nicht.
+        /// </summary>
+        Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX, int screenY,
+            SystemMenuOptions options, CancellationToken ct)
+            => (options & SystemMenuOptions.Background) != 0
+                ? Task.FromResult(SystemMenuResult.Unavailable)
+                : ShowSystemContextMenuAsync(paths, ownerWindow, screenX, screenY, ct);
 
         /// <summary>PNG-Bytes des Symbols; null = kein Symbol.</summary>
         byte[]? IconPng(string path, bool isDir, int size);

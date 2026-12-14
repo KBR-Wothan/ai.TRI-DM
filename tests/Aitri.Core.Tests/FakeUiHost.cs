@@ -107,9 +107,13 @@ namespace Aitri.Core.Tests
         /// <summary>Pfade der angeforderten Windows-Menüs („Weitere Optionen (Windows)“).</summary>
         public List<IReadOnlyList<string>> SystemMenus { get; } = new();
 
-        public Task ShowSystemMenuAsync(IReadOnlyList<string> paths)
+        /// <summary>Je angefordertem Windows-Menü: war es das Menü der freien Fläche eines Ordners?</summary>
+        public List<bool> SystemMenuBackgrounds { get; } = new();
+
+        public Task ShowSystemMenuAsync(IReadOnlyList<string> paths, bool background = false)
         {
             SystemMenus.Add(paths);
+            SystemMenuBackgrounds.Add(background);
             return Done(nameof(ShowSystemMenuAsync));
         }
 

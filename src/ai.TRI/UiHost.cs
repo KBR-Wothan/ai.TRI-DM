@@ -91,7 +91,7 @@ namespace Aitri
             => await _window.ShowOverlayAsync(new ZipEntryInfoDialog(node, displayPath));
 
         /// <summary>„Weitere Optionen (Windows)“: das Windows-Menü am Rechtsklick bzw. an der Cursorzeile (<see cref="MainWindow.ShowSystemMenuAsync"/>).</summary>
-        public Task ShowSystemMenuAsync(IReadOnlyList<string> paths) => _window.ShowSystemMenuAsync(paths);
+        public Task ShowSystemMenuAsync(IReadOnlyList<string> paths, bool background = false) => _window.ShowSystemMenuAsync(paths, background);
 
         /// <summary>
         /// Strg+M: Mehrfach-Umbenennen (<see cref="MultiRenameDialog"/>). Ob ein neuer Name im Ordner schon vergeben ist, sagt die Namensliste

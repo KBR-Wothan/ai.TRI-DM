@@ -103,14 +103,14 @@ namespace Aitri
             => Tab(c).List is ZipSource ? L.T("Im zip gibt es das Windows-Menü nicht.") : null;
 
         /// <summary>
-        /// Das Kontextmenü des Systems: aus dem Menü der freien Fläche (<see cref="CommandContext.EmptyArea"/>) bzw. ohne Eintrag (Cursor auf
-        /// "..", leere Liste) für den Ordner des Tabs, sonst für die Markierten bzw. die Cursorzeile (<see cref="Targets"/>).
+        /// Das Kontextmenü des Systems für die Markierten bzw. die Cursorzeile (<see cref="Targets"/>); aus dem Menü der freien Fläche
+        /// (<see cref="CommandContext.EmptyArea"/>) bzw. ohne Eintrag (Cursor auf "..", leere Liste) das Menü der freien Fläche des Ordners
+        /// (Neu, Einfügen …) – nie das des Ordners als Eintrag, das „Löschen“ für den Ordner anböte, in dem man steht.
         /// </summary>
         static Task SystemMenuAsync(CommandContext c)
         {
             IReadOnlyList<string> paths = c.EmptyArea ? [] : Targets(c);
-            if (paths.Count == 0) paths = [Tab(c).FolderPath];
-            return c.Ui.ShowSystemMenuAsync(paths);
+            return paths.Count > 0 ? c.Ui.ShowSystemMenuAsync(paths) : c.Ui.ShowSystemMenuAsync([Tab(c).FolderPath], background: true);
         }
 
         // ---- Auswahl ----

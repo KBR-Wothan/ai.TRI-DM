@@ -119,7 +119,11 @@ namespace Aitri.Platform.Windows
         public bool HasSystemContextMenu => true;
 
         public Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX, int screenY, CancellationToken ct)
-            => WinContextMenu.ShowAsync(paths, ownerWindow, screenX, screenY, ct);
+            => WinContextMenu.ShowAsync(paths, ownerWindow, screenX, screenY, SystemMenuOptions.None, ct);
+
+        public Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX, int screenY,
+            SystemMenuOptions options, CancellationToken ct)
+            => WinContextMenu.ShowAsync(paths, ownerWindow, screenX, screenY, options, ct);
 
         /// <summary>Argument im Stil von CommandLineToArgvW: Backslashes vor einem Anführungszeichen (auch dem schließenden) werden verdoppelt.</summary>
         internal static string Quote(string s)

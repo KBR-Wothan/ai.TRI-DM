@@ -100,6 +100,7 @@ namespace Aitri.Tests
             CommandMenu.Click(m, SystemMenu);
             Pump.Until(() => p.SystemMenuCalls.Count == 1);
             var call = p.SystemMenuCalls.Single();
+            Assert.Equal(SystemMenuOptions.None, call.Options);   // eigenes Menü: ohne erweiterte Einträge
             Assert.Equal(new[] { Path.Combine(a, "zwei.txt") }, call.Paths);
             Assert.Equal(Screen(w, row), new PixelPoint(call.X, call.Y));   // am Mauszeiger
             Assert.Equal(w.TryGetPlatformHandle()?.Handle ?? 0, call.Owner);
@@ -113,6 +114,7 @@ namespace Aitri.Tests
             Pump.Until(() => p.SystemMenuCalls.Count == 2);
             call = p.SystemMenuCalls.Last();
             Assert.Equal(new[] { a }, call.Paths);
+            Assert.Equal(SystemMenuOptions.Background, call.Options);   // das Menü der freien Fläche, nicht der Ordner als Eintrag
             Assert.Equal(Screen(w, free), new PixelPoint(call.X, call.Y));
             CloseMenu(w);
 
@@ -155,6 +157,7 @@ namespace Aitri.Tests
             Assert.Null(w.OpenMenu);
             var call = p.SystemMenuCalls.Single();
             Assert.Equal(new[] { Path.Combine(a, "zwei.txt") }, call.Paths);     // nicht markiert: nur die Zeile
+            Assert.Equal(SystemMenuOptions.ExtendedVerbs, call.Options);         // Umschalt: erweiterte Einträge wie im Explorer
             Assert.Equal(Screen(w, row), new PixelPoint(call.X, call.Y));
             Assert.Equal("zwei.txt", view.Current!.Entry.Name);
             Assert.True(view.Visible.Single(i => i.Entry.Name == "drei.txt").Marked);   // Markierung bleibt
@@ -164,6 +167,7 @@ namespace Aitri.Tests
             w.MouseUp(free, MouseButton.Right, RawInputModifiers.Shift);
             Pump.Until(() => p.SystemMenuCalls.Count == 2);
             Assert.Equal(new[] { a }, p.SystemMenuCalls.Last().Paths);
+            Assert.Equal(SystemMenuOptions.Background | SystemMenuOptions.ExtendedVerbs, p.SystemMenuCalls.Last().Options);
             Assert.Null(w.OpenMenu);
 
             // Strg+Umschalt+F10: an der Cursorzeile, für die Markierten
@@ -172,6 +176,7 @@ namespace Aitri.Tests
             Pump.Until(() => p.SystemMenuCalls.Count == 3);
             call = p.SystemMenuCalls.Last();
             Assert.Equal(new[] { Path.Combine(a, "drei.txt") }, call.Paths);
+            Assert.Equal(SystemMenuOptions.None, call.Options);                  // Tastatur: ohne erweiterte Einträge
             FileListControl list = ListOf(w);
             Rect cell = list.NameCellRect(view.Cursor)!.Value;
             Assert.Equal(list.PointToScreen(cell.BottomLeft), new PixelPoint(call.X, call.Y));
