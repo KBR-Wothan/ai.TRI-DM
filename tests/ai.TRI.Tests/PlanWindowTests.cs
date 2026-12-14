@@ -39,6 +39,15 @@ namespace Aitri.Tests
         public string Archiv { get; }
         public string Ablage { get; }
         public Overviews.Data? All { get; set; }
+
+        /// <summary>Gesetzt: das Lesen der Belegdaten (Hintergrund) wartet darauf – wie eine große Datenbank.</summary>
+        public ManualResetEventSlim? DataGate { get; set; }
+
+        Overviews.Data? Data()
+        {
+            DataGate?.Wait(TimeSpan.FromSeconds(30));
+            return All == null ? null : DocTools.SharedData(All, Settings);
+        }
         readonly List<Window> _windows = [];
 
         public PlanWinEnv()
@@ -88,7 +97,7 @@ namespace Aitri.Tests
         /// <summary>Öffnet das Planfenster (wie der Infobereich) und wartet, bis es gelesen hat.</summary>
         public PlanWindow Open(string? select = null)
         {
-            var w = new PlanWindow(Runner, Store, Context, () => All == null ? null : DocTools.SharedData(All, Settings), select);
+            var w = new PlanWindow(Runner, Store, Context, Data, select);
             _windows.Add(w);
             w.Show();
             Pump.Until(() => w.Idle && w.Header.Length > 0);
@@ -452,6 +461,59 @@ namespace Aitri.Tests
             Press(w, Key.Enter, PhysicalKey.Enter);
             Done(w);
             Assert.True(File.Exists(Path.Combine(_e.Ablage, "x.txt")));
+        }
+
+        /// <summary>
+        /// Ein anderer Plan ist gewählt, lädt aber noch (große Belegdaten für die Vorschau): bis er erscheint, entscheidet weder Enter noch
+        /// „Ausführen“ noch „Ablehnen“ über den bisher gezeigten; danach beginnt die Sperre neu.
+        /// </summary>
+        [AvaloniaFact]
+        public void Window_SwitchingPlans_NoDecisionUntilShown()
+        {
+            _e.Settings.DocsShared = true;
+            _e.Settings.Clients.Add("Musterstadt");
+            _e.Settings.OverviewsByMcp = true;
+            _e.All = new Overviews.Data([], [], [], [], [], null);
+            Plan a = _e.Propose("Claude Desktop", Copy("a.txt", "a.txt"));
+            _e.Clock.UtcNow = _e.Clock.UtcNow.AddMinutes(1);
+            var def = new OverviewDef { Name = "Neu", Types = ["rechnung"], Layout = OverviewLayout.List, Columns = ["@datum", "@absender"] };
+            Plan b = _e.Propose("Testclient", new PlanAction
+            {
+                Kind = OverviewPlanKind.Name,
+                Data = new JsonObject { ["op"] = "create", ["name"] = "Neu", ["definition"] = JsonNode.Parse(OverviewStore.Serialize(def)) },
+            });
+            PlanWindow w = _e.Open();
+            Assert.Equal(a.Id, w.ShownPlanId);
+            Ready(w);
+
+            using var gate = new ManualResetEventSlim(false);
+            _e.DataGate = gate;
+            w.PlanList.SelectedIndex = 1;   // B gewählt – lädt
+            Pump.Until(() => true);
+            Assert.False(w.AcceptsInput);
+            Assert.False(w.ExecuteButton.IsEnabled);
+            Assert.False(w.RejectButton.IsEnabled);
+            Assert.Equal("Plan wird geladen …", w.Header);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Click(w.ExecuteButton);
+            Click(w.RejectButton);
+            // ein Neulesen dazwischen (neuer Plan, Uhr) bleibt bei B
+            w.Reload(null);
+            Pump.Until(() => true);
+            Assert.False(w.Running);
+            Assert.Equal(PlanState.Waiting, _e.Store.Get(a.Id)!.State);
+            Assert.Equal(PlanState.Waiting, _e.Store.Get(b.Id)!.State);
+            Assert.False(File.Exists(Path.Combine(_e.Ablage, "a.txt")));
+
+            gate.Set();
+            Pump.Until(() => w.Idle && w.ShownPlanId == b.Id);
+            Assert.False(w.AcceptsInput);   // B eben erschienen: die Sperre beginnt neu
+            Assert.Equal("Übersicht anlegen", w.Rows[0][1]);
+            Assert.Contains("Testclient", w.Header);
+            Assert.True(w.ExecuteButton.IsEnabled);
+            Ready(w);
+            Assert.Equal(PlanState.Waiting, _e.Store.Get(a.Id)!.State);
+            Assert.Equal(PlanState.Waiting, _e.Store.Get(b.Id)!.State);
         }
 
         [AvaloniaFact]

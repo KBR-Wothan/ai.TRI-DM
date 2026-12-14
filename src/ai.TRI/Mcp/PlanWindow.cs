@@ -59,6 +59,8 @@ namespace Aitri
         readonly StackPanel _diffPanel = new() { Spacing = 2 };
         readonly TextBlock _diffLabel = new() { Text = L.T("Was sich ändert"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
         readonly List<TextBlock[]> _cells = [];
+        readonly Grid _right = new();   // rechte Seite: Kopf, Aktionen, Vorschau (gedimmt, solange ein anderer Plan geladen wird)
+        string? _pending;              // angeforderter Plan, der noch nicht gezeigt ist: bis dahin keine Entscheidung
         IReadOnlyList<PlanItem> _items = [];
         Shown? _shown;
         bool _finished;       // der gezeigte Plan ist entschieden (Ergebnis steht in den Zeilen)
@@ -127,11 +129,11 @@ namespace Aitri
         internal bool Running => _running;
 
         /// <summary>Die Sperre nach dem Erscheinen eines Plans ist abgelaufen (wie <see cref="Overlay.AcceptsInput"/>).</summary>
-        internal bool AcceptsInput => _shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) >= Overlay.PromptInputGuard;
+        internal bool AcceptsInput => _pending == null && _shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) >= Overlay.PromptInputGuard;
 
         OverviewPreview? CurrentPreview => _shown != null && _actions.SelectedIndex is int i && i >= 0 && i < _shown.Rows.Count ? _shown.Rows[i].Preview : null;
 
-        bool CanDecide => _shown != null && !_finished && !_running && _shown.State == PlanState.Waiting;
+        bool CanDecide => _pending == null && _shown != null && !_finished && !_running && _shown.State == PlanState.Waiting;
 
         // ---- Aufbau ----
 
@@ -179,7 +181,8 @@ namespace Aitri
             _previewPanel.Children.Add(_diffLabel);
             _previewPanel.Children.Add(_diffPanel);
 
-            var right = new Grid { RowDefinitions = new RowDefinitions(@"Auto,Auto,Auto,*,Auto") };
+            Grid right = _right;
+            right.RowDefinitions = new RowDefinitions(@"Auto,Auto,Auto,*,Auto");
             right.Children.Add(_header);
             Grid.SetRow(actionsLabel, 1);
             right.Children.Add(actionsLabel);
@@ -216,9 +219,35 @@ namespace Aitri
 
         /// <summary>
         /// Liest Liste und gezeigten Plan neu (im Hintergrund): <paramref name="select"/> zeigt diesen Plan; ohne bleibt der gezeigte (ein
-        /// entschiedener mit seinem Ergebnis) bzw. kommt der älteste. Während ein Plan läuft, nur die Liste.
+        /// entschiedener mit seinem Ergebnis) bzw. kommt der älteste. Während ein Plan läuft, nur die Liste. Wird ein anderer Plan angefordert,
+        /// gilt bis zu seinem Erscheinen keine Entscheidung (Ausführen, Ablehnen, Enter) – die rechte Seite ist gedimmt; ein Neulesen dazwischen
+        /// bleibt bei dem angeforderten Plan.
         /// </summary>
-        internal void Reload(string? select) => _ = ReloadAsync(select);
+        internal void Reload(string? select)
+        {
+            if (_closed) return;
+            if (select != null && !_running && (select != _shown?.Id || _finished)) BeginPending(select);
+            _ = ReloadAsync(select ?? _pending);
+        }
+
+        /// <summary>Ein anderer Plan ist angefordert: keine Entscheidung mehr über den bisher gezeigten, rechte Seite gedimmt.</summary>
+        void BeginPending(string id)
+        {
+            _pending = id;
+            _shownAt = 0;
+            _right.Opacity = 0.4;
+            _right.IsHitTestVisible = false;
+            _header.Text = L.T("Plan wird geladen …");
+            UpdateButtons();
+        }
+
+        /// <summary>Der angeforderte Plan ist da (oder es gibt ihn nicht mehr): die rechte Seite gilt wieder.</summary>
+        void EndPending()
+        {
+            _pending = null;
+            _right.Opacity = 1;
+            _right.IsHitTestVisible = true;
+        }
 
         async Task ReloadAsync(string? select)
         {
@@ -239,10 +268,21 @@ namespace Aitri
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
                 {
                     Trace.TraceWarning(@"PlanWindow: load " + e.GetType().Name);
-                    if (!_closed && version == _loadVersion) SetStatus(L.F("Die Pläne ließen sich nicht lesen: {0}", e.Message), error: true);
+                    if (!_closed && version == _loadVersion)
+                    {
+                        SetStatus(L.F("Die Pläne ließen sich nicht lesen: {0}", e.Message), error: true);
+                        if (_pending != null)
+                        {
+                            // der angeforderte Plan ließ sich nicht lesen: der bisherige gilt nicht mehr als gezeigt
+                            EndPending();
+                            ShowPlan(null, finished: false);
+                        }
+                    }
                     return;
                 }
+                // nur das neueste Lesen zählt: ein älteres ersetzt nie ein neueres
                 if (_closed || version != _loadVersion) return;
+                if (_pending != null && !keep) EndPending();
                 ApplyList(snap.Waiting, keep ? _shown?.Id : snap.Plan?.Id);
                 if (snap.Expired.Count > 0)
                 {
@@ -303,7 +343,8 @@ namespace Aitri
                 SetStatus(L.T("Der Plan hat sich geändert – bitte erneut prüfen."), error: true);
             _shown = plan;
             _finished = finished;
-            if (!same) _shownAt = plan != null && !finished ? Stopwatch.GetTimestamp() : 0;
+            // neu erschienen (auch nach einer Anforderung, die beim selben Plan endet): die Sperre beginnt neu
+            if (!same || _shownAt == 0) _shownAt = plan != null && !finished ? Stopwatch.GetTimestamp() : 0;
             int row = same ? _actions.SelectedIndex : 0;
             Render(row);
         }
