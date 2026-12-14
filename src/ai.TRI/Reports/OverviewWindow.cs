@@ -687,27 +687,51 @@ namespace Aitri.Reports
             await ReloadCustomAsync(neighbour);
         }
 
+        /// <summary>
+        /// Strg+Z: nimmt genau die Änderung zurück, die „Rückgängig: …“ zeigt (Id-Prüfung im Speicher unter der Sperre). Ist inzwischen eine
+        /// andere die jüngste (MCP-Plan, zweites Fenster) oder zeigt das Fenster keine, wird nichts zurückgenommen; die Liste und der
+        /// Knopf werden neu gelesen, damit die nächste Strg+Z das Angezeigte betrifft.
+        /// </summary>
         async Task UndoAsync()
         {
             if (_host.Overviews is not { } store) return;
+            if (_undoable is not { } shown)
+            {
+                ShowStatus(L.T("Es gibt nichts, was sich zurücknehmen ließe."), error: false);
+                await ReloadCustomAsync(null);
+                return;
+            }
+            Guid expected = shown.Id;
             _busy++;
             (OverviewChange? Change, string? Problem) r;
             try
             {
                 r = await Task.Run(() =>
                 {
-                    OverviewChange? c = store.UndoLast(out string? problem);
+                    OverviewChange? c = store.UndoLast(expected, out string? problem);
                     return (c, problem);
                 });
+            }
+            catch (Exception e)
+            {
+                // bewusst jede Ausnahme (z. B. „nur halb gelungen“): sagen und den Stand neu lesen
+                ShowStatus(L.F("Nicht rückgängig gemacht: {0}", e.Message), error: true);
+                r = (null, null);
             }
             finally
             {
                 _busy--;
             }
+            if (r.Change == null && r.Problem == null)
+            {
+                await ReloadCustomAsync(null);
+                return;
+            }
             if (r.Change is not { } change)
             {
-                ShowStatus(L.F("Nicht rückgängig gemacht: {0}", r.Problem ?? ""), error: true);
                 await ReloadCustomAsync(null);
+                ShowStatus(L.F("Nicht rückgängig gemacht: {0}", r.Problem ?? "")
+                    + (_undoable is { } now && now.Id != expected ? " " + L.F("Rückgängig betrifft jetzt: {0}", Describe(now)) : ""), error: true);
                 return;
             }
             ShowStatus(L.F("Rückgängig gemacht: {0}", Describe(change)), error: false);

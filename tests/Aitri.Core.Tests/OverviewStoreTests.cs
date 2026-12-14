@@ -379,6 +379,74 @@ namespace Aitri.Core.Tests
             Assert.True(Assert.Single(s.History()).Undone);
         }
 
+        /// <summary>Anlegen zurücknehmen löscht nie endgültig: die Datei geht in den Papierkorb, eine Kopie bleibt im Verlauf.</summary>
+        [Fact]
+        public void Undo_Create_Recycled_CopyKeptInHistory()
+        {
+            OverviewStore s = Store();
+            OverviewChange created = s.Save(Def("Rechnungen", "von MCP"), null, "MCP", null);
+            string file = FileOf(s, "Rechnungen.json");
+            string text = File.ReadAllText(file);
+            Assert.Empty(Copies(s));
+
+            Assert.NotNull(s.UndoLast(out string? problem));
+            Assert.Null(problem);
+            Assert.False(File.Exists(file));
+            Assert.Equal([file], Assert.Single(_shell.RecycleCalls));        // über den Papierkorb
+            string copy = Assert.Single(Copies(s));
+            Assert.Equal(created.Id.ToString("N"), Path.GetFileNameWithoutExtension(copy));
+            Assert.Equal(text, File.ReadAllText(copy));
+
+            // weitere Änderungen räumen die Kopie nicht weg (sie gehört zu einem Eintrag im Verlauf)
+            s.Save(Def("B"), null, "Fenster", null);
+            s.Save(Def("C"), null, "Fenster", null);
+            Assert.Equal(text, File.ReadAllText(copy));
+        }
+
+        [Fact]
+        public void Undo_Create_NoRecycleBin_CopyIsTheNet()
+        {
+            _shell.CanRecycleFunc = _ => false;
+            OverviewStore s = Store();
+            s.Save(Def("Rechnungen", "Inhalt"), null, "Fenster", null);
+            string text = File.ReadAllText(FileOf(s, "Rechnungen.json"));
+            Assert.NotNull(s.UndoLast(out _));
+            Assert.Empty(_shell.RecycleCalls);
+            Assert.Empty(s.LoadAll());
+            Assert.Equal(text, File.ReadAllText(Assert.Single(Copies(s))));
+
+            // Papierkorb scheitert: die Datei bleibt, keine überzählige Kopie, nichts zurückgenommen
+            _shell.CanRecycleFunc = _ => true;
+            s.Save(Def("Neu"), null, "Fenster", null);
+            _shell.RecycleFunc = paths => [new RecycleFailure(paths[0], FsError.AccessDenied, "gesperrt")];
+            Assert.Null(s.UndoLast(out string? problem));
+            Assert.Contains("Papierkorb", problem);
+            Assert.True(File.Exists(FileOf(s, "Neu.json")));
+            Assert.Single(Copies(s));
+            Assert.False(s.History()[0].Undone);
+        }
+
+        /// <summary>Rückgängig mit erwarteter Id: ist inzwischen etwas anderes die jüngste Änderung, wird nichts zurückgenommen.</summary>
+        [Fact]
+        public void Undo_ExpectedId_OtherChangeNewer_Refused()
+        {
+            OverviewStore s = Store();
+            OverviewChange mine = s.Save(Def("Strom", "eins"), null, "Fenster", null);
+            OverviewChange other = Store().Save(Def("Wasser"), null, "MCP", null);   // ein anderer Prozess, danach
+
+            Assert.Null(s.UndoLast(mine.Id, out string? problem));
+            Assert.Contains("Inzwischen geändert", problem);
+            Assert.Equal(2, s.LoadAll().Count);
+            Assert.DoesNotContain(s.History(), h => h.Undone);
+
+            OverviewChange? undone = s.UndoLast(other.Id, out problem);
+            Assert.Null(problem);
+            Assert.Equal(other.Id, undone?.Id);
+            Assert.Equal(mine.Id, s.UndoLast(mine.Id, out _)?.Id);           // jetzt ist „Strom“ die jüngste
+            Assert.Null(s.UndoLast(mine.Id, out problem));                    // nichts mehr zurückzunehmen
+            Assert.False(string.IsNullOrEmpty(problem));
+        }
+
         [Fact]
         public void Undo_NothingToUndo_ProblemNoChange()
         {
