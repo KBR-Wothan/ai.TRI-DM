@@ -41,7 +41,7 @@ namespace Aitri
             new FeatureArea("Resilienz", new[]
             {
                 new FeatureItem("check.audit"), new FeatureItem("check.auditFolder"),
-                new FeatureItem(null, "Bereinigen, Umbenennen, Kürzen (kommt noch)"), new FeatureItem(null, "Daten sichern (kommt noch)"),
+                new FeatureItem(null, "Daten sichern (kommt noch)"),
             }),
         };
 

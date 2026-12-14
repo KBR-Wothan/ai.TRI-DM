@@ -3729,7 +3729,6 @@
 3840	Sicherung
 3841	check.audit
 3842	check.auditFolder
-3843	Bereinigen, Umbenennen, Kürzen (kommt noch)
 3844	Pruefen.Ziele
 3845	Pruefen.Grenzen
 3846	Pruefen.Ablage
@@ -3752,7 +3751,6 @@
 3863	_Ablage unter
 3864	Pfad, unter dem der Ordner im Archiv liegen wird – seine Länge zählt zur Pfadgrenze mit.
 3865	_Kategorie
-3866	Liest nur, ändert nichts. Bereinigen, Umbenennen und Kürzen folgen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen
 3867	Befunde
 3868	Geprüft wird: {0}
 3869	Geprüft werden {0} Einträge: {1}
@@ -3792,3 +3790,30 @@
 3903	{0}: kein Ordner darüber
 3904	{0}: nicht gefunden
 3905	Pfad
+3906	Pruefen.KI
+3907	_Bereinigen …
+3908	Namen _reparieren …
+3909	_Namen kürzen …
+3910	P_fade kürzen …
+3911	K_I beim Kürzen
+3913	Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade.
+3914	{0} Elemente (Datenmüll) werden in den Quarantäne-Ordner verschoben:
+3915	Von dort lassen sie sich über Rückgängig wiederherstellen.
+3916	Bereinigen (Quarantäne)
+3917	Namen reparieren
+3918	Pfade kürzen
+3919	Abgebrochen – es wurde nichts geändert.
+3920	Es werden die Vorschläge der Regeln verwendet.
+3921	{0} Namen wurden der KI zum Kürzen vorgelegt.
+3922	{0}: keine Vorschläge – es wurde nichts geändert.
+3923	{0}: {1} erledigt, {2} übersprungen, {3} Fehler
+3924	Bisher
+3925	Neu
+3926	Neuer Name für {0}
+3928	_Alle
+3929	_Keine
+3930	{0} von {1} gewählt
+3931	Pruefen.WerkslisteInBenennung
+3932	Quarantaene
+3933	Bereinigen verschiebt in die Quarantäne; jede Änderung lässt sich im Hauptfenster über Rückgängig zurücknehmen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen
+3934	Geändert wird erst mit „Umbenennen“; alles lässt sich danach im Hauptfenster über Rückgängig zurücknehmen.
