@@ -5,6 +5,9 @@ using System.Threading.Tasks;
 
 namespace Aitri
 {
+    /// <summary>Dateien und Ordner in der Zwischenablage: volle Pfade; <c>Cut</c>: ausgeschnitten (Einfügen verschiebt).</summary>
+    public sealed record FileClipboard(IReadOnlyList<string> Paths, bool Cut);
+
     /// <summary>
     /// Was Befehle von der Oberfläche brauchen: Dialoge, Auswahllisten, Fokus, Meldungen. Implementiert von der Oberfläche,
     /// in Tests von einem Ersatz. Rückgabe null heißt jeweils: abgebrochen.
@@ -225,6 +228,18 @@ namespace Aitri
 
         /// <summary>Legt <paramref name="text"/> in die Zwischenablage (UI-Thread). Ist sie nicht erreichbar, wirft die Methode mit übersetzter Meldung.</summary>
         Task CopyTextAsync(string text);
+
+        /// <summary>
+        /// Legt Dateien und Ordner in die Zwischenablage des Systems (Strg+C / Strg+X), so dass auch der Explorer sie einfügen kann;
+        /// <paramref name="cut"/>: ausschneiden (Einfügen verschiebt). Ist sie nicht erreichbar, wirft die Methode mit übersetzter Meldung.
+        /// </summary>
+        Task SetFileClipboardAsync(IReadOnlyList<string> paths, bool cut) => throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
+
+        /// <summary>Dateien und Ordner in der Zwischenablage (auch aus dem Explorer); null, wenn sie keine enthält.</summary>
+        Task<FileClipboard?> GetFileClipboardAsync() => Task.FromResult<FileClipboard?>(null);
+
+        /// <summary>Leert die Zwischenablage (nach dem Einfügen ausgeschnittener Dateien, wie im Explorer).</summary>
+        Task ClearClipboardAsync() => Task.CompletedTask;
 
         /// <summary>Führt ein KI-Werkzeug von Stand 4.1 aus (Zusammenfassen, Ordner aufräumen, Fehler erklären) – Ablauf, Rückfrage, Dialoge.</summary>
         Task RunKiToolAsync(KiTool tool);

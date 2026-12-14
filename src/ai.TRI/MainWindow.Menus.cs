@@ -115,7 +115,7 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Freie Fläche, aufgebaut wie im Explorer: Ansicht › · Sortieren nach › | Rückgängig | Neu › | Neu laden · Prüfen | In Terminal öffnen ·
+        /// Freie Fläche, aufgebaut wie im Explorer: Ansicht › · Sortieren nach › | Einfügen · Rückgängig | Neu › | Neu laden · Prüfen | In Terminal öffnen ·
         /// Eigenschaften (des Ordners). Was es hier (noch) nicht gibt – Symbolansichten, Gruppieren –, fehlt statt ausgegraut zu sein.
         /// </summary>
         IReadOnlyList<CommandMenuEntry> EmptyAreaEntries(PanelTab tab)
@@ -144,6 +144,7 @@ namespace Aitri
                     new CommandMenuEntry("view.columns", "Spalten …")),
                 CommandMenuEntry.Sub("Sortieren nach", sort.ToArray()),
                 Sep,
+                new CommandMenuEntry("clip.paste"),
                 new CommandMenuEntry("undo.last"),
                 Sep,
                 CommandMenuEntry.Sub("Neu",
@@ -160,7 +161,7 @@ namespace Aitri
 
         /// <summary>
         /// Auf einem Eintrag, aufgebaut wie im Explorer: Öffnen · Öffnen mit … (Datei) bzw. In neuem Tab öffnen (Ordner) · Ansehen · Bearbeiten |
-        /// Kopieren · Verschieben · Umbenennen (bei mehreren: Mehrfach-Umbenennen) | In den Papierkorb · Endgültig löschen | Als Pfad kopieren ·
+        /// Ausschneiden · Kopieren (Zwischenablage) · In anderes Panel kopieren/verschieben · Umbenennen (bei mehreren: Mehrfach-Umbenennen) | In den Papierkorb · Endgültig löschen | Als Pfad kopieren ·
         /// Prüfen (Archivtauglichkeit) | in einer Liste „Gehe zu Ordner des Eintrags“ | Eigenschaften. „Öffnen mit“ und „In neuem Tab öffnen“
         /// stehen nur bei einem einzelnen Eintrag der passenden Art.
         /// </summary>
@@ -173,8 +174,10 @@ namespace Aitri
                 new CommandMenuEntry("view.file"),
                 new CommandMenuEntry("edit.file"),
                 Sep,
-                new CommandMenuEntry("file.copy"),
-                new CommandMenuEntry("file.move"),
+                new CommandMenuEntry("clip.cut"),
+                new CommandMenuEntry("clip.copy", "Kopieren"),
+                new CommandMenuEntry("file.copy", "In anderes Panel kopieren"),
+                new CommandMenuEntry("file.move", "In anderes Panel verschieben"),
                 new CommandMenuEntry(several ? "file.multiRename" : "file.rename"),
                 Sep,
                 new CommandMenuEntry("file.delete"),

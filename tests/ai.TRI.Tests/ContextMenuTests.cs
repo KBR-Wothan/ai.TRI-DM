@@ -147,16 +147,18 @@ namespace Aitri.Tests
             Assert.Equal("zwei.txt", CommandMenu.TitleOf(m));
             string[] ids =
             {
-                "nav.open", "file.openWith", "view.file", "edit.file", "file.copy", "file.move", "file.rename", "file.delete", "file.deletePermanent",
-                "nav.copyPath", "check.audit", "file.properties",
+                "nav.open", "file.openWith", "view.file", "edit.file", "clip.cut", "clip.copy", "file.copy", "file.move", "file.rename", "file.delete",
+                "file.deletePermanent", "nav.copyPath", "check.audit", "file.properties",
             };
             Assert.Equal(ids, Ids(m));
-            Assert.Equal(new[] { "Öffnen", "Öffnen mit …", "Ansehen", "Bearbeiten", "Kopieren", "Verschieben", "Umbenennen", "In den Papierkorb",
+            Assert.Equal(new[] { "Öffnen", "Öffnen mit …", "Ansehen", "Bearbeiten", "Ausschneiden", "Kopieren", "In anderes Panel kopieren",
+                "In anderes Panel verschieben", "Umbenennen", "In den Papierkorb",
                 "Endgültig löschen", "Als Pfad kopieren", "Prüfen (Archivtauglichkeit) …", "Eigenschaften" },
                 CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
             foreach (string id in ids)
                 Assert.Equal(KeyDisplay.First(w.Keys, id), CommandMenu.HeaderOf(Item(m, id)).Key);
             Assert.Equal("F5", CommandMenu.HeaderOf(Item(m, "file.copy")).Key);
+            Assert.Equal("Strg+C", CommandMenu.HeaderOf(Item(m, "clip.copy")).Key);
             Assert.Equal("Umschalt+F8", CommandMenu.HeaderOf(Item(m, "file.deletePermanent")).Key);
             Assert.NotNull(CommandMenu.HeaderOf(Item(m, "file.properties")).Key);         // Alt+Eingabe wie im Explorer
             Assert.NotNull(CommandMenu.HeaderOf(Item(m, "nav.copyPath")).Key);            // Strg+Umschalt+C wie im Explorer
@@ -260,9 +262,9 @@ namespace Aitri.Tests
 
             ContextMenu m = RightClick(w, free);
             Assert.Null(CommandMenu.TitleOf(m));
-            // wie im Explorer: Ansicht › · Sortieren nach › | Rückgängig | Neu › | Neu laden · Prüfen | In Terminal öffnen · Eigenschaften
-            Assert.Equal(new[] { "undo.last", "nav.refresh", "check.auditFolder", "nav.terminal", "nav.folderProperties" }, Ids(m));
-            Assert.Equal(new[] { "Rückgängig", "Neu laden", "Prüfen (Archivtauglichkeit) …", "In Terminal öffnen", "Eigenschaften" },
+            // wie im Explorer: Ansicht › · Sortieren nach › | Einfügen · Rückgängig | Neu › | Neu laden · Prüfen | In Terminal öffnen · Eigenschaften
+            Assert.Equal(new[] { "clip.paste", "undo.last", "nav.refresh", "check.auditFolder", "nav.terminal", "nav.folderProperties" }, Ids(m));
+            Assert.Equal(new[] { "Einfügen", "Rückgängig", "Neu laden", "Prüfen (Archivtauglichkeit) …", "In Terminal öffnen", "Eigenschaften" },
                 CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
             var subs = CommandMenu.Submenus(m);
             Assert.Equal(new[] { "Ansicht", "Sortieren nach", "Neu" }, subs.Select(x => x.Label));
@@ -479,8 +481,8 @@ namespace Aitri.Tests
             w.Keys.Set("file.move", Array.Empty<KeyChord>());
 
             ContextMenu m = RightClickRow(w, rt, "eins.txt");
-            Assert.Equal(("Kopieren", "Strg+Umschalt+K"), CommandMenu.HeaderOf(Item(m, "file.copy")));
-            Assert.Equal(("Verschieben", (string?)null), CommandMenu.HeaderOf(Item(m, "file.move")));
+            Assert.Equal(("In anderes Panel kopieren", "Strg+Umschalt+K"), CommandMenu.HeaderOf(Item(m, "file.copy")));
+            Assert.Equal(("In anderes Panel verschieben", (string?)null), CommandMenu.HeaderOf(Item(m, "file.move")));
             w.Close();
         }
 
