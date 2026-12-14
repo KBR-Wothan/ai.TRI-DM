@@ -468,7 +468,9 @@ namespace Aitri
             _actions.SetRows(content, cursor - _pageStart);
             _pageInfo.IsVisible = p.Rows.Count > PageSize;
             if (_pageInfo.IsVisible)
-                _pageInfo.Text = L.F("Aktionen {0} bis {1} von {2} – ↑/↓, Bild↑/↓, Pos1 und Ende blättern weiter.", _pageStart + 1, end, p.Rows.Count);
+                _pageInfo.Text = KeyDisplay.Mac
+                    ? L.F("Aktionen {0} bis {1} von {2} – ↑/↓, ⇞/⇟, ↖ und ↘ blättern weiter.", _pageStart + 1, end, p.Rows.Count)
+                    : L.F("Aktionen {0} bis {1} von {2} – ↑/↓, Bild↑/↓, Pos1 und Ende blättern weiter.", _pageStart + 1, end, p.Rows.Count);
             CursorMoved();
         }
 

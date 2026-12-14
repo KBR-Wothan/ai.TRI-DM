@@ -3103,3 +3103,4 @@
 3524	Target: {0}
 3525	The answer was shortened – please narrow the query.
 3526	Too many open plans – decide in ai.TRI first.
+3527	Actions {0} to {1} of {2} – ↑/↓, ⇞/⇟, ↖ and ↘ page on.

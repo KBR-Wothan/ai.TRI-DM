@@ -3460,3 +3460,4 @@
 3524	Ziel: {0}
 3525	Die Antwort wurde gekürzt – bitte die Anfrage eingrenzen.
 3526	Zu viele offene Pläne – erst in ai.TRI entscheiden.
+3527	Aktionen {0} bis {1} von {2} – ↑/↓, ⇞/⇟, ↖ und ↘ blättern weiter.
