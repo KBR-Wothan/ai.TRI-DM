@@ -364,15 +364,16 @@ namespace Aitri
                     Log(new McpLogEntry(started, Client, tool.Name, [], null, null, sw.ElapsedMilliseconds, McpLogEntry.Failed));
                     return McpProtocol.Response(id, McpProtocol.ToolError(failure ?? L.T("Interner Fehler."), _version));
                 }
-                (JsonNode result, bool fits) = Fit(outcome.Result, args);
+                string version = _version;
+                string? line = Fit(outcome.Result, args, r => McpProtocol.Response(id, McpProtocol.ToolResult(r, outcome.IsError, version)));
                 McpLogEntry log = outcome.Log with { Utc = started, Client = Client, Tool = tool.Name, Ms = sw.ElapsedMilliseconds };
-                if (!fits)
+                if (line == null)
                 {
                     Log(log with { Result = McpLogEntry.Failed });
-                    return McpProtocol.Response(id, McpProtocol.ToolError(L.F("Die Antwort ist zu groß (über {0} Bytes).", McpProtocol.MaxResultBytes), _version));
+                    return McpProtocol.Response(id, McpProtocol.ToolError(L.F("Die Antwort ist zu groß (über {0} Bytes).", McpProtocol.MaxResultBytes), version));
                 }
                 Log(log);
-                return McpProtocol.Response(id, McpProtocol.ToolResult(result, outcome.IsError, _version));
+                return line;
             }
             finally
             {
@@ -383,14 +384,17 @@ namespace Aitri
         static readonly JsonElement EmptyObject = JsonDocument.Parse(@"{}").RootElement.Clone();
 
         /// <summary>
-        /// Begrenzt ein Ergebnis auf <see cref="McpProtocol.MaxResultBytes"/>: passt es nicht, wird seine größte Liste (oberste Ebene) von hinten
-        /// gekürzt, bis es passt, mit <c>truncated: true</c> und <c>nextCursor</c> (Stelle nach dem letzten gelieferten Eintrag, gezählt ab dem
-        /// <c>cursor</c> der Anfrage). Ohne Liste oder wenn auch ein Eintrag zu groß ist: nicht passend.
+        /// Begrenzt die ganze Antwortzeile (JSON-RPC-Hülle, Text samt Maskierung und – ab 2025-06-18 – <c>structuredContent</c>) auf
+        /// <see cref="McpProtocol.MaxResultBytes"/> Bytes UTF-8 (Konzept 5.6.8). <paramref name="render"/> macht aus einem Ergebnis die fertige Zeile.
+        /// Passt sie nicht, wird die größte Liste (oberste Ebene) des Ergebnisses von hinten gekürzt, bis sie passt, mit <c>truncated: true</c> und
+        /// <c>nextCursor</c> (Stelle nach dem letzten gelieferten Eintrag, gezählt ab dem <c>cursor</c> der Anfrage). Ohne Liste oder wenn auch ein
+        /// Eintrag zu groß ist: nicht passend (null).
         /// </summary>
-        internal static (JsonNode Result, bool Fits) Fit(JsonNode result, JsonElement args)
+        internal static string? Fit(JsonNode result, JsonElement args, Func<JsonNode, string> render)
         {
-            if (McpProtocol.ByteCount(result) <= McpProtocol.MaxResultBytes) return (result, true);
-            if (result is not JsonObject o) return (result, false);
+            string full = render(result);
+            if (Fits(full)) return full;
+            if (result is not JsonObject o) return null;
             string? listName = null;
             int listBytes = -1;
             foreach (KeyValuePair<string, JsonNode?> kv in o)
@@ -403,29 +407,49 @@ namespace Aitri
                     listBytes = bytes;
                 }
             }
-            if (listName == null) return (result, false);
+            if (listName == null) return null;
             string? cursorText = args.ValueKind == JsonValueKind.Object && args.TryGetProperty(@"cursor", out JsonElement c) && c.ValueKind == JsonValueKind.String
                 ? c.GetString() : null;
             if (!McpProtocol.TryDecodeCursor(cursorText, out int start)) start = 0;
+            int count = ((JsonArray)o[listName]!).Count;
 
-            var copy = (JsonObject)o.DeepClone();
-            var list = (JsonArray)copy[listName]!;
-            int[] sizes = list.Select(x => x == null ? 4 : McpProtocol.ByteCount(x)).ToArray();
-            copy[listName] = new JsonArray();
-            copy[@"truncated"] = true;
-            copy[@"nextCursor"] = McpProtocol.EncodeCursor(int.MaxValue);   // längste Fortsetzung: die Schätzung bleibt oben
-            long total = McpProtocol.ByteCount(copy);
-            int keep = 0;
-            while (keep < sizes.Length && total + sizes[keep] + (keep > 0 ? 1 : 0) <= McpProtocol.MaxResultBytes)
+            // die Zeile wächst mit jedem Eintrag: größte passende Zahl durch Halbieren
+            string? best = null;
+            int lo = 1, hi = count;
+            while (lo <= hi)
             {
-                total += sizes[keep] + (keep > 0 ? 1 : 0);
-                keep++;
+                int keep = lo + (hi - lo) / 2;
+                string line = render(Cut(o, listName, keep, start + keep));
+                if (Fits(line))
+                {
+                    best = line;
+                    lo = keep + 1;
+                }
+                else hi = keep - 1;
             }
-            if (keep == 0) return (result, false);
-            while (list.Count > keep) list.RemoveAt(list.Count - 1);
-            copy[listName] = list;
-            copy[@"nextCursor"] = McpProtocol.EncodeCursor(start + keep);
-            return McpProtocol.ByteCount(copy) <= McpProtocol.MaxResultBytes ? (copy, true) : (result, false);
+            return best;
+
+            static bool Fits(string line) => Encoding.UTF8.GetByteCount(line) <= McpProtocol.MaxResultBytes;
+        }
+
+        /// <summary>Kopie des Ergebnisses mit den ersten <paramref name="keep"/> Einträgen der Liste, <c>truncated</c> und <c>nextCursor</c>.</summary>
+        static JsonObject Cut(JsonObject o, string listName, int keep, int next)
+        {
+            var copy = new JsonObject();
+            foreach (KeyValuePair<string, JsonNode?> kv in o)
+            {
+                if (kv.Key == listName)
+                {
+                    var list = new JsonArray();
+                    var source = (JsonArray)kv.Value!;
+                    for (int i = 0; i < keep; i++) list.Add(source[i]?.DeepClone());
+                    copy[kv.Key] = list;
+                }
+                else if (kv.Key is not (@"truncated" or @"nextCursor")) copy[kv.Key] = kv.Value?.DeepClone();
+            }
+            copy[@"truncated"] = true;
+            copy[@"nextCursor"] = McpProtocol.EncodeCursor(next);
+            return copy;
         }
 
         void Log(McpLogEntry e)
