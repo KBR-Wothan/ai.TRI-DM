@@ -92,7 +92,7 @@ namespace Aitri.Tests
             }
             var result = new CheckResult
             {
-                Files = 1_284, Dirs = 96, Bytes = 3_412_000_000,
+                Files = 1_284, Dirs = 96, Bytes = 3_412_000_000, CachedAt = new System.DateTime(2026, 12, 12, 18, 40, 0),
                 Recs = new List<Rec>
                 {
                     R(C.Struct, P.LongPath, root + (de ? @"\Projekte\2019 Umbau Musterstraße 5\Planung\Ausführungsplanung" : @"\Projects\2019 Renovation 5 Sample Street\Planning\Execution planning"),

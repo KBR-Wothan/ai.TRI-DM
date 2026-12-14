@@ -3792,7 +3792,6 @@
 3906	Pruefen.KI
 3911	K_I beim Kürzen
 3913	Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade.
-3914	{0} Elemente (Datenmüll) werden in den Quarantäne-Ordner verschoben:
 3915	Von dort lassen sie sich über Rückgängig wiederherstellen.
 3916	Bereinigen (Quarantäne)
 3917	Namen reparieren
@@ -3901,3 +3900,38 @@
 4025	Betrifft {0}.
 4027	Mehrere Befunde wählen: Strg+Klick, Umschalt+Klick, Strg+A. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen
 4028	Erst Befunde markieren – endgültig gelöscht wird nur, was markiert ist.
+4029	_Weitere Prüfungen ▾
+4030	Geschützte oder beschädigte Dateien finden
+4031	Liest den Anfang (bei PDF auch das Ende) jeder Datei und meldet, was sich später im Archiv nicht mehr öffnen lässt: Kennwort, verschlüsselte PDFs, beschädigte Dateien, Inhalt passt nicht zur Endung. Ändert nichts.
+4032	Prüfsummenliste erstellen …
+4033	Nachweis, dass das Archiv vollständig und unverändert ist: speichert für jede Datei die SHA-256-Prüfsumme (Format „Prüfsumme *Pfad“, lesbar auch mit 7-Zip und sha256sum).
+4034	Mit Prüfsummenliste vergleichen …
+4035	Vergleicht die Auswahl mit einer früher erstellten Prüfsummenliste – etwa die Kopie am Archivziel: fehlende, veränderte und neu hinzugekommene Dateien. Ändert nichts.
+4036	Mit den geänderten Grenzwerten neu bewertet, ohne neu einzulesen.
+4037	Stand vom {0} (gespeicherte Befundliste) – Änderungen danach fehlen; F5 prüft neu.
+4038	Prüfe Dateiinhalte …
+4039	Prüfsummenliste (SHA-256)
+4040	Auswahl
+4041	Prüfsummenliste speichern
+4042	Pruefsummen
+4043	Prüfsummenliste wählen
+4044	Inhalt geprüft: {0} Dateien, {1} · {2} Befunde
+4045	{0} nur online vorhandene Dateien nicht gelesen
+4046	Die Auswahl liegt auf verschiedenen Laufwerken – dafür lässt sich keine gemeinsame Prüfsummenliste erstellen.
+4047	Prüfsummenliste gespeichert: {0} · {1} Dateien, {2} · Pfade ab {3}
+4048	Die Auswahl liegt auf verschiedenen Laufwerken – dafür lässt sich keine gemeinsame Prüfsummenliste prüfen.
+4049	Verglichen mit {0}: {1} von {2} Dateien unverändert · {3} Abweichungen · Pfade ab {4}
+4050	Inhaltlich gleiche Dateien finden
+4051	Suche inhaltlich gleiche Dateien …
+4052	Findet Dateien mit genau gleichem Inhalt – unabhängig von Name, Datum und Ordner (Größe, Anfang und Ende, zuletzt SHA-256). „Bereinigen“ verschiebt danach die überzähligen Kopien in die Quarantäne; je Gruppe bleibt immer eine.
+4053	Verweise auf Dateien auflisten
+4054	Lese Verweise …
+4055	Listet Excel-Verknüpfungen, Hyperlinks und Verknüpfungsdateien (.lnk, .url) auf: Verweise ins Leere, auf Dateien im Ordner (brechen beim Umbenennen) und aus dem Ordner heraus (funktionieren am Archivziel vermutlich nicht). Ändert nichts.
+4056	Nichts zu bereinigen – von inhaltlich gleichen Dateien bleibt je Gruppe immer eine.
+4057	{0} Elemente Datenmüll
+4058	{0} inhaltlich gleiche Dateien (je Gruppe bleibt eine; ohne Auswahl die mit dem kürzesten Pfad)
+4059	{0} leere Ordner (wird ein Ordner darüber dadurch leer, auch dieser)
+4060	In den Quarantäne-Ordner verschoben werden: {0}
+4061	 und 
+4062	Inhaltlich gleich: {0} Gruppen, {1} überzählige Kopien, {2} doppelt belegt · geprüft {3} Dateien
+4063	Verweise: {0} gefunden, davon {1} ins Leere · geprüft {2} Dateien
