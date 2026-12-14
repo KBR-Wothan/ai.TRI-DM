@@ -303,7 +303,7 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>Löscht endgültig oder verschiebt in den zentralen Quarantäne-Ordner qDir; der Ursprungspfad wird dort nachgebildet
-        /// ("V:\A\B\x.tmp" -> qDir\V\A\B\x.tmp). Liefert genau ein Ergebnis je Eintrag, in derselben Reihenfolge.</summary>
+        /// ("X:\A\B\x.tmp" -> qDir\X\A\B\x.tmp). Liefert genau ein Ergebnis je Eintrag, in derselben Reihenfolge.</summary>
         public static List<Rec> ExecDelete(List<Rec> items, string qDir, bool permanent, Progress p)
         {
             var res = new List<Rec>();

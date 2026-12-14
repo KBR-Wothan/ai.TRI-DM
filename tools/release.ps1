@@ -74,7 +74,7 @@ $readme = [regex]::Replace($readme, '\]\(([^)\s#]+)(#[^)\s]*)?\)', [Text.Regular
 
 # --- 3b. Inhalt: jede Datei ist eine eigene oder steht in THIRD-PARTY-NOTICES.md ---
 # Eine neue Fremdbibliothek (auch eine, die ein Paket nebenbei mitbringt) bricht den Bau ab, bis sie dort mit Lizenz eingetragen ist.
-$ownFiles = 'ai.TRI.exe', 'ai.TRI.dll', 'Aitri.Core.dll', 'Aitri.Ki.dll', 'Aitri.Documents.dll', 'Aitri.Index.dll', 'Aitri.Platform.Windows.dll', 'Aitri.Resilienz.dll', 'ai.TRI.deps.json',
+$ownFiles = 'ai.TRI.exe', 'ai.TRI.dll', 'Aitri.Core.dll', 'Aitri.Ki.dll', 'Aitri.Documents.dll', 'Aitri.Index.dll', 'Aitri.Mcp.dll', 'Aitri.Platform.Windows.dll', 'Aitri.Resilienz.dll', 'ai.TRI.deps.json',
     'ai.TRI.runtimeconfig.json',
     # Leseprozess (Dokumente werden in einem eigenen Prozess gelesen)
     'aitri-docreader.exe', 'aitri-docreader.dll', 'aitri-docreader.deps.json', 'aitri-docreader.runtimeconfig.json',

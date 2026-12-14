@@ -18,7 +18,8 @@ namespace Aitri.Platform.Windows
         const string Mpr = @"mpr.dll", K32 = @"kernel32.dll";
         const int UNIVERSAL_NAME_INFO_LEVEL = 1, ERROR_MORE_DATA = 234;
         const uint ATTACH_PARENT_PROCESS = 0xFFFFFFFF;
-        const int STD_OUTPUT_HANDLE = -11, STD_ERROR_HANDLE = -12;
+        const int STD_INPUT_HANDLE = -10, STD_OUTPUT_HANDLE = -11, STD_ERROR_HANDLE = -12;
+        const uint HANDLE_FLAG_INHERIT = 1;
 
         [DllImport(Mpr, CharSet = CharSet.Unicode, ExactSpelling = true)]
         static extern int WNetGetUniversalNameW(string localPath, int infoLevel, IntPtr buffer, ref int bufferSize);
@@ -28,6 +29,8 @@ namespace Aitri.Platform.Windows
         static extern IntPtr GetStdHandle(int which);
         [DllImport(K32, SetLastError = true)]
         static extern bool SetStdHandle(int which, IntPtr handle);
+        [DllImport(K32, SetLastError = true)]
+        static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
         [DllImport(K32, CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
         static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr sec, uint disposition, uint flags, IntPtr template);
 
@@ -73,7 +76,9 @@ namespace Aitri.Platform.Windows
         /// Ohne Shell (<see cref="ProcessStartInfo.ArgumentList"/>: jedes Argument einzeln, richtig maskiert), ohne Konsolenfenster, im Ordner des
         /// Programms. <see cref="Process.Start(ProcessStartInfo)"/> ohne Shell vererbt alle vererbbaren Griffe – deshalb unter
         /// <see cref="WinProcessLauncher.StartLock"/>: solange die Leitungen eines Hilfsprozesses vererbbar sind, startet nichts anderes (sonst
-        /// hielte das neue Programm sie offen, und der Lauf, der auf das Ende der Ausgabe wartet, hinge, bis es endet).
+        /// hielte das neue Programm sie offen, und der Lauf, der auf das Ende der Ausgabe wartet, hinge, bis es endet). Die eigenen
+        /// Standardleitungen (stdin, stdout, stderr) werden dabei nie vererbt: die MCP-Brücke (<c>--mcp</c>) hält die Leitungen des KI-Programms;
+        /// erbte der Infobereich, den sie startet, sie, sähe das KI-Programm das Ende der Brücke nie.
         /// </summary>
         public void StartProgram(string program, IReadOnlyList<string> arguments)
         {
@@ -90,6 +95,7 @@ namespace Aitri.Platform.Windows
             {
                 lock (WinProcessLauncher.StartLock)
                 {
+                    foreach (int which in new[] { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE }) NotInherited(GetStdHandle(which));
                     using Process? p = Process.Start(psi);
                 }
             }
@@ -97,6 +103,13 @@ namespace Aitri.Platform.Windows
             {
                 throw WinErrors.Make(e.NativeErrorCode, program);
             }
+        }
+
+        /// <summary>Nimmt einem eigenen Griff die Vererbbarkeit (ohne Griff oder wenn das System es ablehnt: nichts).</summary>
+        static void NotInherited(IntPtr handle)
+        {
+            if (handle == IntPtr.Zero || handle == new IntPtr(-1)) return;
+            SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0);
         }
 
         public void SetAutostart(string entryName, string? commandLine)

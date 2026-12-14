@@ -8,7 +8,7 @@
         WindowDecorations="None" WindowStartupLocation="Manual"
         Background="{DynamicResource AitriWindowBackground}"
         AutomationProperties.Name="{l:Tr 'Meldung von ai.TRI'}">
-  <!-- oben „ai.TRI“ und „✕“, darunter je Job eine Zeile (Knopf: Klick, Enter oder Leertaste öffnet den Belegeingang), unten der Hinweis -->
+  <!-- oben „ai.TRI“ und „✕“, darunter je Job bzw. Plan eine Zeile (Knopf: Klick, Enter oder Leertaste öffnet Belegeingang bzw. Planfenster), unten der Hinweis -->
   <Border BorderThickness="1" BorderBrush="{DynamicResource AitriPanelBorderBrush}" Padding="12,8,8,10">
     <Grid RowDefinitions="Auto,Auto,Auto">
       <Grid ColumnDefinitions="*,Auto">
@@ -17,7 +17,7 @@
                 ToolTip.Tip="{l:Tr 'Schließen'}" AutomationProperties.Name="{l:Tr 'Schließen'}" />
       </Grid>
       <StackPanel x:Name="LinesPanel" Grid.Row="1" Spacing="4" Margin="0,6,4,0" />
-      <TextBlock Grid.Row="2" Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,6,4,0"
+      <TextBlock x:Name="HintText" Grid.Row="2" Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,6,4,0"
                  Text="{l:Tr 'Klick oder Enter öffnet den Belegeingang · Esc schließt'}" />
     </Grid>
   </Border>

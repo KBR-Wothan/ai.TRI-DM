@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Aitri</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- MCP-Server (Protokoll, Sitzung, Pipe, Werkzeuge, Freigaben, Pläne, Verlauf): oberflächenfrei, nur auf dem Kern -->
+    <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aitri.Mcp.Tests" />
+    <InternalsVisibleTo Include="ai.TRI.Tests" />
+  </ItemGroup>
+</Project>

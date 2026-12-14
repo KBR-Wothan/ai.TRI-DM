@@ -44,7 +44,7 @@ namespace Aitri.Resilienz
         {
             foreach (string line0 in (text ?? "").Split('\n'))
             {
-                string line = line0.Trim().TrimStart('﻿').Trim();
+                string line = line0.Trim().TrimStart('\uFEFF').Trim();
                 if (line.Length == 0 || line.StartsWith("#")) continue;
                 int i = line.IndexOf('=');
                 if (i <= 0) continue;
@@ -128,7 +128,7 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>
-        /// Abkürzungen für das Kürzen in ai.TRI (U3, Entscheidung Knud 2026-12-14: eine Liste, Werksliste in Benennung): die Begriffe aus
+        /// Abkürzungen für das Kürzen in ai.TRI (U3, Entscheidung des Urhebers 2026-12-14: eine Liste, Werksliste in Benennung): die Begriffe aus
         /// Einstellungen → Benennung (<paramref name="own"/>) und dazu fest die Wörter zum Weglassen der Werksliste (dort ohne Kurzform nicht
         /// eintragbar). Längste Langform zuerst.
         /// </summary>

@@ -107,7 +107,12 @@ namespace Aitri.Dialogs
             int deletes = s.NotUndoableItems.Count(i => i.Action is SyncAction.DeleteLeft or SyncAction.DeleteRight);
             int overwrites = s.NotUndoableItems.Count(SyncPlanner.Overwrites);
             int created = s.NotUndoableItems.Count - deletes - overwrites;
-            var parts = new List<string> { L.F("{0} Aktionen lassen sich nicht rückgängig machen (kein Papierkorb).", s.NotUndoable) };
+            var parts = new List<string>
+            {
+                s.NotUndoable == 1
+                    ? L.T("1 Aktion lässt sich nicht rückgängig machen (kein Papierkorb).")
+                    : L.F("{0} Aktionen lassen sich nicht rückgängig machen (kein Papierkorb).", s.NotUndoable),
+            };
             if (deletes > 0) parts.Add(L.F("Endgültig gelöscht: {0}.", deletes));
             if (overwrites > 0) parts.Add(L.F("Endgültig überschrieben: {0}.", overwrites));
             if (created > 0) parts.Add(L.F("Neu angelegt, bleibt auch nach „Rückgängig“: {0}.", created));

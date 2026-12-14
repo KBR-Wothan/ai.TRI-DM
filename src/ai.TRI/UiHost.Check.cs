@@ -86,7 +86,7 @@ namespace Aitri
 
         /// <summary>
         /// Begriffe aus Einstellungen → Benennung fürs Kürzen. Beim ersten Mal kommen die Abkürzungen der ArchiveManager-Werksliste dazu
-        /// (Entscheidung Knud 2026-12-14; eigene Einträge bleiben, vermerkt in resilienz.ini). Vom UI-Thread aufrufen.
+        /// (Entscheidung des Urhebers 2026-12-14; eigene Einträge bleiben, vermerkt in resilienz.ini). Vom UI-Thread aufrufen.
         /// </summary>
         [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         async Task<IReadOnlyList<KeyValuePair<string, string>>> CheckTermsAsync()

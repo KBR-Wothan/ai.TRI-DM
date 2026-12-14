@@ -37,17 +37,21 @@ namespace Aitri.Dialogs
             }, RoutingStrategies.Tunnel);
         }
 
-        public NameDialog(string title, string initial, Func<string, string?> validate) : this()
+        /// <param name="hint">Hinweis unter dem Feld (übersetzt), z. B. „Im zip wird nur nach Namen gesucht.“; null = keiner.</param>
+        public NameDialog(string title, string initial, Func<string, string?> validate, string? hint = null) : this()
         {
             _validate = validate;
             HeadingText.Text = title;
             AutomationProperties.SetName(this, title);
             _initial = initial;
             Input.Text = initial;
+            HintBlock.Text = hint;
+            HintBlock.IsVisible = !string.IsNullOrEmpty(hint);
         }
 
         // für Tests
         internal string Heading => HeadingText.Text ?? "";
+        internal string HintText => HintBlock.IsVisible ? HintBlock.Text ?? "" : "";
         internal TextBox NameBox => Input;
         internal string ErrorText => ErrorBlock.IsVisible ? ErrorBlock.Text ?? "" : "";
 

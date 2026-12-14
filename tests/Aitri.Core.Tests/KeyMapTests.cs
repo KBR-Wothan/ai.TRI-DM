@@ -11,19 +11,25 @@ namespace Aitri.Core.Tests
     {
         public KeyMapTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
 
-        /// <summary>Alle Befehle des Programms (Kern-, Datei-, Rückgängig-, Betrachter- und Belegeingang-Befehle).</summary>
+        /// <summary>
+        /// Alle Befehle des Programms (Kern-, Datei-, Rückgängig-, Betrachter- und Belegeingang-Befehle …), die Windows-Anbindung mit einer
+        /// Shell, die das Windows-Menü hat (wie unter Windows).
+        /// </summary>
         internal static CommandRegistry AllCommands()
         {
             var r = new CommandRegistry();
             CoreCommands.Register(r);
             FileCommands.Register(r);
-            ShellCommands.Register(r);
             UndoCommands.Register(r);
             ViewCommands.Register(r);
             InboxCommands.Register(r);
             KiCommands.Register(r);
             SearchCommands.Register(r);
             CompareCommands.Register(r);
+            ArchiveCommands.Register(r);
+            ChecksumCommands.Register(r);
+            McpCommands.Register(r);
+            ShellCommands.Register(r, new MenuShell());
             return r;
         }
 
@@ -155,7 +161,10 @@ namespace Aitri.Core.Tests
                 ["view.sortFolder"] = "Ctrl+F8",
                 ["view.flat"] = "Ctrl+B",
                 ["view.columns"] = "",
-                ["sel.toggle"] = "Insert, Space",
+                ["sel.toggle"] = "Insert",
+                // Ordnergrößen (Stand 5): die Leertaste markiert und berechnet die Größe eines Ordners; Einfg markiert nur
+                ["sel.toggleSize"] = "Space",
+                ["dir.sizesAll"] = "Alt+Shift+Enter",
                 ["sel.pattern"] = "Add",
                 ["sel.unpattern"] = "Subtract",
                 ["sel.invert"] = "Multiply",
@@ -170,6 +179,7 @@ namespace Aitri.Core.Tests
                 ["app.queue"] = "Ctrl+J",
                 ["app.quit"] = "Alt+F4",
                 ["app.info"] = "",
+                ["app.checkUpdates"] = "",
                 ["history.clear"] = "",
                 ["file.copy"] = "F5",
                 ["file.move"] = "F6",
@@ -201,7 +211,7 @@ namespace Aitri.Core.Tests
                 ["file.properties"] = "Alt+Enter",
                 ["nav.folderProperties"] = "",
                 ["file.openWith"] = "",
-                ["nav.terminal"] = "",
+                ["nav.terminal"] = "Ctrl+Shift+T",   // Stand 5: „Terminal hier“ mit Taste
                 ["nav.openInNewTab"] = "",
                 ["view.sortAscending"] = "",
                 ["view.sortDescending"] = "",
@@ -232,6 +242,18 @@ namespace Aitri.Core.Tests
                 ["overview.open"] = "",
                 ["bestand.open"] = "",
                 ["payments.open"] = "",
+                // zip (Stand 5): Als Archiv öffnen; Windows-Anbindung: Weitere Optionen (Windows) (Eigenschaften und Terminal oben)
+                ["nav.openArchive"] = "Ctrl+PageDown",
+                ["shell.systemMenu"] = "Ctrl+Shift+F10",
+                // Packen und Entpacken (Stand 5)
+                ["zip.pack"] = "Alt+F5",
+                ["zip.unpack"] = "Alt+F9",
+                // Prüfsummen (Stand 5): nur über die Palette und das Rechtsklickmenü
+                ["checksum.create"] = "",
+                ["checksum.verify"] = "",
+                // MCP (Stand 5): Einstellungen und Verlauf nur über die Palette
+                ["mcp.settings"] = "",
+                ["mcp.history"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 
@@ -277,7 +299,8 @@ namespace Aitri.Core.Tests
             {
                 var keys = m.For(d.Id);
                 Assert.DoesNotContain(keys, k => k.Key.Length > 1 && k.Key[0] == 'F' && char.IsDigit(k.Key[1]));
-                if (keys.Count > 0 && d.Id != "panel.switch")
+                // panel.switch (Tab) und die Leertaste (Markieren und Ordnergröße) sind einfache Tasten ohne Cmd-Entsprechung
+                if (keys.Count > 0 && d.Id is not ("panel.switch" or "sel.toggleSize"))
                     Assert.True(keys.Any(k => k.Mods.HasFlag(Mods.Meta)), d.Id + " ohne Cmd-Kürzel");
             }
         }
@@ -311,6 +334,13 @@ namespace Aitri.Core.Tests
                 ["file.move"] = "Shift+F6",
                 ["undo.last"] = "Ctrl+Z",
                 ["sel.all"] = "Ctrl+A",
+                // Stand 5 wie im Commander; Strg+Bild↓ als Gegenstück zu Strg+Bild↑ (übergeordneter Ordner)
+                ["nav.openArchive"] = "Ctrl+PageDown",
+                ["sel.toggleSize"] = "Space",
+                ["sel.toggle"] = "Insert, Ctrl+Space",
+                ["zip.pack"] = "Alt+F5",
+                ["zip.unpack"] = "Alt+F9",
+                ["dir.sizesAll"] = "Alt+Shift+Enter",
             };
             foreach (var (id, keys) in expected)
                 Assert.True(Canon(keys) == Keys(m, id), $"{id}: erwartet \"{Canon(keys)}\", ist \"{Keys(m, id)}\"");
@@ -328,9 +358,45 @@ namespace Aitri.Core.Tests
             var x = KeyMap.FromTemplate("explorer");
             foreach (var d in AllCommands().All)
             {
-                Assert.True(c.For(d.Id).Count > 0 == m.For(d.Id).Count > 0, d.Id);
+                // Ausnahme (Global Constraints): „Weitere Optionen (Windows)“ gibt es auf dem Mac nicht
+                if (d.Id != "shell.systemMenu") Assert.True(c.For(d.Id).Count > 0 == m.For(d.Id).Count > 0, d.Id);
                 Assert.True(c.For(d.Id).Count > 0 == x.For(d.Id).Count > 0, d.Id);
             }
+        }
+
+        /// <summary>
+        /// Terminal hier, Eigenschaften und Weitere Optionen (Windows) mit den Tasten aus Festlegung 10, ohne Konflikt und ohne reservierte Taste;
+        /// die Mac-Vorlage hat kein <c>shell.systemMenu</c> (es steht in der Palette). Kontextmenü-Taste und Umschalt+F10 bleiben beim eigenen Menü.
+        /// </summary>
+        [Fact]
+        public void KeyMaps_TerminalPropertiesSystemMenu_AllTemplates_NoConflict()
+        {
+            var c = KeyMap.FromTemplate("commander");
+            var m = KeyMap.FromTemplate("mac");
+            var x = KeyMap.FromTemplate("explorer");
+            Assert.Equal("Alt+Enter", Keys(c, "file.properties"));
+            Assert.Equal("Ctrl+Shift+T", Keys(c, "nav.terminal"));
+            Assert.Equal("Ctrl+Shift+F10", Keys(c, "shell.systemMenu"));
+            Assert.Equal("Meta+I", Keys(m, "file.properties"));
+            Assert.Equal("Alt+Meta+T", Keys(m, "nav.terminal"));
+            Assert.Equal("Alt+Enter", Keys(x, "file.properties"));
+            Assert.Equal("Ctrl+Shift+T", Keys(x, "nav.terminal"));
+            Assert.Equal("Ctrl+Shift+F10", Keys(x, "shell.systemMenu"));
+            Assert.Equal("Apps, Shift+F10", Keys(x, "app.contextMenu"));
+            Assert.Empty(m.For("shell.systemMenu"));
+            Assert.Equal("Apps, Shift+F10", Keys(c, "app.contextMenu"));
+            foreach (KeyMap map in new[] { c, m, x })
+            {
+                Assert.Empty(map.Conflicts());
+                foreach (string id in new[] { "file.properties", "nav.terminal", "shell.systemMenu" })
+                    foreach (KeyChord k in map.For(id))
+                    {
+                        Assert.Equal(id, map.Lookup(k));
+                        Assert.False(map.IsReserved(k), id);
+                    }
+            }
+            CommandDef systemMenu = Assert.Single(AllCommands().All, d => d.Id == "shell.systemMenu");
+            Assert.True(systemMenu.InPalette);
         }
 
         [Theory]
@@ -419,7 +485,8 @@ namespace Aitri.Core.Tests
         public void Templates_ReferToRegisteredCommands(string template)
         {
             var ids = AllCommands().All.Select(d => d.Id).ToHashSet();
-            foreach (var id in KeyMapTemplates.Get(template).Keys) Assert.Contains(id, ids);
+            foreach (var id in KeyMapTemplates.Get(template).Keys)
+                Assert.Contains(id, ids);
         }
 
         [Fact]
@@ -594,8 +661,11 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { K("Ctrl+Shift+C") }, m.For("nav.copyPath"));        // die Belegung selbst bleibt (die Tastenbelegung zeigt den Konflikt)
             Assert.Equal(new[] { K("F5"), K("Ctrl+Shift+C") }, m.Effective("file.copy"));
 
-            m.Set("nav.refresh", new[] { K("Insert") });                              // verdeckt die erste Taste von „Markieren“
-            Assert.Equal(new[] { K("Space") }, m.Effective("sel.toggle"));
+            m.Set("nav.refresh", new[] { K("Space"), K("Insert") });                  // verdeckt die Taste von „Markieren und Ordnergröße“
+            Assert.Empty(m.Effective("sel.toggleSize"));
+            Assert.Empty(m.Effective("sel.toggle"));
+            m.Set("nav.refresh", new[] { K("Space") });
+            Assert.Equal(new[] { K("Insert") }, m.Effective("sel.toggle"));
         }
 
         [Fact]

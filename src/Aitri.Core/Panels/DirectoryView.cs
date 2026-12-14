@@ -277,7 +277,7 @@ namespace Aitri
                     SortKey.Ext => extRank![it.Ext],
                     SortKey.Modified => it.Entry.ModifiedUtc.Ticks,
                     SortKey.Created => it.Entry.CreatedUtc.Ticks,
-                    SortKey.Size => dir ? 0 : it.Entry.Size,
+                    SortKey.Size => dir ? DirBytes(it) : it.Entry.Size,
                     _ => folder,
                 };
                 rows[i] = new SortRow(primary, name, folder, dir, i);
@@ -377,7 +377,7 @@ namespace Aitri
                 else
                 {
                     r = a.Primary.CompareTo(b.Primary);
-                    if (r != 0) return descending && !(a.Dir && sort == SortKey.Size) ? -r : r;
+                    if (r != 0) return descending ? -r : r;
                     r = sort == SortKey.Name ? 0 : a.Name.CompareTo(b.Name);
                     if (r == 0) r = a.Folder.CompareTo(b.Folder);
                 }
@@ -564,6 +564,16 @@ namespace Aitri
             Rebuild(keep);
         }
 
+        /// <summary>
+        /// Ein Ordner hat eine berechnete Größe bekommen: bei „nach Größe sortiert“ ordnet sich die Ansicht neu (der Cursor bleibt auf seinem
+        /// Eintrag), sonst nichts.
+        /// </summary>
+        internal void SizesChanged()
+        {
+            if (Sort != SortKey.Size) return;
+            SetSort(Sort, Descending);
+        }
+
         public void SetFilter(string text)
         {
             _filter = text ?? "";
@@ -586,7 +596,7 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Ordnermodus: Ordner immer oben; dann nach Schlüssel (bei Ordnern mit Größe: nur Name); bei Gleichstand nach Name. Unverändert wie
+        /// Ordnermodus: Ordner immer oben; dann nach Schlüssel (bei Ordnern nach Größe: die berechnete Größe, unberechnete gelten als 0); bei Gleichstand nach Name. Unverändert wie
         /// vor den Listen – sortiert wird hier oft über 100.000 Einträge (Konzept 5.7); <see cref="SortKey.Folder"/> gibt es im Ordner nicht
         /// (es fiele auf den Namen zurück).
         /// </summary>
@@ -601,9 +611,9 @@ namespace Aitri
                 case SortKey.Ext: r = _natural.Compare(a.Ext, b.Ext); break;
                 case SortKey.Modified: r = a.Entry.ModifiedUtc.CompareTo(b.Entry.ModifiedUtc); break;
                 case SortKey.Created: r = a.Entry.CreatedUtc.CompareTo(b.Entry.CreatedUtc); break;
-                case SortKey.Size: r = da ? 0 : a.Entry.Size.CompareTo(b.Entry.Size); break;
+                case SortKey.Size: r = da ? DirBytes(a).CompareTo(DirBytes(b)) : a.Entry.Size.CompareTo(b.Entry.Size); break;
             }
-            if (r != 0) return Descending && !(da && Sort == SortKey.Size) ? -r : r;
+            if (r != 0) return Descending ? -r : r;
             return Sort == SortKey.Name ? 0 : _natural.Compare(a.Entry.Name, b.Entry.Name);
         }
 
@@ -633,15 +643,18 @@ namespace Aitri
                     case SortKey.Ext: r = _natural.Compare(a.Ext, b.Ext); break;
                     case SortKey.Modified: r = a.Entry.ModifiedUtc.CompareTo(b.Entry.ModifiedUtc); break;
                     case SortKey.Created: r = a.Entry.CreatedUtc.CompareTo(b.Entry.CreatedUtc); break;
-                    case SortKey.Size: r = da ? 0 : a.Entry.Size.CompareTo(b.Entry.Size); break;
+                    case SortKey.Size: r = da ? DirBytes(a).CompareTo(DirBytes(b)) : a.Entry.Size.CompareTo(b.Entry.Size); break;
                 }
-                if (r != 0) return Descending && !(da && Sort == SortKey.Size) ? -r : r;
+                if (r != 0) return Descending ? -r : r;
                 if (Sort != SortKey.Name) r = Math.Sign(string.CompareOrdinal(NameKeyOf(a), NameKeyOf(b)));
                 if (r != 0) return r;
                 r = Math.Sign(string.CompareOrdinal(a.FolderKey ?? "", b.FolderKey ?? ""));
             }
             return r != 0 ? r : string.CompareOrdinal(a.Key, b.Key);
         }
+
+        /// <summary>Größe für das Sortieren nach Größe: ein berechneter Ordner (<see cref="FileItem.DirSize"/>) nach seinen Bytes, sonst 0.</summary>
+        static long DirBytes(FileItem i) => i.DirSize?.Bytes ?? 0;
 
         /// <summary>Der Namensschlüssel einer Listenzeile (beim Laden berechnet); eine Zeile ohne (nie in Listen) bekommt ihn hier.</summary>
         static string NameKeyOf(FileItem i) => i.NameKey ?? NaturalComparer.SortKey(i.Entry.Name);
@@ -749,7 +762,7 @@ namespace Aitri
             return r;
         }
 
-        /// <summary>Markierte zählen auch dann, wenn der Filter sie ausblendet. Bytes nur von Dateien.</summary>
+        /// <summary>Markierte zählen auch dann, wenn der Filter sie ausblendet. Bytes: Dateien und Ordner, deren Größe berechnet ist.</summary>
         public SelectionSummary Summary()
         {
             int marked = 0, total = 0;
@@ -759,7 +772,7 @@ namespace Aitri
                 if (IsShown(i)) total++;
                 if (!i.Marked) continue;
                 marked++;
-                if (!i.Entry.IsDir) bytes += i.Entry.Size;
+                bytes += i.Entry.IsDir ? DirBytes(i) : i.Entry.Size;
             }
             return new SelectionSummary(marked, total, bytes);
         }

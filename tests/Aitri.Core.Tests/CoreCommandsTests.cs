@@ -326,19 +326,21 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
-        public async Task Space_EmptyFilter_Marks_NonEmptyFilter_Appends()
+        public async Task Space_EmptyFilter_LeavesKeyToKeyMap_NonEmptyFilter_Appends()
         {
             var e = await Setup();
             var v = e.Left.View;
             Assert.True(v.TrySelect("a.txt"));
-            Assert.Equal(TypeAheadResult.Marked, TypeAhead.Handle(v, K("Space"), null));
+            // bei leerem Filter gehört die Leertaste der Tastenbelegung (Markieren und Ordnergröße): das Lostippen tut nichts
+            Assert.Equal(TypeAheadResult.None, TypeAhead.Handle(v, K("Space"), null));
+            Assert.Equal(TypeAheadResult.None, TypeAhead.Handle(v, default, " "));
+            Assert.DoesNotContain(v.Visible, i => i.Marked);
+            Assert.Equal("a.txt", v.Current!.Entry.Name);
+            Assert.Equal("", v.Filter);
+            Assert.Equal("sel.toggleSize", e.S.Keys.Lookup(K("Space")));
+            Assert.True(await e.Run("sel.toggleSize"));
             Assert.Contains(v.Visible, i => i.Entry.Name == "a.txt" && i.Marked);
             Assert.Equal("b.txt", v.Current!.Entry.Name);
-            Assert.Equal("", v.Filter);
-
-            // als Texteingabe kommt die Leertaste ebenso an
-            Assert.Equal(TypeAheadResult.Marked, TypeAhead.Handle(v, default, " "));
-            Assert.Contains(v.Visible, i => i.Entry.Name == "b.txt" && i.Marked);
 
             Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(v, default, "a"));
             Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(v, K("Space"), null));
@@ -459,6 +461,7 @@ namespace Aitri.Core.Tests
         [InlineData("app.queue", nameof(IUiHost.ShowQueueAsync))]
         [InlineData("app.quit", nameof(IUiHost.QuitAsync))]
         [InlineData("app.info", nameof(IUiHost.ShowInfoAsync))]
+        [InlineData("app.checkUpdates", nameof(IUiHost.OpenReleasePageAsync))]
         [InlineData("view.columns", nameof(IUiHost.ShowColumnsAsync))]
         [InlineData("nav.favorites", nameof(IUiHost.EditFavoritesAsync))]
         [InlineData("nav.editPath", nameof(IUiHost.FocusPathEditAsync))]

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
+using System.Threading.Tasks;
 using Aitri.Dialogs;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -51,6 +52,13 @@ namespace Aitri.Tests
                 // aus einem Listen-Tab mit dem Schalter „Ordnerstruktur beibehalten“
                 ("CopyDialog Kopieren aus Liste", Copy(move: false, fromList: true)),
                 ("CopyDialog Verschieben aus Liste", Copy(move: true, fromList: true)),
+                // Stand 5: Packen und Entpacken
+                ("PackDialog", new PackDialog(new PackRequest([Path.Combine(Path.GetTempPath(), "x", "eins.txt")], Path.Combine(Path.GetTempPath(), "x"),
+                    Path.Combine(Path.GetTempPath(), "eins.zip"), ZipCompression.Normal))),
+                ("UnpackDialog", new UnpackDialog(new UnpackRequest([new UnpackSource(Path.Combine(Path.GetTempPath(), "Archiv.zip"),
+                    Path.Combine(Path.GetTempPath(), "Archiv.zip"), null)], Path.GetTempPath(), IntoSubfolder: true), new FakePlatform().Fs)),
+                ("UnpackDialog aus zip", new UnpackDialog(new UnpackRequest([new UnpackSource(Path.Combine(Path.GetTempPath(), "Archiv.zip"),
+                    Path.Combine(Path.GetTempPath(), "Archiv.zip"), [1, 2])], Path.GetTempPath(), IntoSubfolder: false), new FakePlatform().Fs)),
                 ("NameDialog", new NameDialog("Titel", "", _ => null)),
                 ("PatternPrompt", new PatternPrompt("Titel", "*.txt")),
                 ("ConflictDialog", new ConflictDialog()),
@@ -71,12 +79,20 @@ namespace Aitri.Tests
                 ("SenderSeedDialog", new Aitri.Inbox.SenderSeedDialog()),
                 ("LearnedWindow", new Aitri.Inbox.LearnedWindow()),
                 ("InboxWindow", new Aitri.Inbox.InboxWindow()),
+                // Stand 5: KI-Programme (MCP) und MCP-Verlauf (Überlagerungen aus Code)
+                ("McpSettingsWindow", new McpSettingsWindow(new FakeMcpSettingsHost())),
+                ("McpHistoryWindow", new McpHistoryWindow(new McpHistory(Path.Combine(Path.GetTempPath(), "aitri-kein-verlauf-" + Guid.NewGuid().ToString("N")),
+                    () => DateTime.UtcNow), () => DateTime.UtcNow, _ => Task.FromResult<string?>(null))),
+                ("ChecksumOpenDialog", new ChecksumOpenDialog("a.sha256")),
             };
             // alle Textpaare, mit denen das Programm Rückfragen stellt (Text aus dem Code, daher hier über L.T)
             (string, string)[] pairs =
             {
                 ("Abbrechen und _beenden", "_Weiterlaufen lassen"), ("_Ausführen", "Abbrechen"), ("_Verwerfen und laden", "_Behalten"),
                 ("_Ersetzen", "_Behalten"), ("_Entfernen", "_Behalten"), ("_Trotzdem", "Abbrechen"),
+                // Stand 5: MCP
+                ("MCP-Server _erlauben", "Abbrechen"), ("_Eintragen", "Abbrechen"), ("_Austragen", "Abbrechen"), ("Verlauf _leeren", "Abbrechen"),
+                ("_Korrigieren", "_Nein"),
             };
             foreach ((string yes, string no) in pairs)
             {
@@ -121,6 +137,31 @@ namespace Aitri.Tests
             Assert.Contains("accent", learned.CloseButton.Classes);
             Assert.Contains('_', learned.CloseButton.Content as string ?? "");
             Assert.Contains("accent", new Aitri.Inbox.InboxWindow().ApproveButton.Classes);
+        }
+
+        /// <summary>
+        /// Rückfrage auf einer Prüfsummendatei: die Zugriffstasten von „Prüfen“ und „Öffnen“ stehen so im Hinweis („Alt+P/Ö“ bzw. „Alt+V/O“),
+        /// und der Knopf sagt dasselbe wie der Hinweis – auf Deutsch und Englisch.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData("de", "Alt+P/Ö", "prüfen")]
+        [InlineData("en", "Alt+V/O", "verify")]
+        public void ChecksumOpenDialog_AccessKeysMatchHint(string lang, string keys, string verb)
+        {
+            L.Init(lang);
+            var dialog = new ChecksumOpenDialog("a.sha256");
+            static char Key(Button b)
+            {
+                string text = b.Content as string ?? "";
+                int at = text.IndexOf('_');
+                Assert.True(at >= 0 && at + 1 < text.Length, text);
+                return char.ToUpper(text[at + 1], System.Globalization.CultureInfo.InvariantCulture);
+            }
+            string hint = dialog.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").Single(t => t.Contains("Alt+", StringComparison.Ordinal));
+            Assert.Equal(keys, $"Alt+{Key(dialog.VerifyButton)}/{Key(dialog.OpenButton)}");
+            Assert.Contains(keys, hint, StringComparison.Ordinal);
+            Assert.Contains(verb, ((string)dialog.VerifyButton.Content!).Replace("_", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(verb, hint, StringComparison.Ordinal);
         }
 
         [AvaloniaFact]

@@ -12,5 +12,7 @@
   <ItemGroup>
     <!-- nur für Testhaken der Warteschlange (JobQueue.BeforeLaunch) -->
     <InternalsVisibleTo Include="Aitri.Core.Tests" />
+    <!-- MCP-Pläne (FilePlanJob): FileCopier, JobErrors, UndoRecorder.AddAt, FileOps.CheckName – dieselben Bausteine wie die eigenen Aufträge -->
+    <InternalsVisibleTo Include="Aitri.Mcp" />
   </ItemGroup>
 </Project>

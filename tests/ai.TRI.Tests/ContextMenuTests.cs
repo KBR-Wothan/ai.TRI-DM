@@ -148,12 +148,13 @@ namespace Aitri.Tests
             string[] ids =
             {
                 "nav.open", "file.openWith", "view.file", "edit.file", "clip.cut", "clip.copy", "file.copy", "file.move", "file.rename", "file.delete",
-                "file.deletePermanent", "nav.copyPath", "check.audit", "file.properties",
+                "file.deletePermanent", "nav.copyPath", "check.audit", "checksum.create", "checksum.verify", "file.properties", "shell.systemMenu",
             };
             Assert.Equal(ids, Ids(m));
             Assert.Equal(new[] { "Öffnen", "Öffnen mit …", "Ansehen", "Bearbeiten", "Ausschneiden", "Kopieren", "In anderes Panel kopieren",
                 "In anderes Panel verschieben", "Umbenennen", "In den Papierkorb",
-                "Endgültig löschen", "Als Pfad kopieren", "Prüfen (Archivtauglichkeit) …", "Eigenschaften" },
+                "Endgültig löschen", "Als Pfad kopieren", "Prüfen (Archivtauglichkeit) …", "Prüfsummen erstellen", "Prüfsummen prüfen", "Eigenschaften",
+                "Weitere Optionen (Windows)" },
                 CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
             foreach (string id in ids)
                 Assert.Equal(KeyDisplay.First(w.Keys, id), CommandMenu.HeaderOf(Item(m, id)).Key);
@@ -263,8 +264,11 @@ namespace Aitri.Tests
             ContextMenu m = RightClick(w, free);
             Assert.Null(CommandMenu.TitleOf(m));
             // wie im Explorer: Ansicht › · Sortieren nach › | Einfügen · Rückgängig | Neu › | Neu laden · Prüfen | In Terminal öffnen · Eigenschaften
-            Assert.Equal(new[] { "clip.paste", "undo.last", "nav.refresh", "check.auditFolder", "nav.terminal", "nav.folderProperties" }, Ids(m));
-            Assert.Equal(new[] { "Einfügen", "Rückgängig", "Neu laden", "Ordner prüfen (Archivtauglichkeit) …", "In Terminal öffnen", "Eigenschaften" },
+            // … und zuletzt „Weitere Optionen (Windows)“ (Stand 5)
+            Assert.Equal(new[] { "clip.paste", "undo.last", "nav.refresh", "check.auditFolder", "nav.terminal", "nav.folderProperties", "shell.systemMenu" },
+                Ids(m));
+            Assert.Equal(new[] { "Einfügen", "Rückgängig", "Neu laden", "Ordner prüfen (Archivtauglichkeit) …", "In Terminal öffnen", "Eigenschaften",
+                "Weitere Optionen (Windows)" },
                 CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
             var subs = CommandMenu.Submenus(m);
             Assert.Equal(new[] { "Ansicht", "Sortieren nach", "Neu" }, subs.Select(x => x.Label));

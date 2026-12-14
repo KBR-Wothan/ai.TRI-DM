@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 
@@ -24,6 +25,7 @@ namespace Aitri.Controls
         bool _menuPending;          // Rechtsklick (bzw. Strg+Klick in der Mac-Vorlage) gedrückt: das Menü öffnet beim Loslassen
         MouseButton _menuButton;
         FileItem? _menuItem;        // … für diese Zeile (null: freie Fläche)
+        bool _menuSystem;           // … mit Umschalt: gleich das Windows-Menü
 
         /// <summary>
         /// Mit gedrückter linker Taste von einem Eintrag weggezogen: die Einträge zum Ziehen (die markierten, wenn der gezogene markiert
@@ -36,6 +38,15 @@ namespace Aitri.Controls
         /// darauf, die Markierung ist unverändert – bzw. null auf der freien Fläche unter den Einträgen. Das Menü baut das Hauptfenster.
         /// </summary>
         public event Action<FileItem?>? ContextMenuRequested;
+
+        /// <summary>
+        /// Wie <see cref="ContextMenuRequested"/>, aber mit Umschalt beim Drücken (Umschalt+Rechtsklick wie im Explorer): gleich das Kontextmenü
+        /// des Systems („Weitere Optionen (Windows)“) statt des eigenen.
+        /// </summary>
+        public event Action<FileItem?>? SystemMenuRequested;
+
+        /// <summary>Wo das letzte Rechtsklickmenü angefordert wurde (Stelle des Loslassens, in Koordinaten der Liste).</summary>
+        public Point MenuPoint { get; private set; }
 
         /// <summary>Strg+Klick wirkt wie ein Rechtsklick und Cmd+Klick markiert (Mac-Vorlage); sonst markiert Strg+Klick.</summary>
         public bool CtrlClickIsRightClick { get; set; }
@@ -124,7 +135,8 @@ namespace Aitri.Controls
         /// Links: Cursor setzen, Doppelklick öffnet, Strg (Mac-Vorlage: Cmd) markiert/entmarkiert, Umschalt markiert den Bereich vom Cursor
         /// bis hierher.
         /// Rechts (in der Mac-Vorlage auch Strg+Klick, <see cref="CtrlClickIsRightClick"/>): der Cursor springt auf die Zeile, die Markierung
-        /// bleibt; beim Loslassen <see cref="ContextMenuRequested"/>. Auf der freien Fläche bleibt der Cursor stehen.
+        /// bleibt; beim Loslassen <see cref="ContextMenuRequested"/> (mit Umschalt <see cref="SystemMenuRequested"/>). Auf der freien Fläche bleibt
+        /// der Cursor stehen.
         /// </summary>
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
@@ -142,7 +154,7 @@ namespace Aitri.Controls
             KeyModifiers m = e.KeyModifiers;
             if (CommandMenu.IsMenuPress(pt.Properties, m, CtrlClickIsRightClick))
             {
-                PressForMenu(pt);
+                PressForMenu(pt, system: (m & KeyModifiers.Shift) != 0);
                 return;
             }
             if (_view == null) return;
@@ -183,10 +195,14 @@ namespace Aitri.Controls
             if (marked) MarksChanged?.Invoke();
         }
 
-        /// <summary>Drücken für das Rechtsklickmenü: Cursor auf die Zeile (nicht auf der freien Fläche), Markierung unverändert.</summary>
-        void PressForMenu(PointerPoint pt)
+        /// <summary>
+        /// Drücken für das Rechtsklickmenü: Cursor auf die Zeile (nicht auf der freien Fläche), Markierung unverändert. <paramref name="system"/>:
+        /// mit Umschalt – beim Loslassen das Windows-Menü.
+        /// </summary>
+        void PressForMenu(PointerPoint pt, bool system)
         {
             _menuPending = true;
+            _menuSystem = system;
             _menuButton = pt.Properties.IsRightButtonPressed ? MouseButton.Right : MouseButton.Left;
             _menuItem = null;
             if (_view == null) return;
@@ -201,6 +217,9 @@ namespace Aitri.Controls
         {
             base.OnPointerMoved(e);
             if (_dragPress != null) TryStartDrag(e);
+            // Hinweis der Zeile unter dem Zeiger (verschlüsselter zip-Eintrag: „verschlüsselt“); nur setzen, wenn er sich ändert
+            string? tip = FileColumns.TipOf(ItemAt(e.GetPosition(this)));
+            if (!Equals(ToolTip.GetTip(this), tip)) ToolTip.SetTip(this, tip);
         }
 
         /// <summary>Linke Taste gedrückt und weit genug gewandert: Ziehen anfordern. True = angefordert.</summary>
@@ -238,7 +257,9 @@ namespace Aitri.Controls
             e.Handled = true;
             FileItem? item = _menuItem;
             _menuItem = null;
-            ContextMenuRequested?.Invoke(item);
+            MenuPoint = e.GetPosition(this);
+            if (_menuSystem) SystemMenuRequested?.Invoke(item);
+            else ContextMenuRequested?.Invoke(item);
         }
 
         protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)

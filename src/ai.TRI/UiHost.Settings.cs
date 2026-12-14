@@ -28,6 +28,12 @@ namespace Aitri
                 await _window.ShowOverlayAsync(new SearchSettingsWindow(this));
                 return;
             }
+            // ebenso „KI-Programme (MCP)“
+            if (group == McpCommands.SettingsGroup)
+            {
+                await ShowMcpSettingsAsync();
+                return;
+            }
             await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting,
                 PickProgramAsync, this, AutostartHintsAsync, RunCommandAsync, search, group, keys: this));
         }
@@ -244,6 +250,7 @@ namespace Aitri
                 KiSettings.FileName => "Die KI-Einstellungen konnten nicht gespeichert werden: {0} – was einschränkt (Funktion aus, jedes Mal fragen, Limit, Anbieter entfernt), gilt trotzdem; alles andere erst nach dem Speichern.",
                 NamingStore.FileName => "Die Benennung (Vorlage, Hinweise, Absenderliste) konnte nicht gespeichert werden: {0}",
                 SettingsStore.SearchesFile => "Die zuletzt benutzten Suchen konnten nicht gespeichert werden: {0}",
+                McpSettings.FileName => "Die Einstellungen der KI-Programme (MCP) konnten nicht gespeichert werden: {0}",
                 _ => "Die Einstellungen konnten nicht gespeichert werden: {0}",
             };
             Notify(L.F(message, error.Message), error: true);

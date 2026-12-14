@@ -13,6 +13,7 @@ using Xunit;
 namespace Aitri.Core.Tests
 {
     /// <summary>Stufe D: Bestandsauswertung – Suche, Dubletten, Schätzung, Anfrage, Lauf in Häppchen, eigene Zustimmung, Prüfliste.</summary>
+    [Collection(LanguageCollection.Name)]   // setzt die Sprache (L.Init): nicht parallel zu den anderen Sprachtests
     public sealed class BestandTests : IDisposable
     {
         readonly TempTree _t = new("aitri-bestand-");

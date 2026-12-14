@@ -81,14 +81,15 @@ namespace Aitri.Views
             {
                 SelectionSummary s = v.Summary();
                 SummaryText.Text = L.F("{0} von {1} markiert, {2}", s.Marked, s.Total, Format.Size(s.MarkedBytes, FileColumns.Culture));
+                if (tab.Measuring) SummaryText.Text += " – " + L.T("Ordnergrößen werden berechnet (Esc bricht ab)");
             }
-            RequestFreeSpace(tab.Path, force: false);
+            RequestFreeSpace(tab.FolderPath, force: false);   // im zip: der Ordner, in dem es liegt (nie der virtuelle Pfad)
         }
 
         /// <summary>Freien Platz neu abfragen (z. B. nachdem ein Auftrag fertig ist).</summary>
         public void RefreshFreeSpace()
         {
-            if (_tab != null) RequestFreeSpace(_tab.Path, force: true);
+            if (_tab != null) RequestFreeSpace(_tab.FolderPath, force: true);
         }
 
         void RequestFreeSpace(string path, bool force)

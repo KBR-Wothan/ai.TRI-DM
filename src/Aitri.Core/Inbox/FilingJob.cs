@@ -18,6 +18,7 @@ namespace Aitri
         readonly FileRow[] _rows;
         readonly string _jobName;
         IReadOnlyList<FileOutcome> _outcomes = Array.Empty<FileOutcome>();
+        IReadOnlyList<PathChange> _changes = Array.Empty<PathChange>();
 
         public FilingJob(Filer f, IReadOnlyList<FileRow> rows, string jobName)
         {
@@ -35,10 +36,23 @@ namespace Aitri
         /// <summary>Ein Ergebnis je Zeile, sobald der Auftrag fertig ist (vorher leer).</summary>
         public IReadOnlyList<FileOutcome> Outcomes => Volatile.Read(ref _outcomes);
 
+        /// <summary>
+        /// Nach dem Lauf: je abgelegter Beleg der Pfad im Transferordner → endgültiger Pfad im Archiv, damit offene Listen-Tabs folgen; ein
+        /// Beleg, der schon im Archiv lag, ist im Transferordner weg (<c>To</c> = null). Auch ein abgelegter Beleg, dessen Vermerk nicht ganz gelang („Abgelegt, aber nicht alles vermerkt“), steht darin – die Datei ist schon verschoben. Zeilen ohne Ziel (nicht abgelegt) fehlen.
+        /// </summary>
+        public override IReadOnlyList<PathChange> PathChanges => Volatile.Read(ref _changes);
+
         protected internal override async Task RunAsync(JobContext ctx)
         {
             IReadOnlyList<FileOutcome> result = await _filer.FileAsync(_rows, _jobName, ctx, ctx.Token).ConfigureAwait(false);
             Volatile.Write(ref _outcomes, result);
+            var changes = new List<PathChange>();
+            foreach (FileOutcome o in result)
+            {
+                if (o.AlreadyInArchive) changes.Add(new PathChange(o.Entry.File, null));
+                else if (o.FinalPath != null) changes.Add(new PathChange(o.Entry.File, o.FinalPath));
+            }
+            Volatile.Write(ref _changes, changes);
             foreach (FileOutcome o in result)
             {
                 if (o.AlreadyInArchive) AddIssue(new JobIssue(o.Entry.File, L.F("Bereits im Archiv: {0}", o.FinalPath ?? "")));

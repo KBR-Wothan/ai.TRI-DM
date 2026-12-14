@@ -11,6 +11,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Aitri.Index\Aitri.Index.csproj" />
+    <!-- MCP-Suche gegen den nur lesend geöffneten Index -->
+    <ProjectReference Include="..\..\src\Aitri.Mcp\Aitri.Mcp.csproj" />
     <ProjectReference Include="..\..\src\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj" />
     <!-- der Leseprozess (aitri-docreader.exe) wird mitgebaut und liegt im Ausgabeordner der Tests -->
     <ProjectReference Include="..\..\src\Aitri.DocReader\Aitri.DocReader.csproj" />

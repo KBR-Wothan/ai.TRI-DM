@@ -150,5 +150,17 @@ namespace Aitri.Tests
             // ext fehlt im Layout -> der Zeichner darf nicht mehr trennen
             Assert.DoesNotContain(FileColumns.Ext, Ids(Cols(AllSix).Layout(300)));
         }
+
+        [Fact]
+        public void ListLayout_WithoutFolders_FolderColumnNotLaid_WidthGoesToName()
+        {
+            var c = new FileColumns(["name", "folder", "hit", "size"], new Dictionary<string, double>(), list: true);
+            ColumnSlot[] with = c.Layout(1000);
+            ColumnSlot[] without = c.Layout(1000, hits: true, folders: false);
+            Assert.Equal(["name", "folder", "hit", "size"], Ids(with));
+            Assert.Equal(["name", "hit", "size"], Ids(without));
+            Assert.Equal(with[0].Width + c.WidthOf("folder"), without[0].Width);
+            Assert.Equal(["name", "folder", "hit", "size"], c.Visible);   // die Auswahl bleibt
+        }
     }
 }

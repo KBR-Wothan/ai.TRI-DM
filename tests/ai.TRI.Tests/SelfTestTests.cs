@@ -21,7 +21,7 @@ namespace Aitri.Tests
         {
             ("first", 100), ("load", 2000),
             ("sortName", 200), ("sortExt", 200), ("sortDate", 200), ("sortSize", 200),
-            ("filter", 200), ("filterClear", 200),
+            ("filter", 200), ("filterClear", 200), ("mcpList", 500),
         };
 
         static readonly Regex LineFormat = new(@"^(\w+)=(\d+)ms (\d+)ms (ok|ZU LANGSAM)$");
@@ -195,6 +195,133 @@ namespace Aitri.Tests
                 Assert.Equal(new[] { own }, Directory.GetFileSystemEntries(dir));
                 Assert.Equal("bleibt", File.ReadAllText(own));
                 Assert.False(File.Exists(outFile));
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        [Fact]
+        [SupportedOSPlatform("windows")]
+        public void SelfTest_Perf_HasMcpListLine()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "aitri-perf-" + Guid.NewGuid().ToString("N"));
+            string dir = Directory.CreateDirectory(Path.Combine(root, "leer")).FullName;
+            string outFile = Path.Combine(root, "perf.txt");
+            try
+            {
+                Assert.True(SelfTest.TryParse(["--selftest", "perf", "dir=" + dir, "out=" + outFile, "count=1200"], out var request, out _));
+                SelfTest.RunPerf(request!, new WindowsPlatform(Path.Combine(root, "Einstellungen")));
+
+                string last = File.ReadAllLines(outFile)[^1];
+                Match m = LineFormat.Match(last);
+                Assert.True(m.Success, last);
+                Assert.Equal("mcpList", m.Groups[1].Value);
+                Assert.Equal(500, int.Parse(m.Groups[3].Value));
+                Assert.Empty(Directory.EnumerateFileSystemEntries(dir));   // die Freigabe schrieb nichts
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        // ---- zip ----
+
+        static readonly (string Name, int LimitMs)[] ZipLines = { ("zipFirst", 100), ("zipSort", 200), ("zipFilter", 200) };
+
+        [Fact]
+        [SupportedOSPlatform("windows")]
+        public void SelfTest_Zip_ParsesArgs_SmallCount_AllLinesPresent_CleansUp()
+        {
+            Assert.True(SelfTest.TryParse(["--selftest", "zip", @"dir=C:\leer", "out=z.txt", "count=1000"], out var r, out _));
+            Assert.Equal(new SelfTestRequest("zip", "z.txt", 0, @"C:\leer", 1000), r);
+            Assert.True(SelfTest.TryParse(["--selftest", "zip", @"dir=C:\leer"], out r, out _));
+            Assert.Equal(100_000, r!.Count);
+            Assert.False(SelfTest.TryParse(["--selftest", "zip"], out _, out string? error));
+            Assert.Contains("dir=", error);
+            Assert.False(SelfTest.TryParse(["--selftest", "zip", @"dir=C:\leer", "limit=5"], out _, out error));
+            Assert.Contains("limit=5", error);
+
+            string root = Path.Combine(Path.GetTempPath(), "aitri-zip-" + Guid.NewGuid().ToString("N"));
+            string dir = Directory.CreateDirectory(Path.Combine(root, "leer")).FullName;
+            string outFile = Path.Combine(root, "zip.txt");
+            try
+            {
+                Assert.True(SelfTest.TryParse(["--selftest", "zip", "dir=" + dir, "out=" + outFile, "count=1000"], out var request, out error), error);
+                int exit = SelfTest.RunZip(request!, new WindowsPlatform(Path.Combine(root, "Einstellungen")));
+
+                string[] lines = File.ReadAllLines(outFile);
+                Assert.Equal(ZipLines.Length, lines.Length);
+                int tooSlow = 0;
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    Match m = LineFormat.Match(lines[i]);
+                    Assert.True(m.Success, "Zeile im falschen Format: " + lines[i]);
+                    Assert.Equal(ZipLines[i].Name, m.Groups[1].Value);
+                    Assert.Equal(ZipLines[i].LimitMs, int.Parse(m.Groups[3].Value));
+                    bool ok = int.Parse(m.Groups[2].Value) <= ZipLines[i].LimitMs;
+                    Assert.Equal(ok ? "ok" : "ZU LANGSAM", m.Groups[4].Value);
+                    if (!ok) tooSlow++;
+                }
+                Assert.Equal(tooSlow, exit);
+                Assert.Empty(Directory.EnumerateFileSystemEntries(dir));   // das zip ist weg; der leere Ordner bleibt
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        [Fact]
+        [SupportedOSPlatform("windows")]
+        public void SelfTest_Zip_NonEmptyDir_Fails()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "aitri-zip-" + Guid.NewGuid().ToString("N"));
+            string dir = Directory.CreateDirectory(Path.Combine(root, "voll")).FullName;
+            string own = Path.Combine(dir, "eigene.txt");
+            File.WriteAllText(own, "bleibt");
+            string outFile = Path.Combine(root, "zip.txt");
+            try
+            {
+                Assert.True(SelfTest.TryParse(["--selftest", "zip", "dir=" + dir, "out=" + outFile, "count=1000"], out var request, out _));
+                int exit = SelfTest.RunZip(request!, new WindowsPlatform(Path.Combine(root, "Einstellungen")));
+
+                Assert.Equal(SelfTest.ErrorExit, exit);
+                Assert.Equal(new[] { own }, Directory.GetFileSystemEntries(dir));
+                Assert.Equal("bleibt", File.ReadAllText(own));
+                Assert.False(File.Exists(outFile));
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        // ---- overview ----
+
+        static readonly (string Name, int LimitMs)[] OverviewLines = { ("overviewList", 1000), ("overviewGrouped", 1000), ("overviewCrosstab", 1000) };
+
+        [Fact]
+        public void SelfTest_Overview_AllThreeLines()
+        {
+            Assert.True(SelfTest.TryParse(["--selftest", "overview", "out=o.txt"], out var r, out _));
+            Assert.Equal("overview", r!.Kind);
+            Assert.Equal("o.txt", r.OutFile);
+            Assert.False(SelfTest.TryParse(["--selftest", "overview", @"dir=C:\leer"], out _, out string? error));   // schreibt nichts, braucht keinen Ordner
+            Assert.Contains("dir=", error);
+
+            string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "aitri-ovw-" + Guid.NewGuid().ToString("N"))).FullName;
+            string outFile = Path.Combine(root, "overview.txt");
+            try
+            {
+                Assert.True(SelfTest.TryParse(["--selftest", "overview", "out=" + outFile, "count=500"], out var request, out error), error);
+                int exit = SelfTest.RunOverview(request!);
+
+                string[] lines = File.ReadAllLines(outFile);
+                Assert.Equal(OverviewLines.Length, lines.Length);
+                int tooSlow = 0;
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    Match m = LineFormat.Match(lines[i]);
+                    Assert.True(m.Success, "Zeile im falschen Format: " + lines[i]);
+                    Assert.Equal(OverviewLines[i].Name, m.Groups[1].Value);
+                    Assert.Equal(OverviewLines[i].LimitMs, int.Parse(m.Groups[3].Value));
+                    bool ok = int.Parse(m.Groups[2].Value) <= OverviewLines[i].LimitMs;
+                    Assert.Equal(ok ? "ok" : "ZU LANGSAM", m.Groups[4].Value);
+                    if (!ok) tooSlow++;
+                }
+                Assert.Equal(tooSlow, exit);
+                Assert.Equal([outFile], Directory.GetFileSystemEntries(root));   // nur die Ausgabedatei
             }
             finally { Directory.Delete(root, true); }
         }

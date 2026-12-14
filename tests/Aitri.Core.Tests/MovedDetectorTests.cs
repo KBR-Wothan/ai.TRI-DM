@@ -117,8 +117,12 @@ namespace Aitri.Core.Tests
             {
                 Task<System.Collections.Generic.IReadOnlyList<CompareRow>> run =
                     FolderCompare.RunAsync(left, Rs().File("b.txt", "abc"), Opts(), null, null, Ct, clock);
-                await Until(() => entered.IsSet && clock.Waiting(FolderCompare.SideTimeout) >= 1, "Lesen hängt, Wächter wartet");
-                clock.Advance(FolderCompare.SideTimeout);
+                // Ursache des Wacklers: zwei Dateien werden zugleich gelesen (a.txt hängt, b.txt endet sofort). Der Wächter von b.txt hält
+                // kurz selbst eine 10-s-Wartezeit, und der Lesethread von a.txt setzt „entered“, bevor sein Wächter die seine angemeldet hat:
+                // ein einmaliges Vorstellen der Uhr konnte also zwischen „Wächter berechnet die Restzeit“ und „Wächter meldet die Wartezeit an“
+                // fallen, und die Uhr stand danach für immer still. Die Zeit läuft hier deshalb weiter, bis der Vergleich zu Ende ist.
+                await Until(() => entered.IsSet, "Lesen hängt");
+                await Until(() => { clock.Advance(FolderCompare.SideTimeout); return run.IsCompleted; }, "Vergleich endet nach dem Ablauf der Zeitgrenze");
                 var rows = await run.WaitAsync(Wait, Ct);
                 CompareRow u = Assert.Single(rows, r => r.State == CompareState.Unreadable);
                 Assert.Equal("a.txt", u.Left);

@@ -27,6 +27,9 @@ namespace Aitri
         /// </summary>
         public string? ListBaseDir { get; init; }
 
+        /// <summary>Art des Listen-Tabs, aus dem der Auftrag kommt (null: kein Listen-Tab) – der Dialog nennt nur bei der flachen Ansicht „und Unterordnern“.</summary>
+        public ListKind? FromListKind { get; init; }
+
         /// <summary>Derselbe Auftrag ohne die Quellen mit diesen Nummern (samt ihren Unterordnern); alles andere bleibt.</summary>
         public CopyRequest Without(IReadOnlyCollection<int> sourceIndices)
         {
