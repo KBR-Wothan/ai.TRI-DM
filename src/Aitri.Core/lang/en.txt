@@ -3167,4 +3167,4 @@
 3994	The cut items are already in this folder.
 3996	Copy to
 3997	Move to
-3999	Key t_emplate
+3999	Key template
