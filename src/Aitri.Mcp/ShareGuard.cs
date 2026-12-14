@@ -28,6 +28,12 @@ namespace Aitri
         readonly IFileSystem _fs;
         readonly StringComparer _cmp;
 
+        /// <summary>UNC-Wurzeln (\\Server\Freigabe) der eingetragenen und der aufgelösten Freigabepfade.</summary>
+        readonly HashSet<string> _uncRoots;
+
+        /// <summary>Eingetragene Freigabepfade in Geräte-/Namensraumform (\\?\ bzw. \\.\) – nur solche Anfragen dürfen diese Form haben.</summary>
+        readonly List<string> _namespacePrefixes;
+
         /// <summary>Löst die Freigaben auf; nicht erreichbare (fehlt, kein Zugriff, kein Ordner, kein vollständiger Pfad) fehlen, ihr Grund steht in <see cref="Problems"/>.</summary>
         public ShareGuard(IFileSystem fs, IReadOnlyList<McpShare> shares)
         {
@@ -51,6 +57,8 @@ namespace Aitri
             }
             Shares = views;
             Problems = problems;
+            _uncRoots = new HashSet<string>(views.SelectMany(v => new[] { v.Share.Path, v.Root }).Where(IsDoubleSep).Select(p => FsPath.Normalize(FsPath.Root(p))), StringComparer.OrdinalIgnoreCase);
+            _namespacePrefixes = views.SelectMany(v => new[] { v.Share.Path, v.Root }).Where(p => IsDoubleSep(p) && IsNamespace(p)).ToList();
         }
 
         public IReadOnlyList<ShareView> Shares { get; }
@@ -130,6 +138,29 @@ namespace Aitri
 
         // ---------- Auflösen ----------
 
+        static bool IsDoubleSep(string p) => p.Length >= 2 && FsPath.IsSeparator(p[0]) && FsPath.IsSeparator(p[1]);
+
+        /// <summary>Geräte- oder Namensraumform (\\?\…, \\.\…): der „Server“ ist „?“ oder „.“.</summary>
+        static bool IsNamespace(string p)
+        {
+            string server = FsPath.Split(p).Skip(2).FirstOrDefault() ?? "";
+            return server is @"?" or @".";
+        }
+
+        /// <summary>
+        /// Textprüfung eines vollständigen Pfads, bevor das Dateisystem ihn sieht: ein Laufwerkspfad ist erlaubt (Verzweigungen, subst und
+        /// Kurznamen löst danach <see cref="IFileSystem.FinalPath"/> auf); UNC nur mit der Wurzel (\\Server\Freigabe) einer Freigabe – sonst
+        /// würde schon das Öffnen eine Anmeldung bei einem fremden Rechner auslösen; Geräte- und Namensraumformen nur, wenn eine Freigabe
+        /// genau so eingetragen ist.
+        /// </summary>
+        bool AllowedText(string path)
+        {
+            if (!IsDoubleSep(path)) return path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':';
+            if (IsNamespace(path)) return _namespacePrefixes.Any(prefix => FsPath.IsSameOrInside(prefix, path, StringComparer.OrdinalIgnoreCase));
+            string root = FsPath.Normalize(FsPath.Root(path));
+            return FsPath.Split(root).Count(s => s.Length > 0) >= 2 && _uncRoots.Contains(root);
+        }
+
         static bool BadSegment(string s) => s.Length == 0 || s == @"." || s == @"..";
 
         /// <summary>Der gemeinte Pfad vor der Auflösung; null bei leeren Segmenten, „.“, „..“ oder unbekanntem Freigabenamen.</summary>
@@ -138,6 +169,7 @@ namespace Aitri
             if (string.IsNullOrEmpty(request)) return null;
             if (FsPath.IsFullyQualified(request))
             {
+                if (!AllowedText(request)) return null;   // vor jedem Dateisystemaufruf: kein fremder Rechner, kein Gerät
                 string root = FsPath.Root(request);
                 if (request.Length <= root.Length) return request;
                 return FsPath.Split(request.Substring(root.Length)).Any(BadSegment) ? null : request;
