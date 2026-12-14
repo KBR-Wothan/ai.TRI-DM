@@ -2830,7 +2830,6 @@
 2883	Als Archiv öffnen geht nur mit einer Datei.
 2884	Eigenschaften
 2885	eigenschaften info details größe gepackt datum
-2886	Eigenschaften gibt es bisher nur für Einträge in zip-Archiven.
 2887	Dateien im zip lassen sich nur ansehen – zum Öffnen erst entpacken.
 2888	Das Archiv wird geprüft …
 2889	Keine zip-Datei: {0}
@@ -2953,3 +2952,16 @@
 3010	Als _Text speichern …
 3011	Tab: Filter, Liste, Knöpfe · ↑/↓: Liste · Strg+S: als Text speichern · Eingabe oder Esc: schließen
 3012	… und {0} weitere unlesbare Zeilen
+3013	Das Windows-Menü antwortet nicht (z. B. Netzlaufwerk oder eine Erweiterung) – später erneut versuchen.
+3014	Für diese Auswahl gibt es kein Windows-Menü.
+3015	Terminal hier
+3016	terminal konsole powershell eingabeaufforderung cmd kommandozeile
+3017	Weitere Optionen (Windows)
+3018	kontextmenü windows explorer erweiterungen senden an öffnen mit weitere optionen
+3019	Eigenschaften zeigt das System hier nicht an.
+3020	Im zip gibt es das Windows-Menü nicht.
+3021	Die Einträge liegen in verschiedenen Ordnern – es gilt nur die Zeile unter dem Cursor.
+3022	ole32.dll
+3023	user32.dll
+3024	bcfce0a0-ec17-11d0-8d10-00a0c90f2719
+3025	Das Eigenschaftenfenster antwortet nicht (z. B. Netzlaufwerk) – später erneut versuchen.

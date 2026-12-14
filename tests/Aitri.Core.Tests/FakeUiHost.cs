@@ -104,6 +104,15 @@ namespace Aitri.Core.Tests
             return Done(nameof(ShowZipEntryInfoAsync));
         }
 
+        /// <summary>Pfade der angeforderten Windows-Menüs („Weitere Optionen (Windows)“).</summary>
+        public List<IReadOnlyList<string>> SystemMenus { get; } = new();
+
+        public Task ShowSystemMenuAsync(IReadOnlyList<string> paths)
+        {
+            SystemMenus.Add(paths);
+            return Done(nameof(ShowSystemMenuAsync));
+        }
+
         /// <summary>Ja/Nein-Fragen (Text, Ja-Knopf, Nein-Knopf, Ja ist Standard).</summary>
         public List<(string Message, string Yes, string No, bool YesIsDefault)> Confirms { get; } = new();
         /// <summary>Antwort auf Ja/Nein-Fragen; Standard: nein.</summary>

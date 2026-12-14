@@ -67,6 +67,7 @@ namespace Aitri
             CompareCommands.Register(commands);
             ArchiveCommands.Register(commands);
             ChecksumCommands.Register(commands);
+            ShellCommands.Register(commands, platform.Shell);
             var notices = new List<string>();
             if (warning != null) notices.Add(warning);
             // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste

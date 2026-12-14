@@ -118,6 +118,13 @@ namespace Aitri
         Task ShowZipEntryInfoAsync(ZipNode node, string displayPath);
 
         /// <summary>
+        /// „Weitere Optionen (Windows)“: das Kontextmenü des Systems (<see cref="IShell.ShowSystemContextMenuAsync"/>) für
+        /// <paramref name="paths"/> (echte Pfade, alle im selben Ordner) – am Mauszeiger, wenn ein Rechtsklick es ausgelöst hat, sonst an der
+        /// Cursorzeile; Besitzer ist das Hauptfenster. Der UI-Thread wartet nie darauf; antwortet der Aufbau nicht rechtzeitig, kommt ein Hinweis.
+        /// </summary>
+        Task ShowSystemMenuAsync(IReadOnlyList<string> paths);
+
+        /// <summary>
         /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2); <paramref name="path"/> ist sein voller Pfad
         /// (<see cref="CommandSelection.CurrentPath"/>, in einem Listen-Tab im Ordner des Eintrags). Übernommen wird mit
         /// <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/> und dem Rückgängig-Journal der Dienste

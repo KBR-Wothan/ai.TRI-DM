@@ -21,7 +21,6 @@ namespace Aitri
         const string CmdLineCat = "Befehlszeile";
         const string AppCat = "Programm";
         const string SearchCat = "Suche";
-        const string FilesCat = "Dateien";
 
         static readonly string[] FavoriteNames =
             { "Favorit 1", "Favorit 2", "Favorit 3", "Favorit 4", "Favorit 5", "Favorit 6", "Favorit 7", "Favorit 8", "Favorit 9" };
@@ -38,7 +37,6 @@ namespace Aitri
             RegisterCommandLine(r);
             RegisterApp(r);
             RegisterIndex(r);
-            RegisterProperties(r);
         }
 
         // ---- Navigation ----
@@ -385,21 +383,6 @@ namespace Aitri
             if (index.Progress.Paused) index.Resume();
             else index.Pause();
             return Task.CompletedTask;
-        }
-
-        // ---- Eigenschaften ----
-
-        /// <summary>
-        /// „Eigenschaften“ (Alt+Enter / Cmd+I). Bisher nur im zip: die eigene Anzeige eines Eintrags (<see cref="ZipCommands.ShowInfoAsync"/>).
-        /// Das Eigenschaftenfenster von Windows für Ordner und Dateien bringt Task 7 (ShellCommands übernimmt dann diesen Befehl samt Tasten und
-        /// ruft für zip-Einträge weiter <see cref="IUiHost.ShowZipEntryInfoAsync"/>).
-        /// </summary>
-        static void RegisterProperties(CommandRegistry r)
-        {
-            Add(r, @"shell.properties", "Eigenschaften", FilesCat, c => ZipCommands.Current(c) != null, ZipCommands.ShowInfoAsync,
-                keywords: "eigenschaften info details größe gepackt datum",
-                whyNot: c => Tab(c).List is ZipSource ? CommandRegistry.NoEntry("Eigenschaften")
-                    : L.T("Eigenschaften gibt es bisher nur für Einträge in zip-Archiven."));
         }
 
         // ---- Hilfen ----

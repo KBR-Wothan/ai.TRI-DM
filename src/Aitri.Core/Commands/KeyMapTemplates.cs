@@ -97,9 +97,12 @@ ki.organize         Ctrl+Shift+O
 ki.explainError     Ctrl+Shift+E
 " +
             // zip und Werkzeuge (Stand 5): Packen und Entpacken (ArchiveCommands); die Taste von zip.pack nennen auch die Gründe im zip
-            // (CommandSelection.ZipReadOnlyReason)
+            // (CommandSelection.ZipReadOnlyReason). Windows-Anbindung (ShellCommands): Kontextmenü-Taste und Umschalt+F10 bleiben beim eigenen
+            // Menü, das Windows-Menü hat Strg+Umschalt+F10
             @"
 shell.properties    Alt+Enter
+shell.terminal      Ctrl+Shift+T
+shell.systemMenu    Ctrl+Shift+F10
 zip.pack            Alt+F5
 zip.unpack          Alt+F9
 dir.sizesAll        Alt+Shift+Enter
@@ -187,9 +190,11 @@ ki.summarize        Meta+Alt+U
 ki.organize         Meta+Alt+O
 ki.explainError     Meta+Alt+E
 " +
-            // zip und Werkzeuge (Stand 5): Cmd+I wie „Informationen“ im Finder; Packen Cmd+Alt+P, Entpacken Cmd+Alt+X
+            // zip und Werkzeuge (Stand 5): Cmd+I wie „Informationen“ im Finder; Terminal hier Cmd+Alt+T; Packen Cmd+Alt+P, Entpacken Cmd+Alt+X.
+            // „Weitere Optionen (Windows)“ gibt es auf dem Mac nicht (keine Zeile)
             @"
 shell.properties    Meta+I
+shell.terminal      Meta+Alt+T
 zip.pack            Meta+Alt+P
 zip.unpack          Meta+Alt+X
 dir.sizesAll        Meta+Alt+S

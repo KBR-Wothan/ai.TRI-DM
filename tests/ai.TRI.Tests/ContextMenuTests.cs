@@ -148,11 +148,11 @@ namespace Aitri.Tests
             string[] ids =
             {
                 "nav.open", "view.file", "edit.file", "file.copy", "file.move", "file.rename", "file.delete", "file.deletePermanent",
-                "nav.copyPath", "checksum.create", "checksum.verify", "file.mkdir",
+                "nav.copyPath", "checksum.create", "checksum.verify", "file.mkdir", "shell.systemMenu",
             };
             Assert.Equal(ids, Ids(m));
             Assert.Equal(new[] { "Öffnen", "Ansehen", "Bearbeiten", "Kopieren", "Verschieben", "Umbenennen", "In den Papierkorb", "Endgültig löschen",
-                "Pfad kopieren", "Prüfsummen erstellen", "Prüfsummen prüfen", "Neuer Ordner" }, CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
+                "Pfad kopieren", "Prüfsummen erstellen", "Prüfsummen prüfen", "Neuer Ordner", "Weitere Optionen (Windows)" }, CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
             foreach (string id in ids)
                 Assert.Equal(KeyDisplay.First(w.Keys, id), CommandMenu.HeaderOf(Item(m, id)).Key);
             Assert.Equal("F5", CommandMenu.HeaderOf(Item(m, "file.copy")).Key);
@@ -253,8 +253,8 @@ namespace Aitri.Tests
 
             ContextMenu m = RightClick(w, free);
             Assert.Null(CommandMenu.TitleOf(m));
-            Assert.Equal(new[] { "file.mkdir", "file.newFile", "nav.refresh", "view.hidden", "view.columns" }, Ids(m));
-            Assert.Equal(new[] { "Neuer Ordner", "Neue Datei", "Neu laden", "Ausgeblendete Dateien", "Spalten …" },
+            Assert.Equal(new[] { "file.mkdir", "file.newFile", "nav.refresh", "view.hidden", "view.columns", "shell.systemMenu" }, Ids(m));
+            Assert.Equal(new[] { "Neuer Ordner", "Neue Datei", "Neu laden", "Ausgeblendete Dateien", "Spalten …", "Weitere Optionen (Windows)" },
                 CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
             Assert.Equal(KeyDisplay.First(w.Keys, "nav.refresh"), CommandMenu.HeaderOf(Item(m, "nav.refresh")).Key);
             MenuItem hidden = Item(m, "view.hidden");
