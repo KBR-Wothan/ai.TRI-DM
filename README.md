@@ -6,7 +6,7 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 4 (Version 0.4.2) liegt vor: Suche, flache Ansicht, Ordnervergleich.** Version 0.4.1 ergänzte die Bereichsleiste unter der Titelleiste; Version 0.4.2 bringt Rechtsklickmenüs, Zwischenablage (Strg+X/C/V) und Suchfeld wie im Explorer, Strg+1–6 für die Bereiche, Favoritenreiter sowie die ersten Resilienz-Funktionen (Prüfen, Bereinigen). Inhaltssuche in PDF, Word (.docx) und Textdateien über einen
+**Stand 4 (Version 0.4.3) liegt vor: Suche, flache Ansicht, Ordnervergleich.** Version 0.4.1 ergänzte die Bereichsleiste unter der Titelleiste; Version 0.4.2 bringt Rechtsklickmenüs, Zwischenablage (Strg+X/C/V) und Suchfeld wie im Explorer, Strg+1–6 für die Bereiche, Favoritenreiter sowie die ersten Resilienz-Funktionen (Prüfen, Bereinigen); Version 0.4.3 verbessert den Dialog „Prüfen“ (Mehrfachauswahl, Rechtsklickmenü, Endgültig löschen). Inhaltssuche in PDF, Word (.docx) und Textdateien über einen
 lokalen Suchindex (auf Wunsch ohne Index), Treffer laufend in einem eigenen Tab mit Fundstelle und Seitenzahl und einer ehrlichen Angabe,
 was nicht durchsucht werden konnte; dazu die flache Ansicht eines Ordnerbaums (Strg+B) und der Ordnervergleich zweier Bäume mit Erkennung
 verschobener und umbenannter Dateien und Ordner sowie Angleichen mit Vorschau als eine Rückgängig-Aktion (Einzelheiten unter *Suche*,
@@ -166,7 +166,7 @@ Eigenschaften (Stand 5), Stapel-PDFs zerlegen (später). Eingabe auf einem Archi
 ## Start
 
 1. `ai.TRI-<Version>-win-x64.zip` herunterladen. Wer mag, vergleicht die Prüfsumme mit der auf der Release-Seite
-   (PowerShell: `Get-FileHash ai.TRI-0.4.2-win-x64.zip -Algorithm SHA256`).
+   (PowerShell: `Get-FileHash ai.TRI-0.4.3-win-x64.zip -Algorithm SHA256`).
 2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry
    (einzige Ausnahme: der Autostart des Infobereichs, wenn man ihn einschaltet – siehe *Infobereich und Autostart*).
 3. `ai.TRI.exe` im Ordner `ai.TRI` starten.
