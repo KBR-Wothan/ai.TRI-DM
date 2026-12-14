@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Runtime.Versioning;
 using Aitri.Resilienz;
+using Aitri.Testing;
 using Aitri.Views;
 using Avalonia.Headless.XUnit;
 using Xunit;
@@ -16,6 +17,61 @@ namespace Aitri.Tests
         [AvaloniaFact]
         [SupportedOSPlatform("windows")]
         public void Shots_Check() => Variants("check", 20_000, RenderCheck);
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_CheckProposals() => Variants("check-proposals", 20_000, RenderProposals);
+
+        /// <summary>Ohne ai.TRI dahinter: zeigt nichts, ohne KI und ohne Rückgängig.</summary>
+        [SupportedOSPlatform("windows")]
+        sealed class ShotCheckHost : ICheckHost
+        {
+            public System.Threading.Tasks.Task ShowInFilesAsync(string dir, string name) => System.Threading.Tasks.Task.CompletedTask;
+            public System.Threading.Tasks.Task<IReadOnlyList<KeyValuePair<string, string>>> TermsAsync()
+                => System.Threading.Tasks.Task.FromResult<IReadOnlyList<KeyValuePair<string, string>>>([]);
+            public KiService? Ki => null;
+            public UndoJournal? Undo => null;
+            readonly FakePlatform _platform = new();
+            public IFileSystem Fs => _platform.Fs;
+            public void Changed(IReadOnlyList<PathChange> changes) { }
+        }
+
+        /// <summary>Vorschläge „Namen kürzen“ mit Herkunft Regeln, KI, abgeschnitten und einem nicht kürzbaren Eintrag.</summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderProposals(string lang, ThemeMode theme, string? file)
+        {
+            L.Init(lang);
+            App.ApplyTheme(theme);
+            bool de = lang == "de";
+            string dir = de ? @"D:\Archiv\Verträge" : @"D:\Archive\Contracts";
+            RenameProposal P(string old, string nw, Origin origin, string? ai = null, bool manual = false)
+            {
+                var p = new RenameProposal { Dir = dir, OldName = old, NewName = nw, Origin = origin, AiNote = ai, Manual = manual, Checked = !manual };
+                p.Reason = manual ? L.T("Nicht automatisch kürzbar – bitte manuell anpassen") : L.F("{0} ({1} → {2} Zeichen)", L.T(Aitri.Resilienz.P.LongName), old.Length - 4, nw.Length - 4);
+                return p;
+            }
+            var props = de
+                ? new List<RenameProposal>
+                {
+                    P("Mietvertrag Wohnung Musterstraße 5 inklusive aller Anlagen und Nachträge.pdf", "Mietvertrag Whg Musterstr 5 inkl Anl u Nachtr.pdf", Origin.Rules),
+                    P("Auftragsbestätigung Heizungswartung Elektro Beispiel GmbH 2026.pdf", "AB Heizungswartung Elektro Beispiel 2026.pdf", Origin.Rules),
+                    P("Zusammenfassung der Besprechung zur Hausratversicherung vom Frühjahr.docx", "Bespr Hausratvers Frühjahr Zsfg.docx", Origin.Ai, "Datum und Füllwörter gestrichen"),
+                    P("Kündigungsbestätigung Fitnessstudio Mitgliedschaft Nummer 4711 Kopie.pdf", "Kündigungsbest Fitnessstudio Mitgl 4711 Ko.pdf", Origin.Cut),
+                    P("Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung.pdf", "Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung.pdf", Origin.None, manual: true),
+                }
+                : new List<RenameProposal>
+                {
+                    P("Rental agreement flat 5 Sample Street including all annexes and addenda.pdf", "Rental agmt flat 5 Sample St incl annexes addenda.pdf", Origin.Rules),
+                    P("Order confirmation heating maintenance Sample Electric Ltd 2026.pdf", "Order conf heating maint Sample Electric 2026.pdf", Origin.Rules),
+                    P("Summary of the meeting about the household insurance in spring.docx", "Mtg household insurance spring summary.docx", Origin.Ai, "dropped filler words"),
+                    P("Cancellation confirmation gym membership number 4711 copy.pdf", "Cancellation conf gym membership 4711 co.pdf", Origin.Cut),
+                    P("Pneumonoultramicroscopicsilicovolcanoconiosis_supplementaryreport.pdf", "Pneumonoultramicroscopicsilicovolcanoconiosis_supplementaryreport.pdf", Origin.None, manual: true),
+                };
+            var w = new ProposalsWindow(L.T("Namen kürzen"), props, null);
+            w.Show();
+            Shoot(w, lang, file);
+            w.Close();
+        }
 
         [SupportedOSPlatform("windows")]
         static void RenderCheck(string lang, ThemeMode theme, string? file)
@@ -47,7 +103,7 @@ namespace Aitri.Tests
                     R(C.Struct, P.Big, root + (de ? @"\Fotos" : @"\Photos"), de ? "Urlaub 2024 Rohmaterial.mov" : "Holiday 2024 raw footage.mov", false, 291_000_000_000, L.F("{0} (Grenze {1})", "271 GB", "250 GB")),
                 },
             };
-            var w = new CheckWindow(new[] { root }, (_, _) => System.Threading.Tasks.Task.CompletedTask, autoCheck: false) { Width = 1180, Height = 720 };
+            var w = new CheckWindow(new[] { root }, new ShotCheckHost(), autoCheck: false) { Width = 1180, Height = 720 };
             w.Show();
             w.ShowResultForTest(result);
             Shoot(w, lang, file);

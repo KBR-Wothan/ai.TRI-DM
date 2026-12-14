@@ -3036,7 +3036,6 @@
 3831	ai.TRI – abbreviations
 3832	ai.TRI – Backup log
 3837	In the browser, {0} asks whether “rclone” may access your files. rclone is the transfer program that ai.TRI brings along for cloud targets – so the permission is for this program. The login data stays encrypted on this computer. You can revoke the access at any time in the account settings of {0}.
-3843	Clean up, rename, shorten (coming soon)
 3847	e.g. Company/Archive/2026/
 3848	_Check
 3849	Can_cel
@@ -3056,7 +3055,6 @@
 3863	_Store under
 3864	Path under which the folder will be stored in the archive; its length counts toward the path limit.
 3865	Cate_gory
-3866	Reads only, changes nothing. Clean-up, renaming and shortening will follow. Enter: show in files · F5: check again · Esc: close
 3867	Findings
 3868	Checking: {0}
 3869	Checking {0} entries: {1}
@@ -3092,30 +3090,53 @@
 3903	{0}: no parent folder
 3904	{0}: not found
 3905	Path
-3906	Date modified
-3908	Date created
-3909	Ascending
-3910	Descending
-3911	Hidden items
-3912	Sort by
-3913	New
-3916	Properties
-3919	Copy as path
-3921	Sort ascending
-3922	direction a-z
-3923	Sort descending
-3924	direction z-a reverse
-3925	details size attributes security file properties
-3926	The system shows properties here for one item only – select just one.
-3927	Folder properties
-3928	details size attributes security folder properties
-3929	Open with …
-3930	program choose other app
-3931	“Open with” is for files.
-3932	Open with
-3933	Open in Terminal
-3934	console command prompt powershell cmd shell
-3935	Open in new tab
-3936	tab register
-3937	“Open in new tab” is for folders.
-3938	This dialog is only available on Windows.
+3907	_Clean up …
+3908	_Repair names …
+3909	Shorten _names …
+3910	Shorten _paths …
+3911	A_I when shortening
+3913	Names that cannot be shortened sensibly with the abbreviations are suggested by the AI. Only names and the folder name are sent – no contents, no full paths.
+3914	{0} items (junk) will be moved to the quarantine folder:
+3915	From there they can be restored via Undo.
+3916	Clean up (quarantine)
+3917	Repair names
+3918	Shorten paths
+3919	Cancelled – nothing was changed.
+3920	The rule-based suggestions are used.
+3921	{0} names were sent to the AI for shortening.
+3922	{0}: no suggestions – nothing was changed.
+3923	{0}: {1} done, {2} skipped, {3} errors
+3924	Current
+3925	New
+3926	New name for {0}
+3928	_All
+3929	_None
+3930	{0} of {1} selected
+3933	Clean up moves to quarantine; every change can be undone via Undo in the main window. Enter: show in files · F5: check again · Esc: close
+3934	Nothing changes until “Rename”; everything can be undone afterwards via Undo in the main window.
+3935	Date modified
+3937	Date created
+3938	Ascending
+3939	Descending
+3940	Hidden items
+3941	Sort by
+3944	Properties
+3947	Copy as path
+3949	Sort ascending
+3950	direction a-z
+3951	Sort descending
+3952	direction z-a reverse
+3953	details size attributes security file properties
+3954	The system shows properties here for one item only – select just one.
+3955	Folder properties
+3956	details size attributes security folder properties
+3957	Open with …
+3958	program choose other app
+3959	“Open with” is for files.
+3960	Open with
+3961	Open in Terminal
+3962	console command prompt powershell cmd shell
+3963	Open in new tab
+3964	tab register
+3965	“Open in new tab” is for folders.
+3966	This dialog is only available on Windows.

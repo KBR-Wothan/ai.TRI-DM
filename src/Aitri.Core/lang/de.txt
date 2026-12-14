@@ -3728,7 +3728,6 @@
 3840	Sicherung
 3841	check.audit
 3842	check.auditFolder
-3843	Bereinigen, Umbenennen, Kürzen (kommt noch)
 3844	Pruefen.Ziele
 3845	Pruefen.Grenzen
 3846	Pruefen.Ablage
@@ -3751,7 +3750,6 @@
 3863	_Ablage unter
 3864	Pfad, unter dem der Ordner im Archiv liegen wird – seine Länge zählt zur Pfadgrenze mit.
 3865	_Kategorie
-3866	Liest nur, ändert nichts. Bereinigen, Umbenennen und Kürzen folgen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen
 3867	Befunde
 3868	Geprüft wird: {0}
 3869	Geprüft werden {0} Einträge: {1}
@@ -3791,36 +3789,62 @@
 3903	{0}: kein Ordner darüber
 3904	{0}: nicht gefunden
 3905	Pfad
-3906	Änderungsdatum
-3907	view.sortCreated
-3908	Erstelldatum
-3909	Aufsteigend
-3910	Absteigend
-3911	Ausgeblendete Elemente
-3912	Sortieren nach
-3913	Neu
-3914	nav.terminal
-3915	nav.folderProperties
-3916	Eigenschaften
-3917	nav.openInNewTab
-3918	file.openWith
-3919	Als Pfad kopieren
-3920	file.properties
-3921	Aufsteigend sortieren
-3922	richtung a-z
-3923	Absteigend sortieren
-3924	richtung z-a umgekehrt
-3925	details größe attribute sicherheit dateieigenschaften
-3926	Eigenschaften zeigt das System hier nur für ein Element – nur eines wählen.
-3927	Eigenschaften des Ordners
-3928	details größe attribute sicherheit ordnereigenschaften
-3929	Öffnen mit …
-3930	programm auswählen andere app
-3931	„Öffnen mit“ gibt es für Dateien.
-3932	Öffnen mit
-3933	In Terminal öffnen
-3934	konsole eingabeaufforderung powershell cmd shell
-3935	In neuem Tab öffnen
-3936	registerkarte tab
-3937	„In neuem Tab öffnen“ gibt es für Ordner.
-3938	Diesen Dialog gibt es nur unter Windows.
+3906	Pruefen.KI
+3907	_Bereinigen …
+3908	Namen _reparieren …
+3909	_Namen kürzen …
+3910	P_fade kürzen …
+3911	K_I beim Kürzen
+3913	Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade.
+3914	{0} Elemente (Datenmüll) werden in den Quarantäne-Ordner verschoben:
+3915	Von dort lassen sie sich über Rückgängig wiederherstellen.
+3916	Bereinigen (Quarantäne)
+3917	Namen reparieren
+3918	Pfade kürzen
+3919	Abgebrochen – es wurde nichts geändert.
+3920	Es werden die Vorschläge der Regeln verwendet.
+3921	{0} Namen wurden der KI zum Kürzen vorgelegt.
+3922	{0}: keine Vorschläge – es wurde nichts geändert.
+3923	{0}: {1} erledigt, {2} übersprungen, {3} Fehler
+3924	Bisher
+3925	Neu
+3926	Neuer Name für {0}
+3928	_Alle
+3929	_Keine
+3930	{0} von {1} gewählt
+3931	Pruefen.WerkslisteInBenennung
+3932	Quarantaene
+3933	Bereinigen verschiebt in die Quarantäne; jede Änderung lässt sich im Hauptfenster über Rückgängig zurücknehmen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen
+3934	Geändert wird erst mit „Umbenennen“; alles lässt sich danach im Hauptfenster über Rückgängig zurücknehmen.
+3935	Änderungsdatum
+3936	view.sortCreated
+3937	Erstelldatum
+3938	Aufsteigend
+3939	Absteigend
+3940	Ausgeblendete Elemente
+3941	Sortieren nach
+3942	nav.terminal
+3943	nav.folderProperties
+3944	Eigenschaften
+3945	nav.openInNewTab
+3946	file.openWith
+3947	Als Pfad kopieren
+3948	file.properties
+3949	Aufsteigend sortieren
+3950	richtung a-z
+3951	Absteigend sortieren
+3952	richtung z-a umgekehrt
+3953	details größe attribute sicherheit dateieigenschaften
+3954	Eigenschaften zeigt das System hier nur für ein Element – nur eines wählen.
+3955	Eigenschaften des Ordners
+3956	details größe attribute sicherheit ordnereigenschaften
+3957	Öffnen mit …
+3958	programm auswählen andere app
+3959	„Öffnen mit“ gibt es für Dateien.
+3960	Öffnen mit
+3961	In Terminal öffnen
+3962	konsole eingabeaufforderung powershell cmd shell
+3963	In neuem Tab öffnen
+3964	registerkarte tab
+3965	„In neuem Tab öffnen“ gibt es für Ordner.
+3966	Diesen Dialog gibt es nur unter Windows.

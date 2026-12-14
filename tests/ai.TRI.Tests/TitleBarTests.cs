@@ -363,8 +363,8 @@ namespace Aitri.Tests
             }
             // Geplantes führt nichts aus und ist als solches benannt
             MenuItem[] resilienz = ((MenuFlyout)buttons[5].Flyout!).Items.OfType<MenuItem>().ToArray();
-            Assert.Equal(new object?[] { "check.audit", "check.auditFolder", null, null }, resilienz.Select(m => m.Tag).ToArray());
-            Assert.Equal(new[] { "Bereinigen, Umbenennen, Kürzen (kommt noch)", "Daten sichern (kommt noch)" },
+            Assert.Equal(new object?[] { "check.audit", "check.auditFolder", null }, resilienz.Select(m => m.Tag).ToArray());
+            Assert.Equal(new[] { "Daten sichern (kommt noch)" },
                 resilienz.Where(m => m.Tag == null).Select(m => (string)m.Header!).ToArray());
 
             // Englisch: Leiste neu aufgebaut
