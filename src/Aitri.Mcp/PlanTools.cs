@@ -93,6 +93,8 @@ namespace Aitri
             /// </summary>
             protected (JsonObject, bool) Propose(IReadOnlyList<(PlanAction? Action, string? Reason)> items, McpCall call, Log log)
             {
+                // Grenze der offenen Pläne vorab (billig: nur Dateiköpfe), damit kein großer Vorschlag umsonst geprüft wird; Add prüft sie erneut
+                if (Deps.Store.LimitReached(call.Client)) throw new ToolError(new PlanLimitException().Message, McpLogEntry.Denied);
                 PlanContext ctx = Deps.Ctx();
                 var accepted = new List<PlanAction>();
                 var rejected = new JsonArray();
@@ -139,7 +141,9 @@ namespace Aitri
                     result[@"message"] = L.T("Keine gültige Aktion – es wurde kein Plan angelegt.");
                     return (result, true);
                 }
-                Plan plan = Deps.Store.Add(call.Client, accepted);
+                Plan plan;
+                try { plan = Deps.Store.Add(call.Client, accepted); }
+                catch (PlanLimitException e) { throw new ToolError(e.Message, McpLogEntry.Denied); }
                 log.Plan = plan.Id;
                 log.Decision = PlanRunner.Proposed;
                 result[@"plan"] = plan.Id;
@@ -260,6 +264,8 @@ namespace Aitri
                 int offset = a.Cursor();
                 Plan plan = Deps.Store.Get(id) ?? throw new ToolError(L.F("Plan nicht gefunden: {0}", Short(id)), McpLogEntry.Denied);
                 log.Plan = plan.Id;
+                // Grenze der offenen Pläne vorab (billig: nur Dateiköpfe), damit kein großer Vorschlag umsonst geprüft wird; Add prüft sie erneut
+                if (Deps.Store.LimitReached(call.Client)) throw new ToolError(new PlanLimitException().Message, McpLogEntry.Denied);
                 PlanContext ctx = Deps.Ctx();
                 var actions = new JsonArray();
                 for (int i = offset; i < plan.Actions.Count; i++)
