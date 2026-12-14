@@ -2704,3 +2704,16 @@
 3119	File name
 3120	{0} (copy)
 3121	Copy of the built-in overview “{0}”.
+3122	The file does not contain an overview.
+3123	The file is not a valid overview (JSON not readable).
+3124	The file is not a valid overview (at ‘{0}’).
+3125	The file is not a valid overview.
+3126	The overview has no name.
+3127	The file cannot be read.
+3128	The overview has been changed (or deleted) in the meantime – reload it and make your change again.
+3129	A similar name is already taken.
+3130	The overview no longer exists – reload.
+3131	The overview could not be moved to the recycle bin: {0}
+3132	There is nothing that could be undone.
+3133	The overview has been changed since – Undo does not overwrite it.
+3134	The saved version is missing from the history.
