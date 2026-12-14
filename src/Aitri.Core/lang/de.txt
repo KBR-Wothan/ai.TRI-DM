@@ -3880,4 +3880,4 @@
 3996	Kopieren nach
 3997	Verschieben nach
 3998	explorer
-3999	Tast_envorlage
+3999	Tastenvorlage
