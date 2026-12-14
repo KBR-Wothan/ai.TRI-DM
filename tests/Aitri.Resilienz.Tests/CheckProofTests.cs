@@ -136,8 +136,11 @@ namespace Aitri.Resilienz.Tests
             CheckResult strict = Assert.IsType<CheckResult>(CheckRun.Reevaluate(run, root => ArchiveTargets.Options(root, ArchiveTarget.OneDrive, 400, 20, 9999, 100, 250)));
             Assert.Contains(strict.Recs, x => x.Problem == P.LongName && x.Name.StartsWith("Ein recht", StringComparison.Ordinal));
 
-            // einzelne Dateien in der Auswahl: keine gespeicherte Liste
-            Assert.Null(CheckRun.FromCache(new[] { Data, Path.Combine(Data, "a.txt") }, Opt));
+            // einzelne Dateien in der Auswahl (außerhalb des Ordners; eine Datei darin deckt der Ordner ab): keine gespeicherte Liste
+            string single = Path.Combine(_root, "einzeln.txt");
+            File.WriteAllText(single, "vier");
+            Assert.Null(CheckRun.FromCache(new[] { Data, single }, Opt));
+            Assert.NotNull(CheckRun.FromCache(new[] { Data, Path.Combine(Data, "a.txt") }, Opt));
 
             ScanCache.DropAffected(new[] { Path.Combine(Data, "sub", "b.txt") });
             Assert.Null(CheckRun.FromCache(new[] { Data }, Opt));

@@ -3465,7 +3465,6 @@
 3575	Unvollständiger Download
 3576	Mac-Begleitdatei (._)
 3577	Icon\r
-3578	Icon
 3579	Mac-Ordnersymbol (Icon)
 3580	Steuerzeichen
 3581	Leerzeichen
@@ -4330,7 +4329,6 @@
 4459	Dateien im zip lassen sich nur ansehen – zum Öffnen erst entpacken.
 4460	Im zip arbeitet die KI nicht – erst entpacken.
 4461	mcp claude desktop claude code ki-programm freigabe verlauf protokoll
-4462	details größe attribute sicherheit dateieigenschaften info gepackt datum
 4463	Im zip lässt sich eine Datei erst nach dem Entpacken mit einem anderen Programm öffnen.
 4464	terminal konsole powershell eingabeaufforderung cmd kommandozeile shell terminal hier
 4465	Ein Ordner im zip lässt sich nicht in einem neuen Tab öffnen.
@@ -4585,8 +4583,10 @@
 4714	_Ohne Komprimierung
 4715	_Packen
 4716	Eingabe: packen (in die Warteschlange) · Alt+N/S/O: Komprimierung · Esc: abbrechen
-4717	KI-Programme (MCP) ver_walten …
+4717	KI-Programme (MCP) _ändern …
 4718	MCP-Server erlauben, freigegebene Ordner, Belegdaten je Mandant, in Claude Desktop eintragen, Befehlszeile für Claude Code, Verlauf
 4719	_Direkt hinein
 4720	_Entpacken
 4721	Eingabe: entpacken (in die Warteschlange) · Alt+D/U: direkt hinein oder in einen Unterordner · Esc: abbrechen
+4722	Icon\uF00D
+4723	details größe attribute sicherheit dateieigenschaften info gepackt

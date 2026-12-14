@@ -168,7 +168,7 @@
           <StackPanel x:Name="McpGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'KI-Programme (MCP)'}" />
             <StackPanel x:Name="McpRow" Spacing="2">
-              <Button x:Name="McpButton" Content="{l:Tr 'KI-Programme (MCP) ver_walten …'}" />
+              <Button x:Name="McpButton" Content="{l:Tr 'KI-Programme (MCP) _ändern …'}" />
               <TextBlock x:Name="McpInfo" Classes="muted" FontSize="12" TextWrapping="Wrap"
                          Text="{l:Tr 'MCP-Server erlauben, freigegebene Ordner, Belegdaten je Mandant, in Claude Desktop eintragen, Befehlszeile für Claude Code, Verlauf'}" />
             </StackPanel>
