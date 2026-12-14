@@ -24,11 +24,15 @@ namespace Aitri
             public string Line => L.F("{0} · {1} · {2} Aktionen", Client, Time(CreatedUtc), Count);
         }
 
-        /// <summary>Eine Zeile der Aktionen: Nummer im Plan, Art, Quelle → Ziel, gewählt, Ergebnis und Vorschau (nur eigene Übersichten).</summary>
+        /// <summary>
+        /// Eine Zeile der Aktionen: Nummer im Plan, Art, Quelle → Ziel (dazu Quelle und Ziel einzeln für die Zeile unter der Liste), gewählt,
+        /// Ergebnis und Vorschau (nur eigene Übersichten).
+        /// </summary>
         internal sealed class ActionRow
         {
             public int Index;
-            public string Art = "", What = "";
+            public string Art = "", What = "", Source = "";
+            public string? Target;
             public bool Selected = true;
             public ActionOutcome Outcome;
             public string? Reason;
@@ -93,6 +97,8 @@ namespace Aitri
                     Index = i,
                     Art = Art(a.Kind, op),
                     What = v.Target != null && target.Length > 0 ? source + @" → " + target : source,
+                    Source = source,
+                    Target = v.Target != null && target.Length > 0 ? target : null,
                     Selected = plan.State != PlanState.Waiting ? a.Selected : true,
                     Outcome = a.Outcome,
                     Reason = a.Reason,

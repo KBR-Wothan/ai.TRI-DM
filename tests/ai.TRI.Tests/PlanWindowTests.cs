@@ -414,6 +414,103 @@ namespace Aitri.Tests
             Assert.Equal(PlanState.Partial, _e.Store.Get(plan.Id)!.State);
         }
 
+
+        /// <summary>
+        /// Ein Plan mit 10.000 Aktionen: die Liste baut nur eine Seite Zeilen (UI-Thread), blättert mit der Tastatur über die Seiten, und das
+        /// Neulesen alle 30 s baut bei unverändertem Plan keine Zeile neu (Cursor, Häkchen und Fokus bleiben).
+        /// </summary>
+        [AvaloniaFact]
+        public void Window_10000Actions_OnePageOfRows_RefreshUnchangedBuildsNothing()
+        {
+            _e.AddKind(new GatedKind());
+            var actions = Enumerable.Range(0, PlanStore.MaxActions).Select(i => new PlanAction { Kind = "probe", Data = new JsonObject { ["value"] = i.ToString() } }).ToList();
+            Plan plan = _e.Store.Add("Claude Desktop", actions);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            PlanWindow w = _e.Open();
+            Assert.Equal(plan.Id, w.ShownPlanId);
+            Assert.Equal(PlanWindow.PageSize, w.Rows.Count);
+            Assert.Equal(PlanWindow.PageSize, w.RowsBuilt);
+            Assert.Equal(PlanWindow.PageSize, w.ActionList.Count);
+            Assert.Contains("1 bis 200 von 10000", w.PageInfo);
+            Assert.Equal("Quelle: Wert 0", w.Detail);
+            Assert.True(sw.ElapsedMilliseconds < 20000, "Öffnen: " + sw.ElapsedMilliseconds + " ms");
+
+            Ready(w);
+            w.ActionList.Focus();
+            // Ende: letzte Seite, Cursor auf der letzten Aktion; nur diese Seite wird gebaut
+            Press(w, Key.End, PhysicalKey.End);
+            Assert.Equal(9999, w.CurrentRow);
+            Assert.Equal(PlanWindow.PageSize, w.Rows.Count);
+            Assert.Equal(2 * PlanWindow.PageSize, w.RowsBuilt);
+            Assert.Equal("Quelle: Wert 9999", w.Detail);
+            Assert.Contains("9801 bis 10000 von 10000", w.PageInfo);
+            Press(w, Key.Space, PhysicalKey.Space);
+            Assert.False(w.Checks[9999]);
+            Assert.Equal("☐", w.Rows[^1][0]);
+            Assert.Equal("_Ausführen (9999)", w.ExecuteButton.Content);
+            // ↑ innerhalb der Seite: nichts neu gebaut; über die Seitengrenze: die vorige Seite
+            Press(w, Key.Up, PhysicalKey.ArrowUp);
+            Assert.Equal(9998, w.CurrentRow);
+            Assert.Equal(2 * PlanWindow.PageSize, w.RowsBuilt);
+            for (int i = 0; i < 198; i++) Press(w, Key.Up, PhysicalKey.ArrowUp);
+            Assert.Equal(9800, w.CurrentRow);
+            Press(w, Key.Up, PhysicalKey.ArrowUp);
+            Assert.Equal(9799, w.CurrentRow);
+            Assert.Equal(3 * PlanWindow.PageSize, w.RowsBuilt);
+            Assert.Equal("Wert 9799", w.Rows[^1][2]);
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Assert.Equal(9800, w.CurrentRow);
+            Assert.Equal("Wert 9800", w.Rows[0][2]);
+            Press(w, Key.Home, PhysicalKey.Home);
+            Assert.Equal(0, w.CurrentRow);
+            int built = w.RowsBuilt;
+
+            // Neulesen bei unverändertem Plan (wie alle 30 s): keine neue Zeile, Cursor und Häkchen bleiben
+            w.Reload(null);
+            Pump.Until(() => w.Idle);
+            w.Reload(null);
+            Pump.Until(() => w.Idle);
+            Assert.Equal(built, w.RowsBuilt);
+            Assert.Equal(0, w.CurrentRow);
+            Assert.False(w.Checks[9999]);
+            Assert.Equal(plan.Id, w.ShownPlanId);
+            Assert.True(w.AcceptsInput);   // die Sperre beginnt nicht neu
+            Assert.Same(w.ActionList, w.FocusManager?.GetFocusedElement());
+        }
+
+        /// <summary>
+        /// „Quelle → Ziel“ ist, was bestätigt wird: die Zelle bricht um statt abzuschneiden, „Ergebnis“ ist schmal, solange der Plan wartet,
+        /// und unter der Liste stehen Quelle und Ziel der Aktion unter dem Cursor vollständig – allein mit der Tastatur erreichbar.
+        /// </summary>
+        [AvaloniaFact]
+        public void Window_SourceTargetFull_DetailLineByKeyboard_ResultNarrowWhileWaiting()
+        {
+            const string longName = "Rechnung Musterstadt Stadtwerke Januar bis Dezember 2026 mit einem sehr langen Dateinamen R-1043.txt";
+            Plan plan = _e.Propose("Claude Desktop", Copy("a.txt", longName), Copy("b.txt", "b.txt"));
+            PlanWindow w = _e.Open();
+            Assert.Equal(120, w.ResultColumnWidth);
+            Assert.Equal("Archiv/a.txt → Ablage/" + longName, w.Rows[0][2]);
+            var grid = Assert.IsType<Grid>(w.ActionList.RowContent(0));
+            TextBlock what = grid.Children.OfType<TextBlock>().Single(t => Grid.GetColumn(t) == 2);
+            Assert.Equal(Avalonia.Media.TextWrapping.Wrap, what.TextWrapping);
+            Assert.Equal(Avalonia.Media.TextTrimming.None, what.TextTrimming);
+            Assert.Equal("Quelle: Archiv/a.txt\nZiel: Ablage/" + longName, w.Detail);
+
+            Ready(w);
+            w.ActionList.Focus();
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Assert.Equal("Quelle: Archiv/b.txt\nZiel: Ablage/b.txt", w.Detail);
+            Press(w, Key.Up, PhysicalKey.ArrowUp);
+            Assert.Contains(longName, w.Detail);
+            Assert.Equal("", w.PageInfo);   // nur eine Seite
+
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Done(w);
+            Assert.Equal(260, w.ResultColumnWidth);   // jetzt mit Ergebnis
+            Assert.Equal("ausgeführt", w.Rows[0][3]);
+            Assert.True(File.Exists(Path.Combine(_e.Ablage, longName)));
+            Assert.Equal(PlanState.Done, _e.Store.Get(plan.Id)!.State);
+        }
         [AvaloniaFact]
         public void Window_ExpiredPlanRemovedWithHint()
         {
