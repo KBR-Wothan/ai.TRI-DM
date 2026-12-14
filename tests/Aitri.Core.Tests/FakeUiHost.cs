@@ -47,6 +47,8 @@ namespace Aitri.Core.Tests
         /// <summary>Die Gruppe jedes Aufrufs von <see cref="ShowSettingsAsync"/> (null = ohne).</summary>
         public List<string?> SettingsGroups { get; } = new();
         public Task ShowSettingsAsync(string? group = null) { SettingsGroups.Add(group); return Done(nameof(ShowSettingsAsync)); }
+        public Task ShowMcpSettingsAsync() => Done(nameof(ShowMcpSettingsAsync));
+        public Task ShowMcpHistoryAsync() => Done(nameof(ShowMcpHistoryAsync));
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
         public Task OpenReleasePageAsync() => Done(nameof(OpenReleasePageAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));

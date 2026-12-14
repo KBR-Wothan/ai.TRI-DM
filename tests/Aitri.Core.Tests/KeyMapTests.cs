@@ -28,6 +28,7 @@ namespace Aitri.Core.Tests
             CompareCommands.Register(r);
             ArchiveCommands.Register(r);
             ChecksumCommands.Register(r);
+            McpCommands.Register(r);
             ShellCommands.Register(r, new MenuShell());
             return r;
         }
@@ -237,6 +238,9 @@ namespace Aitri.Core.Tests
                 // Prüfsummen (Stand 5): nur über die Palette und das Rechtsklickmenü
                 ["checksum.create"] = "",
                 ["checksum.verify"] = "",
+                // MCP (Stand 5): Einstellungen und Verlauf nur über die Palette
+                ["mcp.settings"] = "",
+                ["mcp.history"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

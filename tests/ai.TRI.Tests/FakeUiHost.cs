@@ -24,6 +24,8 @@ namespace Aitri.Tests
         public Task ShowRecentFoldersAsync() => Done(nameof(ShowRecentFoldersAsync));
         public Task FocusCommandLineAsync(string? insert) => Done(nameof(FocusCommandLineAsync));
         public Task ShowSettingsAsync(string? group = null) => Done(nameof(ShowSettingsAsync));
+        public Task ShowMcpSettingsAsync() => Done(nameof(ShowMcpSettingsAsync));
+        public Task ShowMcpHistoryAsync() => Done(nameof(ShowMcpHistoryAsync));
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
         public Task OpenReleasePageAsync() => Done(nameof(OpenReleasePageAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));

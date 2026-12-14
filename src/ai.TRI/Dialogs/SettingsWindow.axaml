@@ -147,6 +147,17 @@
             </StackPanel>
           </StackPanel>
 
+          <!-- KI-Programme (MCP): Schalter, Freigaben, Belegdaten, Claude Desktop und Verlauf in einer eigenen Überlagerung (McpSettingsWindow,
+               Befehl mcp.settings, eigene Zugriffstasten) – hier nur der Knopf und was sie enthält (das Suchfeld findet die Gruppe auch darüber). -->
+          <StackPanel x:Name="McpGroup" Spacing="4">
+            <TextBlock Classes="group" Text="{l:Tr 'KI-Programme (MCP)'}" />
+            <StackPanel x:Name="McpRow" Spacing="2">
+              <Button x:Name="McpButton" Content="{l:Tr 'KI-Programme (MCP) ver_walten …'}" />
+              <TextBlock x:Name="McpInfo" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                         Text="{l:Tr 'MCP-Server erlauben, freigegebene Ordner, Belegdaten je Mandant, in Claude Desktop eintragen, Befehlszeile für Claude Code, Verlauf'}" />
+            </StackPanel>
+          </StackPanel>
+
           <!-- Jobs: Autostart des Infobereichs (Eintrag nur mit einem Job mit Zeitplan); Hinweise erscheinen beim Einschalten -->
           <StackPanel x:Name="JobsGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'Jobs'}" />

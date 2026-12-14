@@ -38,6 +38,13 @@ namespace Aitri
         /// Fokus auf ihrer ersten Option (F19).
         /// </summary>
         Task ShowSettingsAsync(string? group = null);
+
+        /// <summary>Einstellungen „KI-Programme (MCP)“ (Konzept 5.6.1): Freigaben, Belegdaten je Mandant, Claude Desktop eintragen.</summary>
+        Task ShowMcpSettingsAsync();
+
+        /// <summary>Fenster „MCP-Verlauf“ (Konzept 5.6.7): Liste mit Filtern, Export als CSV.</summary>
+        Task ShowMcpHistoryAsync();
+
         Task ShowKeyMapAsync();
         Task ShowQueueAsync();
         Task ShowColumnsAsync();
