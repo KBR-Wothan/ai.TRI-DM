@@ -221,7 +221,7 @@ namespace Aitri.Tests
             Category(cw, "Datenmüll");
             Assert.Empty(Selected(cw));                                  // nicht vorgewählt
             Assert.Equal("_Bereinigen (3) …", cw.CleanButton.Content);
-            Assert.Equal("_Endgültig löschen (3) …", cw.DeleteButton.Content);
+            Assert.Equal("_Endgültig löschen (0) …", cw.DeleteButton.Content);   // nie implizit alle angezeigten
             Assert.Equal("_Namen kürzen (0) …", cw.NamesButton.Content);
             Assert.Equal("Wirkt auf alle 3 angezeigten Befunde.", ToolTip.GetTip(cw.CleanButton));
 
@@ -230,12 +230,6 @@ namespace Aitri.Tests
             Pump.Until(() => (c = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
             Assert.StartsWith("Betrifft alle 3 angezeigten Befunde.\n3 Elemente", c!.Message);
             c.Close(false);
-            Pump.Until(() => !cw.OwnedWindows.Any());
-
-            ClickButton(cw.DeleteButton);
-            DeleteDialog d = WaitForDelete(cw);
-            Assert.StartsWith("alle 3 angezeigten Befunde\n", d.AffectedText);
-            ClickButton(d.CancelButton);
             Pump.Until(() => !cw.OwnedWindows.Any());
 
             // eine Zeile angeklickt: nur sie – auch nach Strg+A und zurück auf eine
@@ -256,11 +250,44 @@ namespace Aitri.Tests
             Pump.Until(() => !cw.OwnedWindows.Any());
 
             ClickButton(cw.DeleteButton);
-            d = WaitForDelete(cw);
+            DeleteDialog d = WaitForDelete(cw);
             Assert.StartsWith("1 Element: desktop.ini", d.AffectedText);
             ClickButton(d.CancelButton);
             Pump.Until(() => !cw.OwnedWindows.Any());
             Assert.All(cw.Shown, r => Assert.True(File.Exists(r.FullPath)));
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// Endgültig löschen fällt nie auf „alle angezeigten“ zurück: ohne Markierung ist der Knopf aus (mit Grund), Umschalt+Entf zeigt
+        /// keine Rückfrage, löscht nichts und nennt den Grund in der Statuszeile.
+        /// </summary>
+        [AvaloniaFact]
+        public void DeletePermanent_NothingSelected_DisabledAndKeyDoesNothing()
+        {
+            using var env = new TestEnv();
+            var (w, cw, rt) = Open(env, Sample(env));
+            Category(cw, "Datenmüll");
+            string[] all = cw.Shown.Select(r => r.FullPath).ToArray();
+            const string Reason = "Erst Befunde markieren – endgültig gelöscht wird nur, was markiert ist.";
+            Assert.Empty(Selected(cw));
+            Assert.False(cw.DeleteButton.IsEnabled);
+            Assert.Equal(Reason, ToolTip.GetTip(cw.DeleteButton));
+            Assert.True(ToolTip.GetShowOnDisabled(cw.DeleteButton));
+            Assert.True(cw.CleanButton.IsEnabled);                     // Bereinigen (Quarantäne) bleibt bei „alle angezeigten“
+            cw.FindingList.ContainerFromIndex(0)!.Focus();               // Tastaturfokus in der Liste, aber nichts markiert
+            Pump.Until(() => true);
+            Assert.Empty(Selected(cw));
+            Pump.Until(() => true);
+            Press(cw, Key.Delete, PhysicalKey.Delete, RawInputModifiers.Shift);
+            Press(cw, Key.F8, PhysicalKey.F8, RawInputModifiers.Shift);
+            Pump.Until(() => cw.Status == Reason);
+            Pump.Until(() => true);
+            Assert.Empty(cw.OwnedWindows);
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            Assert.Empty(Selected(cw));
+            Assert.All(all, p => Assert.True(File.Exists(p), p));
             cw.Close();
             w.Close();
         }
