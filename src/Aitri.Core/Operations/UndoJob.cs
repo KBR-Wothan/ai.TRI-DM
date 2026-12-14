@@ -52,7 +52,8 @@ namespace Aitri
 
         protected internal override async Task RunAsync(JobContext ctx)
         {
-            IReadOnlyList<UndoProblem> problems = UndoPlanner.Inspect(_platform, Action);
+            var kept = new HashSet<int>();      // angelegte Ordner, in denen seither anderes liegt: bleiben stehen (UndoPlanner.Inspect)
+            IReadOnlyList<UndoProblem> problems = UndoPlanner.Inspect(_platform, Action, null, default, kept);
             if (problems.Count > 0)
             {
                 foreach (UndoProblem p in problems) AddIssue(new JobIssue(p.Path, p.Reason));
@@ -87,6 +88,13 @@ namespace Aitri
                         foreach (int r in renamed) done[r] = back;
                         finished += renamed.Length;
                     }
+                    else if (kept.Contains(i))
+                    {
+                        // der Ordner bleibt (nur angelegt, Verschobenes ist zurück): Hinweis, der Schritt gilt als erledigt
+                        AddIssue(new JobIssue(s.To, UndoPlanner.KeptNote(s.To)));
+                        done[i] = true;
+                        finished++;
+                    }
                     else if (HoldsOpenStep(steps, done, i))
                     {
                         // ein Ordner, in dem noch liegt, was sich nicht zurücknehmen ließ: er bliebe sonst nicht leer zurück, sondern nähme es mit
@@ -111,7 +119,7 @@ namespace Aitri
                 // auch nach Abbruch: was zurückgenommen ist, steht im Journal – der nächste Versuch nimmt genau den Rest
                 NameTheRest(steps, done);
                 Record(done, before);
-                Volatile.Write(ref _changes, Reversed(steps, done, before));
+                Volatile.Write(ref _changes, Reversed(steps, done, before, kept));
             }
         }
 
@@ -123,12 +131,12 @@ namespace Aitri
         /// </summary>
         public override IReadOnlyList<PathChange> PathChanges => Volatile.Read(ref _changes);
 
-        static List<PathChange> Reversed(IReadOnlyList<UndoStep> steps, bool[] done, HashSet<int> before)
+        static List<PathChange> Reversed(IReadOnlyList<UndoStep> steps, bool[] done, HashSet<int> before, HashSet<int> kept)
         {
             var list = new List<PathChange>();
             for (int i = steps.Count - 1; i >= 0; i--)
             {
-                if (!done[i] || before.Contains(i)) continue;
+                if (!done[i] || before.Contains(i) || kept.Contains(i)) continue;
                 UndoStep s = steps[i];
                 switch (s.Kind)
                 {

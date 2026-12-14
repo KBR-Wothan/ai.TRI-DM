@@ -32,7 +32,11 @@ namespace Aitri
     /// schon“ ohne Zutun des Nutzers) und bei jedem Neulesen für gespeicherte, noch nicht gezeigte Meldungen (z. B. von Läufen ohne Infobereich);
     /// als gemeldet vermerkt nur, was wirklich gezeigt wurde. Klick → <c>ai.TRI.exe --inbox "&lt;Job&gt;"</c> als eigener Prozess über die Plattform
     /// (<see cref="ISystemIntegration.StartProgram"/>); ein Doppelklick aufs Symbol startet höchstens ein Fenster.</item>
-    /// <item>Beenden (<see cref="Exit"/>): zuerst der Kanal zu, dann Zeitplaner aus und alle Läufe abgebrochen (<see cref="JobHost.CancelAll"/>,
+    /// <item>MCP-Server für KI-Programme (Konzept 5.6.2): eigene Pipe neben dem Kanal (<see cref="McpPipeServer"/>, je Verbindung eine
+    /// <see cref="McpSession"/> mit dem Gastgeber <see cref="TrayMcp"/>, der Werkzeuge, Index und Datenbank erst beim ersten Aufruf baut); der
+    /// Schalter „MCP-Server erlauben“ wird vor jeder Anfrage geprüft. Schlägt ein KI-Programm einen Plan vor, kommt eine Meldung; ihr Klick (bzw.
+    /// „Pläne von KI-Programmen prüfen“ im Menü) öffnet das <see cref="PlanWindow"/> – nicht modal, der Infobereich bleibt bedienbar.</item>
+    /// <item>Beenden (<see cref="Exit"/>): zuerst MCP-Pipe und Kanal zu, dann Zeitplaner aus und alle Läufe abgebrochen (<see cref="JobHost.CancelAll"/>,
     /// höchstens <see cref="ExitWait"/> auf ihr Aufräumen gewartet), tray.lock frei, dann <see cref="Exited"/> – auch wenn ein Schritt scheitert.
     /// Beim Abmelden: <see cref="Dispose"/> (dasselbe ohne Warten).</item>
     /// </list>
@@ -74,6 +78,8 @@ namespace Aitri
         readonly object _sync = new();
         IDisposable? _instance;
         JobChannelServer? _server;
+        readonly IMcpHost _mcp;
+        McpPipeServer? _mcpServer;   // die MCP-Pipe für KI-Programme (eigene Pipe neben dem Kanal), unter _sync
         List<string> _jobNames = new();
         IReadOnlyList<string> _jobProblems = [];   // Job-Dateien, die sich nicht laden ließen (I2); nur UI-Thread
         string _shownProblems = "";                 // zuletzt gemeldet (je Änderung einmal); nur UI-Thread
@@ -102,7 +108,10 @@ namespace Aitri
         /// <param name="clock">Uhr des Zeitplaners.</param>
         /// <param name="startSelf">Startet ai.TRI mit diesen Argumenten als eigenen Prozess (Tests: nur aufzeichnen).</param>
         /// <param name="instance">Die Sperre tray.lock (<see cref="TryAcquireInstance"/>); wird beim Beenden freigegeben.</param>
-        public TrayHost(JobStore jobs, JobHost host, string settingsDir, IClock clock, Action<IReadOnlyList<string>> startSelf, IDisposable? instance)
+        /// <param name="mcp">Gastgeber des MCP-Servers (Konzept 5.6.2); ohne: <see cref="TrayMcp"/> des Einstellungsorts (baut nichts vor dem
+        /// ersten Aufruf). Wird beim Beenden freigegeben.</param>
+        public TrayHost(JobStore jobs, JobHost host, string settingsDir, IClock clock, Action<IReadOnlyList<string>> startSelf, IDisposable? instance,
+            IMcpHost? mcp = null)
         {
             ArgumentNullException.ThrowIfNull(jobs);
             ArgumentNullException.ThrowIfNull(host);
@@ -114,10 +123,12 @@ namespace Aitri
             _settingsDir = settingsDir;
             _startSelf = startSelf;
             _instance = instance;
+            _mcp = mcp ?? new TrayMcp(settingsDir);
             _scheduler = new JobScheduler(jobs, clock, host);
             foreach (TrayState s in Enum.GetValues<TrayState>()) _icons[s] = LoadIcon(s);
             Icon = new TrayIcon { Icon = _icons[TrayState.Idle], ToolTipText = AppInfo.Name, IsVisible = false, Menu = new NativeMenu() };
             Icon.Clicked += (_, _) => OnIconClicked();
+            if (_mcp is TrayMcp tm) tm.PlanAdded += OnPlanAdded;   // kostet nichts: die Pläne entstehen erst beim ersten Bedarf
             BuildMenu();
         }
 
@@ -127,14 +138,17 @@ namespace Aitri
         /// <summary>
         /// Baut den Infobereich für den Prozess <c>--tray</c> (UI-Thread): Host mit frischen KI-Einstellungen, Uhr des Rechners; neue Prozesse
         /// (ai.TRI mit <c>--inbox</c>) startet die Plattform (<see cref="ISystemIntegration.StartProgram"/> – unter der Sperre der Hilfsprozesse,
-        /// damit das neue Fenster keine Leitung eines laufenden Hilfsprozesses erbt).
+        /// damit das neue Fenster keine Leitung eines laufenden Hilfsprozesses erbt). Der MCP-Gastgeber bekommt die lesenden Datei-Werkzeuge
+        /// (<see cref="TrayMcp.ForTray"/>; Index und Leseprozesse erst beim ersten Bedarf).
         /// </summary>
         internal static TrayHost Create(TrayStart start)
         {
             ISystemIntegration system = start.Runtime.Platform.Integration;
             string exe = AppInfo.ExePath;
-            return new(start.Runtime.Jobs, start.Runtime.Host, start.Runtime.SettingsDir, SystemClock.Instance, args => system.StartProgram(exe, args),
-                start.Instance);
+            JobStore jobs = start.Runtime.Jobs;
+            TrayMcp mcp = TrayMcp.ForTray(start.Runtime.SettingsDir, start.Runtime.Platform, jobs);
+            return new(jobs, start.Runtime.Host, start.Runtime.SettingsDir, SystemClock.Instance, args => system.StartProgram(exe, args),
+                start.Instance, mcp);
         }
 
         /// <summary>Das Symbol im Infobereich.</summary>
@@ -179,8 +193,17 @@ namespace Aitri
             Observe(Task.Run(() => RefreshLoopAsync(ct), ct));
         }
 
-        /// <summary>Den Kanal für Hauptfenster und <c>--job</c> öffnen (Thread des Pools); endet der Infobereich inzwischen, gleich wieder zu.</summary>
+        /// <summary>
+        /// Den Kanal für Hauptfenster und <c>--job</c> und daneben die MCP-Pipe für KI-Programme öffnen (Thread des Pools; die MCP-Werkzeuge
+        /// entstehen erst beim ersten Aufruf); endet der Infobereich inzwischen, gleich wieder zu.
+        /// </summary>
         void StartChannel()
+        {
+            StartJobChannel();
+            StartMcp();
+        }
+
+        void StartJobChannel()
         {
             var server = new JobChannelServer(JobChannelClient.PipeName(_settingsDir), _host);
             try
@@ -199,6 +222,32 @@ namespace Aitri
                 if (!_exiting)
                 {
                     _server = server;
+                    return;
+                }
+            }
+            server.Dispose();
+        }
+
+        /// <summary>Die MCP-Pipe (<see cref="McpProtocol.PipeName"/>): je Verbindung eine Sitzung mit dem Gastgeber dieses Infobereichs.</summary>
+        void StartMcp()
+        {
+            var server = new McpPipeServer(McpProtocol.PipeName(_settingsDir), send => new McpSession(_mcp, send));
+            try
+            {
+                server.Start();
+            }
+            catch (IOException e)
+            {
+                // bedient schon ein anderer Prozess die MCP-Pipe: der Infobereich läuft ohne MCP weiter
+                Trace.TraceError(@"TrayHost: mcp " + e.GetType().Name);
+                server.Dispose();
+                return;
+            }
+            lock (_sync)
+            {
+                if (!_exiting)
+                {
+                    _mcpServer = server;
                     return;
                 }
             }
@@ -297,6 +346,8 @@ namespace Aitri
                 Command = new MenuCommand(() => OpenInbox(_jobNames.Count == 1 ? _jobNames[0] : null)),
             });
             menu.Items.Add(new NativeMenuItem(L.T("Aufgaben öffnen")) { Command = new MenuCommand(OpenTasks) });
+            if (_mcp is TrayMcp { HasPlans: true })
+                menu.Items.Add(new NativeMenuItem(L.T("Pläne von KI-Programmen prüfen")) { Command = new MenuCommand(() => OpenPlans(null)) });
             menu.Items.Add(new NativeMenuItemSeparator());
             menu.Items.Add(new NativeMenuItem(L.T("Beenden")) { Command = new MenuCommand(Exit) });
             Icon.Menu = menu;
@@ -443,14 +494,84 @@ namespace Aitri
         bool Show(IReadOnlyList<JobNotice> notices)
         {
             if (_exiting || _disposed || notices.Count == 0) return false;
-            NotificationWindow w = NotificationWindow.Show(Notification, notices, OnNoticeChosen);
-            if (w == Notification) return true;
+            Track(NotificationWindow.Show(Notification, notices, OnNoticeChosen));
+            return true;
+        }
+
+        /// <summary>Merkt sich das Fenster, das die Meldungen zeigt (UI-Thread).</summary>
+        void Track(NotificationWindow w)
+        {
+            if (w == Notification) return;
             Notification = w;
             w.Closed += (_, _) =>
             {
                 if (Notification == w) Notification = null;
             };
-            return true;
+        }
+
+        // ---------- Pläne von KI-Programmen (MCP, Konzept 5.6.5) ----------
+
+        /// <summary>Das offene Planfenster oder null (UI-Thread).</summary>
+        internal PlanWindow? Plans { get; private set; }
+
+        bool _openingPlans;   // das Planfenster wird gerade aufgebaut (UI-Thread)
+
+        /// <summary>
+        /// Ein KI-Programm hat einen Plan vorgeschlagen (Thread des Vorschlags): Meldung „{Programm} schlägt einen Plan vor ({n} Aktionen)“ – auch
+        /// ohne Hauptfenster; ein offenes Planfenster liest neu.
+        /// </summary>
+        void OnPlanAdded(Plan p)
+        {
+            if (_exiting || _disposed) return;
+            string id = p.Id, client = DisplayText.Visible(p.Client);
+            int count = p.Actions.Count;
+            _ui.Post(() =>
+            {
+                if (_exiting || _disposed) return;
+                Track(NotificationWindow.ShowPlan(Notification, id, L.F("{0} schlägt einen Plan vor ({1} Aktionen)", client, count), () => OpenPlans(id)));
+                Plans?.Reload(null);   // nur die Liste: der gezeigte Plan wechselt nicht unter den Händen
+            });
+        }
+
+        /// <summary>
+        /// Öffnet das Planfenster (UI-Thread; Klick auf die Meldung bzw. Menü) – mit <paramref name="planId"/> gleich bei diesem Plan. Pläne und
+        /// Ausführung holt es im Hintergrund (Dateien); steht es schon, kommt es nach vorn.
+        /// </summary>
+        public void OpenPlans(string? planId)
+        {
+            if (_exiting || _disposed || _mcp is not TrayMcp mcp) return;
+            if (Plans is { } open)
+            {
+                if (planId != null) open.Reload(planId);
+                open.Activate();
+                return;
+            }
+            if (_openingPlans) return;
+            _openingPlans = true;
+            Observe(Task.Run(() =>
+            {
+                (PlanRunner Runner, PlanStore Store, Func<PlanContext> Context, Func<Overviews.Data?> Data)? parts = null;
+                try
+                {
+                    parts = mcp.PlanParts();
+                }
+                finally
+                {
+                    _ui.Post(() =>
+                    {
+                        _openingPlans = false;
+                        if (parts is not { } x || _exiting || _disposed) return;
+                        var w = new PlanWindow(x.Runner, x.Store, x.Context, x.Data, planId);
+                        Plans = w;
+                        w.Closed += (_, _) =>
+                        {
+                            if (Plans == w) Plans = null;
+                        };
+                        w.Show();
+                        w.Activate();
+                    });
+                }
+            }));
         }
 
         // ---------- Jobs und Zustände lesen ----------
@@ -598,14 +719,15 @@ namespace Aitri
         public void Exit()
         {
             if (_exiting || _disposed) return;
-            (JobChannelServer? server, IDisposable? instance) = Take();
+            (JobChannelServer? server, McpPipeServer? mcp, IDisposable? instance) = Take();
             Icon.IsVisible = false;
             Notification?.Close();
-            _ = FinishExitAsync(server, instance);
+            Plans?.Close();
+            _ = FinishExitAsync(server, mcp, instance);
         }
 
         /// <summary>Kanal zu, Läufe ab, warten, Sperre frei – im Hintergrund; danach (UI-Thread) immer <see cref="Dispose"/> und <see cref="Exited"/>.</summary>
-        async Task FinishExitAsync(JobChannelServer? server, IDisposable? instance)
+        async Task FinishExitAsync(JobChannelServer? server, McpPipeServer? mcp, IDisposable? instance)
         {
             try
             {
@@ -613,7 +735,7 @@ namespace Aitri
                 {
                     try
                     {
-                        Halt(server);
+                        Halt(server, mcp);
                         var sw = Stopwatch.StartNew();
                         while (Volatile.Read(ref _openRuns) > 0 && sw.Elapsed < ExitWait) await Task.Delay(50).ConfigureAwait(false);
                     }
@@ -636,34 +758,50 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Übernimmt Kanal und Sperre (nur einmal: danach null) und setzt „endet“: keine Meldungen, keine Menübefehle, kein neuer Kanal mehr.
+        /// Übernimmt Kanal, MCP-Pipe und Sperre (nur einmal: danach null) und setzt „endet“: keine Meldungen, keine Menübefehle, kein neuer Kanal mehr.
         /// </summary>
-        (JobChannelServer? Server, IDisposable? Instance) Take()
+        (JobChannelServer? Server, McpPipeServer? Mcp, IDisposable? Instance) Take()
         {
             lock (_sync)
             {
                 _exiting = true;
                 JobChannelServer? server = _server;
+                McpPipeServer? mcp = _mcpServer;
                 IDisposable? instance = _instance;
                 _server = null;
+                _mcpServer = null;
                 _instance = null;
-                return (server, instance);
+                return (server, mcp, instance);
             }
         }
 
         /// <summary>
-        /// In dieser Reihenfolge, jeder Schritt auch, wenn der vorige scheitert: Kanal zu (kein neuer Auftrag von außen), Zeitplaner aus (er startet
-        /// nichts mehr), alle Läufe dieses Hosts abgebrochen.
+        /// In dieser Reihenfolge, jeder Schritt auch, wenn der vorige scheitert: MCP-Pipe zu (bricht die Aufrufe der KI-Programme ab) und der
+        /// MCP-Gastgeber frei (einmal), Kanal zu (kein neuer Auftrag von außen), Zeitplaner aus (er startet nichts mehr), alle Läufe dieses Hosts
+        /// abgebrochen.
         /// </summary>
-        void Halt(JobChannelServer? server)
+        void Halt(JobChannelServer? server, McpPipeServer? mcp)
         {
-            try { server?.Dispose(); }
+            try
+            {
+                try { mcp?.Dispose(); }
+                finally
+                {
+                    if (Interlocked.Exchange(ref _mcpReleased, 1) == 0) (_mcp as IDisposable)?.Dispose();
+                }
+            }
             finally
             {
-                try { _cts.Cancel(); }
-                finally { _host.CancelAll(); }
+                try { server?.Dispose(); }
+                finally
+                {
+                    try { _cts.Cancel(); }
+                    finally { _host.CancelAll(); }
+                }
             }
         }
+
+        int _mcpReleased;
 
         /// <summary>
         /// Wie <see cref="Exit"/>, ohne zu warten (Abmelden, Ende des Prozesses, Tests): Kanal zu, Läufe ab, tray.lock frei, Symbol weg (UI-Thread).
@@ -673,10 +811,10 @@ namespace Aitri
         {
             if (_disposed) return;
             _disposed = true;
-            (JobChannelServer? server, IDisposable? instance) = Take();
+            (JobChannelServer? server, McpPipeServer? mcp, IDisposable? instance) = Take();
             try
             {
-                Halt(server);
+                Halt(server, mcp);
             }
             finally
             {
@@ -688,7 +826,10 @@ namespace Aitri
                 {
                     _host.Started -= OnStarted;
                     _host.Finished -= OnFinished;
+                    if (_mcp is TrayMcp tm) tm.PlanAdded -= OnPlanAdded;
                     Notification?.Close();
+                    Plans?.Close();
+                    Plans = null;
                     Notification = null;
                     Icon.IsVisible = false;
                     Icon.Dispose();

@@ -191,7 +191,7 @@ namespace Aitri.Tests
         /// Kopiert das Programm aus dem Testordner: ai.TRI.exe mit Laufzeitangaben, alle Bibliotheken und die Windows-Teile unter runtimes (die
         /// ai.TRI.deps.json verlangt sie), ohne die anderen Plattformen.
         /// </summary>
-        static void CopyProgram(string from, string to)
+        internal static void CopyProgram(string from, string to)
         {
             Directory.CreateDirectory(to);
             foreach (string f in Directory.EnumerateFiles(from))

@@ -102,9 +102,11 @@ namespace Aitri.Tests
 
         // ==== Fix-Runde 1 (b) ====
 
-        static CopyRequest ListProposal(string? baseDir, params string[] sources)
+        static CopyRequest ListProposal(string? baseDir, params string[] sources) => ListProposal(ListKind.Flat, baseDir, sources);
+
+        static CopyRequest ListProposal(ListKind kind, string? baseDir, params string[] sources)
             => new(sources, Path.GetTempPath(), new CopyDefaults(), Move: false, StartNow: false, TargetSubdirs: sources.Select(_ => "").ToList(),
-                FromList: true) { ListBaseDir = baseDir };
+                FromList: true) { ListBaseDir = baseDir, FromListKind = kind };
 
         static string Line(CopyDialog dlg) => dlg.SourceText.Split('\n').Last();
 
@@ -142,6 +144,29 @@ namespace Aitri.Tests
                 Assert.Equal("from " + Root + " and its subfolders", Line(dlg));
                 w.Close();
             }
+        }
+
+        /// <summary>
+        /// Stand 5: „aus {0} und Unterordnern“ gibt es nur in der flachen Ansicht; ein Suchergebnis (auch mit Ausgangsordner, alle Treffer darunter)
+        /// sagt immer „aus {n} Ordnern“, ein Treffer-Ordner allein weiter „aus {Ordner}“.
+        /// </summary>
+        [AvaloniaFact]
+        public void CopyDialog_SearchResult_SaysFolderCount_FlatSaysBaseAndSubfolders()
+        {
+            L.Init("de");
+            string a = Path.Combine(Root, "A", "x.pdf"), c = Path.Combine(Root, "B", "C", "y.pdf");
+
+            var (dlg, w) = Show(ListProposal(ListKind.Search, Root, a, c));
+            Assert.Equal(L.F("aus {0} Ordnern", 2), Line(dlg));
+            w.Close();
+
+            (dlg, w) = Show(ListProposal(ListKind.Flat, Root, a, c));
+            Assert.Equal(L.F("aus {0} und Unterordnern", Root), Line(dlg));
+            w.Close();
+
+            (dlg, w) = Show(ListProposal(ListKind.Search, Root, a, Path.Combine(Root, "A", "w.pdf")));
+            Assert.Equal(L.F("aus {0}", Path.Combine(Root, "A")), Line(dlg));
+            w.Close();
         }
 
         /// <summary>

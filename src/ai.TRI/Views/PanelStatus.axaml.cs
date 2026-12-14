@@ -11,7 +11,7 @@ namespace Aitri.Views
     /// Laufwerks; darüber bei Bedarf der Fehler des letzten Ladens und – wenn der Ordner nicht antwortet – der Hinweis mit „Weiter
     /// warten“ (blendet ihn für dieses Laden aus) und „Abbrechen“ (<see cref="CancelRequested"/>). Ist die Liste unvollständig
     /// (<see cref="PanelTab.Partial"/>, nicht während des Lesens), steht dort „Unvollständig – Strg+R lädt neu“ (Taste aus
-    /// <see cref="RefreshKey"/>) – in einer Liste nach Esc „Abgebrochen – Liste unvollständig“, mit nicht lesbaren Ordnern der Grund der Quelle
+    /// <see cref="RefreshKey"/>) – in einer Liste nach Esc oder „Abbrechen“ „Von Ihnen abgebrochen … – Liste unvollständig“, mit nicht lesbaren Ordnern der Grund der Quelle
     /// (<see cref="PanelTab.IncompleteReason"/>).
     /// <para>
     /// Freier Platz: <see cref="IFileSystem.FreeSpace"/> läuft nie auf dem UI-Thread und höchstens einmal gleichzeitig (ein hängendes
@@ -81,8 +81,9 @@ namespace Aitri.Views
             {
                 SelectionSummary s = v.Summary();
                 SummaryText.Text = L.F("{0} von {1} markiert, {2}", s.Marked, s.Total, Format.Size(s.MarkedBytes, FileColumns.Culture));
+                if (tab.Measuring) SummaryText.Text += " – " + L.T("Ordnergrößen werden berechnet (Esc bricht ab)");
             }
-            RequestFreeSpace(tab.Path, force: false);
+            RequestFreeSpace(tab.FolderPath, force: false);   // im zip: der Ordner, in dem es liegt (nie der virtuelle Pfad)
         }
 
         /// <summary>
@@ -96,7 +97,7 @@ namespace Aitri.Views
         /// <summary>Freien Platz neu abfragen (z. B. nachdem ein Auftrag fertig ist).</summary>
         public void RefreshFreeSpace()
         {
-            if (_tab != null) RequestFreeSpace(_tab.Path, force: true);
+            if (_tab != null) RequestFreeSpace(_tab.FolderPath, force: true);
         }
 
         void RequestFreeSpace(string path, bool force)

@@ -100,6 +100,46 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// Stand 5: „Nach Updates suchen“ steht in der Palette (ohne Taste) und als Knopf im Infofenster; beide öffnen nur die Seite der
+        /// Veröffentlichungen über die Shell (Ersatz: aufgezeichnet), ai.TRI selbst fragt nichts im Netz ab.
+        /// </summary>
+        [AvaloniaFact]
+        public void CheckUpdates_InPaletteAndInfo_OpensReleasePage()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var platform = new FakePlatform();
+            var (w, rt) = Open(env, a, a, platform);
+            string url = InfoDialog.RepositoryUrl + "/releases";
+            Assert.EndsWith("/ai.TRI-DM/releases", url);
+            Assert.Empty(platform.OpenDefaultCalls);
+
+            // Palette
+            Press(w, Key.P, PhysicalKey.P, RawInputModifiers.Control);
+            var palette = WaitForOverlay<CommandPalette>(w);
+            Pump.Until(() => palette.QueryBox.IsFocused);
+            w.KeyTextInput("updates");
+            Pump.Until(() => palette.Items.Count > 0 && palette.Items[0].Id == "app.checkUpdates");
+            Assert.Equal("Nach Updates suchen", palette.Items[0].Name);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => platform.OpenDefaultCalls.Count == 1);
+            Assert.Equal(url, platform.OpenDefaultCalls.Single());
+            Assert.Empty(rt.Services.Keys.Effective("app.checkUpdates"));                    // nur Palette und Info-Fenster
+
+            // Infofenster: der Knopf, das Fenster bleibt offen
+            w.Execute("app.info");
+            var info = WaitForOverlay<InfoDialog>(w);
+            Pump.Until(() => info.AcceptsInput);
+            Assert.Equal("Nach _Updates suchen", info.UpdatesButtonCtl.Content);
+            info.UpdatesButtonCtl.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Pump.Until(() => platform.OpenDefaultCalls.Count == 2);
+            Assert.Equal(url, platform.OpenDefaultCalls.Last());
+            Assert.Same(info, Overlays(w).Current);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            w.Close();
+        }
+
         [AvaloniaFact]
         public void Palette_HidesUnavailable()
         {

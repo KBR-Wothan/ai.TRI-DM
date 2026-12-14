@@ -13,7 +13,7 @@
         <StackPanel Spacing="10" Margin="0,0,8,0">
           <TextBox x:Name="BodyBox" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="260" ScrollViewer.VerticalScrollBarVisibility="Auto"
                    AutomationProperties.Name="{l:Tr 'Text'}" />
-          <StackPanel x:Name="PointsPanel" Spacing="4" />
+          <ItemsControl x:Name="PointsList" Focusable="False" AutomationProperties.Name="{l:Tr 'Stichpunkte'}" />
           <TextBlock x:Name="NoteBlock" TextWrapping="Wrap" IsVisible="False" />
           <TextBlock x:Name="SentBlock" Classes="muted" FontSize="12" TextWrapping="Wrap" />
         </StackPanel>

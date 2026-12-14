@@ -30,8 +30,9 @@ namespace Aitri
             r.Add(new CommandDef("view.fileBuiltin", "Eingebauter Betrachter", FilesCat, KiDirect: true), CanView, c => ViewAsync(c, builtin: true),
                 NoEntry("Eingebauter Betrachter"));
             r.Add(new CommandDef("view.quick", "Schnellansicht", FilesCat, KiDirect: true), _ => true, ToggleQuick);
-            // auf einem Ordner: Vorgabetext
-            r.Add(new CommandDef("edit.file", "Bearbeiten", FilesCat), c => CurrentFile(c) != null, EditAsync, NoEntry("Bearbeiten"));
+            // auf einem Ordner: Vorgabetext; im zip lässt sich nichts ändern
+            r.Add(new CommandDef("edit.file", "Bearbeiten", FilesCat), c => CurrentFile(c) != null && Tab(c).List is not ZipSource, EditAsync,
+                c => CommandSelection.ZipReadOnlyReason(c) ?? NoEntry("Bearbeiten")(c));
             // flache Ansicht (Konzept 5.4): liest nur, ändert keine Datei – direkt für die KI-Palette
             r.Add(new CommandDef(@"view.flat", "Flache Ansicht", ViewCat, KiDirect: true, Keywords: "flach alle dateien unterordner rekursiv"),
                 c => Tab(c).List is not { Kind: ListKind.Search }, ToggleFlatAsync,
@@ -48,6 +49,7 @@ namespace Aitri
         static Task ToggleFlatAsync(CommandContext c)
         {
             PanelTab tab = Tab(c);
+            if (tab.List is ZipSource zip) return ZipCommands.ToggleFlatAsync(c, zip);   // im zip: alle Einträge darunter bzw. zurück
             if (tab.List is { Kind: ListKind.Flat }) return tab.LeaveListAsync(CommandSelection.CurrentPath(c));
             if (tab.IsList) return Task.CompletedTask;
             // Ausschlüsse der Suchorte gelten nur für den Index: die flache Ansicht zeigt alle Dateien unter dem Ordner
@@ -81,6 +83,13 @@ namespace Aitri
             if (current.Entry.IsDir)
             {
                 c.Ui.Notify(L.T("Ordner lassen sich nicht ansehen."));
+                return;
+            }
+            // im zip: entpackt in den Temp-Ordner, immer der eingebaute Betrachter (nichts startet aus dem Temp-Ordner, Festlegung 4)
+            if (tab.List is ZipSource zip)
+            {
+                string virtualPath = tab.PathOf(current);
+                if (zip.NodeOf(virtualPath) is { } node) await ZipCommands.ViewAsync(c, zip, node, virtualPath);
                 return;
             }
             // in einer Liste: jeder Eintrag mit seinem eigenen Ordner (auch als Arbeitsordner des externen Programms)

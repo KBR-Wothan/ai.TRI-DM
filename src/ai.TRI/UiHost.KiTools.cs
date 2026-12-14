@@ -15,7 +15,7 @@ namespace Aitri
     /// </summary>
     public sealed partial class UiHost
     {
-        bool _kiToolRunning;   // ein KI-Werkzeug läuft (UI-Thread): ein zweiter Aufruf, solange es liest oder wartet, tut nichts
+        bool _kiToolRunning;   // ein KI-Werkzeug läuft (UI-Thread): ein zweiter Aufruf, solange es liest oder wartet, meldet das (KiToolBusy)
 
         /// <summary>Führt ein KI-Werkzeug aus (UI-Thread); Datei- und Netzzugriffe nur im Hintergrund.</summary>
         public Task RunKiToolAsync(KiTool tool) => tool switch
@@ -46,6 +46,14 @@ namespace Aitri
             prompt.Explain = (job, e) => Ki.IsAvailable(KiFeature.ExplainError) ? ct => ExplainErrorAsync(job, e, ct) : null;
         }
 
+        /// <summary>Läuft schon eine KI-Funktion? Dann kommt die Meldung (nie ein stilles Nichtstun) und der Aufrufer bricht ab.</summary>
+        bool KiToolBusy()
+        {
+            if (!_kiToolRunning) return false;
+            Notify(L.T("Eine andere KI-Funktion läuft gerade."), error: true);
+            return true;
+        }
+
         /// <summary>Strg+Umschalt+E: erklärt die Fehler des jüngsten beendeten Auftrags mit Problemen (<see cref="KiCommands.LastJobWithIssues"/>).</summary>
         Task ExplainLastErrorAsync()
         {
@@ -61,7 +69,7 @@ namespace Aitri
         /// </summary>
         async Task ExplainJobAsync(Job job)
         {
-            if (_kiToolRunning) return;
+            if (KiToolBusy()) return;
             _kiToolRunning = true;
             try
             {
@@ -135,11 +143,7 @@ namespace Aitri
                 Notify(new KiBlockedException(KiGateResult.NotConfigured).Message, error: true);
                 return null;
             }
-            if (_kiToolRunning)
-            {
-                Notify(L.T("Eine andere KI-Funktion läuft gerade."), error: true);
-                return null;
-            }
+            if (KiToolBusy()) return null;
             _kiToolRunning = true;
             try
             {
@@ -193,7 +197,7 @@ namespace Aitri
         /// </summary>
         async Task OrganizeAsync()
         {
-            if (_kiToolRunning) return;
+            if (KiToolBusy()) return;
             _kiToolRunning = true;
             try
             {
@@ -319,7 +323,7 @@ namespace Aitri
         /// </summary>
         async Task SummarizeAsync()
         {
-            if (_kiToolRunning) return;
+            if (KiToolBusy()) return;
             _kiToolRunning = true;
             try
             {
@@ -339,6 +343,12 @@ namespace Aitri
                 return;
             }
             PanelTab tab = _rt.Ws.Active.Active;
+            if (tab.List is ZipSource)
+            {
+                // virtuelle Pfade im zip gibt es auf dem Datenträger nicht – nie mit ihnen lesen
+                Notify(KiCommands.ZipReason, error: true);
+                return;
+            }
             if (tab.View.Current is not { IsParent: false } cur)
             {
                 Notify(CommandRegistry.NoEntry(@"Zusammenfassen (KI)"), error: true);

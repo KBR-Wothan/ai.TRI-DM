@@ -15,10 +15,17 @@ namespace Aitri
     /// <summary>
     /// Wie der Betrachter aus einem Suchergebnis öffnet (F3 auf einem Treffer, Konzept 5.3): <paramref name="FindText"/> steht in der Suchzeile,
     /// das erste Vorkommen ist markiert; <paramref name="DocumentPages"/> liefert für PDF/.docx den Text je Seite (aus dem Index, sonst über den
-    /// Leseprozess; null = kein Text – dann wie sonst). Wird nie auf dem UI-Thread ausgewertet.
+    /// Leseprozess; null = kein Text – dann wie sonst). Wird nie auf dem UI-Thread ausgewertet. Aus einem zip (F3, Konzept 5.1): die Datei ist
+    /// eine entpackte Kopie im Temp-Ordner – <see cref="Shown"/> ist ihr Pfad im Archiv, <see cref="Closed"/> gibt die Kopie frei.
     /// </summary>
     public sealed record ViewerOptions(string? FindText, Func<string, CancellationToken, Task<IReadOnlyList<string>?>>? DocumentPages)
     {
+        /// <summary>Statt des Dateipfads gezeigt (Pfad im zip); null = der Pfad der Datei.</summary>
+        public string? Shown { get; init; }
+
+        /// <summary>Das Betrachterfenster ist geschlossen (UI-Thread; darf nichts aufs Dateisystem tun, nur anstoßen).</summary>
+        public Action? Closed { get; init; }
+
         /// <summary>Endungen, die der Betrachter mit <see cref="DocumentPages"/> als Dokumenttext zeigt.</summary>
         public static bool IsDocument(string name) => ContentTypes.Extension(name) is @".pdf" or @".docx";
     }

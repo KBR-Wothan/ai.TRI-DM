@@ -3463,7 +3463,6 @@
 3575	Unvollständiger Download
 3576	Mac-Begleitdatei (._)
 3577	Icon\r
-3578	Icon
 3579	Mac-Ordnersymbol (Icon)
 3580	Steuerzeichen
 3581	Leerzeichen
@@ -3826,8 +3825,6 @@
 3950	richtung a-z
 3951	Absteigend sortieren
 3952	richtung z-a umgekehrt
-3953	details größe attribute sicherheit dateieigenschaften
-3954	Eigenschaften zeigt das System hier nur für ein Element – nur eines wählen.
 3955	Eigenschaften des Ordners
 3956	details größe attribute sicherheit ordnereigenschaften
 3957	Öffnen mit …
@@ -3835,7 +3832,6 @@
 3959	„Öffnen mit“ gibt es für Dateien.
 3960	Öffnen mit
 3961	In Terminal öffnen
-3962	konsole eingabeaufforderung powershell cmd shell
 3963	In neuem Tab öffnen
 3964	registerkarte tab
 3965	„In neuem Tab öffnen“ gibt es für Ordner.
@@ -3933,14 +3929,677 @@
 4061	 und 
 4062	Inhaltlich gleich: {0} Gruppen, {1} überzählige Kopien, {2} doppelt belegt · geprüft {3} Dateien
 4063	Verweise: {0} gefunden, davon {1} ins Leere · geprüft {2} Dateien
-4064	Die Liste wurde unerwartet beendet (interner Abbruch, nicht von Ihnen) – Liste unvollständig.
-4065	Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig, {0} startet neu
-4066	Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig
-4067	Index für diesen Ordner anlegen
-4068	index anlegen erstellen erzeugen aufbauen suchort hinzufügen ordner inhalt volltext schneller suchen
-4069	Hier gibt es keinen Ordner, für den ein Index angelegt werden kann.
-4070	Dieser Ordner liegt schon in einem Suchort – er hat einen Index.
-4071	Nimmt den Ordner als Suchort auf und baut den Index im Hintergrund auf; danach sucht ai.TRI hier über den Index, statt jede Datei neu zu lesen.
-4072	Suchort hinzufügen (Index anlegen) oder entfernen, Ausschlüsse, Everything für die Namenssuche, Ort und Größe des Index, Index löschen, zuletzt benutzte Suchen löschen
-4073	Index für den ge_öffneten Ordner anlegen
-4074	Nimmt den Ordner des aktiven Panels als Suchort auf, der Index entsteht im Hintergrund (Stand in der Statuszeile). Danach durchsucht ai.TRI den Inhalt dort über den Index statt jede Datei neu zu lesen.
+4064	mind. {0}
+4065	verschlüsselt
+4066	Dateien: {0}
+4067	Prüfsummen erstellen
+4068	„{0}“ berechnen:
+4069	{0} markierte Elemente berechnen:
+4070	Neben jeder Datei entsteht eine Datei mit der Endung „{0}“.
+4071	Es entsteht „{0}“ in {1}
+4072	Prüfsummendatei
+4073	_Öffnen
+4074	Eingabe: prüfen · Alt+P/Ö: prüfen oder öffnen · Esc: nichts tun
+4075	„{0}“ prüfen oder öffnen?
+4076	Gespeichert: {0}
+4077	Nicht gespeichert: {0}
+4078	Textdatei
+4079	Ergebnis als Text speichern
+4080	sel.toggleSize
+4081	Eingabe: {0} · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
+4082	Packen
+4083	„{0}“ packen nach:
+4084	{0} markierte Elemente packen nach:
+4085	Bitte einen Dateinamen für das Archiv angeben.
+4086	1 Aktion lässt sich nicht rückgängig machen (kein Papierkorb).
+4087	Entpacken
+4088	1 Eintrag entpacken nach:
+4089	{0} Einträge entpacken nach:
+4090	„{0}“ entpacken nach:
+4091	{0} Archive entpacken nach:
+4092	in _Unterordner „{0}“
+4093	in je einen _Unterordner mit dem Namen des Archivs
+4094	Eigenschaften: {0}
+4095	Pfad im zip
+4096	Größe entpackt
+4097	Größe gepackt
+4098	Verschlüsselt
+4099	nein
+4100	checksum.create
+4101	checksum.verify
+4102	Das Windows-Menü antwortet nicht (z. B. Netzlaufwerk oder eine Erweiterung) – später erneut versuchen.
+4103	Für diese Auswahl gibt es kein Windows-Menü.
+4104	Aufruf: ai.TRI.exe --mcp
+4105	Die Nachricht ist zu lang (höchstens {0} Bytes).
+4106	Die Nachricht ist kein gültiges UTF-8.
+4107	Die Nachricht ist kein JSON.
+4108	ai.TRI wurde beendet.
+4109	ai.TRI antwortet nicht – läuft ai.TRI? (Infobereich)
+4110	Als _CSV exportieren …
+4111	Sc_hließen
+4112	MCP-Verlauf
+4113	Letzte 7 Tage
+4114	Letzte 30 Tage
+4115	Letzte 12 Monate
+4116	Alles
+4117	_Programm
+4118	_Werkzeug
+4119	_Zeitraum
+4120	Zeit · Programm · Werkzeug · Pfade bzw. Abfrage · Treffer · Dauer · Ergebnis · Plan · Entscheidung
+4121	Jede Anfrage eines KI-Programms – ohne Inhalte.
+4122	Verlauf wird gelesen …
+4123	Der Verlauf ließ sich nicht lesen: {0}
+4124	Alle Programme
+4125	Alle Werkzeuge
+4126	1 Eintrag
+4127	{0} ms
+4128	abgelehnt
+4129	vorgeschlagen
+4130	ausgeführt
+4131	teilweise ausgeführt
+4132	abgelaufen
+4133	Die Konfiguration von Claude Desktop ließ sich nicht lesen: {0}
+4134	Claude Desktop wurde nicht gefunden.
+4135	Claude Desktop hat noch keine Konfiguration – „Eintragen“ legt sie an: {0}
+4136	In Claude Desktop nicht eingetragen ({0}).
+4137	In Claude Desktop eingetragen ({0}).
+4138	Der Eintrag in Claude Desktop zeigt auf eine andere ai.TRI.exe – „Eintragen“ korrigiert ihn ({0}).
+4139	Die Konfiguration von Claude Desktop ist kein streng gültiges JSON – ai.TRI ändert sie nicht ({0}).
+4140	Ist Claude Desktop installiert, diesen Text in seine Konfiguration (claude_desktop_config.json) einfügen:
+4141	Diesen Text von Hand in die Konfiguration von Claude Desktop einfügen (ai.TRI ändert die Datei nicht):
+4142	Claude Desktop wurde nicht gefunden – nichts geschrieben. Den Text zum Einfügen von Hand eintragen.
+4143	Die Konfiguration ist kein streng gültiges JSON – nichts geschrieben. Den Text zum Einfügen von Hand eintragen.
+4144	ai.TRI in Claude Desktop eintragen?\nDatei: {0}\nVorher entsteht eine Sicherungskopie daneben; andere Einträge und Einstellungen bleiben unverändert.
+4145	ai.TRI in Claude Desktop eintragen?\nDie Datei wird neu angelegt: {0}
+4146	_Eintragen
+4147	In Claude Desktop eingetragen – Claude Desktop neu starten, damit der Eintrag gilt.
+4148	ai.TRI aus Claude Desktop austragen?\nDatei: {0}\nNur der Eintrag „ai.TRI“ wird entfernt; vorher entsteht eine Sicherungskopie daneben.
+4149	_Austragen
+4150	Aus Claude Desktop ausgetragen – Claude Desktop neu starten, damit es gilt.
+4151	Die Konfiguration von Claude Desktop ließ sich nicht schreiben: {0}
+4152	Sicherungskopie: {0}
+4153	MCP-Server e_rlauben
+4154	Einstellungen werden gelesen …
+4155	Der Einstellungsort ist nicht beschreibbar – Änderungen werden nicht gespeichert.
+4156	Claude Desktop wird gesucht …
+4157	In Claude Desktop _eintragen
+4158	Text zum Einfügen _kopieren
+4159	Befehls_zeile kopieren
+4160	_JSON-Eintrag kopieren
+4161	Frei_gegebene Ordner
+4162	Noch kein Ordner freigegeben – ein KI-Programm sieht keine Dateien.
+4163	_Hinzufügen …
+4164	Aktuellen _Ordner hinzufügen
+4165	Ent_fernen
+4166	Rechte des ge_wählten Ordners
+4167	_Belegdaten freigeben
+4168	Eigene Übersichten über MCP anlegen und ändern _lassen
+4169	_Verlauf öffnen
+4170	Verlauf leere_n
+4171	KI-Programme (MCP)
+4172	nur lesen
+4173	lesen und Pläne vorschlagen
+4174	Freigegebene Ordner
+4175	Befehlszeile für Claude Code
+4176	Text zum Einfügen
+4177	Text zum Einfügen kopiert.
+4178	Befehlszeile kopiert.
+4179	JSON-Eintrag kopiert.
+4180	Was ein KI-Programm über ai.TRI liest, geht an den Anbieter dieses Programms (bei Claude Desktop an Anthropic); ai.TRI selbst sendet dabei nichts.
+4181	Claude Desktop
+4182	Für Claude Code und andere Programme
+4183	Der Pfad zur ai.TRI.exe steht in der Konfiguration des KI-Programms. Wird der (portable) Ordner von ai.TRI verschoben, muss der Eintrag neu geschrieben werden – einen veralteten Eintrag in Claude Desktop erkennt ai.TRI beim Start und bietet die Korrektur an.
+4184	Freigaben
+4185	Ein KI-Programm sieht nur, was in diesen Ordnern liegt. Ändern kann es nur über Pläne, die Sie bestätigen – nie überschreiben, nie endgültig löschen.
+4186	Belegdaten
+4187	Erst mit mindestens einem angehakten Mandanten sieht ein KI-Programm Belegdaten – nur die dieser Mandanten. Eigene Übersichten wirken nur mit freigegebenen Belegdaten; jede Änderung braucht einen bestätigten Plan.
+4188	Verlauf
+4189	Jede Anfrage eines KI-Programms steht im Verlauf (ohne Inhalte), zwölf Monate lang.
+4190	MCP-Server _erlauben
+4191	Der MCP-Server ist erlaubt – KI-Programme sehen nur die Freigaben unten.
+4192	Der MCP-Server ist ausgeschaltet.
+4193	Das aktive Panel zeigt keinen Ordner.
+4194	„{0}“ ist schon freigegeben.
+4195	Freigegeben (nur lesen): {0}
+4196	Freigabe entfernt: {0}
+4197	Mandanten werden gelesen …
+4198	Noch keine Mandanten in den Belegdaten.
+4199	Mandanten, deren Belegdaten KI-Programme sehen:
+4200	Mandanten (erst mit „Belegdaten freigeben“ wählbar):
+4201	Den ganzen MCP-Verlauf löschen? Das lässt sich nicht rückgängig machen.
+4202	Verlauf _leeren
+4203	Der MCP-Verlauf ist geleert.
+4204	Der Verlauf ließ sich nicht ganz leeren: {0}
+4205	A_blehnen
+4206	Was sich ändert
+4207	Pläne von KI-Programmen
+4208	Wartende Pläne
+4209	Aktionen des Plans
+4210	Vorschau der Tabelle
+4211	↑/↓: Aktion · Leertaste: ab- oder anwählen · ⌘A: alle wählen · Eingabe: ausführen · Esc: schließen (der Plan wartet weiter)
+4212	↑/↓: Aktion · Leertaste: ab- oder anwählen · Strg+A: alle wählen · Eingabe: ausführen · Esc: schließen (der Plan wartet weiter)
+4213	_Pläne
+4214	Quelle → Ziel
+4215	Ergebnis
+4216	A_ktionen
+4217	Vorschau der Tabelle (aktuelle Belegdaten, nur freigegebene Mandanten)
+4218	Quelle und Ziel der gewählten Aktion
+4219	Plan wird geladen …
+4220	Die Pläne ließen sich nicht lesen: {0}
+4221	Der Plan hat sich geändert – bitte erneut prüfen.
+4222	Keine Pläne warten auf Bestätigung.
+4223	Kein Plan gewählt.
+4224	von {0} · {1} · {2} Aktionen
+4225	läuft …
+4226	Aktionen {0} bis {1} von {2} – ↑/↓, ⇞/⇟, ↖ und ↘ blättern weiter.
+4227	Aktionen {0} bis {1} von {2} – ↑/↓, Bild↑/↓, Pos1 und Ende blättern weiter.
+4228	Quelle: {0}
+4229	{0} Zeilen – gerechnet aus den aktuellen Belegdaten der freigegebenen Mandanten.
+4230	vorher: {0}
+4231	nachher: {0}
+4232	{0}: vorher {1}, nachher {2}
+4233	Der Plan wird ausgeführt …
+4234	Der Plan wartet nicht mehr auf Bestätigung.
+4235	Keine Aktion gewählt.
+4236	Der Plan wird ausgeführt … {0} von {1} Aktionen erledigt
+4237	Fertig: {0} ausgeführt, {1} übersprungen, {2} fehlgeschlagen.
+4238	Plan von {0} abgelehnt – nichts geändert.
+4239	{0} · {1} · {2} Aktionen
+4240	Plan von {0} ({1}) ist abgelaufen und wurde entfernt.
+4241	Ordner anlegen
+4242	Übersicht anlegen
+4243	Übersicht ändern
+4244	Übersicht umbenennen
+4245	Übersicht löschen
+4246	Ohne freigegebene Belegdaten gibt es keine Vorschau.
+4247	Die Belegdaten ließen sich nicht lesen – keine Vorschau.
+4248	Die Übersicht gibt es nicht mehr.
+4249	Die Beschreibung fehlt.
+4250	Die Datei ist keine gültige Übersicht.
+4251	Belegtypen
+4252	Mandanten
+4253	Darstellung
+4254	Gruppierung
+4255	Spalten nach
+4256	Kennzahlen
+4257	Sortierung
+4258	Summen zeigen
+4259	Format
+4260	fehlgeschlagen: {0}
+4261	durch Komma getrennt – leer: alle Mandanten
+4262	JJJJ-MM-TT
+4263	Filter hinzufügen
+4264	Spalte hinzufügen
+4265	Kennzahl hinzufügen
+4266	Sortierung hinzufügen
+4267	Summen _zeigen
+4268	Beleg_typen (keiner angehakt: alle)
+4269	_Filter (alle müssen gelten)
+4270	Spalt_en
+4271	_Gruppierung
+4272	_Kennzahlen
+4273	S_ortierung
+4274	{0} (abgeleitet)
+4275	{0} (Belegdaten)
+4276	(keines)
+4277	nach der Kennzahl
+4278	‚{0}‘ (unbekannt)
+4279	Liste (eine Zeile je Beleg)
+4280	Gruppiert (bis zwei Ebenen)
+4281	Kreuztabelle
+4282	ungleich
+4283	enthält
+4284	beginnt mit
+4285	größer
+4286	kleiner
+4287	zwischen
+4288	nicht leer
+4289	ist einer von
+4290	Durchschnitt
+4291	Minimum
+4292	Maximum
+4293	Zweite Gruppe
+4294	Zeitraum von
+4295	Zeitraum bis
+4296	letzte n Jahre
+4297	Beschrei_bung (freiwillig)
+4298	_Mandanten
+4299	Zeitraum (über das Datum des Belegs)
+4300	_von
+4301	b_is
+4302	oder die letzten
+4303	_Jahre
+4304	_Darstellung
+4305	Zweite Gr_uppe
+4306	S_palten nach
+4307	_Gruppierung (Zeilen der Kreuztabelle)
+4308	Spalte {0}
+4309	Kennzahl {0}
+4310	Kennzahl {0}: Feld
+4311	Sortierung {0}
+4312	Sortierung {0}: absteigend
+4313	{0} entfernen
+4314	Filter: Feld
+4315	Filter: Vergleich
+4316	Spalte
+4317	Kennzahl
+4318	Kennzahl: Feld
+4319	absteigend
+4320	Werte, durch ; getrennt
+4321	von
+4322	Wert
+4323	bis
+4324	Mögliche Werte: {0}
+4325	Filter {0}: Feld
+4326	Filter {0}: Vergleich
+4327	Filter {0}: Wert
+4328	Filter {0}: bis
+4329	Filter {0} entfernen
+4330	Zeitraum: „letzte n Jahre“ braucht eine ganze Zahl.
+4331	Die Datei nennt {0} Gruppierfelder – das Formular übernimmt die ersten {1}.
+4332	Neu _laden
+4333	_Abbrechen
+4334	Tab: weiter · Alt+unterstrichener Buchstabe: zum Baustein · {0}: speichern · Esc: schließen (fragt bei Änderungen)
+4335	Neue eigene Übersicht
+4336	Eigene Übersicht „{0}“ bearbeiten
+4337	Eigene Übersichten lassen sich hier nicht speichern (kein Einstellungsort zum Schreiben).
+4338	Speichern gesperrt: {0}
+4339	(und {0} weitere)
+4340	Die Änderungen an der Übersicht sind nicht gespeichert.
+4341	„Neu laden“ holt die gespeicherte Fassung ins Formular – die Änderungen hier gehen dabei verloren.
+4342	Neu laden ersetzt das Formular durch die gespeicherte Fassung – die Änderungen hier gehen verloren.
+4343	Wird neu geladen …
+4344	Neu laden ging nicht: {0}
+4345	Neu geladen: das Formular zeigt die gespeicherte Fassung.
+4346	Die Übersicht gibt es nicht mehr – Speichern legt sie neu an.
+4347	Vorsc_hau
+4348	Vorschau wird gerechnet …
+4349	Ohne Belegdaten gibt es keine Vorschau.
+4350	{0} Zeilen – gerechnet aus den gespeicherten Belegdaten.
+4351	{0} Zeilen – gerechnet aus den gespeicherten Belegdaten, Mandant {1}.
+4352	Die Belegdaten werden gelesen …
+4353	Die Vorschau ließ sich nicht rechnen: {0}
+4354	_Bearbeiten
+4355	_Neu …
+4356	_Bearbeiten …
+4357	_Kopieren …
+4358	_Umbenennen …
+4359	Probleme der eigenen Übersicht
+4360	Eigene Übersichten:
+4361	Eigene Übersichten – {0}: neu · {1}: bearbeiten · {2}: kopieren · {3}: umbenennen · {4}: löschen · {5}: rückgängig
+4362	{0} (nicht lesbar)
+4363	Eigene Übersichten
+4364	(noch keine – {0}: neu)
+4365	Die Datei „{0}“ lässt sich nicht lesen: {1}
+4366	Sie lässt sich nur löschen ({0}).
+4367	Diese eingebaute Übersicht lässt sich nicht mit den Bausteinen beschreiben – Kopieren gibt es nur für die Rechnungsübersichten.
+4368	_Rückgängig: {0}
+4369	„{0}“ angelegt
+4370	„{0}“ geändert
+4371	„{0}“ umbenannt in „{1}“
+4372	„{0}“ gelöscht
+4373	(von {0})
+4374	Ein ähnlicher Name ist schon vergeben.
+4375	Eigene Übersicht „{0}“ umbenennen
+4376	Nicht umbenannt: {0}
+4377	Umbenannt: {0}
+4378	Die eigene Übersicht „{0}“ löschen?
+4379	Sie kommt in den Papierkorb; {0} im Übersichtsfenster holt sie zurück.
+4380	Gelöscht: {0} – {1}: rückgängig.
+4381	Es gibt nichts, was sich zurücknehmen ließe.
+4382	Nicht rückgängig gemacht: {0}
+4383	Rückgängig betrifft jetzt: {0}
+4384	Rückgängig gemacht: {0}
+4385	Für den Selbsttest zip fehlt der Ordner: dir=<leerer Ordner>
+4386	Der Eintrag in Claude Desktop zeigt auf eine andere ai.TRI.exe – korrigieren?
+4387	Datei: {0}
+4388	Neu: {0}
+4389	_Korrigieren
+4390	Die Konfiguration von Claude Desktop ist kein streng gültiges JSON – ai.TRI ändert sie nicht. Einstellungen → KI-Programme (MCP) zeigt den Text zum Einfügen.
+4391	Der Eintrag in Claude Desktop ist korrigiert – Claude Desktop neu starten, damit er gilt.
+4392	Der Eintrag in Claude Desktop ließ sich nicht korrigieren: {0}
+4393	Plan prüfen
+4394	Klick oder Enter öffnet den Plan zum Prüfen · Esc schließt
+4395	Klick oder Enter öffnet Belegeingang bzw. Plan · Esc schließt
+4396	Pläne von KI-Programmen prüfen
+4397	{0} schlägt einen Plan vor ({1} Aktionen)
+4398	Die Seite {0} lässt sich nicht öffnen: {1}
+4399	MCP-Verlauf exportieren
+4400	CSV-Datei
+4401	Das aktive Panel zeigt eine Liste oder ein zip – dort lässt sich kein Ordner freigeben. Erst einen Ordner öffnen.
+4402	Die Einstellungen der KI-Programme (MCP) konnten nicht gespeichert werden: {0}
+4403	Ordnergrößen werden berechnet (Esc bricht ab)
+4404	Dateien: {0}, Größe: {1}
+4405	Größer als {0} – mit F3 ansehen.
+4406	Das Archiv ist beschädigt oder kein zip-Archiv
+4407	Entpacken nach {0}
+4408	Bitte einen vollständigen Zielordner angeben.
+4409	{0}: sehr großer Inhalt
+4410	Das Archiv entpackt sich auf {0} – mehr als das Hundertfache. Trotzdem entpacken?
+4411	Trotzdem _entpacken
+4412	_Nicht entpacken
+4413	„{0}“ nicht entpackt: {1}
+4414	{0} enthält mehr Daten als angegeben – nicht entpackt.
+4415	{0} lässt sich nicht entpacken: {1}
+4416	Packen nach {0}
+4417	Bitte einen vollständigen Pfad für das Archiv angeben.
+4418	Liegt nicht im Ausgangsordner – nicht gepackt
+4419	Verknüpfung wird nicht gepackt
+4420	Der Eintrag hat einen absoluten Pfad
+4421	Der Eintrag nennt ein Laufwerk
+4422	Der Pfad enthält den Teil „{0}“
+4423	{0} ließ sich nicht lesen: {1}
+4424	Ordner lassen sich nicht einzeln entpacken.
+4425	{0} ist größer als {1} – erst entpacken.
+4426	{0} entpackt sich auf {1} – mehr als das Hundertfache; nicht entpackt.
+4427	{0}: verschlüsselt – mit einem anderen Programm entpacken
+4428	zip packen komprimieren archiv erstellen
+4429	zip entpacken extrahieren auspacken archiv
+4430	Einträge eines zip lassen sich nicht packen – erst entpacken.
+4431	Die Einträge liegen auf verschiedenen Laufwerken – so lassen sie sich nicht gemeinsam packen.
+4432	Nur zip-Dateien lassen sich entpacken – zip-Dateien markieren.
+4433	Das Archiv wird geprüft …
+4434	Nichts zu entpacken – erst Einträge markieren.
+4435	Einträge eines zip lassen sich erst nach dem Entpacken prüfen.
+4436	Werkzeuge
+4437	prüfsumme hash sha256 md5 sha1 integrität vergleichen
+4438	Prüfsummen prüfen
+4439	Die Einträge liegen auf verschiedenen Laufwerken – so lassen sie sich nicht gemeinsam berechnen.
+4440	Im zip lassen sich nur Dateien auf dem Datenträger prüfen – die Prüfsummendatei erst entpacken.
+4441	Prüfsummen prüfen geht mit einer Datei – der Prüfsummendatei.
+4442	Die Prüfung ist fehlgeschlagen.
+4443	zip-Archive lassen sich nicht ändern – neu packen ({0}).
+4444	zip-Archive lassen sich nicht ändern – neu packen.
+4445	Aus einem zip wird durch Entpacken kopiert ({0}).
+4446	Aus einem zip wird durch Entpacken kopiert.
+4447	Als Archiv öffnen
+4448	archiv zip öffnen entpacken inhalt
+4449	Als Archiv öffnen geht nur mit einer Datei.
+4450	dir.sizesAll
+4451	Alle Ordnergrößen
+4452	größe ordnergröße speicherplatz belegt berechnen
+4453	Hier gibt es keine Ordner, deren Größe sich berechnen ließe.
+4454	Markieren und Ordnergröße
+4455	größe ordnergröße speicherplatz belegt berechnen leertaste
+4456	app.checkUpdates
+4457	Nach Updates suchen
+4458	update aktualisierung neue version release download
+4459	Dateien im zip lassen sich nur ansehen – zum Öffnen erst entpacken.
+4460	Im zip arbeitet die KI nicht – erst entpacken.
+4461	mcp claude desktop claude code ki-programm freigabe verlauf protokoll
+4463	Im zip lässt sich eine Datei erst nach dem Entpacken mit einem anderen Programm öffnen.
+4464	terminal konsole powershell eingabeaufforderung cmd kommandozeile shell terminal hier
+4465	Ein Ordner im zip lässt sich nicht in einem neuen Tab öffnen.
+4466	Weitere Optionen (Windows)
+4467	kontextmenü windows explorer erweiterungen senden an öffnen mit weitere optionen
+4468	Eigenschaften zeigt das System hier nicht an.
+4469	Im zip gibt es das Windows-Menü nicht.
+4470	Die Einträge liegen in verschiedenen Ordnern – es gilt nur die Zeile unter dem Cursor.
+4471	Keine zip-Datei: {0}
+4472	Das innere zip ist größer als 512 MB – erst entpacken.
+4473	{0} wird entpackt …
+4474	Im zip suchen
+4475	Bitte einen Namen oder ein Muster eingeben, z. B. *.pdf
+4476	Im zip wird nur nach Namen gesucht.
+4477	PanelTab: Ordnergröße von 
+4478	Eigene Übersicht
+4479	Die Übersicht stammt aus einer neueren Fassung von ai.TRI – nicht alles wird verstanden.
+4480	Quelle ‚{0}‘ gibt es (noch) nicht – gezeigt werden die Belege.
+4481	Darstellung unbekannt – als Liste gezeigt.
+4482	Belegtyp ‚{0}‘ gibt es nicht mehr – ignoriert.
+4483	1 Beleg ohne Datum liegt außerhalb des Zeitraums.
+4484	{0} Belege ohne Datum liegen außerhalb des Zeitraums.
+4485	Zeitraum: Datum ‚{0}‘ ungültig – ignoriert.
+4486	Zeitraum: „letzte {0} Jahre“ ungültig – ignoriert.
+4487	Mehr als {0} Filter – die übrigen ignoriert.
+4488	Feld ‚{0}‘ gibt es nicht mehr – Filter ignoriert.
+4489	Auswahlwert ‚{1}‘ gibt es bei ‚{0}‘ nicht mehr – Wert ignoriert.
+4490	Auswahlwert ‚{1}‘ gibt es bei ‚{0}‘ nicht mehr – Filter ignoriert.
+4491	Vergleich bei ‚{0}‘ unbekannt.
+4492	Vergleich bei ‚{0}‘ unbekannt – Filter ignoriert.
+4493	Filter auf ‚{0}‘ ohne passenden Wert – ignoriert.
+4494	„zwischen“ bei ‚{0}‘ braucht genau zwei Werte.
+4495	„ist einer von“ bei ‚{0}‘ braucht mindestens einen Wert.
+4496	Filter auf ‚{0}‘ braucht genau einen Wert.
+4497	„größer“, „kleiner“ und „zwischen“ gehen nicht bei ‚{0}‘ (Auswahl).
+4498	„größer“, „kleiner“ und „zwischen“ gehen nicht bei ‚{0}‘ (Auswahl) – Filter ignoriert.
+4499	Filter auf ‚{0}‘: Wert ‚{1}‘ passt nicht zum Feld – ignoriert.
+4500	Filter auf ‚{0}‘: ‚{1}‘ ist kein Datum (JJJJ-MM-TT).
+4501	Filter auf ‚{0}‘: ‚{1}‘ ist keine Zahl.
+4502	Ein Baustein hat kein Feld.
+4503	Feld ‚{0}‘ gibt es nicht.
+4504	Die Übersicht braucht einen Namen.
+4505	Der Name ist zu lang (höchstens {0} Zeichen).
+4506	Die Beschreibung ist zu lang (höchstens {0} Zeichen).
+4507	Formatversion {0} wird nicht unterstützt.
+4508	Quelle ‚{0}‘ gibt es nicht.
+4509	Belegtyp ‚{0}‘ gibt es nicht.
+4510	Zeitraum: Datum ‚{0}‘ ungültig.
+4511	Zeitraum: „von“ liegt nach „bis“.
+4512	Zeitraum: „letzte {0} Jahre“ geht nicht (1 bis {1}).
+4513	Darstellung unbekannt.
+4514	Die Liste braucht mindestens eine Spalte.
+4515	Zu viele Spalten (höchstens {0}).
+4516	Gruppiert braucht ein oder zwei Gruppierfelder.
+4517	Höchstens zwei Gruppierungen.
+4518	Mindestens eine Kennzahl.
+4519	Die Kreuztabelle braucht genau ein Zeilenfeld.
+4520	Die Kreuztabelle braucht ein Spaltenfeld.
+4521	Die Kreuztabelle zeigt genau eine Kennzahl.
+4522	Zu viele Kennzahlen (höchstens {0}).
+4523	Kennzahl unbekannt.
+4524	Kennzahl „{0}“ braucht ein Feld.
+4525	Kennzahl „{0}“ braucht ein Betrags- oder Zahlenfeld ({1} ist keins).
+4526	Zu viele Sortierungen (höchstens {0}).
+4527	Sortierung nach der Kennzahl gibt es nur gruppiert und in der Kreuztabelle.
+4528	Sortierung nach ‚{0}‘ geht hier nur nach einem Gruppierfeld oder der Kennzahl.
+4529	Zu viele Filter (höchstens {0}).
+4530	Auswahlwert ‚{1}‘ gibt es bei ‚{0}‘ nicht.
+4531	(ohne Angabe)
+4532	Durchschnitt {0}
+4533	Minimum {0}
+4534	Maximum {0}
+4535	(zu groß)
+4536	Mehr als {0} Kennzahlen – die übrigen ignoriert.
+4537	Kennzahl unbekannt – ignoriert.
+4538	Kennzahl „{0}“ ohne Feld – ignoriert.
+4539	Feld ‚{0}‘ gibt es nicht mehr – Kennzahl ignoriert.
+4540	Kennzahl „{0}“ braucht ein Betrags- oder Zahlenfeld ({1} ist keins) – ignoriert.
+4541	Keine Kennzahl – gezeigt wird die Anzahl.
+4542	Beträge in {0} Währungen – getrennt summiert.
+4543	1 Beleg ohne {0} nicht summiert.
+4544	{0} Belege ohne {1} nicht summiert.
+4545	1 Beleg ohne {0} steht unter „(ohne Angabe)“.
+4546	{0} Belege ohne {1} stehen unter „(ohne Angabe)“.
+4547	Alle Belege
+4548	Mehr als {0} Sortierungen – die übrigen ignoriert.
+4549	Sortierung nach ‚{0}‘ geht hier nur nach einem Gruppierfeld oder der Kennzahl – ignoriert.
+4550	Feld ‚{0}‘ gibt es nicht mehr – Sortierung ignoriert.
+4551	Feld ‚{0}‘ gibt es nicht mehr – Gruppierung ignoriert.
+4552	Mehr als {0} Spalten – die übrigen ignoriert.
+4553	Feld ‚{0}‘ gibt es nicht mehr – Spalte ignoriert.
+4554	Keine Spalten – gezeigt werden Datum, Absender, Typ und Betrag.
+4555	Sortierung nach der Kennzahl gibt es nur gruppiert und in der Kreuztabelle – ignoriert.
+4556	Höchstens zwei Gruppierungen – weitere ignoriert.
+4557	Gruppiert ohne Gruppierfeld – eine Zeile für alle Belege.
+4558	Die Kreuztabelle hat ein Zeilenfeld – weitere ignoriert.
+4559	Kreuztabelle ohne Zeilenfeld – eine Zeile für alle Belege.
+4560	Kreuztabelle ohne Spaltenfeld – Spalten nach Jahr.
+4561	Feld ‚{0}‘ gibt es nicht mehr – Spalten nach Jahr.
+4562	Die Kreuztabelle zeigt nur die erste Kennzahl.
+4563	Gesamt
+4564	Mehr als {0} Spalten – der Rest steht unter „(weitere)“.
+4565	(weitere)
+4566	Jahr
+4567	Monat
+4568	Dateiname
+4569	Die Datei enthält keine Übersicht.
+4570	Die Datei ist keine gültige Übersicht (JSON nicht lesbar).
+4571	Die Datei ist keine gültige Übersicht (bei ‚{0}‘).
+4572	Der Ordner der Übersichten lässt sich nicht lesen – es wurde nichts geändert.
+4573	Die Übersicht hat keinen Namen.
+4574	Die Datei lässt sich nicht lesen.
+4575	Die Übersicht wurde inzwischen geändert (oder gelöscht) – neu laden und erneut ändern.
+4576	Die Übersicht gibt es nicht mehr – neu laden.
+4577	Die Übersicht ließ sich nicht umbenennen, weil die Datei ‚{0}‘ gesperrt ist – es bleibt alles beim Alten.
+4578	Die Übersicht ließ sich nicht umbenennen: Die Datei ‚{0}‘ ist gesperrt, die neue ‚{1}‘ ist schon angelegt – bitte eine der beiden von Hand löschen.
+4579	Die Übersicht ließ sich nicht in den Papierkorb legen: {0}
+4580	Inzwischen geändert – die angezeigte Änderung ist nicht mehr die jüngste. Es wurde nichts zurückgenommen.
+4581	Die Übersicht wurde seither geändert – Rückgängig überschreibt sie nicht.
+4582	Die gesicherte Fassung fehlt im Verlauf.
+4583	Die Übersicht ließ sich nicht entfernen, weil die Datei ‚{0}‘ gesperrt ist.
+4584	Das Zurückbenennen ist nur halb gelungen: Die Dateien ‚{0}‘ und ‚{1}‘ bestehen beide – bitte eine von Hand löschen.
+4585	Die Übersicht ließ sich nicht zurückbenennen, weil die Datei ‚{0}‘ gesperrt ist – es bleibt alles beim Alten.
+4586	Kopie von {0}
+4587	Kopie der eingebauten Übersicht „{0}“.
+4588	Prüfsummen erstellen ({0} Dateien)
+4589	Bitte einen vollständigen Pfad angeben.
+4590	Keine Dateien zum Berechnen
+4591	Liegt nicht im Ausgangsordner – nicht berechnet
+4592	Verknüpfung wird nicht verfolgt
+4593	„{0}“ gibt es schon. Soll die Datei ersetzt werden? Die alte Datei kommt in den Papierkorb.
+4594	{0} Prüfsummendateien gibt es schon, z. B. „{1}“. Sollen sie ersetzt werden? Die alten Dateien kommen in den Papierkorb.
+4595	Prüfsummendatei ersetzen?
+4596	Prüfsummen prüfen: {0}
+4597	Abweichend
+4598	Die Datei enthält keine Prüfsummen.
+4599	Die Art der Prüfsumme ist nicht erkennbar (Endung .sha256, .md5 oder .sha1, oder ein Hex-Text mit 64, 32 bzw. 40 Zeichen).
+4600	Länge der Prüfsumme passt nicht zur Art
+4601	berechnet: {0}
+4602	Zeile {0}
+4603	Zeile nicht lesbar
+4604	… und {0} weitere unlesbare Zeilen
+4605	Das ist ein Ordner.
+4606	Die Datei ist zu groß für eine Prüfsummendatei.
+4607	Verknüpfung im Pfad – nicht gelesen
+4608	Ist ein Ordner
+4609	Pfad außerhalb
+4610	Ordner {0} bleibt – darin liegt inzwischen anderes
+4611	Mandant nicht gefunden: {0}
+4612	Belegdaten sind nicht freigegeben.
+4613	Die Belegdaten lassen sich gerade nicht lesen (gesperrt, kein Zugriff oder beschädigt).
+4614	Unbekannter Belegtyp: {0}. Gültige Typen: {1}
+4615	Ungültiger Wert für {0}
+4616	Parameter fehlt: {0}
+4617	Unbekanntes Feld: {0}. Gültige Felder: {1}
+4618	Unbekannter Vergleich: {0}. Gültig: {1}
+4619	Beleg nicht gefunden: {0}
+4620	Der Beleg ist zu groß für eine Antwort.
+4621	Übersicht nicht gefunden: {0}
+4622	Die Übersicht ist zu groß für eine Antwort.
+4623	{0}: Plan {1} ({2} Aktionen)
+4624	Zugriff verweigert
+4625	Von einem anderen Programm geöffnet
+4626	Pfad zu lang
+4627	Kein Platz mehr auf dem Datenträger
+4628	Ungültiger Name
+4629	Netzlaufwerk nicht erreichbar
+4630	Fehler beim Ausführen
+4631	Verknüpfung – nicht mitkopiert
+4632	Enthält Verknüpfungen – nicht mitkopiert, die Quelle bleibt
+4633	Enthält Verknüpfungen – nicht mitkopiert
+4634	Nicht vollständig kopiert – die Quelle bleibt
+4635	Nicht vollständig kopiert
+4636	Kopiert; die Quelle wurde dabei geändert und bleibt
+4637	Kopiert; die Quelle ließ sich nicht in den Papierkorb legen und bleibt
+4638	Kein Papierkorb – über MCP nicht möglich
+4639	Nicht gefunden oder nicht freigegeben
+4640	Freigabe nur lesen – Pläne sind dort nicht erlaubt.
+4641	Nicht lesbar (gesperrt, kein Zugriff oder nicht erreichbar)
+4642	Unbekannte Aktion (möglich: {0})
+4643	Angabe fehlt: {0}
+4644	Die Freigabe selbst lässt sich nicht ändern.
+4645	Darin liegt eine andere Freigabe – über MCP nicht änderbar.
+4646	Der Name ist unverändert.
+4647	Das Ziel liegt in der Quelle.
+4648	Nicht gefunden: {0}
+4649	Der Eintrag ließ sich nicht lesen (gesperrt, kein Zugriff oder nicht erreichbar).
+4650	Kein Ordner erlaubt, nur Dateien: {0}
+4651	Der Leseprozess für Dokumenttext lässt sich gerade nicht starten.
+4652	Unbekannter Parameter: {0}
+4653	Ungültige Fortsetzung (cursor).
+4654	Für diesen Einstellungsort bedient schon ein anderer Prozess den MCP-Server.
+4655	In ai.TRI ist der MCP-Server ausgeschaltet – Einstellungen → KI-Programme.
+4656	unbekanntes Programm
+4657	Ungültige Anfrage.
+4658	Ungültige Anfrage: die id muss Text oder Zahl sein.
+4659	Ungültige Anfrage: „jsonrpc“ muss „2.0“ sein.
+4660	Ungültige Parameter.
+4661	Ungültige Anfrage: diese id ist schon in Bearbeitung.
+4662	Interner Fehler.
+4663	Unbekannte Methode: {0}
+4664	Unbekanntes Werkzeug: {0}
+4665	Das Werkzeug ist mit einem Fehler abgebrochen.
+4666	Das Werkzeug „{0}“ antwortet nicht (über {1} s).
+4667	Die Antwort ist zu groß (über {0} Bytes).
+4668	Die Antwort wurde gekürzt – bitte die Anfrage eingrenzen.
+4669	Die Übersicht ließ sich nicht lesen (gesperrt oder kein Zugriff).
+4670	Die Übersicht ließ sich nicht speichern (gesperrt oder kein Zugriff).
+4671	Eigene Übersichten über MCP sind ausgeschaltet (Einstellungen → KI-Programme).
+4672	Eigene Übersichten sind hier nicht verfügbar.
+4673	Der Plan hat sich seit der Anzeige geändert – nichts ausgeführt. Bitte erneut prüfen.
+4674	Unbekannte Aktionsart – nicht ausgeführt
+4675	Plan nicht gefunden.
+4676	Der Plan ist abgelaufen.
+4677	Ziel ist belegt – nichts überschrieben
+4678	Abgebrochen – nicht ausgeführt
+4679	Ein Plan hat 1 bis {0} Aktionen.
+4680	Zu viele offene Pläne – erst in ai.TRI entscheiden.
+4681	Der Plan ließ sich nicht speichern oder lesen.
+4682	Unbekannte Aktionsart
+4683	Keine gültige Aktion – es wurde kein Plan angelegt.
+4684	Der Plan wartet auf Bestätigung in ai.TRI. Den Stand liefert get_plan.
+4685	Der Plan enthält keine Aktion.
+4686	Höchstens {0} Aktionen je Plan – bitte aufteilen.
+4687	Eine Aktion muss ein Objekt sein.
+4688	Plan nicht gefunden: {0}
+4689	Freigabe „{0}“: kein vollständiger Pfad
+4690	Freigabe „{0}“: nicht erreichbar (fehlt oder kein Zugriff)
+4691	Freigabe „{0}“: kein Ordner
+4692	Freigabe „{0}“: {1}
+4693	Freigabe
+4694	ole32.dll
+4695	bcfce0a0-ec17-11d0-8d10-00a0c90f2719
+4696	Das Eigenschaftenfenster antwortet nicht (z. B. Netzlaufwerk) – später erneut versuchen.
+4697	_SHA-256
+4698	_MD5
+4699	SHA-_1
+4700	Ausgabe
+4701	Eine _gemeinsame Datei
+4702	_Je Datei eine Datei
+4703	_Erstellen
+4704	Eingabe: erstellen (in die Warteschlange) · Alt+S/M/1: Art · Alt+G/J: Ausgabe · Esc: abbrechen
+4705	Zeigen
+4706	Ergebnisse
+4707	Als _Text speichern …
+4708	Tab: Filter, Liste, Knöpfe · ↑/↓: Liste · Strg+S: als Text speichern · Eingabe oder Esc: schließen
+4709	Nach _Updates suchen
+4710	Stichpunkte
+4711	Komprimierung
+4712	_Normal
+4713	_Schnell
+4714	_Ohne Komprimierung
+4715	_Packen
+4716	Eingabe: packen (in die Warteschlange) · Alt+N/S/O: Komprimierung · Esc: abbrechen
+4717	KI-Programme (MCP) _ändern …
+4718	MCP-Server erlauben, freigegebene Ordner, Belegdaten je Mandant, in Claude Desktop eintragen, Befehlszeile für Claude Code, Verlauf
+4719	_Direkt hinein
+4720	_Entpacken
+4721	Eingabe: entpacken (in die Warteschlange) · Alt+D/U: direkt hinein oder in einen Unterordner · Esc: abbrechen
+4722	Icon\uF00D
+4723	details größe attribute sicherheit dateieigenschaften info gepackt
+4724	Prüfsummen _prüfen
+4725	Die Auswahl antwortet nicht – nichts geprüft. Später erneut versuchen (F5).
+4726	Die Einträge antworten nicht – nichts in die Zwischenablage gelegt.
+4727	Ordner im zip haben keine Eigenschaften des Systems – erst entpacken.
+4728	Die Liste wurde unerwartet beendet (interner Abbruch, nicht von Ihnen) – Liste unvollständig.
+4729	Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig, {0} startet neu
+4730	Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig
+4731	Index für diesen Ordner anlegen
+4732	index anlegen erstellen erzeugen aufbauen suchort hinzufügen ordner inhalt volltext schneller suchen
+4733	Hier gibt es keinen Ordner, für den ein Index angelegt werden kann.
+4734	Dieser Ordner liegt schon in einem Suchort – er hat einen Index.
+4735	Nimmt den Ordner als Suchort auf und baut den Index im Hintergrund auf; danach sucht ai.TRI hier über den Index, statt jede Datei neu zu lesen.
+4736	Suchort hinzufügen (Index anlegen) oder entfernen, Ausschlüsse, Everything für die Namenssuche, Ort und Größe des Index, Index löschen, zuletzt benutzte Suchen löschen
+4737	Index für den ge_öffneten Ordner anlegen
+4738	Nimmt den Ordner des aktiven Panels als Suchort auf, der Index entsteht im Hintergrund (Stand in der Statuszeile). Danach durchsucht ai.TRI den Inhalt dort über den Index statt jede Datei neu zu lesen.

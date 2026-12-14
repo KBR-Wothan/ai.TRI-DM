@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Aitri
@@ -61,13 +62,17 @@ namespace Aitri
             }
         }
 
+        /// <summary>So viele oberste Einträge in neu angelegten Zielordnern zeichnet <see cref="Record"/> einzeln auf; mehr: nur den Ordner.</summary>
+        internal const int MaxItemsInCreated = 200;
+
         /// <summary>
         /// Eine Aktion für den ganzen Auftrag. Zuerst je oberstem Ordner, den das Anlegen der Zielordner neu angelegt hat, ein Schritt
         /// <see cref="UndoStepKind.Created"/> (<see cref="FileCopier.CreatedRoots"/>: der Zielordner selbst, wenn es ihn noch nicht gab, sonst
         /// mit Ordnerstruktur jeder neue Unterordner – er steht für alles darin; ein vorhandener, in den nur hineinkopiert wurde, nicht). Dann
         /// für alles außerhalb davon je oberstem neu entstandenen Eintrag ein Schritt <see cref="UndoStepKind.Copied"/> (ein neu angelegter
-        /// Ordner steht für alles darin; beim Hineinkopieren in einen vorhandenen je neue Datei bzw. neuer Unterordner). Überschriebene Ziele
-        /// werden nicht aufgezeichnet. Stempel nach dem Auftrag (Ordner ändern sich, solange hineinkopiert wird).
+        /// Ordner steht für alles darin; beim Hineinkopieren in einen vorhandenen je neue Datei bzw. neuer Unterordner). Die obersten Einträge in den neu angelegten
+        /// Ordnern kommen ebenfalls als <see cref="UndoStepKind.Copied"/> dazu (bis <see cref="MaxItemsInCreated"/>), damit die Rücknahme sie
+        /// einzeln entfernen und einen Ordner mit Fremdem darin stehen lassen kann. Überschriebene Ziele werden nicht aufgezeichnet. Stempel nach dem Auftrag (Ordner ändern sich, solange hineinkopiert wird).
         /// </summary>
         void Record(UndoRecorder undo, IFileSystem fs, CopyPlan plan, FileCopier copier, HashSet<PlanItem> copied)
         {
@@ -79,8 +84,17 @@ namespace Aitri
                     if (FsPath.IsSameOrInside(root, path, fs.NameComparer)) return true;
                 return false;
             }
-            foreach (PlanItem it in plan.Topmost(x => x.TargetPath != null && !InRoot(x.TargetPath) && (x.Entry.IsDir ? x.Created : copied.Contains(x))))
+            bool IsNew(PlanItem x) => x.TargetPath != null && (x.Entry.IsDir ? x.Created : copied.Contains(x));
+            foreach (PlanItem it in plan.Topmost(x => IsNew(x) && !InRoot(x.TargetPath!)))
                 undo.AddAt(fs, UndoStepKind.Copied, it.SourcePath, it.TargetPath!);
+            // auch die obersten Einträge in den neu angelegten Ordnern (bis MaxItemsInCreated): so kann die Rücknahme sie einzeln entfernen und
+            // einen Ordner, in dem seither Fremdes liegt, mit diesem stehen lassen (UndoPlanner, Created); darüber steht nur der Ordner
+            if (roots.Count > 0)
+            {
+                List<PlanItem> inside = plan.Topmost(x => IsNew(x) && InRoot(x.TargetPath!)).ToList();
+                if (inside.Count <= MaxItemsInCreated)
+                    foreach (PlanItem it in inside) undo.AddAt(fs, UndoStepKind.Copied, it.SourcePath, it.TargetPath!);
+            }
             undo.Commit(this, Request.TargetDir);
         }
     }

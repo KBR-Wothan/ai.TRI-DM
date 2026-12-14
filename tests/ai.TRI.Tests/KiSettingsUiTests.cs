@@ -383,8 +383,10 @@ namespace Aitri.Tests
             rt.Services.Ki!.Gate.Confirm(new KiConsent(KiFeature.Pattern, "claude", KiData.Names, DateTime.UtcNow, null));
             Assert.Contains("Pattern", File.ReadAllText(ConsentPath(env)));
             Click(pattern.Revoke);
+            // erst die Rückmeldung des Zurücknehmens (Erfolg oder Fehler, läuft im Hintergrund), dann die Datei: scheitert es, steht der Grund im Text
+            Pump.Until(() => MessageOf(w).Contains("zurückgenommen", StringComparison.Ordinal) || MessageIsError(w));
+            Assert.False(MessageIsError(w), MessageOf(w));
             Pump.Until(() => env.PeekText(KiGate.ConsentFile) is { Length: > 0 } t && !t.Contains("Pattern", StringComparison.Ordinal));
-            Pump.Until(() => MessageOf(w).Contains("zurückgenommen", StringComparison.Ordinal));
 
             // Funktion aus: nicht mehr verfügbar
             pattern.Provider.SelectedIndex = 0;

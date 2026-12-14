@@ -32,16 +32,15 @@ namespace Aitri
             // Index für den aktuellen Ordner (in einem Suchergebnis: dessen Ausgangsordner) – auch aus der Kopfzeile „ohne Index“ und den Einstellungen
             r.Add(new CommandDef(@"index.create", "Index für diesen Ordner anlegen", SearchCat,
                     Keywords: "index anlegen erstellen erzeugen aufbauen suchort hinzufügen ordner inhalt volltext schneller suchen"),
-                c => CreateIndexWhyNot(c.Services, Tab(c).Path, c.Platform.Fs.NameComparer) == null,
-                c => c.Ui.CreateIndexAsync(Tab(c).Path),
-                c => CreateIndexWhyNot(c.Services, Tab(c).Path, c.Platform.Fs.NameComparer));
+                c => CreateIndexWhyNot(c) == null, c => c.Ui.CreateIndexAsync(Tab(c).Path), CreateIndexWhyNot);
+            // im zip: nur nach Namen, im Archiv selbst (ZipCommands.SearchAsync) – dafür braucht es keine Suche des Fensters
             r.Add(new CommandDef(@"search.open", "Suchen", SearchCat, Keywords: "suche finden inhalt volltext text dateien"),
-                c => c.Services.Search != null, OpenAsync,
+                c => c.Services.Search != null || c.Ws.Active.Active.List is ZipSource, OpenAsync,
                 c => c.Services.Search == null ? L.T("In diesem Fenster gibt es keine Suche.") : null);
             // Suchfeld oben rechts wie im Explorer: im aktuellen Ordner samt Unterordnern, nach Namen bzw. Inhalt (QuickSearch)
             r.Add(new CommandDef(@"search.box", "Im Ordner suchen (Suchfeld)", SearchCat, KiDirect: false,
                     Keywords: "suchfeld suche finden ordner unterordner name explorer"),
-                c => c.Services.Search != null, c => c.Ui.FocusSearchBoxAsync(),
+                c => c.Services.Search != null || c.Ws.Active.Active.List is ZipSource, c => c.Ui.FocusSearchBoxAsync(),
                 c => c.Services.Search == null ? L.T("In diesem Fenster gibt es keine Suche.") : null);
             r.Add(new CommandDef(@"search.gaps", "Nicht durchsuchte Dateien", SearchCat,
                     Keywords: "suche lücken nicht durchsucht gründe scan verschlüsselt fehlt unvollständig"),
@@ -123,6 +122,11 @@ namespace Aitri
 
         static PanelTab Tab(CommandContext c) => c.Ws.Active.Active;
 
+        /// <summary><see cref="CreateIndexWhyNot(AppServices, string, StringComparer)"/> für den aktiven Tab; ein zip-Tab hat keinen Ordner dafür.</summary>
+        static string? CreateIndexWhyNot(CommandContext c) => Tab(c).List is ZipSource
+            ? L.T("Hier gibt es keinen Ordner, für den ein Index angelegt werden kann.")
+            : CreateIndexWhyNot(c.Services, Tab(c).Path, c.Platform.Fs.NameComparer);
+
         /// <summary>
         /// Warum „Index für diesen Ordner anlegen“ für <paramref name="folder"/> nicht geht; null = geht. Nur Speicher (UI-Thread, billig): der
         /// Grund des Fensters und der Ausschlüsse (<see cref="SearchForm.CreateIndexWhyNot"/>), dazu: der Ordner liegt schon in einem Suchort.
@@ -142,10 +146,15 @@ namespace Aitri
         /// <summary>
         /// Alt+F7: Vorschlag aktueller Ordner (in einer Liste deren Ausgangsordner) samt Unterordnern, „Index verwenden“ an. Bestätigt: neuer Tab
         /// im aktiven Panel, der die Suche zeigt; der Befehl wartet nicht auf ihr Ende (die Oberfläche zeigt den neuen Tab gleich, die Treffer
-        /// kommen laufend).
+        /// kommen laufend). In einem zip nur ein Namensfeld (<see cref="ZipCommands.SearchAsync"/>): Index und Suche gehen nie in zips.
         /// </summary>
         static async Task OpenAsync(CommandContext c)
         {
+            if (c.Ws.Active.Active.List is ZipSource zip)
+            {
+                await ZipCommands.SearchAsync(c, zip);
+                return;
+            }
             string folder = c.Ws.Active.Active.Path;
             var proposal = new SearchQuery("", "", NameMode.Pattern, null, 0, SearchWhere.CurrentFolder, [folder], UseIndex: true);
             if (await c.Ui.AskSearchAsync(proposal) is not { } q) return;
@@ -165,10 +174,12 @@ namespace Aitri
         /// Ergebnis erscheint als Liste in einem neuen Tab; steht der aktive Tab schon auf einem Ergebnis des Suchfelds, ersetzt es dieses
         /// (Weitertippen und Enter sucht neu, ohne Tabs anzuhäufen). Ausgangsordner ist dann derselbe. False: nichts gesucht (leerer Text,
         /// keine Suche, ungültig – der Grund ist gemeldet).
+        /// Im zip wie Alt+F7 dort nur nach Namen, im Archiv selbst (<see cref="ZipCommands.QuickSearch"/>): Index und Suche gehen nie in zips.
         /// </summary>
         public static bool QuickSearch(CommandContext c, string text, bool content)
         {
             text = text.Trim();
+            if (c.Ws.Active.Active.List is ZipSource zip) return ZipCommands.QuickSearch(c, zip, text, content);
             if (text.Length == 0 || c.Services.Search is not { } engine) return false;
             PanelTab active = c.Ws.Active.Active;
             bool replace = active.List is SearchSource { FromBox: true };

@@ -48,14 +48,14 @@ namespace Aitri
         public IReadOnlyList<TaskItem> Tasks()
         {
             if (!File.Exists(FilePath)) return [];
-            return Run(write: true, c => LoadTasks(c, null));   // schreibend: hebt eine Datei der Fassung 1 an (Aufgaben-Tabellen)
+            return Run(write: Upgrade, c => LoadTasks(c, null));   // schreibend (außer nur lesend): hebt eine Datei der Fassung 1 an
         }
 
         /// <summary>Eine Aufgabe oder null.</summary>
         public TaskItem? Task(long id)
         {
             if (!File.Exists(FilePath)) return null;
-            return Run(write: true, c => LoadTasks(c, id).FirstOrDefault());
+            return Run(write: Upgrade, c => LoadTasks(c, id).FirstOrDefault());
         }
 
         /// <summary>Überfällige und bald fällige Aufgaben am Tag <paramref name="today"/>; ohne Datei: keine.</summary>

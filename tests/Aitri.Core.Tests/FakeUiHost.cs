@@ -28,6 +28,8 @@ namespace Aitri.Core.Tests
         /// <summary>Namensabfragen (Titel, Vorbelegung); die Prüfung der letzten Abfrage steht in <see cref="NameValidator"/>.</summary>
         public List<(string Title, string Initial)> NameAsks { get; } = new();
         public System.Func<string, string?>? NameValidator { get; private set; }
+        /// <summary>Der Hinweis jeder Namensabfrage (null = ohne), in derselben Reihenfolge wie <see cref="NameAsks"/>.</summary>
+        public List<string?> NameHints { get; } = new();
         /// <summary>Eingegebener Name; null = abgebrochen.</summary>
         public string? NameResult { get; set; }
 
@@ -46,12 +48,39 @@ namespace Aitri.Core.Tests
         /// <summary>Die Gruppe jedes Aufrufs von <see cref="ShowSettingsAsync"/> (null = ohne).</summary>
         public List<string?> SettingsGroups { get; } = new();
         public Task ShowSettingsAsync(string? group = null) { SettingsGroups.Add(group); return Done(nameof(ShowSettingsAsync)); }
+        public Task ShowMcpSettingsAsync() => Done(nameof(ShowMcpSettingsAsync));
+        public Task ShowMcpHistoryAsync() => Done(nameof(ShowMcpHistoryAsync));
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
+        public Task OpenReleasePageAsync() => Done(nameof(OpenReleasePageAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
         public Task ShowColumnsAsync() => Done(nameof(ShowColumnsAsync));
         public Task ShowContextMenuAsync() => Done(nameof(ShowContextMenuAsync));
         public Task<CopyRequest?> AskCopyAsync(CopyRequest proposal) { Calls.Add(nameof(AskCopyAsync)); CopyProposals.Add(proposal); return Task.FromResult(CopyAnswer(proposal)); }
+
+        /// <summary>Vorschläge des Packdialogs; Antwort: <see cref="PackAnswer"/> (Standard: unverändert bestätigen, null = abgebrochen).</summary>
+        public List<PackRequest> PackProposals { get; } = new();
+        public System.Func<PackRequest, PackRequest?> PackAnswer { get; set; } = p => p;
+        public Task<PackRequest?> AskPackAsync(PackRequest proposal) { Calls.Add(nameof(AskPackAsync)); PackProposals.Add(proposal); return Task.FromResult(PackAnswer(proposal)); }
+
+        /// <summary>Vorschläge des Entpackdialogs; Antwort: <see cref="UnpackAnswer"/> (Standard: unverändert bestätigen, null = abgebrochen).</summary>
+        public List<UnpackRequest> UnpackProposals { get; } = new();
+        public System.Func<UnpackRequest, UnpackRequest?> UnpackAnswer { get; set; } = p => p;
+        public Task<UnpackRequest?> AskUnpackAsync(UnpackRequest proposal) { Calls.Add(nameof(AskUnpackAsync)); UnpackProposals.Add(proposal); return Task.FromResult(UnpackAnswer(proposal)); }
+
+        /// <summary>Vorschläge des Prüfsummen-Dialogs; Antwort: <see cref="ChecksumAnswer"/> (Standard: unverändert bestätigen, null = abgebrochen).</summary>
+        public List<ChecksumRequest> ChecksumProposals { get; } = new();
+        public System.Func<ChecksumRequest, ChecksumRequest?> ChecksumAnswer { get; set; } = p => p;
+        public Task<ChecksumRequest?> AskChecksumAsync(ChecksumRequest proposal) { Calls.Add(nameof(AskChecksumAsync)); ChecksumProposals.Add(proposal); return Task.FromResult(ChecksumAnswer(proposal)); }
+
+        /// <summary>Antwort auf „Prüfen oder Öffnen“ (Enter auf einer Prüfsummendatei); die Namen der gefragten Dateien in <see cref="ChecksumOpenAsked"/>.</summary>
+        public ChecksumOpen? ChecksumOpenAnswer { get; set; } = ChecksumOpen.Verify;
+        public List<string> ChecksumOpenAsked { get; } = new();
+        public Task<ChecksumOpen?> AskChecksumOpenAsync(string fileName) { Calls.Add(nameof(AskChecksumOpenAsync)); ChecksumOpenAsked.Add(fileName); return Task.FromResult(ChecksumOpenAnswer); }
+
+        /// <summary>Die Aufträge, deren Ergebnis gezeigt wurde.</summary>
+        public List<ChecksumVerifyJob> ChecksumResults { get; } = new();
+        public Task ShowChecksumResultAsync(ChecksumVerifyJob job) { Calls.Add(nameof(ShowChecksumResultAsync)); ChecksumResults.Add(job); return Task.CompletedTask; }
 
         public Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle)
         {
@@ -60,12 +89,35 @@ namespace Aitri.Core.Tests
             return Task.FromResult(ConfirmDeleteResult);
         }
 
-        public Task<string?> AskNameAsync(string title, string initial, System.Func<string, string?> validate)
+        public Task<string?> AskNameAsync(string title, string initial, System.Func<string, string?> validate, string? hint = null)
         {
             Calls.Add(nameof(AskNameAsync));
             NameAsks.Add((title, initial));
+            NameHints.Add(hint);
             NameValidator = validate;
             return Task.FromResult(NameResult);
+        }
+
+        /// <summary>Gezeigte Eigenschaften von zip-Einträgen (Eintrag, Archiv).</summary>
+        public List<(ZipNode Node, string DisplayPath)> ZipInfos { get; } = new();
+
+        public Task ShowZipEntryInfoAsync(ZipNode node, string displayPath)
+        {
+            ZipInfos.Add((node, displayPath));
+            return Done(nameof(ShowZipEntryInfoAsync));
+        }
+
+        /// <summary>Pfade der angeforderten Windows-Menüs („Weitere Optionen (Windows)“).</summary>
+        public List<IReadOnlyList<string>> SystemMenus { get; } = new();
+
+        /// <summary>Je angefordertem Windows-Menü: war es das Menü der freien Fläche eines Ordners?</summary>
+        public List<bool> SystemMenuBackgrounds { get; } = new();
+
+        public Task ShowSystemMenuAsync(IReadOnlyList<string> paths, bool background = false)
+        {
+            SystemMenus.Add(paths);
+            SystemMenuBackgrounds.Add(background);
+            return Done(nameof(ShowSystemMenuAsync));
         }
 
         /// <summary>Ja/Nein-Fragen (Text, Ja-Knopf, Nein-Knopf, Ja ist Standard).</summary>

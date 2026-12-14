@@ -257,6 +257,9 @@ namespace Aitri.Views
         internal Func<Task<string?>>? PickExport { get; set; }
         internal Func<Task<string?>>? PickManifestSave { get; set; }
         internal Func<Task<string?>>? PickManifestOpen { get; set; }
+
+        /// <summary>Ist der Pfad ein Ordner? Fragt das Dateisystem (nur im Hintergrund); für Tests ersetzbar.</summary>
+        internal static Func<string, bool> DirExists = Directory.Exists;
         internal Task OpenForTestAsync() => OpenAsync();
         internal Task ReevaluateForTestAsync() => ReevaluateAsync();
         internal Task CheckForTestAsync() => CheckAsync();
@@ -497,12 +500,12 @@ namespace Aitri.Views
             var p = new Progress();
             _progress = p;
             IReadOnlyList<string> paths = _paths;
-            Func<string, Options> options = OptionsMap(paths);
             ShowStatus(L.T("Lese ein …"), error: false);
             UpdateButtons();
             _timer.Start();
             try
             {
+                if (await OptionsMapAsync(paths) is not { } options) return;
                 CheckResult r = await Task.Run(() => CheckRun.Run(paths, options, p, cache: true));
                 if (!ReferenceEquals(paths, _paths)) return;   // inzwischen neue Auswahl
                 ShowResult(r);
@@ -515,13 +518,38 @@ namespace Aitri.Views
             }
         }
 
-        /// <summary>Grenzwerte je möglichem Prüfordner der Auswahl, auf dem UI-Thread gelesen – für die Arbeit im Hintergrund.</summary>
-        Func<string, Options> OptionsMap(IReadOnlyList<string> paths)
+        /// <summary>Zeitgrenze, bis zu der die Auswahl sagen muss, was Ordner ist (Tests verkürzen sie).</summary>
+        internal static TimeSpan DirProbeLimit = TimeSpan.FromSeconds(10);
+
+        /// <summary>
+        /// <see cref="OptionsMap"/> für die Auswahl: welche Pfade Ordner sind, fragt das Dateisystem im Hintergrund (ein Netzlaufwerk kann hängen –
+        /// nie auf dem UI-Thread, Anti-Freeze), mit Zeitgrenze; danach liest der UI-Thread die Grenzwerte aus den Bedienelementen. Null: die
+        /// Auswahl antwortet nicht (Hinweis in der Statuszeile), dann wird nicht geprüft.
+        /// </summary>
+        async Task<Func<string, Options>?> OptionsMapAsync(IReadOnlyList<string> paths)
+        {
+            Task<HashSet<string>> probe = Task.Run(() => paths.Where(p => DirExists(p)).ToHashSet(StringComparer.OrdinalIgnoreCase));
+            HashSet<string> dirs;
+            try
+            {
+                dirs = await probe.WaitAsync(DirProbeLimit);
+            }
+            catch (TimeoutException)
+            {
+                _ = probe.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);   // läuft weiter, das Ergebnis wird verworfen
+                if (!_closed) ShowStatus(L.T("Die Auswahl antwortet nicht – nichts geprüft. Später erneut versuchen (F5)."), error: true);
+                return null;
+            }
+            return _closed ? null : OptionsMap(paths, dirs);
+        }
+
+        /// <summary>Grenzwerte je möglichem Prüfordner der Auswahl, auf dem UI-Thread gelesen – für die Arbeit im Hintergrund. <paramref name="dirs"/>: die Pfade der Auswahl, die Ordner sind.</summary>
+        Func<string, Options> OptionsMap(IReadOnlyList<string> paths, HashSet<string> dirs)
         {
             var map = new Dictionary<string, Options>(StringComparer.OrdinalIgnoreCase);
             foreach (string path in paths)
             {
-                string dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path) ?? path;
+                string dir = dirs.Contains(path) ? path : Path.GetDirectoryName(path) ?? path;
                 Options o = OptionsFor(dir.Length > 3 ? dir.TrimEnd('\\') : dir);
                 map[dir] = o;
                 map[o.Root] = o;
@@ -543,7 +571,8 @@ namespace Aitri.Views
         {
             if (_closed || !Idle || _paths.Count == 0) return;
             IReadOnlyList<string> paths = _paths;
-            Func<string, Options> options = OptionsMap(paths);
+            if (await OptionsMapAsync(paths) is not { } options) return;
+            if (_closed || !ReferenceEquals(paths, _paths) || !Idle) return;
             CheckResult? cached = await Task.Run(() => CheckRun.FromCache(paths, options));
             if (_closed || !ReferenceEquals(paths, _paths) || !Idle) return;
             if (cached != null) ShowResult(cached);
@@ -962,7 +991,7 @@ namespace Aitri.Views
         {
             IReadOnlyList<string> paths = _paths;
             if (paths.Count == 0) return;
-            Func<string, Options> options = OptionsMap(paths);
+            if (await OptionsMapAsync(paths) is not { } options) return;
             CheckResult? r = await BusyAsync(text, p => work(paths, options, p));
             if (_closed) return;
             if (r == null) { ShowStatus(L.T("Abgebrochen."), error: true); return; }
@@ -992,10 +1021,15 @@ namespace Aitri.Views
             try
             {
                 string dir = Path.Combine(ResilienzPaths.Check, @"Nachweise");
-                Directory.CreateDirectory(dir);
-                return await StorageProvider.TryGetFolderFromPathAsync(dir);
+                // anlegen und auflösen im Hintergrund (Dateisystem nie auf dem UI-Thread), mit Zeitgrenze; ohne Ordner schlägt der Dialog keinen vor
+                IStorageProvider storage = StorageProvider;
+                return await Task.Run(async () =>
+                {
+                    Directory.CreateDirectory(dir);
+                    return await storage.TryGetFolderFromPathAsync(dir).ConfigureAwait(false);
+                }).WaitAsync(DirProbeLimit);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException) { return null; }
         }
 
         async Task<string?> PickManifestSaveAsync()

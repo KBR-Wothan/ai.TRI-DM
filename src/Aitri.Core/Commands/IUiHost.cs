@@ -44,6 +44,13 @@ namespace Aitri
         /// Fokus auf ihrer ersten Option (F19).
         /// </summary>
         Task ShowSettingsAsync(string? group = null);
+
+        /// <summary>Einstellungen „KI-Programme (MCP)“ (Konzept 5.6.1): Freigaben, Belegdaten je Mandant, Claude Desktop eintragen.</summary>
+        Task ShowMcpSettingsAsync();
+
+        /// <summary>Fenster „MCP-Verlauf“ (Konzept 5.6.7): Liste mit Filtern, Export als CSV.</summary>
+        Task ShowMcpHistoryAsync();
+
         Task ShowKeyMapAsync();
         Task ShowQueueAsync();
         Task ShowColumnsAsync();
@@ -58,10 +65,45 @@ namespace Aitri
         Task ShowInfoAsync();
 
         /// <summary>
+        /// „Nach Updates suchen“: öffnet die Seite der Veröffentlichungen des Repositorys im Browser (Standardprogramm für Adressen), im Hintergrund
+        /// – nie auf dem UI-Thread. ai.TRI fragt selbst nichts im Netz ab; ein Fehler kommt als Meldung.
+        /// </summary>
+        Task OpenReleasePageAsync();
+
+        /// <summary>
         /// Kopier-/Verschiebedialog (F5/F6) mit dem Vorschlag (Ziel = Ordner des inaktiven Panels, Optionen aus den Einstellungen);
         /// liefert die bestätigte, ggf. geänderte Anfrage.
         /// </summary>
         Task<CopyRequest?> AskCopyAsync(CopyRequest proposal);
+
+        /// <summary>
+        /// Packen (Alt+F5): Dialog mit dem Vorschlag (neues zip im Ordner des anderen Panels, Name aus dem Eintrag bzw. Ordner), Ziel und
+        /// Komprimierung änderbar; liefert die bestätigte Anfrage. Nur Eingaben, kein Dateizugriff.
+        /// </summary>
+        Task<PackRequest?> AskPackAsync(PackRequest proposal);
+
+        /// <summary>
+        /// Entpacken (Alt+F9, F5 im zip): Dialog mit dem Vorschlag (Ordner des anderen Panels; „direkt hinein“ oder „in Unterordner {Archivname}“),
+        /// Ziel und Wahl änderbar; liefert die bestätigte Anfrage. Nur Eingaben, kein Dateizugriff.
+        /// </summary>
+        Task<UnpackRequest?> AskUnpackAsync(UnpackRequest proposal);
+
+        /// <summary>
+        /// Prüfsummen erstellen: Dialog mit dem Vorschlag (SHA-256, eine gemeinsame Datei im Ordner des Tabs), Art und „je Datei“ änderbar; liefert
+        /// die bestätigte Anfrage, null = abgebrochen. Nur Eingaben, kein Dateizugriff.
+        /// </summary>
+        Task<ChecksumRequest?> AskChecksumAsync(ChecksumRequest proposal);
+
+        /// <summary>
+        /// Enter auf einer Prüfsummendatei: „Prüfen“ (Vorgabe) oder „Öffnen“ (Standardprogramm); Esc = null, nichts geschieht. Nur eine Frage.
+        /// </summary>
+        Task<ChecksumOpen?> AskChecksumOpenAsync(string fileName);
+
+        /// <summary>
+        /// Das Ergebnis einer Prüfung in einem eigenen Fenster: Zähler, Liste (Probleme oben), Filter, Export als Text. Die Daten kommen vom
+        /// fertigen <paramref name="job"/> (<see cref="ChecksumVerifyJob.Results"/>), das Zeigen liest keine Dateien; fertig, wenn das Fenster zu ist.
+        /// </summary>
+        Task ShowChecksumResultAsync(ChecksumVerifyJob job);
 
         /// <summary>
         /// Rückfrage vor dem Löschen; true = löschen, false = nichts löschen.
@@ -78,8 +120,24 @@ namespace Aitri
         /// <summary>
         /// Fragt einen Namen ab (Neuer Ordner, Neue Datei). <paramref name="validate"/> liefert null für einen gültigen Namen, sonst die übersetzte
         /// Meldung (reine Textprüfung, ohne Dateisystem, darf bei jedem Tastendruck laufen); der Dialog übernimmt nur gültige Namen.
+        /// <paramref name="hint"/> (übersetzt): ein Hinweis unter dem Feld, z. B. „Im zip wird nur nach Namen gesucht.“ (Alt+F7 im zip).
         /// </summary>
-        Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate);
+        Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate, string? hint = null);
+
+        /// <summary>
+        /// Eigenschaften eines Eintrags im zip (Alt+Enter, Konzept 5.1): Größe gepackt und entpackt, Datum, verschlüsselt ja/nein, Pfad im zip;
+        /// <paramref name="displayPath"/> ist das Archiv (beim inneren zip sein Pfad im äußeren). Nur aus dem Speicher, ohne Dateizugriff.
+        /// </summary>
+        Task ShowZipEntryInfoAsync(ZipNode node, string displayPath);
+
+        /// <summary>
+        /// „Weitere Optionen (Windows)“: das Kontextmenü des Systems (<see cref="IShell.ShowSystemContextMenuAsync(IReadOnlyList{string}, nint, int, int, SystemMenuOptions, CancellationToken)"/>) für
+        /// <paramref name="paths"/> (echte Pfade, alle im selben Ordner) – am Mauszeiger, wenn ein Rechtsklick es ausgelöst hat, sonst an der
+        /// Cursorzeile; Besitzer ist das Hauptfenster. Der UI-Thread wartet nie darauf; antwortet der Aufbau nicht rechtzeitig, kommt ein Hinweis.
+        /// <paramref name="background"/>: <paramref name="paths"/> ist ein Ordner, gezeigt wird das Menü seiner freien Fläche
+        /// (<see cref="SystemMenuOptions.Background"/>). Ein Umschalt+Rechtsklick bringt die erweiterten Einträge mit.
+        /// </summary>
+        Task ShowSystemMenuAsync(IReadOnlyList<string> paths, bool background = false);
 
         /// <summary>
         /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2); <paramref name="path"/> ist sein voller Pfad

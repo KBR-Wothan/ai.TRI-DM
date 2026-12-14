@@ -232,7 +232,7 @@ namespace Aitri.Core.Tests
             var r = j.Recent();
             Assert.Equal(2, r.Count);
             Assert.Equal(new[] { "Moved quelle/b.txt > verschoben/neu/b.txt" }, Steps(r[0].Action, t));
-            Assert.Equal(new[] { "Created  > kopie" }, Steps(r[1].Action, t));
+            Assert.Equal(new[] { "Copied quelle/a.txt > kopie/neu/tief/a.txt", "Created  > kopie" }, Steps(r[1].Action, t));
             StampsAreTargets(r[0].Action);
             StampsAreTargets(r[1].Action);
         }

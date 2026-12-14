@@ -11,5 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj" />
+    <!-- ShareGuard (MCP-Sichtbarkeit) mit echten Verzweigungen, Kurznamen und subst-Laufwerken -->
+    <ProjectReference Include="..\..\src\Aitri.Mcp\Aitri.Mcp.csproj" />
   </ItemGroup>
 </Project>

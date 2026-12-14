@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Aitri
 {
@@ -16,6 +18,20 @@ namespace Aitri
     {
         event Action<IReadOnlyList<DirChange>> Changed;
     }
+
+    /// <summary>
+    /// Ergebnis von <see cref="IShell.ShowSystemContextMenuAsync(IReadOnlyList{string}, nint, int, int, SystemMenuOptions, CancellationToken)"/>: ein Eintrag gewählt (<c>Done</c>; ausgeführt wird er danach), das Menü
+    /// ohne Wahl geschlossen oder abgebrochen (<c>Dismissed</c>), für diese Pfade gibt es keins (<c>Unavailable</c>), oder der Aufbau
+    /// dauerte zu lange (<c>TimedOut</c>, z. B. Netzlaufwerk oder eine hängende Erweiterung).
+    /// </summary>
+    public enum SystemMenuResult { Done, Dismissed, Unavailable, TimedOut }
+
+    /// <summary>
+    /// Wie das Kontextmenü des Systems aufgebaut wird: <c>Background</c> – das Menü der freien Fläche eines Ordners statt das seiner Einträge;
+    /// <c>ExtendedVerbs</c> – mit den erweiterten Einträgen (wie Umschalt+Rechtsklick im Explorer).
+    /// </summary>
+    [Flags]
+    public enum SystemMenuOptions { None = 0, Background = 1, ExtendedVerbs = 2 }
 
     /// <summary>Dienste des Betriebssystems rund um Papierkorb, Programme, Symbole, Sperren und Ordnerüberwachung.</summary>
     public interface IShell
@@ -67,20 +83,52 @@ namespace Aitri
         /// </summary>
         void OpenWith(string program, string arguments, string path, string workingDir);
 
-        /// <summary>Neues Fenster: Windows Terminal, sonst cmd /k. <c>command</c> null = nur eine Eingabeaufforderung im Ordner.</summary>
+        /// <summary>
+        /// Neues Fenster im Ordner: Windows Terminal, sonst mit Befehl <c>cmd /k</c>, ohne Befehl (<c>command</c> null, „Terminal hier“)
+        /// PowerShell.
+        /// </summary>
         void RunInTerminal(string? command, string workingDir);
 
-        /// <summary>
-        /// Gibt es die Dialoge des Systems „Eigenschaften“ und „Öffnen mit“ (<see cref="ShowProperties"/>, <see cref="ShowOpenWith"/>)?
-        /// Nur unter Windows.
-        /// </summary>
-        bool HasSystemDialogs => false;
+        /// <summary>Gibt es das Eigenschaftenfenster des Systems (<see cref="ShowProperties"/>)?</summary>
+        bool CanShowProperties => false;
 
         /// <summary>
-        /// Zeigt den Eigenschaften-Dialog des Systems für eine Datei oder einen Ordner (wie Alt+Eingabe im Explorer). Kehrt zurück, sobald
-        /// er offen ist. Ohne <see cref="HasSystemDialogs"/>: <see cref="NotSupportedException"/>.
+        /// Eigenschaftenfenster des Systems: ein Pfad – seine Eigenschaften; mehrere (alle im selben Ordner) – ein gemeinsames Fenster. Kehrt
+        /// zurück, sobald das Fenster angefordert ist (es bleibt offen, bis der Nutzer es schließt); kann blockieren (Netzlaufwerk), also nie
+        /// auf dem UI-Thread rufen. Fehler: <see cref="FsException"/>.
         /// </summary>
-        void ShowProperties(string path) => throw new NotSupportedException();
+        void ShowProperties(IReadOnlyList<string> paths) => throw new NotSupportedException();
+
+        /// <summary>Gibt es das Kontextmenü des Systems (<see cref="ShowSystemContextMenuAsync(IReadOnlyList{string}, nint, int, int, SystemMenuOptions, CancellationToken)"/>, „Weitere Optionen (Windows)“)?</summary>
+        bool HasSystemContextMenu => false;
+
+        /// <summary>
+        /// Zeigt das Kontextmenü des Systems für <paramref name="paths"/> (alle im selben Ordner) an der Bildschirmstelle
+        /// (<paramref name="screenX"/>, <paramref name="screenY"/>, physische Pixel) und führt den gewählten Eintrag aus.
+        /// <paramref name="ownerWindow"/>: das Fenster, das danach wieder aktiv wird (0 = keins). Kehrt sofort mit einer Aufgabe zurück –
+        /// Aufbau und Anzeige laufen auf einem eigenen Faden, der aufrufende Thread wartet nie; <paramref name="ct"/> schließt das Menü.
+        /// </summary>
+        Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX, int screenY, CancellationToken ct)
+            => Task.FromResult(SystemMenuResult.Unavailable);
+
+        /// <summary>
+        /// Wie <see cref="ShowSystemContextMenuAsync(IReadOnlyList{string}, nint, int, int, CancellationToken)"/> mit <paramref name="options"/>:
+        /// <see cref="SystemMenuOptions.Background"/> – <paramref name="paths"/> ist genau ein Ordner, gezeigt wird das Menü seiner freien
+        /// Fläche (Neu, Einfügen …), nie das des Ordners als Eintrag (dort stünde „Löschen“ für den Ordner, in dem man steht);
+        /// <see cref="SystemMenuOptions.ExtendedVerbs"/> – auch die erweiterten Einträge (Umschalt+Rechtsklick). Vorgabe: ohne Optionen wie
+        /// die Grundform, ein Hintergrundmenü gibt es nicht.
+        /// </summary>
+        Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX, int screenY,
+            SystemMenuOptions options, CancellationToken ct)
+            => (options & SystemMenuOptions.Background) != 0
+                ? Task.FromResult(SystemMenuResult.Unavailable)
+                : ShowSystemContextMenuAsync(paths, ownerWindow, screenX, screenY, ct);
+
+        /// <summary>
+        /// Gibt es den Dialog „Öffnen mit“ des Systems (<see cref="ShowOpenWith"/>)? Nur unter Windows. Das Eigenschaftenfenster meldet
+        /// <see cref="CanShowProperties"/>.
+        /// </summary>
+        bool HasSystemDialogs => false;
 
         /// <summary>
         /// Zeigt den Dialog „Öffnen mit“ des Systems für eine Datei: das gewählte Programm öffnet sie. Kehrt zurück, wenn der Dialog zu ist.

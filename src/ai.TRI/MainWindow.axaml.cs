@@ -93,6 +93,7 @@ namespace Aitri
                 panel.TabsChanged += SyncPanels;
                 FilePanel menuPanel = panel;
                 panel.MenuRequested += (kind, item) => ShowPanelMenu(menuPanel, kind, item);
+                panel.SystemMenuRequested += (kind, item) => ShowSystemMenuAtMouse(menuPanel, kind, item);
                 panel.RecentFolders = () => RecentFolders(rt, side);
                 panel.KeyOf = id => KeyDisplay.First(Keys, id);
                 panel.CopyTextRequested += text =>
@@ -141,8 +142,22 @@ namespace Aitri
                 _notice?.Close();
                 Inbox?.Close();   // der Belegeingang gehört zu diesem Fenster
                 rt.Dispose();
+                DeleteZipTemp(rt.Services);
             };
             SyncPanels();
+        }
+
+        /// <summary>
+        /// Beim Beenden: der Temp-Ordner der angesehenen zip-Einträge und inneren zips (Konzept 5.1) – gelöscht im Hintergrund, ohne darauf zu
+        /// warten (Anti-Freeze: kein Dateizugriff auf dem UI-Thread). Was dabei liegen bleibt (Prozess schon beendet, Datei noch offen), räumt der
+        /// nächste Gebrauch des Temp-Ordners nach einem Tag ab (<see cref="WorkDirs.RemoveStale"/>).
+        /// </summary>
+        static void DeleteZipTemp(AppServices s)
+        {
+            if (s.ZipTemp is not { } temp) return;
+            s.ZipTemp = null;
+            _ = Task.Run(temp.Dispose).ContinueWith(t => Trace.TraceError(@"MainWindow: Löschen des zip-Temp-Ordners warf " + t.Exception?.GetBaseException()),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         }
 
         /// <summary>Das erste Bild ist gezeichnet und der Rest des Starts erledigt (Verlauf geladen, Hinweise gezeigt).</summary>
@@ -198,9 +213,12 @@ namespace Aitri
         /// <summary>Kontext für einen Befehl, je Aufruf frisch (auch für die Verfügbarkeit in der Befehlspalette).</summary>
         internal CommandContext NewContext() => NewContext(currentOnly: false);
 
-        /// <summary>Wie <see cref="NewContext()"/>; <paramref name="currentOnly"/>: Auswahlbefehle wirken nur auf die Cursorzeile (Rechtsklickmenü).</summary>
-        internal CommandContext NewContext(bool currentOnly)
-            => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services, CurrentOnly = currentOnly };
+        /// <summary>
+        /// Wie <see cref="NewContext()"/>; <paramref name="currentOnly"/>: Auswahlbefehle wirken nur auf die Cursorzeile (Rechtsklickmenü);
+        /// <paramref name="emptyArea"/>: aus dem Menü der freien Fläche (<see cref="CommandContext.EmptyArea"/>).
+        /// </summary>
+        internal CommandContext NewContext(bool currentOnly, bool emptyArea = false)
+            => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services, CurrentOnly = currentOnly, EmptyArea = emptyArea };
 
         // ---- Start ----
 
@@ -218,8 +236,12 @@ namespace Aitri
             // Hinweise des Suchindex (z. B. beschädigt und neu aufgebaut), auch solche, die schon vor dem ersten Bild entstanden sind
             _rt.IndexNotices.Attach(text => _ui!.Notify(text, error: true));
             // Jobs: „Beim Öffnen prüfen“, Meldungen ohne Infobereich, vorgemerkte Originale (alles im Hintergrund, Rückfragen als Dialog)
-            StartJobs = new StartupJobs(_rt.Services, JobChannelClient.PipeName(_rt.Store.Place.Dir), _ui!, ShowNotices, _rt.Platform.Fs, SystemClock.Instance)
-                .RunAsync();
+            // dazu der Eintrag in Claude Desktop: zeigt er auf eine andere exe, einmal fragen (nur mit erlaubtem MCP-Server)
+            AppRuntime rt = _rt;
+            var claude = new StartupJobs.ClaudeCheck(rt.Store.Place, rt.ExePath, rt.ClaudeDirs.AppData, rt.ClaudeDirs.LocalAppData,
+                write => rt.Saver.SaveAsync(McpSettings.FileName, write));
+            StartJobs = new StartupJobs(_rt.Services, JobChannelClient.PipeName(_rt.Store.Place.Dir), _ui!, ShowNotices, _rt.Platform.Fs, SystemClock.Instance,
+                claude).RunAsync();
             // einmaliger Hinweis: Belegarchive, die noch kein Suchort sind (nur im Fenster, das den Index pflegt; nie automatisch)
             ArchiveHint = _ui!.ArchiveHintAsync();
             _ = ArchiveHint.ContinueWith(t => Trace.TraceError(@"MainWindow: archive hint " + t.Exception?.GetBaseException()), CancellationToken.None,
@@ -402,8 +424,14 @@ namespace Aitri
             quick.SetQuick(ws.QuickView);
             if (!ws.QuickView) return;
             PanelTab tab = ws.Active.Active;
-            quick.Quick.Follow(tab.View.Current is { IsParent: false } cur ? tab.PathOf(cur) : null,   // in einer Liste: Ordner des Eintrags
-                tab.View.Current is { IsParent: false, Entry.IsDir: true });
+            string? path = tab.View.Current is { IsParent: false } cur ? tab.PathOf(cur) : null;   // in einer Liste: Ordner des Eintrags
+            if (tab.List is ZipSource zip)
+            {
+                // im zip: der Eintrag des Archivs (entpackt wird erst nach der Wartezeit, im Hintergrund)
+                quick.Quick.FollowZip(path, zip, path == null ? null : zip.NodeOf(path), ZipCommands.Temp(_rt.Services));
+                return;
+            }
+            quick.Quick.Follow(path, tab.View.Current is { IsParent: false, Entry.IsDir: true });
         }
 
         /// <summary>Ein Tab meldet Änderungen (Laden, Überwachung): einmal je Durchlauf des Dispatchers neu zeigen, nicht je Block.</summary>
@@ -486,6 +514,7 @@ namespace Aitri
                 if (!_askingToClose) _ = AskToCloseAsync(q);
                 return;
             }
+            CancelSystemMenu();
             _rt!.SaveAll(this);
         }
 

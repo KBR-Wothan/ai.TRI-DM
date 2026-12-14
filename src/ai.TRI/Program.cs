@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Avalonia;
 
 namespace Aitri
@@ -19,10 +20,20 @@ namespace Aitri
         /// Infobereich-Prozess ohne Hauptfenster (<see cref="TrayMode"/>; läuft für den Einstellungsort schon einer, sofort Exit 0).
         /// <c>--inbox ["&lt;Job&gt;"]</c>: das Programm, danach den Belegeingang öffnen (<see cref="IUiHost.OpenInboxAsync"/>) – so öffnet der
         /// Klick auf eine Meldung des Infobereichs ai.TRI. <c>--tasks</c>: das Programm, danach das Aufgabenfenster
-        /// (<see cref="IUiHost.OpenTasksAsync"/>).
+        /// (<see cref="IUiHost.OpenTasksAsync"/>). <c>--mcp</c>: die MCP-Brücke zwischen stdio und dem Infobereich (<see cref="McpBridge"/>), vor
+        /// allem anderen und ohne Avalonia.
         /// </summary>
         [STAThread]
         public static int Main(string[] args)
+        {
+            // MCP-Brücke vor allem anderen: kein Avalonia, kein Fenster (Run lädt Avalonia erst, wenn es selbst läuft)
+            if (args.Length > 0 && args[0] == McpBridge.Option) return McpBridge.RunFromArgs(args);
+            return Run(args);
+        }
+
+        /// <summary>Alles außer <c>--mcp</c>; eigene Methode, damit die Brücke Avalonia nicht einmal lädt.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static int Run(string[] args)
         {
             if (args.Length > 0 && args[0] == CommandLineJob.Option) return CommandLineJob.RunFromArgs(args);
             if (args.Length > 0 && args[0] == TrayMode.Option) return TrayMode.RunFromArgs(args);
@@ -39,6 +50,10 @@ namespace Aitri
                     return SelfTest.RunPerf(selfTest, Startup.CreatePlatform(Startup.ResolvePlace(AppContext.BaseDirectory).Dir));
                 if (selfTest.Kind == SelfTest.Search)
                     return SelfTest.RunSearch(selfTest, Startup.CreatePlatform(Startup.ResolvePlace(AppContext.BaseDirectory).Dir));
+                if (selfTest.Kind == SelfTest.Zip)
+                    return SelfTest.RunZip(selfTest, Startup.CreatePlatform(Startup.ResolvePlace(AppContext.BaseDirectory).Dir));
+                if (selfTest.Kind == SelfTest.Overview)
+                    return SelfTest.RunOverview(selfTest);
             }
             InboxStart? inbox = args.Length > 0 && args[0] == InboxOption
                 ? new InboxStart(args.Length > 1 && !string.IsNullOrWhiteSpace(args[1]) ? args[1] : null)

@@ -169,13 +169,13 @@ hängen an ai.TRI. Bewusst **nicht** umgebaut:
   (hell/dunkel, de/en) statt `MainForm.Shots`.
 - **Stand Teil 1 (Audit lesen):** Archivziele und abgeleitete Grenzwerte im Kern (`ArchiveTargets`), Prüfen einer Auswahl
   (`CheckRun`: jeder gewählte Ordner zählt ab sich selbst, einzelne Dateien je Elternordner nur mit eigenen Befunden), Befehle
-  `check.audit` (Auswahl, **Rechtsklickmenü einer Zeile** – Vorgabe Knud 2026-12-14: ein oder mehrere markierte Ordner/Dateien) und
+  `check.audit` (Auswahl, **Rechtsklickmenü einer Zeile** – Vorgabe des Urhebers 2026-12-14: ein oder mehrere markierte Ordner/Dateien) und
   `check.auditFolder` (Ordner des Tabs, Rechtsklick auf freie Fläche), Bereichsleiste Resilienz, Prüffenster (Ziele mit Hinweisen,
   Grenzwerte, „Ablage unter“, abbrechbares Einlesen, Kategorie-Filter, In Dateien zeigen, CSV). Ziele/Grenzwerte in `resilienz.ini`.
 - **Stand Teil 2 (Bereinigen, Umbenennen, Kürzen):** Kern `CheckActions` (Datenmüll, Reparatur, Kürzen je geprüftem Teil, Schritte
   fürs Journal), Prüffenster mit „Bereinigen …“ (Quarantäne `Pruefen\Quarantaene\<Zeitpunkt>`), „Namen reparieren …“,
   „Namen kürzen …“, „Pfade kürzen …“, Vorschlagsfenster (abwählen, „Neu“ bearbeiten), optional KI über `NameKi`/`KiService`.
-  Jede Aktion ist **ein** Schritt im `UndoJournal` (Rückgängig im Hauptfenster). **Abkürzungen (Entscheidung Knud 2026-12-14):**
+  Jede Aktion ist **ein** Schritt im `UndoJournal` (Rückgängig im Hauptfenster). **Abkürzungen (Entscheidung des Urhebers 2026-12-14):**
   kein eigenes Abkürzungsfenster; die 35 Werks-Abkürzungen werden einmalig in die globale Benennung (Begriffe) übernommen, eigene
   Einträge bleiben; Füllwörter ohne Kurzform bleiben fest im Kürzen. Platzhalter „Bereinigen, Umbenennen, Kürzen“ in der
   Bereichsleiste entfällt.
@@ -250,7 +250,7 @@ laufen als eigene Reihe „U“ (wie die Stufen A–F); Stand 5 behält seine Nu
 
 ## 5. Vorschläge zum Zielbild (Bereiche „Daten verteilen“ und „Resilienz“)
 
-Knuds Zielbild trennt **Daten verteilen** (prüfen und spiegeln, uni-/bidirektional, verschlüsselt oder nicht) von **Resilienz**
+Das Zielbild des Urhebers trennt **Daten verteilen** (prüfen und spiegeln, uni-/bidirektional, verschlüsselt oder nicht) von **Resilienz**
 (Prüfen, Sichern, Archivieren WORM, Wiederherstellen). Das passt gut zum Code – mit einer klaren Begriffstrennung:
 
 | Bereich | Funktion | Herkunft | Bedeutung |

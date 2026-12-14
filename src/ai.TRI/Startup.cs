@@ -59,7 +59,6 @@ namespace Aitri
             var commands = new CommandRegistry();
             CoreCommands.Register(commands);
             FileCommands.Register(commands);
-            ShellCommands.Register(commands);
             UndoCommands.Register(commands);
             ViewCommands.Register(commands);
             InboxCommands.Register(commands);
@@ -67,6 +66,10 @@ namespace Aitri
             CheckCommands.Register(commands);
             SearchCommands.Register(commands);
             CompareCommands.Register(commands);
+            ArchiveCommands.Register(commands);
+            ChecksumCommands.Register(commands);
+            McpCommands.Register(commands);
+            ShellCommands.Register(commands, platform.Shell);
             var notices = new List<string>();
             if (warning != null) notices.Add(warning);
             // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste
