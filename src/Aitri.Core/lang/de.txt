@@ -3226,3 +3226,8 @@
 3290	Das Werkzeug ist mit einem Fehler abgebrochen.
 3291	Das Werkzeug „{0}“ antwortet nicht (über {1} s).
 3292	Die Antwort ist zu groß (über {0} Bytes).
+3293	Freigabe „{0}“: kein vollständiger Pfad
+3294	Freigabe „{0}“: nicht erreichbar (fehlt oder kein Zugriff)
+3295	Freigabe „{0}“: kein Ordner
+3296	Freigabe „{0}“: {1}
+3297	Freigabe
