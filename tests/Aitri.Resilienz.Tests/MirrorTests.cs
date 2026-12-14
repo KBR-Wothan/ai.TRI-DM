@@ -113,7 +113,7 @@ namespace Aitri.Resilienz.Tests
 
         static void AssertOk(RunReport r)
         {
-            Assert.True(r.Result == RunResult.Ok, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
+            Assert.True(r.Result == BackupResult.Ok, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
         }
 
         static string[] Keys(StateIndex st) { return st.Files.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray(); }
@@ -370,7 +370,7 @@ namespace Aitri.Resilienz.Tests
             foreach (bool full in new[] { false, true })
             {
                 var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(2), Full = full }, new Progress());
-                Assert.Equal(RunResult.Failed, r.Result);
+                Assert.Equal(BackupResult.Failed, r.Result);
                 Assert.Equal(new[] { L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", "Erster", a.Id) }, r.Errors.ToArray());
                 Assert.True(string.IsNullOrEmpty(r.Stamp));
                 Assert.Null(BackupLog.WriteTarget(r, tb));
@@ -399,7 +399,7 @@ namespace Aitri.Resilienz.Tests
             var ziel = Bytes(zielDir);
 
             var r = Run(job, 2, full: true);
-            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(BackupResult.Failed, r.Result);
             string shown = remote ? "/ziel/" + MarkerName : Marker;
             Assert.Equal(new[] { L.F("Die Verwaltungsdatei im Zielordner ist nicht lesbar: {0} ({1})", shown, L.T("unbekanntes Format")) }, r.Errors.ToArray());
             Assert.True(string.IsNullOrEmpty(r.Stamp));
@@ -422,7 +422,7 @@ namespace Aitri.Resilienz.Tests
             File.WriteAllBytes(last, old);
             File.WriteAllText(Ziel(@"Docs\x.txt"), "von Hand dazu");
             var r = Run(job, 3);
-            Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+            Assert.True(r.Result == BackupResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
             Assert.True(r.Full);
             Assert.Equal(new[] { L.T("Ziel passt nicht zum lokalen Stand – Abgleichlauf") }, r.Warnings.ToArray());
             Assert.Equal(Tree(src), Tree(Ziel("Docs")));            // Abgleich: x.txt entfernt
@@ -615,7 +615,7 @@ namespace Aitri.Resilienz.Tests
             foreach (bool dry in new[] { false, true })
             {
                 var r = Run(job, 1, dry: dry);
-                Assert.Equal(RunResult.Failed, r.Result);
+                Assert.Equal(BackupResult.Failed, r.Result);
                 Assert.Equal(new[] { L.F("Im Zielordner gibt es schon einen Ordner mit dem Namen einer Quelle, und er ist nicht leer: {0} – bitte ihn leeren oder einen anderen Zielordner wählen.", "Docs") }, r.Errors.ToArray());
                 Assert.True(string.IsNullOrEmpty(r.Stamp));
                 Assert.Equal(ziel, Bytes(zielDir));
@@ -624,7 +624,7 @@ namespace Aitri.Resilienz.Tests
 
             // auch ein leerer Unterordner zählt als Inhalt; erst der leere Ordner ist frei
             File.Delete(Ziel(@"Docs\leer\fremd.txt"));
-            Assert.Equal(RunResult.Failed, Run(job, 2).Result);
+            Assert.Equal(BackupResult.Failed, Run(job, 2).Result);
             Directory.Delete(Ziel(@"Docs\leer"));
             Assert.Equal(new[] { "Docs/", "anderes.txt" }, RootEntries());
 
@@ -690,7 +690,7 @@ namespace Aitri.Resilienz.Tests
 
             RunReport r;
             using (new FileStream(a, FileMode.Open, FileAccess.Read, FileShare.None)) r = Run(job, 2);
-            Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+            Assert.True(r.Result == BackupResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
             Assert.Equal(new[] { L.F("Datei nicht übertragen: {0}", "Docs/a.txt") }, r.Warnings.ToArray());
             Assert.Equal("alt", File.ReadAllText(Ziel(@"Docs\a.txt")));
             Assert.False(File.Exists(Ziel(@"Docs\b.txt")));
@@ -736,7 +736,7 @@ namespace Aitri.Resilienz.Tests
             try { r2 = Run(job, 2); }
             finally { BackupRunner.TestAfterCall = null; }
             Assert.Equal(1, hits);
-            Assert.Equal(RunResult.AuthExpired, r2.Result);
+            Assert.Equal(BackupResult.AuthExpired, r2.Result);
             Assert.Single(r2.Errors);
             Assert.StartsWith(RcloneErrors.Text(RcloneProblem.AuthExpired, target.Kind), r2.Errors[0]);
             Assert.Contains("invalid_grant", r2.Errors[0]);
@@ -761,7 +761,7 @@ namespace Aitri.Resilienz.Tests
             File.WriteAllText(Ziel(@"Docs\x.txt"), "von Hand dazu");
 
             var r2 = Run(job, 2, full: true, failAfter: "sync");
-            Assert.Equal(RunResult.Failed, r2.Result);
+            Assert.Equal(BackupResult.Failed, r2.Result);
             Assert.True(File.Exists(Path.Combine(StateDir(job), "abgleich.txt")));
             Assert.Equal(S(1), Letzter(job).Stamp);
             Assert.Contains("stand=" + S(1) + "\r\n", File.ReadAllText(Marker));
@@ -800,7 +800,7 @@ namespace Aitri.Resilienz.Tests
             foreach (bool full in new[] { false, true })
             {
                 var r = Run(job, 2, full: full);
-                Assert.Equal(RunResult.Failed, r.Result);
+                Assert.Equal(BackupResult.Failed, r.Result);
                 Assert.Equal(new[] { L.F(ClaimedMsg, "Daten") }, r.Errors.ToArray());
                 Assert.Equal(ziel, Bytes(zielDir));
                 Assert.Equal(lokal, Bytes(Path.Combine(data, "stand")));
@@ -901,7 +901,7 @@ namespace Aitri.Resilienz.Tests
             try { r = Run(job, 2); }
             finally { BackupRunner.TestAfterCall = null; }
             Assert.Equal(1, hits);
-            Assert.True(r.Result == RunResult.Failed, r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
+            Assert.True(r.Result == BackupResult.Failed, r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
             Assert.Equal(new[] { L.F("Im Zielordner gibt es mehrere Ordner mit dem Namen einer Quelle, nur in der Schreibweise verschieden: {0} – bitte sie zusammenführen oder einen anderen Zielordner wählen.", q) }, r.Errors.ToArray());
             Assert.True(string.IsNullOrEmpty(r.Stamp));
             Assert.Equal(ziel, Bytes(zielDir));
@@ -923,7 +923,7 @@ namespace Aitri.Resilienz.Tests
             job.AddSource(s2);
 
             var r2 = Run(job, 2, failAfter: "claim");
-            Assert.Equal(RunResult.Failed, r2.Result);
+            Assert.Equal(BackupResult.Failed, r2.Result);
             string m = File.ReadAllText(Marker);
             Assert.Contains("\r\nstand=" + S(1) + "\r\nquellen=Docs|Extra\r\n", m);  // beansprucht, Lauf nicht abgeschlossen
             Assert.False(Directory.Exists(Ziel("Extra")));
@@ -985,7 +985,7 @@ namespace Aitri.Resilienz.Tests
                 if (tmp) File.Move(jobTxt, jobTxt + ".tmp");
                 var ziel = Bytes(zielDir);
                 var r = Run(job, 2);
-                Assert.Equal(RunResult.Failed, r.Result);
+                Assert.Equal(BackupResult.Failed, r.Result);
                 Assert.Equal(new[] { L.F("Im Zielordner liegt eine Sicherung mit Zeitreise ({0}) – bitte einen eigenen Zielordner wählen.", shown) }, r.Errors.ToArray());
                 Assert.True(string.IsNullOrEmpty(r.Stamp));
                 Assert.Equal(ziel, Bytes(zielDir));
@@ -1009,7 +1009,7 @@ namespace Aitri.Resilienz.Tests
             var ziel = Bytes(zielDir);
 
             var r = Run(Job(), 1);
-            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { L.F("Im Zielordner liegt eine Sicherung mit Zeitreise ({0}) – bitte einen eigenen Zielordner wählen.", shown) }, r.Errors.ToArray());
             Assert.True(string.IsNullOrEmpty(r.Stamp));
             Assert.Equal(ziel, Bytes(zielDir));
@@ -1047,7 +1047,7 @@ namespace Aitri.Resilienz.Tests
                 if (tmp) File.Move(Marker, Marker + ".tmp");
                 var ziel = Bytes(zielDir);
                 var r = BackupRunner.Run(b, tt, new RunOptions { Now = T(2) }, new Progress());
-                Assert.Equal(RunResult.Failed, r.Result);
+                Assert.Equal(BackupResult.Failed, r.Result);
                 Assert.Equal(new[] { L.F("Der Zielordner ist ein Spiegel ({0}) – bitte einen eigenen Zielordner wählen.", shown) }, r.Errors.ToArray());
                 Assert.Null(BackupLog.WriteTarget(r, tt));
                 Assert.Equal(ziel, Bytes(zielDir));
@@ -1076,7 +1076,7 @@ namespace Aitri.Resilienz.Tests
             var oben = Sorted(Directory.GetFileSystemEntries(dir.Path).Select(Path.GetFileName));
             RunReport r;
             var calls = Calls(() => Run(job, 2), out r);
-            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { L.F("Der Name der Quelle „{0}“ ist als Ordnername am Ziel nicht zulässig – bitte die Quelle im Auftrag entfernen und neu hinzufügen.", name) }, r.Errors.ToArray());
             Assert.Empty(calls);
             Assert.True(string.IsNullOrEmpty(r.Stamp));
@@ -1100,7 +1100,7 @@ namespace Aitri.Resilienz.Tests
             var lokal = Bytes(Path.Combine(data, "stand"));
             RunReport r;
             var calls = Calls(() => Run(job, 2, full: true), out r);
-            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { L.F("Zwei Quellen haben denselben Namen „{0}“ – bitte eine davon im Auftrag entfernen und neu hinzufügen.", "docs") }, r.Errors.ToArray());
             Assert.Empty(calls);
             Assert.True(string.IsNullOrEmpty(r.Stamp));
@@ -1134,7 +1134,7 @@ namespace Aitri.Resilienz.Tests
             RunReport r;
             try { r = Run(job, 2, full: true); }
             finally { BackupRunner.TestAfterCall = null; }
-            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { "Docs/a.txt", "Extra/x.txt" }, Sorted(r.CorrectedRels));
             Assert.Equal(2, r.Corrected);
             string log = BackupLog.Format(r);

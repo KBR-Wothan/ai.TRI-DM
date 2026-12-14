@@ -106,6 +106,12 @@ kleiner und sicherer als der ursprüngliche Zuschnitt.
 Zu Beginn (für beide Kerne, weil sie dieselben Helfer nutzen): `L` von ai.TRI statt eigener Sprachdateien (de/en zusammenführen,
 `lang.ps1`-Ausnahme entfernen), `Native` auf `WinFileSystem` abbilden, gleichnamige Typen umbenennen (`JobStore` → `BackupJobStore`,
 `RunLock` → `BackupRunLock`, `RunResult` → `BackupResult`, `FileItem` → `ScanItem`), Verweis auf `Aitri.Core`.
+*Stand U1 Teil 2:* erledigt – Verweis auf `Aitri.Core`, `Aitri.L` mit `Canon`, 825 Texte nach `src/Aitri.Core/lang`
+(475 übersetzt aus dem ArchiveManager, 350 technisch/skip), `lang.ps1`-Ausnahme entfernt; zusätzlich umbenannt:
+`CompareState` → `TargetCompareState`, `Proposal` → `RenameProposal`.
+*Entscheidung U1:* `Native` bleibt vorerst – es liefert Win32-Fehlercodes, Zugriffsprüfung (`CheckAccess`), Reparse-Tags und
+Schreibtest, die `IFileSystem` nicht kennt; ein Umbau auf Ausnahmen ändert ~160 Aufrufstellen ohne Nutzen für den Anwender.
+Abbilden, wo die Oberfläche (U3) `IFileSystem` braucht.
 
 Dateien: `Engine`, `Rules` (ohne `RepairName` → `NameRepair`), `Content`, `Refs`, `Abbr`, `Words`, `Cache`, Rest von `Model.cs`,
 die Prüf-Befehle der Kommandozeile aus `Program.cs` (`toxic`, `deep`, `repair`, `names`, `paths`, `undo`, `dups`, `refs`, `manifest`,
@@ -118,9 +124,13 @@ die Prüf-Befehle der Kommandozeile aus `Program.cs` (`toxic`, `deep`, `repair`,
 - `Settings`/`AppPaths` → `SettingsStore`/`SettingsLocation` (Sektion „Prüfen“); Ideenspeicher in den ai.TRI-Datenordner.
 - `Ai.cs` **entfällt**: Kürzen mit KI über `Aitri.Ki` (KiGate, Monatslimit, Nachfrage, ein Schlüssel – Konzept 5.7a); neue `KiFeature`
   „Namen kürzen“, Tests mit dem nachgebauten Anbieter.
+  *Stand U1 Teil 3:* erledigt – `NameKi` (Ai.cs) baut `KiRequest`s für `KiFeature.ShortenNames` (`KiData.Names`, Aufwand medium) und
+  sendet über `KiService`; eigener Schlüssel (`KISchluessel`), Modellwahl, `KIRueckfrage` und das Anthropic-Paket entfallen;
+  Tests `NameKiTests` (laufen auch unter Linux).
 - `Content`: PDF-Teil (schon in Stand 3 übernommen) nicht doppelt halten – auf `Aitri.Documents` zeigen.
 - „Zurücknehmen“: neue Änderungen ins `UndoJournal`; der **CSV-Leser (`Csv`, `Engine.Undo`) bleibt** für alte Ergebnisdateien
-  (mit `legacy.txt`).
+  (~~mit `legacy.txt`~~ – entfällt: der ArchiveManager war nie produktiv, Ergebnisdateien in fr/uk/pl/sr/es/it gibt es nicht;
+  `L.Canon` in `Aitri.L` deckt de/en ab).
 
 ### U2 – Sicherungskern anbinden (M)
 Dateien: `Backup*.cs` (inkl. `MoveJournal` in `BackupIndex.cs`), `TargetFs`, `TargetSetup`, `TargetCompare`, `Rclone*.cs`, `RcloneErrors`,

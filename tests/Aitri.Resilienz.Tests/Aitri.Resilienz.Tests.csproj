@@ -18,4 +18,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Aitri.Resilienz\Aitri.Resilienz.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- nachgebauter KI-Anbieter aus den Kerntests (Namen kürzen über KiService) -->
+    <Compile Include="..\Aitri.Core.Tests\FakeKiProvider.cs" Link="FakeKiProvider.cs" />
+  </ItemGroup>
 </Project>

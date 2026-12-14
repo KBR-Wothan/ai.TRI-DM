@@ -60,9 +60,9 @@ namespace Aitri.Resilienz
         }
 
         // ================= Planung =================
-        public static List<Proposal> PlanRepair(List<Rec> recs, Progress p)
+        public static List<RenameProposal> PlanRepair(List<Rec> recs, Progress p)
         {
-            var res = new List<Proposal>();
+            var res = new List<RenameProposal>();
             var uniq = new Uniquer();
             var groups = recs.Where(r => r.Cat == C.Name).GroupBy(r => r.FullPath, StringComparer.Ordinal);
             int i = 0;
@@ -74,7 +74,7 @@ namespace Aitri.Resilienz
                 string fixedName = Rules.RepairName(r.Name, r.IsDir);
                 string nn = uniq.Make(r.Dir, r.Name, fixedName, r.IsDir);
                 if (string.Equals(nn, r.Name, StringComparison.Ordinal)) continue;
-                var pr = new Proposal();
+                var pr = new RenameProposal();
                 pr.Dir = r.Dir; pr.OldName = r.Name; pr.NewName = nn; pr.IsDir = r.IsDir; pr.Size = r.Size;
                 pr.Reason = string.Join(", ", g.Select(x => L.T(x.Problem)).Distinct());
                 pr.Origin = Origin.Rules;
@@ -85,14 +85,14 @@ namespace Aitri.Resilienz
             return res;
         }
 
-        public static List<Proposal> PlanShortNames(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p)
+        public static List<RenameProposal> PlanShortNames(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p)
         {
             return PlanShortNames(recs, o, abbr, p, null);
         }
 
-        public static List<Proposal> PlanShortNames(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p, AiNames ai)
+        public static List<RenameProposal> PlanShortNames(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p, AiNames ai)
         {
-            var res = new List<Proposal>();
+            var res = new List<RenameProposal>();
             var uniq = new Uniquer();
             int i = 0;
             foreach (Rec r in recs.Where(x => x.Problem == P.LongName))
@@ -116,7 +116,7 @@ namespace Aitri.Resilienz
                     if (s2.Length - extra >= 4)
                         nn = uniq.Make(r.Dir, nn, s2.Substring(0, s2.Length - extra).TrimEnd(' ', '_', '-', '.') + e2, false);
                 }
-                var pr = new Proposal();
+                var pr = new RenameProposal();
                 pr.Dir = r.Dir; pr.OldName = r.Name; pr.NewName = nn; pr.IsDir = false; pr.Size = r.Size;
                 pr.Reason = L.F("{0} ({1} → {2} Zeichen)", L.T(P.LongName), stem.Length, nn.Length - ext.Length);
                 pr.Origin = aiNote != null ? Origin.Ai : log.Cut ? Origin.Cut : Origin.Rules;
@@ -129,15 +129,15 @@ namespace Aitri.Resilienz
             return res;
         }
 
-        public static List<Proposal> PlanShortPaths(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p)
+        public static List<RenameProposal> PlanShortPaths(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p)
         {
             return PlanShortPaths(recs, o, abbr, p, null);
         }
 
-        public static List<Proposal> PlanShortPaths(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p, AiNames ai)
+        public static List<RenameProposal> PlanShortPaths(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p, AiNames ai)
         {
-            var res = new List<Proposal>();
-            var planned = new Dictionary<string, Proposal>(StringComparer.Ordinal);
+            var res = new List<RenameProposal>();
+            var planned = new Dictionary<string, RenameProposal>(StringComparer.Ordinal);
             var uniq = new Uniquer();
             int rootLen = o.RootLen, cnt = 0;
             foreach (Rec r in recs.Where(x => x.Problem == P.LongPath).OrderBy(x => x.FullPath, StringComparer.Ordinal))
@@ -155,7 +155,7 @@ namespace Aitri.Resilienz
                 {
                     cur = Native.Join(cur, comps[i]);
                     orig[i] = cur;
-                    Proposal ex;
+                    RenameProposal ex;
                     now[i] = planned.TryGetValue(cur, out ex) ? ex.NewName : comps[i];
                     len += now[i].Length;
                 }
@@ -191,10 +191,10 @@ namespace Aitri.Resilienz
                     cand = unique;
                     len -= now[best].Length - cand.Length;
                     now[best] = cand;
-                    Proposal pr;
+                    RenameProposal pr;
                     if (!planned.TryGetValue(orig[best], out pr))
                     {
-                        pr = new Proposal();
+                        pr = new RenameProposal();
                         pr.Dir = parentDir; pr.OldName = comps[best]; pr.IsDir = isDir;
                         pr.Size = best == n - 1 ? r.Size : 0;
                         pr.Reason = isDir ? L.T("Ordner gekürzt, um überlange Pfade darunter zu verkürzen") : L.T(P.LongPath);
@@ -211,7 +211,7 @@ namespace Aitri.Resilienz
                 }
                 if (len > o.MaxPath)
                 {
-                    var pr = new Proposal();
+                    var pr = new RenameProposal();
                     pr.Dir = r.Dir; pr.OldName = r.Name; pr.NewName = r.Name; pr.IsDir = r.IsDir; pr.Size = r.Size;
                     pr.Checked = false; pr.Manual = true;
                     pr.Reason = L.F("Nicht automatisch kürzbar (noch {0} Zeichen) – bitte Ordnerstruktur manuell anpassen", len);
@@ -224,12 +224,12 @@ namespace Aitri.Resilienz
         // ================= Ausführung =================
         static int Depth(string s) { int d = 0; foreach (char c in s) if (c == '\\') d++; return d; }
 
-        public static List<Rec> ExecRenames(List<Proposal> props, Progress p)
+        public static List<Rec> ExecRenames(List<RenameProposal> props, Progress p)
         {
             var res = new List<Rec>();
             int i = 0;
             // tiefste Ebene zuerst: so bleiben die Pfade der übergeordneten Ordner bis zum Schluss gültig
-            foreach (Proposal pr in props.OrderByDescending(x => Depth(x.Dir)))
+            foreach (RenameProposal pr in props.OrderByDescending(x => Depth(x.Dir)))
             {
                 string src = Native.Join(pr.Dir, pr.OldName), dst = Native.Join(pr.Dir, pr.NewName);
                 // Ergebnisdatei: Grund und Herkunft des neuen Namens (KI, Regeln, abgeschnitten, von Hand)

@@ -76,7 +76,7 @@ namespace Aitri.Resilienz.Tests
             return j;
         }
 
-        static RunReport Report(RunResult res, DateTime start)
+        static RunReport Report(BackupResult res, DateTime start)
         {
             return new RunReport { Result = res, Start = start, End = start.AddSeconds(5) };
         }
@@ -90,12 +90,12 @@ namespace Aitri.Resilienz.Tests
             Assert.Null(RunHistory.LastReal("j1", "t1"));
 
             var t0 = new DateTime(2026, 3, 1, 10, 0, 0);
-            var real = Report(RunResult.Warnings, t0);
+            var real = Report(BackupResult.Warnings, t0);
             real.New = 3; real.Changed = 2; real.Versioned = 1; real.Deleted = 4; real.Skipped = 5; real.Corrected = 6;
             real.Warnings.Add("w1"); real.Warnings.Add("w2"); real.Errors.Add("e1");
             RunHistory.Append("j1", "t1", RunKind.Full, real, @"C:\daten\protokoll mit Leerzeichen.txt");
-            RunHistory.Append("j1", "t1", RunKind.DryRun, Report(RunResult.Ok, t0.AddHours(1)), "p2.txt");
-            RunHistory.Append("j1", "t1", RunKind.Regular, Report(RunResult.AlreadyRunning, t0.AddHours(2)), null);
+            RunHistory.Append("j1", "t1", RunKind.DryRun, Report(BackupResult.Ok, t0.AddHours(1)), "p2.txt");
+            RunHistory.Append("j1", "t1", RunKind.Regular, Report(BackupResult.AlreadyRunning, t0.AddHours(2)), null);
 
             string file = Path.Combine(BackupPaths.TargetState("j1", "t1"), "verlauf.tsv");
             Assert.Equal("#CSAM-VERLAUF 1", File.ReadLines(file).First());
@@ -106,7 +106,7 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(t0, e.Start);
             Assert.Equal(t0.AddSeconds(5), e.End);
             Assert.Equal(RunKind.Full, e.Kind);
-            Assert.Equal(RunResult.Warnings, e.Result);
+            Assert.Equal(BackupResult.Warnings, e.Result);
             Assert.Equal(new[] { 3, 2, 1, 4, 5, 6, 2, 1 }, new[] { e.New, e.Changed, e.Versioned, e.Deleted, e.Skipped, e.Corrected, e.Warnings, e.Errors });
             Assert.Equal(@"C:\daten\protokoll mit Leerzeichen.txt", e.LogPath);
             Assert.Equal(RunKind.DryRun, all[1].Kind);
@@ -123,7 +123,7 @@ namespace Aitri.Resilienz.Tests
             string file = Path.Combine(BackupPaths.TargetState("j2", "t2"), "verlauf.tsv");
             File.WriteAllText(file, "#CSAM-VERLAUF 1\nMüll\n\n1\t2\t3\nkein-datum\t2026-01-01\tFull\tOk\t0\t0\t0\t0\t0\t0\t0\t0\t\n");
             Assert.Empty(RunHistory.Read("j2", "t2"));
-            RunHistory.Append("j2", "t2", RunKind.Regular, Report(RunResult.Ok, new DateTime(2026, 1, 1)), "x.txt");
+            RunHistory.Append("j2", "t2", RunKind.Regular, Report(BackupResult.Ok, new DateTime(2026, 1, 1)), "x.txt");
             Assert.Single(RunHistory.Read("j2", "t2"));
         }
 
@@ -171,14 +171,14 @@ namespace Aitri.Resilienz.Tests
             w.WaitAll();
 
             Assert.Equal(3, w.Done.Count);
-            Assert.All(w.Done, d => Assert.Equal(RunResult.Ok, d.Value.Result));
+            Assert.All(w.Done, d => Assert.Equal(BackupResult.Ok, d.Value.Result));
             // Reihenfolge wie eingereiht: A/Z1, B/Z1, B/Z2
             Assert.Equal(new[] { "A", "B", "B" }, w.Done.Select(d => d.Value.JobName).ToArray());
             Assert.Equal(new[] { "Z1", "Z1", "Z2" }, w.Done.Select(d => d.Value.TargetName).ToArray());
             for (int i = 1; i < w.Done.Count; i++)
                 Assert.True(w.Done[i].Value.Start >= w.Done[i - 1].Value.End, "Läufe überlappen");
             Assert.Equal(1, w.MaxRunning);
-            Assert.False(RunLock.IsHeld());                // Sperre am Ende frei
+            Assert.False(BackupRunLock.IsHeld());                // Sperre am Ende frei
             Assert.False(q.Busy);
             Assert.Empty(q.Items);
             Assert.Single(RunHistory.Read(a.Id, a.Targets[0].Id));
@@ -191,7 +191,7 @@ namespace Aitri.Resilienz.Tests
         public void Queue_DuplicateEnqueue_Ignored()
         {
             var a = MakeJob("A");
-            using (var held = RunLock.TryAcquire())       // hält alles an, damit Einträge stehen bleiben
+            using (var held = BackupRunLock.TryAcquire())       // hält alles an, damit Einträge stehen bleiben
             {
                 var q = NewQueue();
                 q.Enqueue(a, a.Targets[0], RunKind.Regular);
@@ -213,7 +213,7 @@ namespace Aitri.Resilienz.Tests
         public void Queue_RemoveWaiting_RemovesOnlyWaiting()
         {
             var a = MakeJob("A"); var b = MakeJob("B");
-            using (var held = RunLock.TryAcquire())
+            using (var held = BackupRunLock.TryAcquire())
             {
                 var q = NewQueue();
                 var w = new Watch(q, 1);
@@ -249,7 +249,7 @@ namespace Aitri.Resilienz.Tests
             q.Enqueue(a, a.Targets[0], RunKind.Regular);
             w.WaitAll();
             Assert.False(removedWhileRunning);
-            Assert.Equal(RunResult.Ok, w.Done[0].Value.Result);
+            Assert.Equal(BackupResult.Ok, w.Done[0].Value.Result);
         }
 
         [Fact]
@@ -263,19 +263,19 @@ namespace Aitri.Resilienz.Tests
             q.Enqueue(a, a.Targets[0], RunKind.Regular);
             w.WaitAll();
             var rep = w.Done[0].Value;
-            Assert.Equal(RunResult.Warnings, rep.Result);
+            Assert.Equal(BackupResult.Warnings, rep.Result);
             Assert.Contains(rep.Warnings, s => s.Contains(L.F("Verlauf nicht geschrieben: {0}", "").TrimEnd()));
-            Assert.False(RunLock.IsHeld());
+            Assert.False(BackupRunLock.IsHeld());
         }
 
         [Fact]
         public void History_TornLastLine_NextAppendIsOwnEntry()
         {
             var t0 = new DateTime(2026, 3, 1, 10, 0, 0);
-            RunHistory.Append("j3", "t3", RunKind.Regular, Report(RunResult.Ok, t0), "a.txt");
+            RunHistory.Append("j3", "t3", RunKind.Regular, Report(BackupResult.Ok, t0), "a.txt");
             string file = Path.Combine(BackupPaths.TargetState("j3", "t3"), "verlauf.tsv");
             File.AppendAllText(file, "2026-03-02T10:00:00.0000000\t2026-03-02T10:", new System.Text.UTF8Encoding(false));   // ohne Zeilenende
-            RunHistory.Append("j3", "t3", RunKind.Full, Report(RunResult.Ok, t0.AddDays(5)), "b.txt");
+            RunHistory.Append("j3", "t3", RunKind.Full, Report(BackupResult.Ok, t0.AddDays(5)), "b.txt");
             var all = RunHistory.Read("j3", "t3");
             Assert.Equal(2, all.Count);
             Assert.Equal(RunKind.Full, all[1].Kind);
@@ -293,12 +293,12 @@ namespace Aitri.Resilienz.Tests
         [Fact]
         public void History_ReadWhileOtherHandleOpen_Works()
         {
-            RunHistory.Append("j4", "t4", RunKind.Regular, Report(RunResult.Ok, DateTime.Now), "a.txt");
+            RunHistory.Append("j4", "t4", RunKind.Regular, Report(BackupResult.Ok, DateTime.Now), "a.txt");
             string file = Path.Combine(BackupPaths.TargetState("j4", "t4"), "verlauf.tsv");
             using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
             {
                 Assert.Single(RunHistory.Read("j4", "t4"));
-                RunHistory.Append("j4", "t4", RunKind.Regular, Report(RunResult.Ok, DateTime.Now), "b.txt");
+                RunHistory.Append("j4", "t4", RunKind.Regular, Report(BackupResult.Ok, DateTime.Now), "b.txt");
             }
             Assert.Equal(2, RunHistory.Read("j4", "t4").Count);
         }
@@ -318,16 +318,16 @@ namespace Aitri.Resilienz.Tests
             q.Enqueue(a, null, RunKind.Regular);
             q.Enqueue(b, null, RunKind.Regular);
             w.WaitAll();
-            Assert.Equal(RunResult.Failed, w.Done[0].Value.Result);
+            Assert.Equal(BackupResult.Failed, w.Done[0].Value.Result);
             Assert.Contains(L.T("Abgebrochen."), w.Done[0].Value.Errors);
             // als abgebrochen erkennbar, auch im Verlauf (die Oberfläche zeigt es nicht als Fehler)
             Assert.True(w.Done[0].Value.Cancelled);
             Assert.True(RunHistory.LastReal(a.Id, a.Targets[0].Id).Cancelled);
             Assert.False(w.Done[1].Value.Cancelled);
             Assert.False(RunHistory.LastReal(b.Id, b.Targets[0].Id).Cancelled);
-            Assert.Equal(RunResult.Ok, w.Done[1].Value.Result);
+            Assert.Equal(BackupResult.Ok, w.Done[1].Value.Result);
             Assert.Equal(b.Id, w.Done[1].Key.JobId);
-            Assert.False(RunLock.IsHeld());
+            Assert.False(BackupRunLock.IsHeld());
         }
 
         [Fact]
@@ -336,7 +336,7 @@ namespace Aitri.Resilienz.Tests
             var a = MakeJob("A");
             var q = NewQueue();
             var w = new Watch(q, 1);
-            var held = RunLock.TryAcquire();
+            var held = BackupRunLock.TryAcquire();
             Assert.NotNull(held);
             try
             {
@@ -348,7 +348,7 @@ namespace Aitri.Resilienz.Tests
             }
             finally { held.Dispose(); }
             w.WaitAll();
-            Assert.Equal(RunResult.Ok, w.Done[0].Value.Result);
+            Assert.Equal(BackupResult.Ok, w.Done[0].Value.Result);
             Assert.True(File.Exists(Path.Combine(dir.Path, "ziel-A1", "aktuell", "Docs", "a.txt")));
         }
 
@@ -367,10 +367,10 @@ namespace Aitri.Resilienz.Tests
             q.Enqueue(a, null, RunKind.Regular);
             q.Enqueue(b, null, RunKind.Regular);
             w.WaitAll();
-            Assert.Equal(RunResult.Failed, w.Done[0].Value.Result);
+            Assert.Equal(BackupResult.Failed, w.Done[0].Value.Result);
             Assert.Contains(w.Done[0].Value.Errors, e => e.Contains("kaputt-im-Test"));
-            Assert.Equal(RunResult.Ok, w.Done[1].Value.Result);
-            Assert.False(RunLock.IsHeld());
+            Assert.Equal(BackupResult.Ok, w.Done[1].Value.Result);
+            Assert.False(BackupRunLock.IsHeld());
         }
     }
 }

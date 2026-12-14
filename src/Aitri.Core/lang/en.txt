@@ -2440,143 +2440,601 @@
 2856	Verify (coming soon)
 2857	Back up data (coming soon)
 2858	Feature areas
-2859	View and edit known senders and their spelling
-2860	See what the job has learned from your corrections
-2861	Choose filing folder
-2862	English
-2863	French
-2864	Italian
-2865	Spanish
-2866	Dutch
-2867	Polish
-2868	Portuguese
-2869	Danish
-2870	Swedish
-2871	Czech
-2872	Turkish
-2873	Fraktur
-2874	Folder relative to the filing folder, e.g. _Pictures
-2875	Excluded filing folder
-2876	Folder relative to the filing folder, e.g. _Pictures or Old\\2010
-2877	Include subfolders
-2878	On: the folder and all folders below it are excluded. Off: only this folder – its subfolders remain possible targets.
-2879	Remove excluded folder
-2880	e.g. deu
-2881	Text recognition language
-2882	Tesseract language code, e.g. deu, eng, fra, ita, spa, nld
-2883	Remove language
-2884	Please enter the filing folder first – the excluded folders are folders inside it.
-2885	Choose excluded filing folder
-2886	“{0}” is not inside the filing folder “{1}” – only folders inside it can be excluded.
-2887	The job “{0}” has no valid filing folder.
-2888	Filing folder changed: the example index is read anew; learned entries with targets outside the new root are no longer used, but not deleted.
-2889	Please enter a filing folder.
-2890	the filing folder
-2891	Target folder below the filing folder
-2892	The job appears under this name in the job list and in the “Documents” menu.
-2893	1. Scan: the scanner puts the PDFs here. The job picks them up as soon as they are completely written.
-2894	empty = subfolder “Transfer” in the input folder
-2895	2. Text recognition: the searchable PDFs wait here until the AI has proposed a name and they have been filed. Empty = subfolder “Transfer” in the input folder.
-2896	Original = the original scan without text recognition. On: after text recognition it is kept for the set number of days – as a safeguard in case text recognition spoiled something – then it goes to the recycle bin. Off: straight to the recycle bin.
-2897	The originals are kept for this many days.
-2898	empty = subfolder “Originale” in the input folder
-2899	The original scans are kept here while “Keep originals” is on. Empty = subfolder “Originale” in the input folder.
-2900	_Archive (filing folder)
-2901	3. Naming and filing: top folder of your filing system. The AI proposes a folder inside it; filing moves the receipt there. The names of the existing files serve the AI as examples.
-2902	Excluded filing folders
-2903	Folders of the filing system that should never receive a receipt, e.g. _Pictures. Given relative to the filing folder.
-2904	none – every folder of the filing system can be a target
-2906	Add excluded filing folder
-2907	Choose a folder of the filing system that should never be a target
-2908	empty = subfolder “Fehler” in the input folder
-2909	When something goes wrong: whatever cannot be processed (not a PDF, damaged, already processed, text recognition failed three times) ends up here – with a .txt file stating the reason. Empty = subfolder “Fehler” in the input folder.
-2910	Languages the receipts are written in (Tesseract codes, e.g. deu = German, eng = English). Each additional language makes recognition a little slower.
-2912	Add text recognition language
-2913	Add another text recognition language
-2914	Resolution at which pages are read for text recognition. 300 suits most scans; more helps with small print but takes longer.
-2915	Straighten rotated or skewed pages before text recognition.
-2916	Do not recognize pages again that already contain text (e.g. digitally created PDFs).
-2917	Structure of the new file names. The AI fills in the placeholders in curly braces; an example is shown below.
-2918	Additional hints sent to the AI with every request, e.g. abbreviations for people or properties.
-2919	Longest new file name without “.pdf” – longer proposals are shortened.
-2920	Longest full path of filing folder, subfolder and file name – very long paths cause problems on Windows.
-2921	Which AI proposes names and folders. “As in the AI settings” uses the provider set there for receipt intake.
-2922	Model of the chosen provider; empty = the provider's default.
-2923	At most this many pages of each receipt go to the AI as text.
-2924	Also send images of the pages to the AI – helps with poorly recognized text, but sends more data.
-2925	Proposal list: you check and approve every proposal. Automatic: confidently recognized receipts are filed without asking – undoable.
-2926	When the job runs by itself. Off = only via “Process now”. Switching it on requires a permission, because the job then sends to the AI without a window.
-2927	Interval between two runs in minutes
-2928	Time of the daily run, e.g. 07:30
-2929	Check and process the input folder once every time ai.TRI starts.
-2930	The job does not process larger PDFs; they go to the error folder.
-2931	The job does not process PDFs with more pages; they go to the error folder.
-2932	At most this many existing file names from the filing system go to the AI as examples.
-2934	Stop reading the filing system – the next run will read it then.
-2935	Check and save the settings (Enter)
-2936	Close the window (Esc) – asks if there are unsaved changes
-2937	What is changed without asking: confidently recognized receipts are renamed and moved into existing filing folders – undoable and logged. New folders are never created automatically.
-2938	Include group
-2939	Checked: {0} of {1} groups – “Apply” applies all checked ones.
-2940	What for: the AI writes senders in new file names the way this list says – many spellings (long forms) become one short form. Here the list is pre-filled once from the names in your filing system.
-2941	One group per line: short form ← spellings found (number of files). Checked = the group is applied, unchecked = the group is left out. The selected line shows its short form below for editing.
-2942	_Check all
-2943	Check all groups
-2944	_Uncheck all
-2945	Remove all checks – then check individual groups
-2946	Short form of the selected group – the AI will write this sender like this in file names.
-2947	Use one of the spellings found as the short form
-2948	Applies all checked groups (not just the selected line) to the job's sender list. Existing entries stay as they are; nothing is renamed in the archive.
-2949	Apply nothing – the sender list can be filled later at any time
-2950	Click the check box or Space: check or uncheck a group · type a short form or choose a spelling · Enter: apply all checked · Esc: apply nothing
-2953	sender senders list short form long form spelling companies names receipts
-2954	Receipt inbox: sender list …
-2956	{0} entries deleted.
-2957	Ctrl+click: mark further entries · Shift+click: mark a range · Delete or Del deletes all marked
-2958	How the sender is written in receipts or old file names, e.g. Stadtwerke Musterstadt GmbH
-2959	How the AI writes the sender in new file names, e.g. Stadtwerke
-2960	Add long form and short form from the fields as a new entry
-2961	Replace the selected row with the fields
-2962	Delete all marked entries
-2963	Add entries from a text file “long form=short form”
-2964	Save the list as a text file “long form=short form”
-2965	Apply and save the changes
-2966	Discard the changes
-2967	Enter in the fields: add · select a row: into the fields, then Change · Ctrl/Shift+click: mark several · Del in the list: delete marked · Enter elsewhere: apply · Esc: discard
-2971	Insert token {0} at the cursor
-2973	Term, e.g. Higher Regional Court
-2974	Term
-2975	The term as it appears in the sender name – replaced wherever it occurs as a whole word
-2976	Short form, e.g. HRC
-2977	Short form of the term
-2978	The file name shows the short form instead
-2979	Remove abbreviation
-2980	Remove this abbreviation
-2981	The term “{0}” appears twice in the list.
-2982	Abbreviation “{0}”: {1}
-2983	The naming settings could not be read: {0}
-2984	Naming for all jobs saved.
-2985	The naming settings could not be saved: {0}
-2987	Template: {0} · name at most {1} characters (without extension) · at most {2} pages to the AI
-2988	with hints for the AI
-2989	naming template file names abbreviations abbreviation terms acronyms hints ai rename sender
-2990	Naming and abbreviations …
-2991	The long form must not start with “*”.
-2992	Naming for all jobs
-2993	Save – applies to all jobs right away
-2994	Applies to all receipt inbox jobs and to “Names from content” in multi-rename.
-2995	Pages to the AI (at most)
-2996	Abbreviations (terms)
-2997	A term is replaced wherever it occurs in the sender name, the rest stays: “Oberlandesgericht → OLG” turns “Oberlandesgericht Brandenburg” into “OLG Brandenburg”. Whole words only, case-insensitive. Whole senders (e.g. “Dentist Peter Miller → Dentist Miller”) belong in the sender list.
-2998	No abbreviations yet.
-2999	Add abbreviation
-3000	Another abbreviation: the term on the left, the short form on the right
-3001	View and edit whole senders and their short form – applies to all jobs
-3006	Naming (for all jobs)
-3007	Edit naming for all jo_bs …
-3008	Template, hints for the AI, maximum length, pages to the AI and abbreviations – applies to all jobs; also under Settings → Naming
-3009	The sender list applies to all jobs.
-3011	Template, hints for the AI, abbreviations and sender list apply to all jobs and to “Names from content”. The sender list opens from the “Naming” window.
-3012	Ad_just naming and abbreviations …
-3013	File name template, hints for the AI, maximum length, pages to the AI, abbreviations such as “Oberlandesgericht → OLG” and the sender list
-3014	Change later: Settings (gear) → Naming → “Adjust naming and abbreviations …” → “Sender list …” – or in the job window at the very bottom “Sender list …”. There entries can be edited, merged, deleted and added again with “From the archive …”.
+2865	The long form must not start with #.
+2866	Long and short form must not contain any of these characters: \\ / : * ? \" < > | =
+2867	The short form must be shorter than the long form.
+2868	“{0}” is already in the list.
+2869	CSS ArchiveManager – abbreviations
+2870	Format: long form=short form; empty short form = word may be dropped when shortening
+2921	Path contains a tab or line break: {0}
+2922	No backup state (header line missing).
+2923	Invalid line in state: {0}
+2924	Invalid number in state: {0}
+2926	No move journal (header line missing).
+2927	Invalid line in journal: {0}
+2928	Invalid number in journal: {0}
+2935	regular
+2936	Dry run
+2937	CSS ArchiveManager – Backup log
+2938	Target: {0}
+2939	Start: {0}
+2941	End: {0}
+2942	Duration: {0}
+2944	Type: {0}
+2945	new: {0}
+2946	changed: {0}
+2947	versioned: {0}
+2948	deleted: {0}
+2949	skipped: {0}
+2950	online only: {0}
+2951	Data volume: {0}
+2952	corrected at target: {0}
+2953	Planned changes:
+2954	  … and {0} more
+2955	Corrected at target:
+2956	Warnings ({0}):
+2957	Errors ({0}):
+2958	Result: {0}
+2959	No problems
+2960	With warnings
+2961	Target not reachable
+2962	Login expired
+2963	Not signed in
+2964	Storage full
+2965	Blocked by the organization
+2966	Run already in progress
+2971	The job file cannot be read: {0} ({1})
+2972	Job not found: {0}
+2974	Target not found: {0}
+2975	rclone is missing: {0}
+2978	Log not written: {0}
+2979	Log not written at the target: {0}
+2980	History not written: {0}
+2982	Cancelled.
+2999	This name exists more than once at the target: {0}
+3001	The jobs cannot be read – it was not checked whether a target of another job lies within this target: {0}
+3002	The source folder “{0}” cannot be backed up: a folder name in its path ends with a space or a dot. Please rename that folder or choose the folder above it as the source.
+3003	The source name “{0}” is not allowed as a folder name at the target – please remove the source from the job and add it again.
+3004	Two sources have the same name “{0}” – please remove one of them from the job and add it again.
+3005	Target does not match the local state – full sync run
+3006	File locked, the previous version stays backed up: {0}
+3007	Moving changed and deleted files to versions …
+3010	File not transferred: {0}
+3011	Transferring files …
+3013	Calculating checksums …
+3015	Checksum not calculated: {0} ({1})
+3016	Writing state …
+3018	Making the target match the source …
+3026	rclone reports errors while syncing “{0}”: {1}
+3027	Reading the state at the target …
+3029	The expected version is missing in “aktuell” and is not in the state: {0}
+3030	Deletion pending, the file stays in “aktuell” until the next run: {0}
+3031	File in “aktuell” cannot be removed, sync cancelled: {0} ({1})
+3032	no message
+3033	Reading source …
+3034	Source not readable, its previous state is kept: {0} ({1})
+3035	Source not readable: {0} ({1})
+3036	A different version than expected was in “aktuell”; this one was versioned: {0}
+3037	The previous version is missing at the target and cannot be versioned: {0}
+3038	Previous version not versioned, it stays in “aktuell”: {0}
+3039	State at the target not readable: {0} ({1})
+3040	The target folder is a mirror ({0}) – please choose a separate target folder.
+3041	The job marker in the target folder is not readable: {0} ({1})
+3042	unknown format
+3043	The target folder belongs to job “{0}” ({1}) – please choose a separate target folder.
+3044	The target folder contains a backup without a job marker – please choose a separate target folder.
+3050	Folder not readable: {0} ({1})
+3051	Never backed up
+3052	OK
+3053	Warnings
+3054	Login missing
+3055	Provider storage full
+3056	Blocked by the organization
+3057	Running
+3058	1 warning
+3059	{0} warnings
+3060	not completed – the next run continues
+3061	planned:
+3062	Sync run
+3063	Network
+3064	Local
+3065	Mirror
+3066	with time travel
+3067	1 file would be transferred as new
+3068	{0} would be transferred as new
+3069	1 changed file would be transferred
+3070	{0} changed files would be transferred
+3071	{0} deleted in the source
+3072	nothing to transfer
+3073	{0} new
+3074	{0} changed
+3075	{0} deleted
+3076	{0} corrected at the target
+3077	{0} skipped
+3078	no changes
+3082	{0} → {1}: waiting for another run (e.g. from the command line) …
+3083	{0} → {1}: waiting …
+3084	Dry run {0} → {1}: {2}
+3085	Sync run {0} → {1}: {2}
+3086	Backing up {0} → {1}: {2}
+3087	{0} more in the queue
+3088	cancelled – the next run continues from there.
+3089	nothing was changed.
+3090	new
+3091	changed
+3092	deleted
+3093	A backup is running – please wait or cancel it.
+3094	A backup is running. Signing in is possible only once it has finished or been cancelled: signing in changes the stored login data that the backup is using right now.
+3095	A check is running – please wait or cancel it.
+3096	A run of the job “{0}” is in progress. Please wait or cancel it in the status bar, then delete again.
+3097	A backup is running outside this window (e.g. from the command line). Please try again later.
+3098	The job ID is invalid – nothing is deleted.
+3099	The jobs cannot be read – nothing is deleted:
+3100	This job no longer exists.
+3101	The job could not be deleted:
+3102	The job is deleted, but its local state only partly: {0} ({1})
+3107	The account list could not be saved:
+3108	Yes
+3109	rclone's shared client ID will be retired in 2026; sign-ins with it are throttled and may then stop working.
+3110	“Yes”: continue with the shared client ID anyway. “No”: enter your own client ID and client secret here.
+3111	Your own client ID (created at the provider).
+3112	The client secret of your own client ID. It is stored encrypted.
+3113	Please choose the drive to back up to (e.g. personal or business).
+3114	rclone found this drive. Is it the right one?
+3115	rclone needs one more detail for the sign-in.
+3116	Comparing start and end of files of equal size … {0} of {1}
+3117	Comparing complete contents …
+3118	Group {0} · {1} identical files · SHA-256 {2}…
+3167	Typical of aborted copies or defective storage media – the file usually can no longer be opened
+3169	The PDF is encrypted: either with a password to open it or with restrictions (printing, copying). Unsuitable for long-term archiving (PDF/A forbids encryption)
+3170	ZIP archive with password – without the password the content will not be readable later
+3171	Office file with a password to open – without the password the content will not be readable later
+3172	Old Office format under a new extension
+3173	A ZIP-based Office format is expected
+3175	Required part [Content_Types].xml is missing
+3177	Required part META-INF/manifest.xml is missing
+3179	OpenDocument file with password – without the password the content will not be readable later
+3180	ZIP structure defective
+3181	New Office format (ZIP) under an old extension
+3182	The old Office format (OLE) is expected
+3183	The first bytes do not match the format {0} – file damaged or misnamed
+3184	Checking file contents … {0} of {1}
+3185	Not in the list – reading would have triggered a download
+3186	The selected file contains no SHA-256 checksums.
+3187	Listed in the checksum list, but not present in the folder
+3188	Reading would have triggered a download
+3189	Checking against checksum list …
+3190	Expected {0}…, found {1}…
+3191	Present in the folder but not in the checksum list (newly added or renamed)
+3192	Quarantine
+3193	Folder is no longer empty
+3194	Became empty through the removal
+3196	Skipped
+3197	Creating suggestions …
+3198	Invalid characters replaced (e.g. : → -, ? → _) or spaces and dots at the edges removed
+3199	Counter added – the name is already taken in this folder
+3200	{0} ({1} → {2} characters)
+3201	Cannot be shortened automatically – please adjust manually
+3202	Folder shortened to shorten the overlong paths below it
+3203	Cannot be shortened automatically ({0} characters remain) – please adjust the folder structure manually
+3204	Renaming …
+3205	To be handled manually
+3206	No change
+3207	Not confirmed
+3208	no longer exists
+3209	target name has been taken in the meantime
+3210	Renamed
+3212	not enough space at the target (free {0}, required {1})
+3213	original unchanged
+3214	copied and verified, but the original could not be deleted: {0}
+3215	contains a link ({0}) that cannot be moved across drives
+3216	contents moved, but the empty folder could not be removed
+3217	Deleting …
+3218	Moving to quarantine …
+3219	file is no longer empty
+3220	Deleted
+3221	Quarantine folder cannot be created
+3222	Moving {0} …
+3223	a file with this name already exists at the target
+3224	Target folder cannot be created
+3225	Moved
+3226	Copy confirmed by checksum
+3227	Copied and verified, but the original could not be deleted: {0}
+3228	Copying {0} … {1} % ({2})
+3229	Verifying copy of {0} … {1} %
+3230	Checksum of the copy does not match the original
+3231	The file is empty.
+3232	Old path
+3233	New path
+3234	Status
+3235	Size (bytes)
+3236	This is not a result file of this program (columns are missing).
+3237	Reference updated
+3238	(folder)
+3239	Undoing …
+3240	no longer exists at the new location
+3241	{0} reverted
+3242	Restored
+3243	original location is occupied in the meantime
+3244	Please enter a name for the job.
+3245	The name "{0}" is already used by another job.
+3246	The job needs at least one source.
+3247	The job needs at least one target.
+3248	The source "{0}" does not exist.
+3249	The source "{0}" is listed twice.
+3250	The target “{0}” and the target “{1}” of the job “{2}” lie inside one another. Each target needs its own folder that neither lies within another target nor contains one.
+3251	The target "{0}" is inside a source of this job. The backup would back itself up there - please choose a folder outside the sources.
+3252	A source of this job is inside the target "{0}". Please choose a different target folder.
+3253	The target "{0}" is listed twice in this job.
+3254	The targets “{0}” and “{1}” lie inside one another. Each target needs its own folder that neither lies within another target nor contains one.
+3255	The target "{0}" is already used by the job "{1}". A target folder belongs to exactly one job.
+3256	Your files will be moved to "versionen" at the target on the next run and kept there.
+3257	Your folder will be removed from the mirror on the next run.
+3266	Deletion pending, the file stays at the target until the next run: {0}
+3267	The target folder contains a backup with time travel ({0}) – please choose a separate target folder.
+3268	The management file in the target folder is not readable: {0} ({1})
+3269	The target folder contains several folders with the name of a source, differing only in upper/lower case: {0} – please merge them or choose another target folder.
+3270	The target folder already contains a folder with the name of a source, and it is not empty: {0} – please empty it or choose another target folder.
+3273	Removing deleted files at the target …
+3275	File not deleted at the target: {0}
+3277	Folder not removed at the target: {0} ({1})
+3282	Rules
+3283	Truncated
+3284	Manual
+3285	– please check it particularly carefully.
+3286	By fixed rules, without AI.
+3287	Still too long after applying the rules – cut off at the end. Please check whether the name is still understandable.
+3288	Entered manually.
+3289	Changed manually. Original suggestion ({0}): {1}
+3290	Source
+3291	instead of the “{0}” suggestion
+3292	Checking the target …
+3293	{0} of {1} transferred
+3294	The path contains characters that are not allowed in folder paths (< > | ? * \").
+3295	The path is incomplete. It must start with a drive letter (e.g. D:\\Data) or a network path (e.g. \\\\NAS\\Share).
+3296	The path is not written correctly and cannot be evaluated.
+3297	The share is missing from the network path. Please specify server and share, e.g. \\\\NAS\\Share.
+3298	The folder was not found. Please check the spelling – or the drive/NAS is not connected.
+3299	The network path cannot be reached. Is the NAS switched on and connected to the network? Is the share name correct?
+3300	Access to this folder was denied. Your user account has no permission there.
+3301	Signing in to the network storage failed. Please open the share once in Explorer and sign in.
+3302	The drive is not ready (no medium inserted or not connected).
+3303	The folder cannot be opened: {0}
+3304	The path points to a file, not to a folder. Please specify the folder to be checked.
+3305	The contents of the folder cannot be read (read permission missing): {0}
+3306	Your user account has no write permission here.
+3307	The medium is write-protected.
+3308	No files can be created or changed in this folder.
+3309	Checking and viewing is possible – deleting, renaming and moving is not.
+3310	This is a Windows system area ({0}). To protect the computer, only checking and viewing are allowed here.
+3311	System drive {0}
+3312	{0} of {1} transferred ({2} %)
+3313	less than 1 min left
+3314	about {0} left
+3315	Time
+3316	Function
+3317	Problem
+3318	Detail
+3323	{0} files, {1} folders checked – {2}
+3324	Name over 255 bytes (macOS/Linux)
+3325	Starts with a dot (iCloud)
+3326	{0} items (limit {1})
+3327	Level {0} (limit {1}) – everything below is also too deep
+3328	{0} (limit {1})
+3329	{0} characters without extension (limit {1})
+3330	{0} characters (limit {1})
+3331	{0} bytes – accented and special characters count several times; please shorten the name
+3332	iCloud Drive does not synchronise such items
+3333	Contains neither files nor subfolders
+3334	Link (symlink/junction)
+3335	Is not followed and not changed
+3336	Folder including contents
+3337	different accent encoding
+3338	differs only in upper/lower case
+3339	Collides with “{0}” ({1})
+3340	Please check – some empty files are intentional
+3341	Available only online – content checks skip this file to avoid triggering a download
+3343	In use
+3344	In use – currently used by another program or user
+3345	Not readable
+3346	Folder not readable – read permission missing
+3347	File not readable – read permission missing
+3348	Read-only
+3349	Read-only (attribute “Read-only” is set)
+3350	Not changeable
+3351	Not changeable – permission to change/delete is missing
+3354	{0} names sent to Claude (without asking – can be changed under the gear icon).
+3355	Ticked suggestions will be carried out. You can change the new name directly in the yellow column.
+3356	1 name could not be shortened enough with the rules and was cut off at the end (column “Source”: “Truncated”) – please check it.
+3357	{0} names could not be shortened enough with the rules and were cut off at the end (column “Source”: “Truncated”) – please check them.
+3358	1 suggestion comes from Claude (column “Source”: “AI”) – please check it particularly carefully.
+3359	{0} suggestions come from Claude (column “Source”: “AI”) – please check them particularly carefully.
+3360	{0} words will be sent to Claude – only the words and the enabled abbreviations as examples, no names and no paths.
+3375	Cloud account
+3398	rclone returned an unintelligible response.
+3411	The password of the rclone configuration is not readable.
+3416	The rclone configuration could not be encrypted.
+3418	The encrypted rclone configuration could not be read with the stored password.
+3419	The account could not be removed from the rclone configuration.
+3431	rclone failed.
+3454	rclone reports an error ({0}): {1}
+3455	Sign-in to {0} is missing – please sign in again.
+3456	Sign-in to {0} has expired - please sign in again.
+3457	The storage at {0} is full.
+3458	{0} is blocked by your organization or needs approval from an administrator.
+3459	{0} is not reachable.
+3460	Dropbox
+3462	Google Drive
+3463	Network drive
+3471	Excel link
+3473	Hyperlink
+3475	Document template
+3477	Linked object
+3479	Linked image
+3481	Subdocument
+3482	External reference
+3483	Password-protected – references not readable
+3492	Shortcut (.lnk)
+3494	Internet shortcut (.url)
+3495	Old Office format: links and hyperlinks in it are not detected. Tip: save in the new format (.xlsx/.docx).
+3496	Reading references … {0} of {1}
+3497	Available only online – reading would have triggered a download
+3498	Update reference
+3499	No URL line found
+3504	Part {0} not found
+3505	Reference {0} no longer present
+3506	Updating references … {0}
+3507	Searching for references to renamed files …
+3508	Junk
+3509	Name problem
+3510	Structure
+3511	Access
+3512	Duplicate
+3513	Reference
+3514	Result: OK
+3515	Result: error
+3516	Result: skipped
+3517	Overlong path
+3518	Overlong file name
+3519	Oversized file
+3520	Overfilled folder
+3521	Empty file (0 bytes)
+3522	Duplicate name
+3523	Empty folder
+3524	Nested too deeply
+3525	Cloud placeholder
+3526	Password-protected or encrypted
+3527	PDF with password or permission protection
+3528	Damaged
+3529	Content does not match the extension
+3530	Content consists only of null bytes
+3531	Not checked (online only)
+3532	File with identical content
+3533	Reference points nowhere
+3534	Reference to file in folder
+3535	Reference outside the folder
+3536	Old format – references not checkable
+3537	Document not checkable
+3538	Missing
+3539	Content differs
+3540	Not in the checksum list
+3561	_vti_ (FrontPage/SharePoint leftover)
+3562	Mac system folder
+3563	Lock file (~$)
+3570	Lock file (.lock)
+3572	Temporary file (.temp/.tmp)
+3575	Incomplete download
+3576	Mac companion file (._)
+3579	Mac folder icon (Icon)
+3580	control character
+3581	space
+3582	Invalid characters
+3583	Contains: {0}
+3584	Hidden Mac substitute character
+3585	Ends with space/dot
+3586	Ends with a space
+3587	Ends with a dot
+3588	Starts with a space
+3589	Reserved name
+3590	Reserved by Windows
+3591	Name blocked by OneDrive
+3592	Contains _vti_
+3593	Folder name starts with ~$
+3594	Accent encoding (Mac/NFD)
+3595	Accented letters are stored decomposed
+3598	Duplicate spaces and punctuation removed
+3599	Date shortened (e.g. 21.02.2024 → 240221)
+3600	“Copy” removed
+3601	Abbreviation: {0} → {1}
+3602	Word from the folder name left out: {0}
+3603	Filler word left out: {0}
+3606	Reading target: {0} …
+3607	→ source only
+3608	← target only
+3609	⊘ excluded
+3610	☁ online only
+3611	⚠ source not readable
+3612	≠ different
+3613	= same
+3614	⚠ 1 difference
+3615	⚠ {0} differences
+3616	{0} same
+3617	{0} source only
+3618	{0} target only
+3619	{0} different
+3620	{0} excluded
+3621	{0} online only
+3622	{0} not read
+3623	Please choose a complete folder path.
+3624	The folder is inside the source “{0}”. Copies from the target do not belong in a source – please choose a folder outside the sources and the target.
+3625	The folder contains the source “{0}”. Please choose a folder outside the sources and the target, ideally a new, empty folder.
+3626	The folder is inside the target “{0}”. Please choose a folder outside the sources and the target.
+3627	The folder contains the target “{0}”. Please choose a folder outside the sources and the target, ideally a new, empty folder.
+3628	Invalid path: {0}
+3629	This folder does not exist in the job: {0}
+3630	The folder cannot be created: {0} ({1})
+3631	Fetching files from the target …
+3632	Target folder is missing or not reachable: {0}
+3633	The file cannot be stored: {0} ({1})
+3634	Target not reachable: {0} ({1})
+3635	invalid path
+3661	Management name at the target must not end with a space or period: {0}
+3662	The test file could not be read back unchanged: {0}
+3663	Connection test cancelled.
+3664	The name must not contain / or \\ and must not be . or ..
+3665	The name is too long: {0} characters, at most {1} are allowed.
+3666	This name is not allowed: {0}
+3667	The rclone configuration is not readable.
+3668	Local drive or folder
+3669	Another target of this job already has this name.
+3670	In the browser, {0} asks whether “rclone” may access your files. rclone is the transfer program that CSS ArchiveManager brings along for cloud targets – so the permission is for this program. The login data stays encrypted on this computer. You can revoke the access at any time in the account settings of {0}.
+3671	Google: rclone's shared client ID will be retired in 2026 and is throttled. With your own client ID (once, about 10 minutes):
+3672	Create a project in the Google Cloud Console.
+3673	Enable the “Google Drive API”.
+3674	Set up the OAuth consent screen: user type “External”.
+3675	Set the publishing status to “In production” – in the status “Testing”, sign-ins silently expire after 7 days.
+3676	Under “Credentials”, create an OAuth client ID of type “Desktop app”; enter the client ID and client secret here.
+3677	“{0}” is used by {1} target(s). To sign out, first remove these targets from their jobs.
+3684	Shorten names
+3686	Asking the AI for suggestions … {0} of {1}
+3688	Asking the AI for abbreviations … {0} of {1}
+3689	Insert token {0} at the cursor
+3690	Term, e.g. Higher Regional Court
+3691	Term
+3692	The term as it appears in the sender name – replaced wherever it occurs as a whole word
+3693	Short form, e.g. HRC
+3694	Short form of the term
+3695	The file name shows the short form instead
+3696	Remove abbreviation
+3697	Remove this abbreviation
+3698	The term “{0}” appears twice in the list.
+3699	Abbreviation “{0}”: {1}
+3700	The naming settings could not be read: {0}
+3701	Naming for all jobs saved.
+3702	The naming settings could not be saved: {0}
+3703	{0} entries deleted.
+3705	View and edit known senders and their spelling
+3706	See what the job has learned from your corrections
+3707	Template: {0} · name at most {1} characters (without extension) · at most {2} pages to the AI
+3708	with hints for the AI
+3709	Choose filing folder
+3710	English
+3711	French
+3712	Italian
+3713	Spanish
+3714	Dutch
+3715	Polish
+3716	Portuguese
+3717	Danish
+3718	Swedish
+3719	Czech
+3720	Turkish
+3721	Fraktur
+3722	Folder relative to the filing folder, e.g. _Pictures
+3723	Excluded filing folder
+3724	Folder relative to the filing folder, e.g. _Pictures or Old\\2010
+3725	Include subfolders
+3726	On: the folder and all folders below it are excluded. Off: only this folder – its subfolders remain possible targets.
+3727	Remove excluded folder
+3728	e.g. deu
+3729	Text recognition language
+3730	Tesseract language code, e.g. deu, eng, fra, ita, spa, nld
+3731	Remove language
+3732	Please enter the filing folder first – the excluded folders are folders inside it.
+3733	Choose excluded filing folder
+3734	“{0}” is not inside the filing folder “{1}” – only folders inside it can be excluded.
+3735	Include group
+3736	Checked: {0} of {1} groups – “Apply” applies all checked ones.
+3737	sender senders list short form long form spelling companies names receipts
+3738	naming template file names abbreviations abbreviation terms acronyms hints ai rename sender
+3740	Receipt inbox: sender list …
+3741	Naming and abbreviations …
+3742	The job “{0}” has no valid filing folder.
+3743	Filing folder changed: the example index is read anew; learned entries with targets outside the new root are no longer used, but not deleted.
+3744	Please enter a filing folder.
+3745	the filing folder
+3746	The long form must not start with “*”.
+3747	Naming for all jobs
+3748	Save – applies to all jobs right away
+3749	Discard the changes
+3750	Applies to all receipt inbox jobs and to “Names from content” in multi-rename.
+3751	Structure of the new file names. The AI fills in the placeholders in curly braces; an example is shown below.
+3752	Additional hints sent to the AI with every request, e.g. abbreviations for people or properties.
+3753	Longest new file name without “.pdf” – longer proposals are shortened.
+3754	Pages to the AI (at most)
+3755	At most this many pages of each receipt go to the AI as text.
+3756	Abbreviations (terms)
+3757	A term is replaced wherever it occurs in the sender name, the rest stays: “Oberlandesgericht → OLG” turns “Oberlandesgericht Brandenburg” into “OLG Brandenburg”. Whole words only, case-insensitive. Whole senders (e.g. “Dentist Peter Miller → Dentist Miller”) belong in the sender list.
+3758	No abbreviations yet.
+3759	Add abbreviation
+3760	Another abbreviation: the term on the left, the short form on the right
+3761	View and edit whole senders and their short form – applies to all jobs
+3762	Ctrl+click: mark further entries · Shift+click: mark a range · Delete or Del deletes all marked
+3763	How the sender is written in receipts or old file names, e.g. Stadtwerke Musterstadt GmbH
+3764	How the AI writes the sender in new file names, e.g. Stadtwerke
+3765	Add long form and short form from the fields as a new entry
+3766	Replace the selected row with the fields
+3767	Delete all marked entries
+3768	Add entries from a text file “long form=short form”
+3769	Save the list as a text file “long form=short form”
+3770	Apply and save the changes
+3771	Enter in the fields: add · select a row: into the fields, then Change · Ctrl/Shift+click: mark several · Del in the list: delete marked · Enter elsewhere: apply · Esc: discard
+3772	Template, hints for the AI, abbreviations and sender list apply to all jobs and to “Names from content”. The sender list opens from the “Naming” window.
+3773	Ad_just naming and abbreviations …
+3774	File name template, hints for the AI, maximum length, pages to the AI, abbreviations such as “Oberlandesgericht → OLG” and the sender list
+3775	Target folder below the filing folder
+3776	The job appears under this name in the job list and in the “Documents” menu.
+3777	1. Scan: the scanner puts the PDFs here. The job picks them up as soon as they are completely written.
+3778	empty = subfolder “Transfer” in the input folder
+3779	2. Text recognition: the searchable PDFs wait here until the AI has proposed a name and they have been filed. Empty = subfolder “Transfer” in the input folder.
+3780	Original = the original scan without text recognition. On: after text recognition it is kept for the set number of days – as a safeguard in case text recognition spoiled something – then it goes to the recycle bin. Off: straight to the recycle bin.
+3781	The originals are kept for this many days.
+3782	empty = subfolder “Originale” in the input folder
+3783	The original scans are kept here while “Keep originals” is on. Empty = subfolder “Originale” in the input folder.
+3784	_Archive (filing folder)
+3785	3. Naming and filing: top folder of your filing system. The AI proposes a folder inside it; filing moves the receipt there. The names of the existing files serve the AI as examples.
+3786	Excluded filing folders
+3787	Folders of the filing system that should never receive a receipt, e.g. _Pictures. Given relative to the filing folder.
+3788	none – every folder of the filing system can be a target
+3789	Add excluded filing folder
+3790	Choose a folder of the filing system that should never be a target
+3791	empty = subfolder “Fehler” in the input folder
+3792	When something goes wrong: whatever cannot be processed (not a PDF, damaged, already processed, text recognition failed three times) ends up here – with a .txt file stating the reason. Empty = subfolder “Fehler” in the input folder.
+3793	Languages the receipts are written in (Tesseract codes, e.g. deu = German, eng = English). Each additional language makes recognition a little slower.
+3794	Add text recognition language
+3795	Add another text recognition language
+3796	Resolution at which pages are read for text recognition. 300 suits most scans; more helps with small print but takes longer.
+3797	Straighten rotated or skewed pages before text recognition.
+3798	Do not recognize pages again that already contain text (e.g. digitally created PDFs).
+3799	Naming (for all jobs)
+3800	Edit naming for all jo_bs …
+3801	Template, hints for the AI, maximum length, pages to the AI and abbreviations – applies to all jobs; also under Settings → Naming
+3802	Longest full path of filing folder, subfolder and file name – very long paths cause problems on Windows.
+3803	Which AI proposes names and folders. “As in the AI settings” uses the provider set there for receipt intake.
+3804	Model of the chosen provider; empty = the provider's default.
+3805	Also send images of the pages to the AI – helps with poorly recognized text, but sends more data.
+3806	Proposal list: you check and approve every proposal. Automatic: confidently recognized receipts are filed without asking – undoable.
+3807	When the job runs by itself. Off = only via “Process now”. Switching it on requires a permission, because the job then sends to the AI without a window.
+3808	Interval between two runs in minutes
+3809	Time of the daily run, e.g. 07:30
+3810	Check and process the input folder once every time ai.TRI starts.
+3811	The job does not process larger PDFs; they go to the error folder.
+3812	The job does not process PDFs with more pages; they go to the error folder.
+3813	At most this many existing file names from the filing system go to the AI as examples.
+3814	The sender list applies to all jobs.
+3815	Stop reading the filing system – the next run will read it then.
+3816	Check and save the settings (Enter)
+3817	Close the window (Esc) – asks if there are unsaved changes
+3818	What is changed without asking: confidently recognized receipts are renamed and moved into existing filing folders – undoable and logged. New folders are never created automatically.
+3819	What for: the AI writes senders in new file names the way this list says – many spellings (long forms) become one short form. Here the list is pre-filled once from the names in your filing system.
+3820	One group per line: short form ← spellings found (number of files). Checked = the group is applied, unchecked = the group is left out. The selected line shows its short form below for editing.
+3821	_Check all
+3822	Check all groups
+3823	_Uncheck all
+3824	Remove all checks – then check individual groups
+3825	Short form of the selected group – the AI will write this sender like this in file names.
+3826	Use one of the spellings found as the short form
+3827	Applies all checked groups (not just the selected line) to the job's sender list. Existing entries stay as they are; nothing is renamed in the archive.
+3828	Apply nothing – the sender list can be filled later at any time
+3829	Click the check box or Space: check or uncheck a group · type a short form or choose a spelling · Enter: apply all checked · Esc: apply nothing
+3830	Change later: Settings (gear) → Naming → “Adjust naming and abbreviations …” → “Sender list …” – or in the job window at the very bottom “Sender list …”. There entries can be edited, merged, deleted and added again with “From the archive …”.
