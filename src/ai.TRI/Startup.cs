@@ -63,6 +63,7 @@ namespace Aitri
             ViewCommands.Register(commands);
             InboxCommands.Register(commands);
             KiCommands.Register(commands);
+            CheckCommands.Register(commands);
             SearchCommands.Register(commands);
             CompareCommands.Register(commands);
             var notices = new List<string>();
@@ -182,6 +183,13 @@ namespace Aitri
                 warning = ResolvePlace(exeDir).Warning ?? warning;   // in der gewählten Sprache
 
             platform ??= CreatePlatform(place.Dir);
+            // Resilienz (Prüfen, später Sichern): resilienz.ini und die Datenordner Pruefen\, Sicherung\ neben den übrigen Einstellungen
+            if (OperatingSystem.IsWindows())
+            {
+                Resilienz.ResilienzPaths.SettingsDir = place.Dir;
+                Resilienz.Settings.ReadOnly = !place.CanSave;
+                Resilienz.Settings.Load();
+            }
             Func<KiProviderConfig, ISecretStore, IKiProvider> providers = kiProviders ?? ((c, s) => KiProviderFactory.Create(c, s));
             KiService ki = CreateKi(store, platform.Secrets, providers);
             // Text und Seitenbilder für „Namen aus dem Inhalt“ und den Belegeingang: gelesen in einem eigenen, abgeschotteten Prozess

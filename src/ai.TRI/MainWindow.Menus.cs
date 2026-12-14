@@ -91,6 +91,7 @@ namespace Aitri
                         new CommandMenuEntry("file.newFile"),
                         Sep,
                         new CommandMenuEntry("nav.refresh"),
+                        new CommandMenuEntry("check.auditFolder"),
                         Sep,
                         new CommandMenuEntry("view.hidden", "Ausgeblendete Dateien", () => tab.View.ShowHidden),
                         new CommandMenuEntry("view.columns", "Spalten …"),
@@ -123,7 +124,7 @@ namespace Aitri
 
         /// <summary>
         /// Auf einem Eintrag: Öffnen · Ansehen · Bearbeiten | Kopieren · Verschieben · Umbenennen (bei mehreren: Mehrfach-Umbenennen) | In den
-        /// Papierkorb · Endgültig löschen | Pfad kopieren | Neuer Ordner – in einer Liste statt „Neuer Ordner“ (dort gibt es keinen
+        /// Papierkorb · Endgültig löschen | Pfad kopieren · Prüfen (Archivtauglichkeit) | Neuer Ordner – in einer Liste statt „Neuer Ordner“ (dort gibt es keinen
         /// Zielordner) „Gehe zu Ordner des Eintrags“.
         /// </summary>
         static IReadOnlyList<CommandMenuEntry> RowEntries(bool several, bool list) => new[]
@@ -140,6 +141,7 @@ namespace Aitri
             new CommandMenuEntry("file.deletePermanent"),
             Sep,
             new CommandMenuEntry("nav.copyPath"),
+            new CommandMenuEntry("check.audit"),
             Sep,
             new CommandMenuEntry(list ? @"nav.gotoFolder" : "file.mkdir"),
         };

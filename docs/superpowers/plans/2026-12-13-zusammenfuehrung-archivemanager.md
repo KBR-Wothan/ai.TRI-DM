@@ -167,6 +167,13 @@ hängen an ai.TRI. Bewusst **nicht** umgebaut:
 - Abkürzungsfenster und Ideenspeicher (~1.000 Zeilen WinForms) in Avalonia.
 - Befehle in Befehlspalette und Bereichsleiste (`check.*`), Prüfliste `docs/Pruefliste-Pruefen.md`, kopflose Bildschirmfotos
   (hell/dunkel, de/en) statt `MainForm.Shots`.
+- **Stand Teil 1 (Audit lesen):** Archivziele und abgeleitete Grenzwerte im Kern (`ArchiveTargets`), Prüfen einer Auswahl
+  (`CheckRun`: jeder gewählte Ordner zählt ab sich selbst, einzelne Dateien je Elternordner nur mit eigenen Befunden), Befehle
+  `check.audit` (Auswahl, **Rechtsklickmenü einer Zeile** – Vorgabe Knud 2026-12-14: ein oder mehrere markierte Ordner/Dateien) und
+  `check.auditFolder` (Ordner des Tabs, Rechtsklick auf freie Fläche), Bereichsleiste Resilienz, Prüffenster (Ziele mit Hinweisen,
+  Grenzwerte, „Ablage unter“, abbrechbares Einlesen, Kategorie-Filter, In Dateien zeigen, CSV). Ziele/Grenzwerte in `resilienz.ini`.
+  Offen in U3: Bereinigen, Umbenennen/Kürzen samt Abkürzungsfenster und KI, Nachweis, Zurücknehmen über `UndoJournal`,
+  Befundlisten-Cache, Prüfliste, Bildschirmfotos hell/dunkel/en.
 
 ### U4 – „Daten verteilen“: Ziele, Konten, Spiegeln, ein Auftragsmodell (L)
 Hier entsteht alles, was Spiegeln **und** später Sichern brauchen:

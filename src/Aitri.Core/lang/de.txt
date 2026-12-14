@@ -2786,7 +2786,6 @@
 2853	Daten verteilen
 2854	Spiegeln (kommt noch)
 2855	Resilienz
-2856	Prüfen (kommt noch)
 2857	Daten sichern (kommt noch)
 2858	Funktionsbereiche
 2859	Abkuerzungen
@@ -3728,3 +3727,68 @@
 3838	AITRI_PRUEFEN_DATA
 3839	Pruefen
 3840	Sicherung
+3841	check.audit
+3842	check.auditFolder
+3843	Bereinigen, Umbenennen, Kürzen (kommt noch)
+3844	Pruefen.Ziele
+3845	Pruefen.Grenzen
+3846	Pruefen.Ablage
+3847	z. B. Firma/Archiv/2026/
+3848	_Prüfen
+3849	Ab_brechen
+3850	In _Dateien zeigen
+3851	Prüfen (Archivtauglichkeit)
+3852	Archivziel:
+3853	Pfad (Zeichen)
+3854	Längster erlaubter Pfad im Archiv, ab dem geprüften Ordner gezählt, einschließlich „Ablage unter“.
+3855	Name (Zeichen)
+3856	Längere Datei- und Ordnernamen (ohne Endung) gelten als überlang.
+3857	Datei (GB)
+3858	Größte erlaubte Datei.
+3859	Ebenen
+3860	Tiefste erlaubte Ordnerebene unter dem geprüften Ordner.
+3861	Elemente je Ordner
+3862	Mehr Einträge in einem Ordner ergeben einen Befund.
+3863	_Ablage unter
+3864	Pfad, unter dem der Ordner im Archiv liegen wird – seine Länge zählt zur Pfadgrenze mit.
+3865	_Kategorie
+3866	Liest nur, ändert nichts. Bereinigen, Umbenennen und Kürzen folgen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen
+3867	Befunde
+3868	Geprüft wird: {0}
+3869	Geprüft werden {0} Einträge: {1}
+3870	Vorgabe
+3871	Pfad {0} ({1})
+3872	Datei {0} GB ({1})
+3873	Ebenen {0} ({1})
+3874	Namen über 255 Bytes
+3875	Namen mit Punkt am Anfang
+3876	Aus den Archivzielen: {0}
+3877	Lese ein …
+3878	Geprüft: {0} Dateien, {1} Ordner, {2} · {3} Befunde
+3879	Abgebrochen – die Befunde sind unvollständig.
+3880	Alle Kategorien ({0})
+3881	Prüfen
+3882	Befunde exportieren
+3883	Prüfen gibt es bisher nur unter Windows.
+3884	audit archiv archivtauglich prüfen onedrive sharepoint pfadlänge überlang dateiname datenmüll namen cloud nas fat32
+3885	Prüfen (Archivtauglichkeit) …
+3886	Ordner prüfen (Archivtauglichkeit) …
+3887	Nichts gewählt, das sich prüfen ließe.
+3888	Eine Liste (z. B. ein Suchergebnis) hat keinen eigenen Ordner zum Prüfen.
+3889	OneDrive/SharePoint
+3890	OneDrive / SharePoint (Microsoft 365):\n• Datei höchstens 250 GB\n• Gesamter Pfad einschließlich Dateiname höchstens 400 Zeichen, jeder einzelne Ordner- oder Dateiname höchstens 255\n• Verbotene Zeichen: \" * : < > ? / \\ | sowie Leerzeichen am Anfang oder Ende des Namens\n• Gesperrte Namen: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ im Namen, ~$ am Anfang\n• SharePoint: Ab 5.000 Elementen in einem Ordner greift die Listenansichtsschwelle – Sortieren, Filtern und manche Ansichten funktionieren dann nicht mehr\nAchtung: Explorer und Office-Programme unter Windows kommen oft nur mit 260 Zeichen zurecht, auch wenn OneDrive 400 erlaubt.
+3891	Dropbox:\n• Datei höchstens 2 TB über die Desktop-App; im Browser sind Uploads über 375 GB unzuverlässig\n• Dropbox empfiehlt Pfade unter 260 Zeichen\n• Dateien mit < > : \" | ? * im Namen oder mit Leerzeichen bzw. Punkt am Namensende werden auf Windows-Rechnern nicht synchronisiert\n• Groß-/Kleinschreibung wird nicht unterschieden: Brief.txt und brief.txt gelten als Konflikt
+3892	Google Drive:\n• Datei höchstens 5 TB\n• Höchstens 750 GB Upload pro Tag und Nutzer – ein großes Archiv braucht daher mehrere Tage\n• Ein Ordner darf höchstens 500.000 Elemente direkt enthalten\n• Verschachtelung: höchstens 100 Ordnerebenen in „Meine Ablage“, in geteilten Ablagen nur 20\n• Geteilte Ablage insgesamt: je nach Stand der Google-Angaben 400.000 bis 500.000 Elemente\nTageslimit und Ebenentiefe prüft dieses Programm nicht.
+3893	iCloud Drive
+3894	iCloud Drive:\n• Datei höchstens 50 GB (beim Hochladen über iCloud.com im Browser nur 10 GB)\n• Namen mit Punkt am Anfang gelten als versteckt und werden nicht synchronisiert\n• Groß-/Kleinschreibung wird nicht unterschieden
+3895	Windows (NTFS/exFAT)
+3896	Windows mit NTFS oder exFAT:\n• Klassische Pfadgrenze MAX_PATH: 260 Zeichen einschließlich Laufwerk und Abschlusszeichen, nutzbar also 259. Längere Pfade (bis 32.767 Zeichen) funktionieren nur, wenn sie in Windows freigeschaltet sind und das jeweilige Programm sie unterstützt – der Explorer und viele Anwendungen tun das nicht.\n• Ordner- oder Dateiname höchstens 255 Zeichen\n• Verbotene Zeichen: \\ / : * ? \" < > | und Steuerzeichen; Namen dürfen nicht auf Leerzeichen oder Punkt enden\n• Reservierte Namen: CON, PRN, AUX, NUL, COM1–COM9, LPT1–LPT9, auch mit Endung (CON.txt)\n• Dateigröße: NTFS 16 TB und mehr, exFAT praktisch unbegrenzt\nAnkreuzen setzt die Pfadgrenze auf 259. Die Namensregeln von Windows werden ohnehin immer geprüft.
+3897	macOS (APFS)
+3898	macOS mit APFS:\n• Name höchstens 255 Bytes in UTF-8. Umlaute und ß belegen 2 Bytes, viele Sonderzeichen 3, Emojis 4 – ein Name aus 130 Umlauten ist also schon zu lang.\n• Pfad höchstens 1.024 Bytes (PATH_MAX)\n• Groß-/Kleinschreibung wird standardmäßig nicht unterschieden\n• Der Doppelpunkt ist im Namen nicht erlaubt\n• Dateigröße praktisch unbegrenzt\nAnkreuzen schaltet die Prüfung „Name über 255 Bytes“ ein und begrenzt die Pfadlänge auf 1.024.
+3899	Linux (ext4 u. a.)
+3900	Linux mit ext4, XFS oder Btrfs:\n• Name höchstens 255 Bytes in UTF-8 (Umlaute zählen 2 Bytes)\n• Pfad höchstens 4.096 Bytes (PATH_MAX)\n• Verboten sind nur der Schrägstrich / und das Nullzeichen\n• Groß-/Kleinschreibung WIRD unterschieden: Brief.txt und brief.txt sind zwei verschiedene Dateien\n• Dateigröße bei ext4 bis 16 TB\n• Ältere Systeme mit ext3 (auch manche NAS): höchstens 31.998 Unterordner je Ordner\nAnkreuzen schaltet die Prüfung „Name über 255 Bytes“ ein.
+3901	FAT32 (USB-Stick)
+3902	FAT32 (ältere USB-Sticks, SD-Karten bis 32 GB, viele Geräte wie Fernseher, Kameras, Autoradios):\n• Datei höchstens 4 GB minus 1 Byte (4.294.967.295 Bytes) – eine größere Datei lässt sich gar nicht kopieren\n• Höchstens 65.534 Einträge je Ordner. Lange Dateinamen belegen mehrere Einträge (einer je 13 Zeichen plus einer für den Kurznamen); bei Namen mit 30 bis 50 Zeichen ist daher schon bei rund 13.000 bis 20.000 Dateien Schluss.\n• Name höchstens 255 Zeichen; Groß-/Kleinschreibung wird nicht unterschieden\nAnkreuzen setzt die Größengrenze auf 4 GB. exFAT hat diese Grenzen nicht.
+3903	{0}: kein Ordner darüber
+3904	{0}: nicht gefunden
+3905	Pfad

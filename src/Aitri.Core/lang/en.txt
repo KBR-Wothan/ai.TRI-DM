@@ -2437,7 +2437,6 @@
 2853	Distribute data
 2854	Mirror (coming soon)
 2855	Resilience
-2856	Verify (coming soon)
 2857	Back up data (coming soon)
 2858	Feature areas
 2865	The long form must not start with #.
@@ -3038,3 +3037,59 @@
 3831	ai.TRI – abbreviations
 3832	ai.TRI – Backup log
 3837	In the browser, {0} asks whether “rclone” may access your files. rclone is the transfer program that ai.TRI brings along for cloud targets – so the permission is for this program. The login data stays encrypted on this computer. You can revoke the access at any time in the account settings of {0}.
+3843	Clean up, rename, shorten (coming soon)
+3847	e.g. Company/Archive/2026/
+3848	_Check
+3849	Can_cel
+3850	Show in _files
+3851	Check (archive readiness)
+3852	Archive target:
+3853	Path (characters)
+3854	Longest allowed path in the archive, counted from the checked folder, including “Store under”.
+3855	Name (characters)
+3856	Longer file and folder names (without extension) count as too long.
+3857	File (GB)
+3858	Largest allowed file.
+3859	Levels
+3860	Deepest allowed folder level below the checked folder.
+3861	Items per folder
+3862	More entries in one folder are reported.
+3863	_Store under
+3864	Path under which the folder will be stored in the archive; its length counts toward the path limit.
+3865	Cate_gory
+3866	Reads only, changes nothing. Clean-up, renaming and shortening will follow. Enter: show in files · F5: check again · Esc: close
+3867	Findings
+3868	Checking: {0}
+3869	Checking {0} entries: {1}
+3870	default
+3871	Path {0} ({1})
+3872	File {0} GB ({1})
+3873	Levels {0} ({1})
+3874	Names over 255 bytes
+3875	Names starting with a dot
+3876	From the archive targets: {0}
+3877	Reading …
+3878	Checked: {0} files, {1} folders, {2} · {3} findings
+3879	Cancelled – the findings are incomplete.
+3880	All categories ({0})
+3881	Check
+3882	Export findings
+3883	Checking is only available on Windows so far.
+3884	audit archive archive-ready check verify onedrive sharepoint path length too long file name junk names cloud nas fat32
+3885	Check (archive readiness) …
+3886	Check folder (archive readiness) …
+3887	Nothing selected that could be checked.
+3888	A list (e.g. a search result) has no folder of its own to check.
+3890	OneDrive / SharePoint (Microsoft 365):\n• File at most 250 GB\n• Whole path including file name at most 400 characters, each single folder or file name at most 255\n• Forbidden characters: \" * : < > ? / \\ | and spaces at the start or end of the name\n• Blocked names: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ in the name, ~$ at the start\n• SharePoint: from 5,000 items in one folder the list view threshold applies – sorting, filtering and some views then stop working\nNote: Explorer and Office programs on Windows often cope with only 260 characters, even though OneDrive allows 400.
+3891	Dropbox:\n• File at most 2 TB via the desktop app; in the browser, uploads above 375 GB are unreliable\n• Dropbox recommends paths below 260 characters\n• Files with < > : \" | ? * in the name or with a space or dot at the end of the name are not synchronised on Windows computers\n• Upper and lower case are not distinguished: Brief.txt and brief.txt count as a conflict
+3892	Google Drive:\n• File at most 5 TB\n• At most 750 GB upload per day and user – a large archive therefore takes several days\n• A folder may directly contain at most 500,000 items\n• Nesting: at most 100 folder levels in “My Drive”, only 20 in shared drives\n• Shared drive in total: 400,000 to 500,000 items, depending on the version of Google's documentation\nThis program does not check the daily limit or the nesting depth.
+3894	iCloud Drive:\n• File at most 50 GB (only 10 GB when uploading via iCloud.com in the browser)\n• Names starting with a dot count as hidden and are not synchronised\n• Upper and lower case are not distinguished
+3896	Windows with NTFS or exFAT:\n• Classic path limit MAX_PATH: 260 characters including drive and terminator, so 259 usable. Longer paths (up to 32,767 characters) only work if they are enabled in Windows and the program in question supports them – Explorer and many applications do not.\n• Folder or file name at most 255 characters\n• Forbidden characters: \\ / : * ? \" < > | and control characters; names must not end with a space or dot\n• Reserved names: CON, PRN, AUX, NUL, COM1–COM9, LPT1–LPT9, also with an extension (CON.txt)\n• File size: NTFS 16 TB and more, exFAT practically unlimited\nTicking this sets the path limit to 259. The Windows naming rules are always checked anyway.
+3898	macOS with APFS:\n• Name at most 255 bytes in UTF-8. Accented letters such as ä or é take 2 bytes, many special characters 3, emojis 4 – a name of 130 accented letters is already too long.\n• Path at most 1,024 bytes (PATH_MAX)\n• Upper and lower case are not distinguished by default\n• The colon is not allowed in names\n• File size practically unlimited\nTicking this switches on the check “Name over 255 bytes” and limits the path length to 1,024.
+3899	Linux (ext4 etc.)
+3900	Linux with ext4, XFS or Btrfs:\n• Name at most 255 bytes in UTF-8 (accented letters count 2 bytes)\n• Path at most 4,096 bytes (PATH_MAX)\n• Only the slash / and the null character are forbidden\n• Upper and lower case ARE distinguished: Brief.txt and brief.txt are two different files\n• File size up to 16 TB with ext4\n• Older systems with ext3 (also some NAS devices): at most 31,998 subfolders per folder\nTicking this switches on the check “Name over 255 bytes”.
+3901	FAT32 (USB stick)
+3902	FAT32 (older USB sticks, SD cards up to 32 GB, many devices such as TVs, cameras, car radios):\n• File at most 4 GB minus 1 byte (4,294,967,295 bytes) – a larger file cannot be copied at all\n• At most 65,534 entries per folder. Long file names take several entries (one per 13 characters plus one for the short name); with names of 30 to 50 characters the limit is therefore reached at about 13,000 to 20,000 files.\n• Name at most 255 characters; upper and lower case are not distinguished\nTicking this sets the size limit to 4 GB. exFAT does not have these limits.
+3903	{0}: no parent folder
+3904	{0}: not found
+3905	Path
