@@ -81,6 +81,9 @@ namespace Aitri.Viewer
             {
                 _closed.Cancel();
                 View.Clear();
+                // aus einem zip: die Kopie im Temp-Ordner freigeben (erst jetzt, die Datei ist nicht mehr offen)
+                try { options?.Closed?.Invoke(); }
+                catch (Exception ex) { Trace.TraceError(@"Betrachter: Freigeben warf " + ex); }
             };
         }
 
@@ -98,7 +101,7 @@ namespace Aitri.Viewer
             }
             string path = _files[_index];
             Title = L.F("{0} – Betrachter", FsPath.Name(path));
-            FileText.Text = path;
+            FileText.Text = _options?.Shown ?? path;   // aus einem zip: der Pfad im Archiv, nicht die Kopie im Temp-Ordner
             PositionText.Text = (_index + 1).ToString(CultureInfo.CurrentCulture) + " / " + _files.Count.ToString(CultureInfo.CurrentCulture);
             try
             {

@@ -186,6 +186,25 @@ CREATE INDEX IF NOT EXISTS ix_zuordnung_sha ON zuordnung(sha, status);";
             return jobs.CanSave ? new DocStore(jobs.SettingsDir) : null;
         }
 
+        /// <summary>
+        /// Nur lesend (MCP-Server im Infobereich): öffnet die Datei ausschließlich im Lesemodus, legt nichts an, hebt keine ältere Fassung an
+        /// (fehlt dort eine Tabelle, kommt das als <see cref="IOException"/>); jede ändernde Methode wirft <see cref="InvalidOperationException"/>.
+        /// </summary>
+        public static DocStore ReadOnly(string settingsDir) => new(settingsDir) { IsReadOnly = true };
+
+        /// <summary>Wie <see cref="For"/>, aber <see cref="ReadOnly"/>.</summary>
+        public static DocStore? ReadOnlyFor(JobStore jobs)
+        {
+            ArgumentNullException.ThrowIfNull(jobs);
+            return jobs.CanSave ? ReadOnly(jobs.SettingsDir) : null;
+        }
+
+        /// <summary>Nur lesend geöffnet (<see cref="ReadOnly"/>).</summary>
+        public bool IsReadOnly { get; private init; }
+
+        /// <summary>Lesende Methoden: schreibend öffnen, damit eine ältere Fassung angehoben wird – außer nur lesend.</summary>
+        bool Upgrade => !IsReadOnly;
+
         /// <summary>Vollständiger Pfad der Datei.</summary>
         public string FilePath => _path;
 
@@ -325,6 +344,7 @@ RETURNING id;";
         /// <summary>Öffnet die Datei, prüft bzw. legt das Schema an und führt <paramref name="work"/> aus; jeder Fehler als IOException.</summary>
         T Run<T>(bool write, Func<SqliteConnection, T> work)
         {
+            if (write && IsReadOnly) throw new InvalidOperationException(@"DocStore: read-only");
             try
             {
                 if (write) Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_path)!);

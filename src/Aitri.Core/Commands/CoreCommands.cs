@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -44,21 +45,27 @@ namespace Aitri
         {
             // „Öffnen“ startet bei einer Datei ein Programm: nicht direkt für die KI-Palette (kiDirect), die übrigen bleiben in der App
             Add(r, "nav.open", "Öffnen", Nav, c => View(c).Current != null, OpenCurrentAsync);
-            // in einer Liste führen „hoch“ und „zurück“ in den Ordner der Liste, mit dem Cursor auf dem, was den Eintrag enthält
-            Add(r, "nav.parent", "Übergeordneter Ordner", Nav, c => Tab(c).IsList || FsPath.Parent(Tab(c).Path) != null,
-                c => Tab(c).IsList ? Tab(c).LeaveListAsync(CommandSelection.CurrentPath(c)) : Tab(c).GoUpAsync(), kiDirect: true,
+            // in einer Liste führen „hoch“ und „zurück“ in den Ordner der Liste, mit dem Cursor auf dem, was den Eintrag enthält; im zip eine
+            // Ebene höher im Archiv, an seiner Wurzel hinaus (Cursor auf dem Archiv) bzw. zurück ins äußere zip
+            Add(r, "nav.parent", "Übergeordneter Ordner", Nav, c => Tab(c).IsList || FsPath.Parent(Tab(c).Path) != null, UpAsync, kiDirect: true,
                 keywords: "hoch nach oben übergeordnet");
             Add(r, "nav.root", "Zur Wurzel", Nav,
                 c => FsPath.Parent(Tab(c).Path) != null && FsPath.Root(Tab(c).Path).Length > 0,
                 c => Tab(c).NavigateAsync(FsPath.Root(Tab(c).Path)), kiDirect: true);
             Add(r, "nav.back", "Zurück", Nav, c => Tab(c).IsList || Tab(c).History.CanBack,
-                c => Tab(c).IsList ? Tab(c).LeaveListAsync(CommandSelection.CurrentPath(c)) : Tab(c).GoBackAsync(), kiDirect: true, whyNot: NoHistory);
+                c => Tab(c).IsList ? UpAsync(c) : Tab(c).GoBackAsync(), kiDirect: true, whyNot: NoHistory);
             Add(r, "nav.forward", "Vor", Nav, c => !Tab(c).IsList && Tab(c).History.CanForward, c => Tab(c).GoForwardAsync(), kiDirect: true,
                 whyNot: c => Tab(c).IsList ? L.T("In einer Liste gibt es kein Vor – Zurück führt in ihren Ordner.") : NoHistory(c));
-            Add(r, @"nav.gotoFolder", "Gehe zu Ordner des Eintrags", Nav, c => Tab(c).IsList && HasCurrentEntry(c), GotoFolderAsync, kiDirect: true,
-                keywords: "ordner öffnen fundort speicherort enthaltender",
-                whyNot: c => Tab(c).IsList ? CommandRegistry.NoEntry("Gehe zu Ordner des Eintrags")
+            // in der Ordneransicht eines zip steht jeder Eintrag schon in seinem Ordner (wie im Ordner-Tab)
+            Add(r, @"nav.gotoFolder", "Gehe zu Ordner des Eintrags", Nav, c => Tab(c).IsList && !InZipFolder(c) && HasCurrentEntry(c), GotoFolderAsync,
+                kiDirect: true, keywords: "ordner öffnen fundort speicherort enthaltender",
+                whyNot: c => Tab(c).IsList && !InZipFolder(c) ? CommandRegistry.NoEntry("Gehe zu Ordner des Eintrags")
                     : L.T("Hier steht jeder Eintrag schon in seinem Ordner – „Gehe zu Ordner des Eintrags“ gibt es im Suchergebnis und in der flachen Ansicht."));
+            // jede Datei als zip öffnen (Konzept 5.1: .docx, .xlsx, .jar … öffnet Enter mit dem Standardprogramm)
+            Add(r, @"nav.openArchive", "Als Archiv öffnen", Nav, c => CurrentFileEntry(c) != null, OpenArchiveAsync, kiDirect: true,
+                keywords: "archiv zip öffnen entpacken inhalt",
+                whyNot: c => View(c).Current is { IsParent: false, Entry.IsDir: true } ? L.T("Als Archiv öffnen geht nur mit einer Datei.")
+                    : CommandRegistry.NoEntry("Als Archiv öffnen"));
             Add(r, "nav.refresh", "Neu laden", Nav, Always, c => Tab(c).RefreshAsync(), kiDirect: true);
             Add(r, "nav.drivesLeft", "Laufwerk links", Nav, Always, c => PickDriveAsync(c, Side.Left), kiDirect: true);
             Add(r, "nav.drivesRight", "Laufwerk rechts", Nav, Always, c => PickDriveAsync(c, Side.Right), kiDirect: true);
@@ -84,8 +91,10 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Ordner: hinein; "..": hinauf (Cursor auf den verlassenen Ordner); Datei: mit dem Standardprogramm öffnen (nicht auf dem UI-Thread,
-        /// siehe <see cref="FileCommands.OpenWithDefaultAsync"/>).
+        /// Ordner: hinein; "..": hinauf (Cursor auf den verlassenen Ordner); <c>.zip</c>: als Archiv zeigen (<see cref="ZipCommands.OpenAsync"/>);
+        /// Prüfsummendatei (.sha256, .md5, .sha1): Rückfrage prüfen oder öffnen (<see cref="ChecksumCommands.OpenFileAsync"/>);
+        /// andere Datei: mit dem Standardprogramm öffnen (nicht auf dem UI-Thread, siehe <see cref="FileCommands.OpenWithDefaultAsync"/>). Im zip:
+        /// <see cref="ZipCommands.OpenEntryAsync"/> (Ordner, inneres zip, sonst Ansehen).
         /// </summary>
         static Task OpenCurrentAsync(CommandContext c)
         {
@@ -93,18 +102,48 @@ namespace Aitri
             var cur = tab.View.Current;
             if (cur == null) return Task.CompletedTask;
             if (cur.IsParent) return tab.GoUpAsync();
+            if (tab.List is ZipSource zip) return ZipCommands.OpenEntryAsync(c, zip, cur);
             string path = tab.PathOf(cur);
             if (cur.Entry.IsDir) return tab.NavigateAsync(path);   // verlässt eine Liste im selben Tab
+            if (ZipCatalog.IsZipName(cur.Entry.Name)) return ZipCommands.OpenAsync(c, path, path, outer: null, anyName: false);
+            if (ChecksumFormat.IsChecksumFile(cur.Entry.Name)) return ChecksumCommands.OpenFileAsync(c, path);   // Prüfen (Vorgabe) oder Öffnen
             return FileCommands.OpenWithDefaultAsync(c, path);
         }
 
+        /// <summary>„Als Archiv öffnen“ (Strg+Bild↓): die Datei unter dem Cursor als zip, gleich welche Endung; im zip als inneres zip.</summary>
+        static Task OpenArchiveAsync(CommandContext c)
+        {
+            PanelTab tab = Tab(c);
+            if (tab.View.Current is not { IsParent: false, Entry.IsDir: false } cur) return Task.CompletedTask;
+            string path = tab.PathOf(cur);
+            if (tab.List is ZipSource zip)
+                return zip.NodeOf(path) is { } node ? ZipCommands.OpenNestedAsync(c, zip, node, path, anyName: true) : Task.CompletedTask;
+            return ZipCommands.OpenAsync(c, path, path, outer: null, anyName: true);
+        }
+
+        /// <summary>„Hoch“ und „Zurück“ in einer Liste: im zip <see cref="ZipCommands.UpAsync"/>, sonst die Liste verlassen; im Ordner hinauf.</summary>
+        static Task UpAsync(CommandContext c)
+        {
+            PanelTab tab = Tab(c);
+            if (tab.List is ZipSource zip) return ZipCommands.UpAsync(c, zip);
+            return tab.IsList ? tab.LeaveListAsync(CommandSelection.CurrentPath(c)) : tab.GoUpAsync();
+        }
+
+        /// <summary>Die Ordneransicht eines zip (nicht flach, keine Namenssuche).</summary>
+        static bool InZipFolder(CommandContext c) => Tab(c).List is ZipSource { IsFlat: false, NameFilter: null };
+
+        /// <summary>Die Datei unter dem Cursor (kein Ordner, nicht "..").</summary>
+        static FileItem? CurrentFileEntry(CommandContext c) => View(c).Current is { IsParent: false, Entry.IsDir: false } cur ? cur : null;
+
         /// <summary>
         /// „Gehe zu Ordner des Eintrags“ (nur in Listen-Tabs): neuer Tab im selben Panel mit dem Ordner des Eintrags, der Cursor auf ihm;
-        /// versteckte Einträge wie im Tab, aus dem er kommt. Die Liste bleibt in ihrem Tab.
+        /// versteckte Einträge wie im Tab, aus dem er kommt. Die Liste bleibt in ihrem Tab. Im zip (flach, Namenssuche): sein Ordner im Archiv,
+        /// im selben Tab.
         /// </summary>
         static Task GotoFolderAsync(CommandContext c)
         {
             PanelTab tab = Tab(c);
+            if (tab.List is ZipSource zip) return ZipCommands.GotoFolderAsync(c, zip);
             if (tab.View.Current is not { IsParent: false } cur) return Task.CompletedTask;
             string path = tab.PathOf(cur);
             string dir = FsPath.Parent(path) ?? path;
@@ -152,7 +191,7 @@ namespace Aitri
         {
             var tab = Tab(c);
             var cur = tab.View.Current;
-            if (cur == null) return null;
+            if (cur == null || tab.List is ZipSource) return null;   // ein Ordner im zip ist kein Ordner auf dem Datenträger
             if (cur.IsParent) return FsPath.Parent(tab.Path);
             return cur.Entry.IsDir ? tab.PathOf(cur) : null;
         }
@@ -195,7 +234,7 @@ namespace Aitri
         {
             int at = side.ActiveIndex;
             PanelTab original = side.Active;
-            PanelTab copy = side.NewTab(original.Path, countVisit: false);   // kein neuer Besuch
+            PanelTab copy = side.NewTab(original.FolderPath, countVisit: false);   // kein neuer Besuch; aus einem zip: sein Ordner
             copy.View.ShowHidden = original.View.ShowHidden;
             if (original.View.Sort == SortKey.Folder) copy.View.SetSort(SortKey.Name, false);
             else copy.View.SetSort(original.View.Sort, original.View.Descending);
@@ -245,6 +284,9 @@ namespace Aitri
             Add(r, @"view.sortDescending", "Absteigend sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(View(c).Sort, true)),
                 kiDirect: true, keywords: "richtung z-a umgekehrt");
             Add(r, "view.columns", "Spalten wählen", ViewCat, Always, c => c.Ui.ShowColumnsAsync(), kiDirect: true);
+            // alle Ordner der Ansicht, einer nach dem anderen im Hintergrund; Esc bricht ab. Liest nur, ändert nichts.
+            Add(r, "dir.sizesAll", "Alle Ordnergrößen", ViewCat, HasFolders, c => Sync(() => Tab(c).MeasureFolders(FoldersOf(View(c)))), kiDirect: true,
+                keywords: "größe ordnergröße speicherplatz belegt berechnen", whyNot: _ => L.T("Hier gibt es keine Ordner, deren Größe sich berechnen ließe."));
         }
 
         // ---- Markieren ----
@@ -253,11 +295,26 @@ namespace Aitri
         {
             Add(r, "sel.toggle", "Markieren", SelCat, c => View(c).Current != null && HasEntries(c),
                 c => Sync(() => TypeAhead.ToggleMarkAndAdvance(View(c))), kiDirect: true);
+            // die Leertaste: markiert wie „Markieren“ und rückt weiter; auf einem Ordner, der dadurch markiert wird, berechnet sie auch seine Größe
+            Add(r, "sel.toggleSize", "Markieren und Ordnergröße", SelCat, c => View(c).Current != null && HasEntries(c),
+                c => Sync(() => ToggleAndMeasure(Tab(c))), kiDirect: true, keywords: "größe ordnergröße speicherplatz belegt berechnen leertaste");
             Add(r, "sel.pattern", "Nach Muster markieren", SelCat, HasEntries, c => MarkPatternAsync(c, true), kiDirect: true);
             Add(r, "sel.unpattern", "Markierung aufheben", SelCat, HasEntries, c => MarkPatternAsync(c, false), kiDirect: true);
             Add(r, "sel.invert", "Markierung umkehren", SelCat, HasEntries, c => Sync(View(c).InvertMarks), kiDirect: true);
             Add(r, "sel.all", "Alles markieren", SelCat, HasEntries, c => Sync(View(c).MarkAll), kiDirect: true);
             Add(r, "sel.none", "Nichts markieren", SelCat, HasEntries, c => Sync(View(c).UnmarkAll), kiDirect: true);
+        }
+
+        /// <summary>
+        /// „Markieren und Ordnergröße“: markiert die Cursorzeile und rückt eine Zeile weiter; war es ein Ordner (nicht „..“), der jetzt markiert
+        /// ist und noch keine Größe hat, wird sie berechnet (im Hintergrund, <see cref="PanelTab.MeasureFolders"/>). Beim Aufheben der Markierung
+        /// bleibt eine berechnete Größe stehen.
+        /// </summary>
+        static void ToggleAndMeasure(PanelTab tab)
+        {
+            FileItem? cur = tab.View.Current;
+            if (!TypeAhead.ToggleMarkAndAdvance(tab.View) || cur == null) return;
+            if (cur is { IsParent: false, Marked: true, DirSize: null, DirSizePending: false, Entry.IsDir: true }) tab.MeasureFolders([cur]);
         }
 
         static async Task MarkPatternAsync(CommandContext c, bool mark)
@@ -293,6 +350,9 @@ namespace Aitri
             Add(r, "app.queue", "Aufträge anzeigen", AppCat, Always, c => c.Ui.ShowQueueAsync(), kiDirect: true);
             Add(r, "app.quit", "Beenden", AppCat, Always, c => c.Ui.QuitAsync(), keywords: "schließen ende exit", dangerous: true);
             Add(r, "app.info", "Über ai.TRI", AppCat, Always, c => c.Ui.ShowInfoAsync(), keywords: "über version lizenz hilfe");
+            // nur Palette und Info-Fenster; öffnet nur die Seite im Browser, ai.TRI fragt selbst nichts im Netz ab
+            Add(r, "app.checkUpdates", "Nach Updates suchen", AppCat, Always, c => c.Ui.OpenReleasePageAsync(),
+                keywords: "update aktualisierung neue version release download");
             // wie ein Rechtsklick auf die Cursorzeile (Kontextmenü-Taste, Umschalt+F10; Mac: eigene Taste)
             Add(r, "app.contextMenu", "Rechtsklickmenü", AppCat, Always, c => c.Ui.ShowContextMenuAsync(), inPalette: false);
         }
@@ -359,5 +419,15 @@ namespace Aitri
         static DirectoryView View(CommandContext c) => Tab(c).View;
 
         static bool HasEntries(CommandContext c) => TypeAhead.HasEntries(View(c));
+
+        static bool HasFolders(CommandContext c) => FoldersOf(View(c)).Count > 0;
+
+        /// <summary>Die sichtbaren Ordner der Ansicht (ohne „..“).</summary>
+        static List<FileItem> FoldersOf(DirectoryView v)
+        {
+            var folders = new List<FileItem>();
+            foreach (FileItem i in v.Visible) if (!i.IsParent && i.Entry.IsDir) folders.Add(i);
+            return folders;
+        }
     }
 }

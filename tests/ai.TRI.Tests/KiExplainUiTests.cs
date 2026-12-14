@@ -188,6 +188,34 @@ namespace Aitri.Tests
             w2.Close();
         }
 
+        /// <summary>Stand 5: der Knopf „Erklären (KI)“ im Fehlerdialog meldet „läuft gerade“, solange eine andere KI-Funktion läuft; nichts wird gesendet.</summary>
+        [AvaloniaFact]
+        public void ExplainButton_WhileOtherRunning_ShowsBusyMessage()
+        {
+            using var env = new TestEnv();
+            string home = HomeOf(env);
+            var gate = new TaskCompletionSource();
+            var fake = new FakeKiProvider().Reply(Reply);
+            fake.WaitBefore = gate.Task;
+            var (w, rt) = Open(env, home, fake);
+            IssueJob finished = Finished(rt, "Löschen", new JobIssue(Path.Combine(home, "neu.txt"), "Neuer Fehler."));
+            Task running = w.Host.RunKiToolAsync(KiTool.ExplainError);          // wartet auf die KI
+            Pump.Until(() => fake.Calls.Count == 1);
+
+            var error = new ErrorInfo(Path.Combine(home, "a.txt"), FsError.InUse, "Die Datei wird verwendet.", []);
+            Task<KiExplanation?> button = w.Host.ExplainErrorAsync(finished, error, TestContext.Current.CancellationToken);
+            Pump.Until(() => button.IsCompleted);
+
+            Assert.Null(button.Result);
+            Assert.Equal("Eine andere KI-Funktion läuft gerade.", MessageOf(w));
+            Assert.Single(fake.Calls);
+            gate.SetResult();                                                                           // die erste Funktion zeigt ihr Ergebnis
+            WaitForOverlay<KiTextDialog>(w);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => running.IsCompleted);
+            w.Close();
+        }
+
         [AvaloniaFact]
         public void Explain_ErrorDialog_ShowsCauseAndSolution_JobStillWaiting()
         {

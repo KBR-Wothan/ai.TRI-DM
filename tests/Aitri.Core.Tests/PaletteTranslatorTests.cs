@@ -209,12 +209,15 @@ namespace Aitri.Core.Tests
                 "nav.parent", "nav.root", "nav.back", "nav.forward", "nav.refresh", "nav.drivesLeft", "nav.drivesRight", "nav.quickJump",
                 "nav.openInLeft", "nav.openInRight", "nav.editPath",
                 "nav.gotoFolder",   // Stand 4: wechselt nur in der App in einen Ordner (neuer Tab), ändert keine Datei
+                "nav.openArchive",  // Stand 5: zeigt den Inhalt eines zip in der App, ändert keine Datei
                 "panel.switch", "panel.swap", "tab.new", "tab.next", "tab.prev",
                 "view.hidden", "view.sortName", "view.sortExt", "view.sortDate", "view.sortSize", "view.columns", "view.fileBuiltin", "view.quick",
                 "view.sortCreated", "view.sortFolder",   // Stand 4: Sortieren nach Erstellt und nach Ordner (nur Listen)
                 "view.sortAscending", "view.sortDescending",   // Sortierrichtung ausdrücklich (Rechtsklickmenü „Sortieren nach“)
                 "view.flat",   // Stand 4: zeigt die Dateien eines Ordners als Liste (bzw. zurück), liest nur, ändert keine Datei
                 "sel.toggle", "sel.pattern", "sel.unpattern", "sel.invert", "sel.all", "sel.none",
+                "sel.toggleSize",   // Stand 5: markiert wie sel.toggle und berechnet die Größe eines Ordners (liest nur)
+                "dir.sizesAll",     // Stand 5: berechnet alle Ordnergrößen der Ansicht (liest nur, Esc bricht ab)
                 "app.queue",
             }.Concat(Enumerable.Range(1, 9).Select(n => "nav.favorite" + n)).Order(StringComparer.Ordinal).ToArray();
             Assert.Equal(expected, direct);

@@ -35,7 +35,9 @@ namespace Aitri
         /// <param name="pipeName">Kanal zum Infobereich-Prozess dieses Einstellungsorts.</param>
         /// <param name="ui">Rückfrage und Meldungszeile.</param>
         /// <param name="showNotices">Zeigt Meldungen (UI-Thread); false = nicht gezeigt (dann bleiben sie ungemeldet).</param>
-        public StartupJobs(AppServices services, string pipeName, IUiHost ui, Func<IReadOnlyList<JobNotice>, bool> showNotices, IFileSystem fs, IClock clock)
+        /// <param name="claude">Prüfung des Eintrags in Claude Desktop (Konzept 5.6.1); ohne: keine.</param>
+        public StartupJobs(AppServices services, string pipeName, IUiHost ui, Func<IReadOnlyList<JobNotice>, bool> showNotices, IFileSystem fs, IClock clock,
+            ClaudeCheck? claude = null)
         {
             _services = services;
             _pipeName = pipeName;
@@ -43,10 +45,91 @@ namespace Aitri
             _showNotices = showNotices;
             _fs = fs;
             _clock = clock;
+            _claude = claude;
+        }
+
+        /// <summary>
+        /// Was die Prüfung des Eintrags in Claude Desktop braucht: Einstellungsort (mcp.json, nur lesend), die laufende exe, wo Claude Desktop
+        /// gesucht wird (Tests: Temp-Ordner) und wie mcp.json geschrieben wird: <paramref name="Serialized"/> führt eine Schreibaktion der Reihe
+        /// nach mit allen anderen Einstellungen aus (SettingsSaver).
+        /// </summary>
+        internal sealed record ClaudeCheck(SettingsPlace Place, string ExePath, string AppData, string LocalAppData, Func<Action, Task> Serialized);
+
+        /// <summary>
+        /// „Nein“ vermerken: mcp.json erst jetzt frisch lesen, nur <see cref="McpSettings.ClaudeStaleDeclined"/> setzen und speichern – alles,
+        /// was während der Frage geändert wurde (Server aus, Freigaben, Mandanten; auch aus einem anderen Fenster), bleibt. Ist die Datei gerade
+        /// nicht lesbar oder kaputt, wird nichts geschrieben. In der Schreibaktion des SettingsSavers aufrufen.
+        /// </summary>
+        internal static void MarkDeclined(SettingsStore store, string exePath)
+        {
+            if (!store.TryLoad(McpSettings.FileName, out McpSettings s)) return;
+            s = McpSettings.Repair(s);
+            s.ClaudeStaleDeclined = exePath;
+            store.Save(McpSettings.FileName, s);
+        }
+
+        readonly ClaudeCheck? _claude;
+
+        /// <summary>
+        /// Nur mit erlaubtem MCP-Server: zeigt der Eintrag „ai.TRI“ in Claude Desktop auf eine andere exe (verschobener portabler Ordner), einmal
+        /// fragen „… korrigieren?“ (Standard Nein). Ja: Eintrag neu schreiben (Sicherungskopie, andere Einträge bleiben); Nein: für diese exe nicht
+        /// wieder fragen (in mcp.json vermerkt). Suchen, Lesen und Schreiben im Hintergrund; eine nicht streng lesbare Datei wird nie geschrieben.
+        /// </summary>
+        async Task ClaudeEntryAsync(ClaudeCheck c)
+        {
+            if (!c.Place.CanSave) return;
+            try
+            {
+                ClaudeTarget? stale = await Task.Run(() =>
+                {
+                    McpSettings s = McpSettings.Load(c.Place.Dir);
+                    if (!s.Enabled || string.Equals(s.ClaudeStaleDeclined, c.ExePath, StringComparison.OrdinalIgnoreCase)) return null;
+                    if (ClaudeDesktopConfig.Target(ClaudeDesktopConfig.Candidates(c.AppData, c.LocalAppData)) is not { Exists: true } target) return null;
+                    return ClaudeDesktopConfig.Inspect(ClaudeDesktopConfig.ReadText(target.File), c.ExePath) == ClaudeEntryState.Stale ? target : null;
+                });
+                if (stale is not { } target) return;
+                string question = L.T("Der Eintrag in Claude Desktop zeigt auf eine andere ai.TRI.exe – korrigieren?") + "\n"
+                    + L.F("Datei: {0}", target.File) + "\n" + L.F("Neu: {0}", c.ExePath);
+                if (!await _ui.ConfirmAsync(question, L.T("_Korrigieren"), L.T("_Nein"), yesIsDefault: false))
+                {
+                    // nicht das beim Start gelesene mcp.json zurückschreiben: die Frage kann lange offen gewesen sein
+                    var store = new SettingsStore(c.Place);
+                    await c.Serialized(() => MarkDeclined(store, c.ExePath));
+                    return;
+                }
+                string? backup = null;
+                bool written = await Task.Run(() =>
+                {
+                    string? next = ClaudeDesktopConfig.WithEntry(ClaudeDesktopConfig.ReadText(target.File), c.ExePath);
+                    if (next == null) return false;
+                    backup = ClaudeDesktopConfig.Write(target.File, next, DateTime.Now);
+                    return true;
+                });
+                if (!written)
+                    _ui.Notify(L.T("Die Konfiguration von Claude Desktop ist kein streng gültiges JSON – ai.TRI ändert sie nicht. Einstellungen → KI-Programme (MCP) zeigt den Text zum Einfügen."), error: true);
+                else
+                    _ui.Notify(L.T("Der Eintrag in Claude Desktop ist korrigiert – Claude Desktop neu starten, damit er gilt.")
+                        + (backup == null ? "" : " " + L.F("Sicherungskopie: {0}", backup)));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                _ui.Notify(L.F("Der Eintrag in Claude Desktop ließ sich nicht korrigieren: {0}", e.Message), error: true);
+            }
+            catch (Exception e)
+            {
+                // bewusst jede Ausnahme: ein Start-Hook darf das Fenster nie stören
+                Trace.TraceError(@"StartupJobs: claude " + e);
+            }
         }
 
         /// <summary>Die Hooks (siehe Klasse); vom UI-Thread aufrufen. Wirft nie (Fehler im Trace bzw. in der Meldungszeile).</summary>
         public async Task RunAsync()
+        {
+            await JobsAsync();
+            if (_claude != null) await ClaudeEntryAsync(_claude);
+        }
+
+        async Task JobsAsync()
         {
             if (_services is not { Jobs: { CanSave: true } jobs }) return;
             try

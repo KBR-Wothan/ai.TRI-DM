@@ -24,21 +24,21 @@ namespace Aitri
         {
             r.Add(new CommandDef("ki.summarize", SummarizeName, Cat,
                     Keywords: "zusammenfassung überblick inhalt kurz worum geht es ki"),
-                c => Available(c, KiFeature.Summarize) && CurrentEntry(c) != null,
+                c => Available(c, KiFeature.Summarize) && !InZip(c) && CurrentEntry(c) != null,
                 c => c.Ui.RunKiToolAsync(KiTool.Summarize),
-                c => NotConfigured(c, KiFeature.Summarize) ?? CommandRegistry.NoEntry(SummarizeName));
+                c => ZipWhyNot(c) ?? NotConfigured(c, KiFeature.Summarize) ?? CommandRegistry.NoEntry(SummarizeName));
             r.Add(new CommandDef("ki.organize", "Ordner aufräumen (KI)", Cat, ModifiesFiles: true,
                     Keywords: "aufräumen ordnen sortieren struktur unterordner ki"),
                 // in einer Liste (Suchergebnis, flache Ansicht) liegen die Zeilen in verschiedenen Ordnern: es gibt keinen Ordner zum Aufräumen
                 c => Available(c, KiFeature.Organize) && !c.Ws.Active.Active.IsList && OrganizeItems(c.Ws.Active.Active.View).Count >= 2,
                 c => c.Ui.RunKiToolAsync(KiTool.Organize),
-                c => NotConfigured(c, KiFeature.Organize) ?? CommandSelection.NoFolderReason(c)
+                c => ZipWhyNot(c) ?? NotConfigured(c, KiFeature.Organize) ?? CommandSelection.NoFolderReason(c)
                     ?? L.T("Ordner aufräumen braucht mindestens zwei Dateien."));
             r.Add(new CommandDef("ki.explainError", "Letzten Fehler erklären (KI)", Cat,
                     Keywords: "fehler erklären warum problem ursache lösung ki"),
-                c => Available(c, KiFeature.ExplainError) && LastJobWithIssues(c.Services) != null,
+                c => Available(c, KiFeature.ExplainError) && !InZip(c) && LastJobWithIssues(c.Services) != null,
                 c => c.Ui.RunKiToolAsync(KiTool.ExplainError),
-                c => NotConfigured(c, KiFeature.ExplainError) ?? L.T("Kein Auftrag mit Fehlern in der Warteschlange."));
+                c => ZipWhyNot(c) ?? NotConfigured(c, KiFeature.ExplainError) ?? L.T("Kein Auftrag mit Fehlern in der Warteschlange."));
         }
 
         /// <summary>
@@ -53,7 +53,7 @@ namespace Aitri
                 if (!i.IsParent && i.Marked) { anyMarked = true; break; }
             var r = new List<FileItem>();
             foreach (FileItem i in v.Visible)
-                if (!i.IsParent && !i.Entry.IsDir && (!anyMarked || i.Marked)) r.Add(i);
+                if (!i.IsParent && !i.Entry.IsDir && !i.Entry.IsLink && (!anyMarked || i.Marked)) r.Add(i);
             return r;
         }
 
@@ -73,6 +73,16 @@ namespace Aitri
             }
             return null;
         }
+
+        /// <summary>
+        /// Grund, warum die KI-Werkzeuge in einem zip-Tab nicht gehen: seine Pfade sind virtuell (es gibt sie auf dem Datenträger nicht) – die
+        /// KI liest nur entpackte Dateien.
+        /// </summary>
+        public static string ZipReason => L.T("Im zip arbeitet die KI nicht – erst entpacken.");
+
+        static bool InZip(CommandContext c) => c.Ws.Active.Active.List is ZipSource;
+
+        static string? ZipWhyNot(CommandContext c) => InZip(c) ? ZipReason : null;
 
         static bool Available(CommandContext c, KiFeature f) => c.Services.KiAvailable is { } a && a(f);
 

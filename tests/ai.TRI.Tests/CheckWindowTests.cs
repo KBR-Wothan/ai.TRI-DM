@@ -156,6 +156,33 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        // ---- Anti-Freeze ----
+
+        /// <summary>Ob ein gewählter Pfad ein Ordner ist, fragt das Prüfen-Fenster im Hintergrund, nie auf dem UI-Thread (Netzlaufwerk).</summary>
+        [AvaloniaFact]
+        public void DirectoryProbe_NeverOnUiThread()
+        {
+            using var env = new TestEnv();
+            var seen = new System.Collections.Concurrent.ConcurrentQueue<(string Path, bool OnUi)>();
+            Func<string, bool> before = CheckWindow.DirExists;
+            CheckWindow.DirExists = p =>
+            {
+                seen.Enqueue((p, Dispatcher.UIThread.CheckAccess()));
+                return Directory.Exists(p);
+            };
+            try
+            {
+                string root = Sample(env);
+                var (w, cw, _) = Open(env, root);
+                Assert.Contains(seen, s => s.Path == root);
+                Assert.All(seen, s => Assert.False(s.OnUi, s.Path + " auf dem UI-Thread geprüft"));
+                Assert.True(cw.Result!.Sources.Count > 0);
+                cw.Close();
+                w.Close();
+            }
+            finally { CheckWindow.DirExists = before; }
+        }
+
         // ---- Mehrfachauswahl ----
 
         [AvaloniaFact]
@@ -201,7 +228,7 @@ namespace Aitri.Tests
             ClickButton(cw.CleanButton);
             ConfirmDialog? d = null;
             Pump.Until(() => (d = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
-            Assert.StartsWith("Betrifft 2 markierte Befunde.\n2 Elemente", d!.Message);
+            Assert.StartsWith("Betrifft 2 markierte Befunde.\nIn den Quarantäne-Ordner verschoben werden: 2 Elemente", d!.Message);
             d.Close(false);
             Pump.Until(() => !cw.OwnedWindows.Any());
             Assert.All(cw.Shown, r => Assert.True(File.Exists(r.FullPath)));
@@ -228,7 +255,7 @@ namespace Aitri.Tests
             ClickButton(cw.CleanButton);
             ConfirmDialog? c = null;
             Pump.Until(() => (c = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
-            Assert.StartsWith("Betrifft alle 3 angezeigten Befunde.\n3 Elemente", c!.Message);
+            Assert.StartsWith("Betrifft alle 3 angezeigten Befunde.\nIn den Quarantäne-Ordner verschoben werden: 3 Elemente", c!.Message);
             c.Close(false);
             Pump.Until(() => !cw.OwnedWindows.Any());
 
@@ -245,7 +272,7 @@ namespace Aitri.Tests
             Assert.Equal("_Bereinigen (1) …", cw.CleanButton.Content);
             ClickButton(cw.CleanButton);
             Pump.Until(() => (c = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
-            Assert.StartsWith("Betrifft 1 markierter Befund.\n1 Elemente", c!.Message);
+            Assert.StartsWith("Betrifft 1 markierter Befund.\nIn den Quarantäne-Ordner verschoben werden: 1 Elemente", c!.Message);
             c.Close(false);
             Pump.Until(() => !cw.OwnedWindows.Any());
 

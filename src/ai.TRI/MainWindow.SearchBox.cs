@@ -34,7 +34,7 @@ namespace Aitri
             PanelTab tab = _rt.Ws.Active.Active;
             string folder = tab.List is SearchSource { FromBox: true, BaseDir: { } b } ? b : tab.Path;
             string name = FsPath.Name(folder);
-            SearchBox.Watermark = L.F("In {0} suchen", name.Length > 0 ? name : folder);
+            SearchBox.PlaceholderText = L.F("In {0} suchen", name.Length > 0 ? name : folder);
         }
 
         /// <summary>Befehl search.box: Fokus ins Suchfeld, Text markiert.</summary>

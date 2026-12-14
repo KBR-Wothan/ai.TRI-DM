@@ -47,6 +47,7 @@ nav.openInRight     Ctrl+Right
 nav.editPath        Ctrl+L
 nav.copyPath        Ctrl+Shift+C
 nav.gotoFolder      Shift+Enter
+nav.openArchive     Ctrl+PageDown
 panel.switch        Tab
 panel.swap          Ctrl+U
 tab.new             Ctrl+T
@@ -63,8 +64,9 @@ view.sortFolder     Ctrl+F8
 view.flat           Ctrl+B
 compare.folders     Shift+F2
 search.open         Alt+F7
+sel.toggle          Insert
+sel.toggleSize      Space
 search.box          Ctrl+F, Ctrl+E
-sel.toggle          Insert, Space
 sel.pattern         Add
 sel.unpattern       Subtract
 sel.invert          Multiply
@@ -101,6 +103,16 @@ file.properties     Alt+Enter
 ki.summarize        Ctrl+Shift+Q
 ki.organize         Ctrl+Shift+O
 ki.explainError     Ctrl+Shift+E
+" +
+            // zip und Werkzeuge (Stand 5): Packen und Entpacken (ArchiveCommands); die Taste von zip.pack nennen auch die Gründe im zip
+            // (CommandSelection.ZipReadOnlyReason). Windows-Anbindung (ShellCommands): Kontextmenü-Taste und Umschalt+F10 bleiben beim eigenen
+            // Menü, das Windows-Menü hat Strg+Umschalt+F10
+            @"
+nav.terminal        Ctrl+Shift+T
+shell.systemMenu    Ctrl+Shift+F10
+zip.pack            Alt+F5
+zip.unpack          Alt+F9
+dir.sizesAll        Alt+Shift+Enter
 ";
 
         // Wie der Windows Explorer: F2 umbenennen, F3/Strg+F/Strg+E suchen, F4/Strg+L/Alt+D Adressleiste, F5 neu laden, F6 nächster Bereich
@@ -184,6 +196,17 @@ file.properties     Alt+Enter
 ki.summarize        Ctrl+Shift+Q
 ki.organize         Ctrl+Shift+O
 ki.explainError     Ctrl+Shift+E
+" +
+            // zip und Werkzeuge (Stand 5) wie im Commander; Strg+Bild↓ öffnet ein zip als Ordner (Gegenstück zu Strg+Bild↑), die Leertaste
+            // markiert mit Ordnergröße (der Explorer belegt sie nicht), Strg+Leertaste bleibt beim Markieren
+            @"
+nav.openArchive     Ctrl+PageDown
+sel.toggleSize      Space
+nav.terminal        Ctrl+Shift+T
+shell.systemMenu    Ctrl+Shift+F10
+zip.pack            Alt+F5
+zip.unpack          Alt+F9
+dir.sizesAll        Alt+Shift+Enter
 ";
 
         // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
@@ -216,6 +239,7 @@ nav.openInRight     Meta+Right
 nav.editPath        Meta+L
 nav.copyPath        Meta+Alt+C
 nav.gotoFolder      Shift+Enter, Meta+Shift+Up
+nav.openArchive     Meta+Alt+Down
 panel.switch        Tab
 panel.swap          Meta+U
 tab.new             Meta+T
@@ -232,8 +256,9 @@ view.sortFolder     Ctrl+Alt+Meta+D3
 view.flat           Meta+B
 compare.folders     Meta+Shift+K
 search.open         Meta+F
+sel.toggle          Meta+Shift+Space
+sel.toggleSize      Space
 search.box          Meta+Alt+F
-sel.toggle          Space, Meta+Shift+Space
 sel.pattern         Add, Meta+Alt+OemPlus
 sel.unpattern       Subtract, Meta+Alt+OemMinus
 sel.invert          Multiply, Meta+Shift+I
@@ -270,6 +295,14 @@ file.properties     Meta+I
 ki.summarize        Meta+Alt+U
 ki.organize         Meta+Alt+O
 ki.explainError     Meta+Alt+E
+" +
+            // zip und Werkzeuge (Stand 5): Cmd+I wie „Informationen“ im Finder; Terminal hier Cmd+Alt+T; Packen Cmd+Alt+P, Entpacken Cmd+Alt+X.
+            // „Weitere Optionen (Windows)“ gibt es auf dem Mac nicht (keine Zeile)
+            @"
+nav.terminal        Meta+Alt+T
+zip.pack            Meta+Alt+P
+zip.unpack          Meta+Alt+X
+dir.sizesAll        Meta+Alt+S
 ";
 
         static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> CommanderMap = ParseTable(CommanderTable);

@@ -30,16 +30,18 @@ namespace Aitri
             return c.Ws.Active.Active.IsList ? Array.Empty<string>() : [c.Ws.Active.Active.Path];
         }
 
-        static bool CanAudit(CommandContext c) => OperatingSystem.IsWindows() && Targets(c).Count > 0;
+        static bool CanAudit(CommandContext c) => OperatingSystem.IsWindows() && c.Ws.Active.Active.List is not ZipSource && Targets(c).Count > 0;
 
         static bool CanAuditFolder(CommandContext c) => OperatingSystem.IsWindows() && !c.Ws.Active.Active.IsList;
 
         static string? WhyNot(CommandContext c) => !OperatingSystem.IsWindows()
             ? L.T("Prüfen gibt es bisher nur unter Windows.")
+            : c.Ws.Active.Active.List is ZipSource ? L.T("Einträge eines zip lassen sich erst nach dem Entpacken prüfen.")
             : L.T("Nichts gewählt, das sich prüfen ließe.");
 
         static string? WhyNotFolder(CommandContext c) => !OperatingSystem.IsWindows()
             ? L.T("Prüfen gibt es bisher nur unter Windows.")
+            : c.Ws.Active.Active.List is ZipSource ? L.T("Einträge eines zip lassen sich erst nach dem Entpacken prüfen.")
             : L.T("Eine Liste (z. B. ein Suchergebnis) hat keinen eigenen Ordner zum Prüfen.");
     }
 }

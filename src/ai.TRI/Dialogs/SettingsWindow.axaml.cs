@@ -79,7 +79,7 @@ namespace Aitri.Dialogs
             _groups = new Dictionary<string, StackPanel>(StringComparer.Ordinal)
             {
                 ["operation"] = OperationGroup, ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["programs"] = ProgramsGroup,
-                [@"naming"] = NamingGroup, [@"jobs"] = JobsGroup, ["place"] = PlaceGroup,
+                [@"naming"] = NamingGroup, [@"jobs"] = JobsGroup, ["place"] = PlaceGroup, [McpCommands.SettingsGroup] = McpGroup,
             };
             _options.AddRange(new Option[]
             {
@@ -101,6 +101,8 @@ namespace Aitri.Dialogs
                 new("copyOnlyNewer", OnlyNewerBox, OnlyNewerBox, OnlyNewerBox, FilesGroup, CopyHeader),
                 new("viewers", ViewersSection, ViewersHeader, AddViewerButton, ProgramsGroup),
                 new("editors", EditorsSection, EditorsHeader, AddEditorButton, ProgramsGroup),
+                // der Knopf öffnet die eigene Überlagerung (McpSettingsWindow); gefunden auch über die Zeile darunter (z. B. „Claude“, „Freigabe“)
+                new(@"mcp", McpRow, McpButton, McpButton, McpGroup, McpInfo),
                 new(@"trayAtLogon", TrayAtLogonBox, TrayAtLogonBox, TrayAtLogonBox, JobsGroup),
                 new("place", PlaceRow, PlaceLabel, null, PlaceGroup),
             });
@@ -113,6 +115,7 @@ namespace Aitri.Dialogs
             KeyMapButton.Click += (_, _) => RunHub("app.keymap");
             ColumnsButton.Click += (_, _) => RunHub("view.columns");
             FavoritesButton.Click += (_, _) => RunHub("nav.favorites");
+            McpButton.Click += (_, _) => RunHub(McpCommands.SettingsId);
             NamingButton.Click += (_, _) => RunHub("naming.settings");
 
             ThemeBox.SelectionChanged += (_, _) =>

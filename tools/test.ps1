@@ -12,7 +12,7 @@ if ($LASTEXITCODE -ne 0) { exit 1 }
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
 # assets\logo: Programmsymbol und Titelleistenzeichen, im csproj von dort verlinkt
-foreach ($d in 'src', 'tests', 'tools', 'assets\logo') {
+foreach ($d in 'src', 'tests', 'tools', 'docs', 'assets\logo') {
     # bin/obj nicht spiegeln und beim Spiegeln nicht loeschen
     robocopy (Join-Path $root $d) (Join-Path $dst $d) /MIR /XD bin obj /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { Write-Host "robocopy $d fehlgeschlagen ($LASTEXITCODE)"; exit 1 }

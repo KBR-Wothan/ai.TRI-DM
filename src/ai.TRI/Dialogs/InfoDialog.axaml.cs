@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -27,16 +29,26 @@ namespace Aitri.Dialogs
         /// <summary>Die Befehle, deren Tasten „Bedienung“ nennt, in dieser Reihenfolge.</summary>
         static readonly string[] KeyCommands =
         {
-            "app.palette", "cmdline.focus", "nav.quickJump", "panel.switch", "sel.toggle", "view.file", "edit.file", "file.copy",
+            "app.palette", "cmdline.focus", "nav.quickJump", "panel.switch", "sel.toggleSize", "view.file", "edit.file", "file.copy",
             "file.move", "file.mkdir", "file.rename", "file.delete", "undo.last", "app.settings", "app.quit",
         };
 
         readonly List<string> _sections = new();
 
+        /// <summary>
+        /// Was „Nach Updates suchen“ tut (öffnet die Seite der Veröffentlichungen im Browser, <see cref="IUiHost.OpenReleasePageAsync"/>); das
+        /// Fenster bleibt offen. Gesetzt vom Aufrufer; ohne tut der Knopf nichts.
+        /// </summary>
+        internal Func<Task>? CheckUpdates { get; set; }
+
         public InfoDialog()
         {
             InitializeComponent();
             CloseButtonCtl.Click += (_, _) => Close(true);
+            UpdatesButton.Click += async (_, _) =>
+            {
+                if (CheckUpdates is { } open) await open();
+            };
             AddHandler(KeyDownEvent, OnScrollKey, RoutingStrategies.Tunnel);
         }
 
@@ -124,6 +136,7 @@ namespace Aitri.Dialogs
         internal string AllText => string.Join("\n", new[] { NameBlock.Text, VersionBlock.Text, SubtitleBlock.Text }
             .Concat(ContentPanel.Children.OfType<TextBlock>().Select(t => t.Text)));
         internal ScrollViewer Scroller => ContentScroll;
+        internal Button UpdatesButtonCtl => UpdatesButton;
 
         public override void FocusInitial() => CloseButtonCtl.Focus(NavigationMethod.Tab);
     }

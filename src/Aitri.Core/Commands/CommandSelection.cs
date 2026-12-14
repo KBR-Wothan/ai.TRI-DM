@@ -87,5 +87,40 @@ namespace Aitri
 
         /// <summary>„Gehe zu Ordner des Eintrags“: seine Taste nennt <see cref="NoFolderReason"/>.</summary>
         const string GotoFolderCommand = @"nav.gotoFolder";
+
+        // ---- zip (Konzept 5.1: ein geöffnetes zip ist nur lesbar) ----
+
+        /// <summary>„Packen“ (<see cref="ArchiveCommands"/>): seine Taste nennt <see cref="ZipReadOnlyReason"/>.</summary>
+        const string PackCommand = @"zip.pack";
+
+        /// <summary>
+        /// Grund, warum ein ändernder Befehl hier nicht geht: der aktive Tab zeigt ein zip-Archiv – bzw. mit <paramref name="target"/> (Kopieren,
+        /// Verschieben, Ablegen) auch, wenn das andere Panel, das Ziel, eins zeigt. „zip-Archive lassen sich nicht ändern – neu packen (Alt+F5).“
+        /// mit der Taste von <c>zip.pack</c>. Sonst null.
+        /// </summary>
+        public static string? ZipReadOnlyReason(CommandContext c, bool target = false)
+            => c.Ws.Active.Active.List is ZipSource || (target && c.Ws.Inactive.Active.List is ZipSource) ? ZipReadOnlyText(c.Services.Keys) : null;
+
+        /// <summary>Der Text von <see cref="ZipReadOnlyReason"/> (auch für das Ablegen auf einem zip-Tab).</summary>
+        public static string ZipReadOnlyText(KeyMap keys)
+            => KeyOf(keys, PackCommand) is { } key
+                ? L.F("zip-Archive lassen sich nicht ändern – neu packen ({0}).", key)
+                : L.T("zip-Archive lassen sich nicht ändern – neu packen.");
+
+        /// <summary>„Entpacken“: seine Taste nennt <see cref="ZipCopyOutReason"/>.</summary>
+        const string UnpackCommand = @"zip.unpack";
+
+        /// <summary>
+        /// Grund, warum Strg+C (in die Zwischenablage kopieren) im zip nicht geht: die Einträge haben keine Pfade auf dem Datenträger, aus einem
+        /// zip kopiert man durch Entpacken – mit der Taste von <c>zip.unpack</c>. Sonst null.
+        /// </summary>
+        public static string? ZipCopyOutReason(CommandContext c)
+            => c.Ws.Active.Active.List is not ZipSource ? null
+                : KeyOf(c.Services.Keys, UnpackCommand) is { } key
+                    ? L.F("Aus einem zip wird durch Entpacken kopiert ({0}).", key)
+                    : L.T("Aus einem zip wird durch Entpacken kopiert.");
+
+        static string? KeyOf(KeyMap keys, string command)
+            => keys.Effective(command) is { Count: > 0 } k ? k[0].Display(OperatingSystem.IsMacOS()) : null;
     }
 }

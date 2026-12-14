@@ -446,12 +446,12 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
-        /// Review Focus 3: in einen neu angelegten Ordner hat der Nutzer seither eine eigene Datei gelegt. Die Vorprüfung nennt den Ordner;
-        /// die Rücknahme ist alles oder nichts (UndoPlanner) – nichts wird angefasst, die fremde Datei bleibt, nichts wandert in den
-        /// Papierkorb; die verschobenen Dateien bleiben, wo sie sind (nichts geht verloren).
+        /// Stand 5 (S41-R4): in einen neu angelegten Ordner hat der Nutzer seither eine eigene Datei gelegt. Die Vorprüfung lässt die Rücknahme
+        /// zu und nennt den Ordner; die verschobenen Dateien kommen zurück, der Ordner bleibt mit der fremden Datei stehen (nichts im
+        /// Papierkorb), der Auftrag meldet ihn.
         /// </summary>
         [Fact]
-        public async Task OrganizeJob_Undo_ForeignFileInNewFolder_FolderKept()
+        public async Task OrganizeJob_Undo_ForeignFileInNewFolder_FilesBack_FolderKept()
         {
             using var e = new Env();
             e.Files("a.pdf", "b.pdf");
@@ -459,20 +459,18 @@ namespace Aitri.Core.Tests
             var rows = await e.Plan(("a.pdf", "Neu", ""), ("b.pdf", "Neu", ""));
             await Run(new OrganizeJob(e.P, e.W, rows, e.J));
             string foreign = e.T.File("Ablage/Neu/eigene.txt", "meins");
-            string[] after = e.State();
 
             UndoAction act = e.J.LatestOpen()!;
             UndoCheck check = UndoPlanner.Check(e.P, act);
-            Assert.False(check.CanUndo);
-            Assert.Contains(check.Problems, p => p.EndsWith(": " + e.Path("Neu"), StringComparison.Ordinal));
+            Assert.True(check.CanUndo, string.Join(" | ", check.Problems));
+            Assert.Equal(L.F("Ordner {0} bleibt – darin liegt inzwischen anderes", e.Path("Neu")), Assert.Single(check.Notes));
             Job undo = await Run(new UndoJob(e.P, e.J, act));
 
-            Assert.Equal(JobState.Failed, undo.State);
-            Assert.Equal(after, e.State());
+            Assert.Equal(JobState.DoneWithIssues, undo.State);
             Assert.Equal("meins", File.ReadAllText(foreign));
             Assert.Empty(e.Bin.Recycled);
-            Assert.NotEqual(before, after);
-            Assert.Contains("Neu/a.pdf=a.pdf", after);                                                        // nichts verloren
+            Assert.Equal(before.Concat(new[] { "Neu=/", "Neu/eigene.txt=meins" }).Order(StringComparer.Ordinal), e.State().Order(StringComparer.Ordinal));
+            Assert.True(Assert.Single(e.J.Recent()).Undone);
         }
 
         /// <summary>Ohne Papierkorb wird ein neuer Ordner nicht aufgezeichnet (Rücknahme löscht nie endgültig): die Dateien kommen zurück, der leere Ordner bleibt.</summary>

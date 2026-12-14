@@ -40,10 +40,10 @@ namespace Aitri.Core.Tests
         [Fact]
         public void Repair_PrivateUseChars_Mapped()
         {
-            Assert.Equal("a-b", NameRepair.Repair("ab".Replace('', ''), false).Replace(':', '-'));   // U+F022 = „:“ → „-“
-            Assert.Equal("a-b", NameRepair.Repair("ab", false));
-            Assert.Equal("a_b", NameRepair.Repair("ab", false));      // unbekannt → „_“
-            Assert.Equal("ab", NameRepair.Repair("ab", false));       // Steuerzeichen-Bereich → entfernt
+            Assert.Equal("a-b", NameRepair.Repair("a\uF022b".Replace('\uF022', '\uF022'), false).Replace(':', '-'));   // U+F022 = „:“ → „-“
+            Assert.Equal("a-b", NameRepair.Repair("a\uF022b", false));
+            Assert.Equal("a_b", NameRepair.Repair("a\uF0FFb", false));      // unbekannt → „_“
+            Assert.Equal("ab", NameRepair.Repair("a\uF001b", false));       // Steuerzeichen-Bereich → entfernt
         }
 
         [Fact]

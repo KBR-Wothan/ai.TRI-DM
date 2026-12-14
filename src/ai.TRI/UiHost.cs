@@ -50,6 +50,26 @@ namespace Aitri
         public async Task<CopyRequest?> AskCopyAsync(CopyRequest proposal)
             => await _window.ShowOverlayAsync(new CopyDialog(proposal, _rt.Platform.Fs, _rt.Services.Settings.ShowHidden)) as CopyRequest;
 
+        /// <summary>Alt+F5: Packdialog (<see cref="PackDialog"/>) mit dem Vorschlag; liefert die bestätigte Anfrage.</summary>
+        public async Task<PackRequest?> AskPackAsync(PackRequest proposal)
+            => await _window.ShowOverlayAsync(new PackDialog(proposal)) as PackRequest;
+
+        /// <summary>Alt+F9 bzw. F5 im zip: Entpackdialog (<see cref="UnpackDialog"/>) mit dem Vorschlag; liefert die bestätigte Anfrage.</summary>
+        public async Task<UnpackRequest?> AskUnpackAsync(UnpackRequest proposal)
+            => await _window.ShowOverlayAsync(new UnpackDialog(proposal, _rt.Platform.Fs)) as UnpackRequest;
+
+        /// <summary>Prüfsummen erstellen (Palette, Rechtsklickmenü): <see cref="ChecksumDialog"/> mit dem Vorschlag; liefert die bestätigte Anfrage.</summary>
+        public async Task<ChecksumRequest?> AskChecksumAsync(ChecksumRequest proposal)
+            => await _window.ShowOverlayAsync(new ChecksumDialog(proposal)) as ChecksumRequest;
+
+        /// <summary>Enter auf einer Prüfsummendatei: <see cref="ChecksumOpenDialog"/> – Prüfen (Vorgabe) oder Öffnen; Esc = null.</summary>
+        public async Task<ChecksumOpen?> AskChecksumOpenAsync(string fileName)
+            => await _window.ShowOverlayAsync(new ChecksumOpenDialog(fileName)) is ChecksumOpen choice ? choice : null;
+
+        /// <summary>Das Ergebnis einer Prüfung (<see cref="ChecksumResultWindow"/>, Daten vom fertigen Auftrag); fertig, wenn das Fenster zu ist.</summary>
+        public async Task ShowChecksumResultAsync(ChecksumVerifyJob job)
+            => await _window.ShowOverlayAsync(new ChecksumResultWindow(job, _rt.Platform.Fs));
+
         /// <summary>
         /// F8 / Umschalt+F8: Rückfrage vor dem Löschen (Wortlaut und Standardknopf siehe <see cref="DeleteDialog"/>). „Nicht mehr fragen“
         /// (nur beim Papierkorb, nur mit Ja) schaltet <see cref="AppSettings.ConfirmRecycle"/> ab und speichert gleich (nicht auf dem UI-Thread).
@@ -66,9 +86,16 @@ namespace Aitri
             return true;
         }
 
-        /// <summary>F7 / Umschalt+F4: Name abfragen; nur gültige Namen (Prüfung bei jedem Tastendruck).</summary>
-        public async Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate)
-            => await _window.ShowOverlayAsync(new NameDialog(title, initial, validate)) as string;
+        /// <summary>F7 / Umschalt+F4: Name abfragen; nur gültige Namen (Prüfung bei jedem Tastendruck). Mit Hinweis unter dem Feld (Alt+F7 im zip).</summary>
+        public async Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate, string? hint = null)
+            => await _window.ShowOverlayAsync(new NameDialog(title, initial, validate, hint)) as string;
+
+        /// <summary>Alt+Enter im zip: die Angaben des Eintrags (<see cref="ZipEntryInfoDialog"/>, nur aus dem Speicher); Enter und Esc schließen.</summary>
+        public async Task ShowZipEntryInfoAsync(ZipNode node, string displayPath)
+            => await _window.ShowOverlayAsync(new ZipEntryInfoDialog(node, displayPath));
+
+        /// <summary>„Weitere Optionen (Windows)“: das Windows-Menü am Rechtsklick bzw. an der Cursorzeile (<see cref="MainWindow.ShowSystemMenuAsync"/>).</summary>
+        public Task ShowSystemMenuAsync(IReadOnlyList<string> paths, bool background = false) => _window.ShowSystemMenuAsync(paths, background);
 
         /// <summary>
         /// Strg+M: Mehrfach-Umbenennen (<see cref="MultiRenameDialog"/>). Ob ein neuer Name im Ordner schon vergeben ist, sagt die Namensliste
@@ -326,7 +353,26 @@ namespace Aitri
         }
 
         /// <summary>app.info: Infofenster „Über ai.TRI“ mit den Tasten der geltenden Belegung (Enter und Esc schließen).</summary>
-        public async Task ShowInfoAsync() => await _window.ShowOverlayAsync(new InfoDialog(_window.Keys, _rt.Commands));
+        public async Task ShowInfoAsync() => await _window.ShowOverlayAsync(new InfoDialog(_window.Keys, _rt.Commands) { CheckUpdates = OpenReleasePageAsync });
+
+        /// <summary>
+        /// app.checkUpdates und Knopf im Infofenster: die Seite der Veröffentlichungen (<see cref="InfoDialog.RepositoryUrl"/> + „/releases“) im
+        /// Browser. Der Shell-Aufruf läuft im Hintergrund (er kann hängen, z. B. bei einem langsamen Standardprogramm); ein Fehler wird zur Meldung.
+        /// </summary>
+        public async Task OpenReleasePageAsync()
+        {
+            string url = InfoDialog.RepositoryUrl + @"/releases";
+            IShell shell = _rt.Platform.Shell;
+            try
+            {
+                await Task.Run(() => shell.OpenWithDefault(url));
+            }
+            catch (Exception e)
+            {
+                // bewusst jede Ausnahme: ein Browser, der nicht startet, darf das Programm nicht mitreißen
+                Notify(L.F("Die Seite {0} lässt sich nicht öffnen: {1}", url, e.Message), error: true);
+            }
+        }
 
         /// <summary>Strg+J: Liste der Aufträge ausklappen (Fokus darin; Esc klappt sie ein).</summary>
         public Task ShowQueueAsync()
@@ -433,18 +479,43 @@ namespace Aitri
         static readonly DataFormat<byte[]> DropEffectFormat = DataFormat.CreateBytesPlatformFormat(@"Preferred DropEffect");
         const int DropEffectMove = 2, DropEffectCopy = 5;
 
+        /// <summary>Zeitgrenze für das Auflösen der Pfade bei Strg+C / Strg+X (Tests verkürzen sie).</summary>
+        internal static TimeSpan ClipboardResolveLimit = TimeSpan.FromSeconds(10);
+
+        /// <summary>Für Tests: löst einen Pfad zum Eintrag der Zwischenablage auf (statt des StorageProvider des Fensters).</summary>
+        internal Func<string, Task<IStorageItem?>>? ClipboardItemOf { get; set; }
+
         /// <summary>Strg+C / Strg+X: Dateien und Ordner als Dateiliste in die Zwischenablage, dazu „ausgeschnitten“ für den Explorer.</summary>
         public async Task SetFileClipboardAsync(IReadOnlyList<string> paths, bool cut)
         {
             if (_window.Clipboard is not { } clipboard) throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
-            var data = new DataTransfer();
-            foreach (string path in paths)
+            // Datei oder Ordner? Das fragt das Dateisystem – auf einem hängenden Netzlaufwerk beliebig lange. Deshalb im Hintergrund und mit
+            // Zeitgrenze (Anti-Freeze); erst die fertigen Einträge kommen auf dem UI-Thread in die Zwischenablage. Der StorageProvider löst
+            // lokale Pfade ohne den UI-Thread auf (Datei zuerst; ein Ordner ist keine Datei).
+            IStorageProvider storage = _window.StorageProvider;
+            Func<string, Task<IStorageItem?>> itemOf = ClipboardItemOf ?? (async path =>
+                (IStorageItem?)await storage.TryGetFileFromPathAsync(path).ConfigureAwait(false)
+                ?? await storage.TryGetFolderFromPathAsync(path).ConfigureAwait(false));
+            Task<List<IStorageItem>> resolve = Task.Run(async () =>
             {
-                IStorageItem? item = Directory.Exists(path)
-                    ? await _window.StorageProvider.TryGetFolderFromPathAsync(path)
-                    : await _window.StorageProvider.TryGetFileFromPathAsync(path);
-                if (item != null) data.Add(DataTransferItem.CreateFile(item));
+                var found = new List<IStorageItem>();
+                foreach (string path in paths)
+                    if (await itemOf(path).ConfigureAwait(false) is { } item) found.Add(item);
+                return found;
+            });
+            List<IStorageItem> items;
+            try
+            {
+                items = await resolve.WaitAsync(ClipboardResolveLimit);
             }
+            catch (TimeoutException)
+            {
+                // die Auflösung läuft im Hintergrund weiter, ihr Ergebnis wird verworfen
+                _ = resolve.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
+                throw new InvalidOperationException(L.T("Die Einträge antworten nicht – nichts in die Zwischenablage gelegt."));
+            }
+            var data = new DataTransfer();
+            foreach (IStorageItem item in items) data.Add(DataTransferItem.CreateFile(item));
             if (data.Items.Count == 0) throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
             data.Add(DataTransferItem.Create(DropEffectFormat, BitConverter.GetBytes(cut ? DropEffectMove : DropEffectCopy)));
             await clipboard.SetDataAsync(data);

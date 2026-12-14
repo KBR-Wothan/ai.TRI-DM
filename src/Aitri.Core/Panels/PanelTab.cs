@@ -128,6 +128,7 @@ namespace Aitri
                 _watcher?.Dispose();
                 _pending?.Dispose();
                 _watcher = _pending = null;
+                StopMeasure();
             }
         }
 
@@ -138,6 +139,7 @@ namespace Aitri
             int gen;
             CancellationTokenSource cts;
             bool sameDir;
+            StopMeasure();   // Ordnerwechsel und Neuladen brechen die Berechnung von Ordnergrößen ab (die Zeilen werden ersetzt)
             lock (_gate)
             {
                 if (_disposed) return Task.CompletedTask;

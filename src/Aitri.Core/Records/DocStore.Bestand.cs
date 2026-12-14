@@ -109,7 +109,7 @@ VALUES ($sha, $p, $w, $g, $z, $s, $st, $m, $t);",
         public IReadOnlyList<BestandEntry> Bestand(BestandState? state = null)
         {
             if (!File.Exists(FilePath)) return [];
-            return Run(write: true, c =>
+            return Run(write: Upgrade, c =>
             {
                 var list = new List<BestandEntry>();
                 using SqliteCommand q = state is { } s
@@ -126,7 +126,7 @@ VALUES ($sha, $p, $w, $g, $z, $s, $st, $m, $t);",
         {
             ArgumentException.ThrowIfNullOrEmpty(sha);
             if (!File.Exists(FilePath)) return null;
-            return Run(write: true, c =>
+            return Run(write: Upgrade, c =>
             {
                 using SqliteCommand q = Cmd(c, null, BestandSelect + @" WHERE sha = $sha;", (@"$sha", sha.ToLowerInvariant()));
                 using SqliteDataReader r = q.ExecuteReader();
@@ -214,7 +214,7 @@ VALUES ($sha, $p, $w, $g, $z, $s, $st, $m, $t);",
         {
             ArgumentException.ThrowIfNullOrEmpty(sha);
             if (!File.Exists(FilePath)) return [];
-            return Run(write: true, c =>
+            return Run(write: Upgrade, c =>
             {
                 var list = new List<string>();
                 using SqliteCommand q = Cmd(c, null, @"SELECT pfad FROM beleg_ort WHERE sha = $sha ORDER BY pfad;", (@"$sha", sha.ToLowerInvariant()));

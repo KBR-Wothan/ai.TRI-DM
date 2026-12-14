@@ -210,7 +210,7 @@ namespace Aitri.Core.Tests
             var (act, undone) = Assert.Single(e.J.Recent());
             Assert.False(undone);
             Assert.Equal(job.Title, act.Title);
-            Assert.Equal(new[] { "Copied Ziel/eins.txt", "Created Ziel/A", "Created Ziel/B" }, Steps(act, e.T).Order(StringComparer.Ordinal));
+            Assert.Equal(new[] { "Copied Ziel/A/x.pdf", "Copied Ziel/B/C/y.pdf", "Copied Ziel/eins.txt", "Created Ziel/A", "Created Ziel/B" }, Steps(act, e.T).Order(StringComparer.Ordinal));
             Assert.Equal(UndoStepKind.Copied, act.Steps[^1].Kind);   // die angelegten Ordner zuerst (die Rücknahme geht rückwärts)
 
             Job undo = await e.Undo();
@@ -235,18 +235,18 @@ namespace Aitri.Core.Tests
             Assert.Equal(JobState.Done, Assert.Single(await e.AllJobsDone()).State);
             Assert.Equal(new[] { "A/", "A/vorher.txt:v", "A/x.pdf:xx", "B/", "B/C/", "B/C/y.pdf:yyy", "eins.txt:1" }, Tree(e.Ziel));
             UndoAction act = Assert.Single(e.J.Recent()).Action;
-            Assert.Equal(new[] { "Copied Ziel/A/x.pdf", "Copied Ziel/eins.txt", "Created Ziel/B" }, Steps(act, e.T).Order(StringComparer.Ordinal));
+            Assert.Equal(new[] { "Copied Ziel/A/x.pdf", "Copied Ziel/B/C/y.pdf", "Copied Ziel/eins.txt", "Created Ziel/B" }, Steps(act, e.T).Order(StringComparer.Ordinal));
 
             Assert.Equal(JobState.Done, (await e.Undo()).State);
             Assert.Equal(new[] { "A/", "A/vorher.txt:v" }, Tree(e.Ziel));
         }
 
         /// <summary>
-        /// Gab es schon den Zielordner selbst nicht, ist er der oberste angelegte Ordner: ein einziger Schritt „Created“ für alles (die
-        /// Unterordner darin bekommen keinen eigenen).
+        /// Gab es schon den Zielordner selbst nicht, ist er der oberste angelegte Ordner: ein einziger Schritt „Created“ für ihn (die
+        /// Unterordner darin bekommen keinen eigenen), dazu je oberstem kopiertem Eintrag darin ein Schritt „Copied“.
         /// </summary>
         [Fact]
-        public async Task KeepStructure_NewTargetFolder_OneCreatedStep()
+        public async Task KeepStructure_NewTargetFolder_OneCreatedStep_PlusTopEntries()
         {
             using var e = await Setup();
             e.Ui.CopyAnswer = p => p with { TargetDir = e.T.P("Neu/Tief") };
@@ -255,7 +255,9 @@ namespace Aitri.Core.Tests
 
             Assert.Equal(JobState.Done, Assert.Single(await e.AllJobsDone()).State);
             Assert.Equal(Original, Tree(e.T.P("Neu/Tief")));
-            Assert.Equal(new[] { "Created Neu" }, Steps(Assert.Single(e.J.Recent()).Action, e.T));
+            // der Ordner steht für alles darin; seine obersten Einträge stehen zusätzlich da (Rücknahme einzeln, Fremdes darin bleibt)
+            Assert.Equal(new[] { "Created Neu", "Copied Neu/Tief/eins.txt", "Copied Neu/Tief/A/x.pdf", "Copied Neu/Tief/B/C/y.pdf" },
+                Steps(Assert.Single(e.J.Recent()).Action, e.T));
 
             Assert.Equal(JobState.Done, (await e.Undo()).State);
             Assert.False(Directory.Exists(e.T.P("Neu")));
@@ -573,7 +575,10 @@ namespace Aitri.Core.Tests
             Assert.Equal(answer switch { ErrorAnswer.Retry => JobState.Done, ErrorAnswer.Abort => JobState.Failed, _ => JobState.DoneWithIssues }, job.State);
             Assert.Equal(retry ? Original : new[] { "A/", "A/x.pdf:xx", "B/", "eins.txt:1" }, Tree(e.Ziel));
             UndoAction act = Assert.Single(e.J.Recent()).Action;
-            Assert.Equal(new[] { "Copied Ziel/eins.txt", "Created Ziel/A", "Created Ziel/B" }, Steps(act, e.T).Order(StringComparer.Ordinal));
+            string[] expectedSteps = retry
+                ? ["Copied Ziel/A/x.pdf", "Copied Ziel/B/C/y.pdf", "Copied Ziel/eins.txt", "Created Ziel/A", "Created Ziel/B"]
+                : ["Copied Ziel/A/x.pdf", "Copied Ziel/eins.txt", "Created Ziel/A", "Created Ziel/B"];      // ohne Wiederholen fehlt y.pdf
+            Assert.Equal(expectedSteps, Steps(act, e.T).Order(StringComparer.Ordinal));
 
             e.Fs.BeforeCall = null;
             Assert.Equal(JobState.Done, (await e.Undo()).State);

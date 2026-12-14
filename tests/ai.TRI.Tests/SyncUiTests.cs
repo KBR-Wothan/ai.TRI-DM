@@ -155,6 +155,21 @@ namespace Aitri.Tests
             => new(s, left, right, left == null ? null : new FileEntry { Name = left, Kind = EntryKind.File, Size = 10 },
                 right == null ? null : new FileEntry { Name = right, Kind = EntryKind.File, Size = 20 }, false, null, []);
 
+        /// <summary>Stand 5: genau eine Aktion ohne Papierkorb heißt „1 Aktion lässt sich nicht …“ (Einzahl), mehrere bleiben in der Mehrzahl.</summary>
+        [AvaloniaFact]
+        public void SyncPreview_OneNotUndoable_Singular()
+        {
+            string l = Path.Combine(Path.GetTempPath(), "links"), r = Path.Combine(Path.GetTempPath(), "rechts");
+            var one = SyncPlanner.Plan([Row(CompareState.LeftOnly, "neu.txt", null)], SyncTemplate.RightLikeLeft);
+            var d = new SyncPreviewDialog(SyncPlanner.Summarize(one, l, r, _ => false), one);
+            Assert.StartsWith("1 Aktion lässt sich nicht rückgängig machen (kein Papierkorb).", d.NotUndoableText);
+            Assert.DoesNotContain("1 Aktionen", d.NotUndoableText);
+
+            var two = SyncPlanner.Plan([Row(CompareState.LeftOnly, "a.txt", null), Row(CompareState.LeftOnly, "b.txt", null)], SyncTemplate.RightLikeLeft);
+            d = new SyncPreviewDialog(SyncPlanner.Summarize(two, l, r, _ => false), two);
+            Assert.StartsWith("2 Aktionen lassen sich nicht rückgängig machen (kein Papierkorb).", d.NotUndoableText);
+        }
+
         /// <summary>
         /// Review M3: der Hinweis ohne Papierkorb sagt nur, was zutrifft (endgültig gelöscht, überschrieben, neu angelegt), was „Rückgängig“ danach
         /// noch zurücknimmt, und die Vorschau nennt die Zeilen, die der Filter ausblendet und die unverändert bleiben.
@@ -166,7 +181,7 @@ namespace Aitri.Tests
             var copyOnly = SyncPlanner.Plan([Row(CompareState.LeftOnly, "neu.txt", null)], SyncTemplate.RightLikeLeft);
             SyncSummary s = SyncPlanner.Summarize(copyOnly, l, r, _ => false) with { Hidden = 2 };
             var d = new SyncPreviewDialog(s, copyOnly);
-            Assert.Contains("1 Aktionen lassen sich nicht rückgängig machen (kein Papierkorb)", d.NotUndoableText);
+            Assert.Contains("1 Aktion lässt sich nicht rückgängig machen (kein Papierkorb).", d.NotUndoableText);
             Assert.DoesNotContain("gelöscht", d.NotUndoableText);
             Assert.DoesNotContain("überschrieben", d.NotUndoableText);
             Assert.Contains("Neu angelegt, bleibt auch nach „Rückgängig“: 1", d.NotUndoableText);
@@ -197,7 +212,7 @@ namespace Aitri.Tests
             SyncSummary s = SyncPlanner.Summarize(items, l, r, p => p.StartsWith(l, StringComparison.OrdinalIgnoreCase));
             Assert.Equal(1, s.NotUndoable);
             var d = new SyncPreviewDialog(s, items);
-            Assert.Contains("1 Aktionen lassen sich nicht rückgängig machen (kein Papierkorb)", d.NotUndoableText);
+            Assert.Contains("1 Aktion lässt sich nicht rückgängig machen (kein Papierkorb).", d.NotUndoableText);
             Assert.Contains("Strg+Z nimmt danach 2 der 3 Aktionen zurück", d.NotUndoableText);
             Assert.DoesNotContain("nichts davon", d.NotUndoableText);
         }

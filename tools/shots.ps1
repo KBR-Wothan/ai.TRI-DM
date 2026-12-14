@@ -5,7 +5,8 @@
 # (Gefahr-Knopf), Einstellungen mit der Gruppe "Anpassen", leere Favoriten, leerer Ordner, Fenster in Mindestbreite; aus Stand 3:
 # Belegeingang-Fenster, Job-Fenster (oben, Benennung, KI), Vorautorisierung, Meldung am Infobereich; aus Stand 4: Suchdialog, Suchergebnis
 # mit Kopf- und Lueckenzeile, Lueckenliste, flache Ansicht, Vergleichsoptionen, Vergleichsansicht, Vorschau des Angleichens, Gruppe "Suche";
-# aus Stand 4.1: Zusammenfassen, Ordner aufraeumen (Startdialog, Vorschau), Fehler erklaeren.
+# aus Stand 4.1: Zusammenfassen, Ordner aufraeumen (Startdialog, Vorschau), Fehler erklaeren; aus Stand 5: zip-Tab, Packen, Entpacken,
+# Ergebnis der Pruefsummen, eigene Uebersicht und ihr Formular, Planfenster, Einstellungen "KI-Programme (MCP)", MCP-Verlauf.
 #   tools\shots.ps1                 Bilder nach %TEMP%\aitri-shots
 #   tools\shots.ps1 -Out <Ordner>   Bilder in diesen Ordner
 # Spiegelt wie tools\test.ps1 in einen lokalen Ordner (AITRI_BUILD_DIR, sonst %LOCALAPPDATA%\Temp\aitri-build) und fuehrt dort nur die
@@ -18,7 +19,8 @@ $views = 'main', 'viewer-text', 'viewer-hex', 'viewer-image', 'rename', 'rename-
     'pathbar-tabs', 'filter-line', 'mark-accent', 'mark-red', 'copy-dialog', 'delete-danger', 'settings-hub', 'favorites-empty', 'empty-folder', 'narrow-window',
     'inbox', 'job', 'job-naming', 'job-ki', 'preauth', 'notification',
     'search-dialog', 'search-result', 'search-gaps', 'flat-view', 'compare-options', 'compare', 'sync-preview', 'settings-search',
-    'ki-summary', 'ki-organize-start', 'ki-organize-preview', 'ki-explain'
+    'ki-summary', 'ki-organize-start', 'ki-organize-preview', 'ki-explain',
+    'zip-tab', 'pack-dialog', 'unpack-dialog', 'checksum-result', 'overview-custom', 'overview-editor', 'plan-window', 'mcp-settings', 'mcp-history'
 function Get-Shots([string]$dir) {
     foreach ($v in $views) {
         foreach ($theme in 'light', 'dark') { foreach ($lang in 'de', 'en') { Get-Item (Join-Path $dir "$v-$theme-$lang.png") -ErrorAction SilentlyContinue } }
