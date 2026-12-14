@@ -3231,3 +3231,11 @@
 3295	Freigabe „{0}“: kein Ordner
 3296	Freigabe „{0}“: {1}
 3297	Freigabe
+3298	Nicht gefunden: {0}
+3299	Der Eintrag ließ sich nicht lesen (gesperrt, kein Zugriff oder nicht erreichbar).
+3300	Unbekannter Parameter: {0}
+3301	Parameter fehlt: {0}
+3302	Ungültiger Wert für {0}
+3303	Ungültige Fortsetzung (cursor).
+3304	Kein Ordner erlaubt, nur Dateien: {0}
+3305	Der Leseprozess für Dokumenttext lässt sich gerade nicht starten.
