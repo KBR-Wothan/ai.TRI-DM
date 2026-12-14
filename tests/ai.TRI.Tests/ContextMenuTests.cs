@@ -148,16 +148,17 @@ namespace Aitri.Tests
             string[] ids =
             {
                 "nav.open", "view.file", "edit.file", "file.copy", "file.move", "file.rename", "file.delete", "file.deletePermanent",
-                "nav.copyPath", "file.mkdir",
+                "nav.copyPath", "check.audit", "file.mkdir",
             };
             Assert.Equal(ids, Ids(m));
             Assert.Equal(new[] { "Öffnen", "Ansehen", "Bearbeiten", "Kopieren", "Verschieben", "Umbenennen", "In den Papierkorb", "Endgültig löschen",
-                "Pfad kopieren", "Neuer Ordner" }, CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
+                "Pfad kopieren", "Prüfen (Archivtauglichkeit) …", "Neuer Ordner" }, CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
             foreach (string id in ids)
                 Assert.Equal(KeyDisplay.First(w.Keys, id), CommandMenu.HeaderOf(Item(m, id)).Key);
             Assert.Equal("F5", CommandMenu.HeaderOf(Item(m, "file.copy")).Key);
             Assert.Equal("Umschalt+F8", CommandMenu.HeaderOf(Item(m, "file.deletePermanent")).Key);
-            Assert.All(CommandMenu.CommandItems(m), i => Assert.True(i.IsEnabled, CommandMenu.IdOf(i)));
+            // Prüfen gibt es nur unter Windows (sonst ausgegraut mit Grund)
+            Assert.All(CommandMenu.CommandItems(m), i => Assert.True(i.IsEnabled || (!OperatingSystem.IsWindows() && CommandMenu.IdOf(i) == "check.audit"), CommandMenu.IdOf(i)));
             w.Close();
         }
 
@@ -253,7 +254,7 @@ namespace Aitri.Tests
 
             ContextMenu m = RightClick(w, free);
             Assert.Null(CommandMenu.TitleOf(m));
-            Assert.Equal(new[] { "file.mkdir", "file.newFile", "nav.refresh", "view.hidden", "view.columns" }, Ids(m));
+            Assert.Equal(new[] { "file.mkdir", "file.newFile", "nav.refresh", "check.auditFolder", "view.hidden", "view.columns" }, Ids(m));
             Assert.Equal(new[] { "Neuer Ordner", "Neue Datei", "Neu laden", "Ausgeblendete Dateien", "Spalten …" },
                 CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
             Assert.Equal(KeyDisplay.First(w.Keys, "nav.refresh"), CommandMenu.HeaderOf(Item(m, "nav.refresh")).Key);

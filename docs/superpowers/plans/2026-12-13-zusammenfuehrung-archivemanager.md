@@ -141,6 +141,15 @@ die Prüf-Befehle der Kommandozeile aus `Program.cs` (`toxic`, `deep`, `repair`,
 ### U2 – Sicherungskern anbinden (M)
 Dateien: `Backup*.cs` (inkl. `MoveJournal` in `BackupIndex.cs`), `TargetFs`, `TargetSetup`, `TargetCompare`, `Rclone*.cs`, `RcloneErrors`,
 `MirrorRun`, `RunHistory`, `JobCheck`, `CloudLogin`, `RunLock`, `BackupQueue`, der `--cli job`-Teil (`BackupCli`).
+*Stand 2026-12-14 (nach U1):* U2 schrumpft auf Entscheidungen; der Kern ist seit U1a/U1 übernommen, Datenordner und Sprachtexte
+hängen an ai.TRI. Bewusst **nicht** umgebaut:
+- `ChildJob` bleibt: `IProcessLauncher` verwirft die Fehlerausgabe und kennt keine Umgebungsvariablen – rclone schreibt sein
+  JSON-Protokoll auf stderr und braucht `RCLONE_CONFIG_PASS` sowie das Entfernen fremder `RCLONE_*`-Variablen. Ein Ausbau des
+  abgeschotteten Launchers wäre mehr Risiko als Nutzen; das Job-Objekt (beenden beim Programmende) ist in `ChildJob` schon da.
+- `rclone.pass` bleibt eigene Datei: `ISecretStore.Get` liefert bei Lesefehler und Verlust gleichermaßen null; `RcloneConfig`
+  muss beides unterscheiden („verloren“ setzt die Konten zurück, ein gesperrter Lesezugriff darf das nie). Der Leser für die alte
+  Entropie entfällt (nie produktiv). Zusammenlegen mit `secrets.dat`, wenn `ISecretStore` Lesefehler meldet.
+- Ins Programmpaket (build.cmd, release.ps1, THIRD-PARTY-NOTICES) kommt rclone mit U4, wie in `tools/get-rclone.ps1` vermerkt.
 - `ChildJob` **entfällt**: rclone-Prozesse über `WinProcessLauncher` (Job-Objekte gibt es dort schon).
 - DPAPI (`RcloneConfig`): über `ISecretStore`; zusätzlich Leser für die alte Entropie `CSS ArchiveManager rclone`.
 - rclone: `tools/get-tools.ps1` lädt zusätzlich rclone (Windows; **Linux-Fassung für Cloud-Tests**), Prüfsumme wie bisher; `build.cmd`
@@ -158,6 +167,13 @@ Dateien: `Backup*.cs` (inkl. `MoveJournal` in `BackupIndex.cs`), `TargetFs`, `Ta
 - Abkürzungsfenster und Ideenspeicher (~1.000 Zeilen WinForms) in Avalonia.
 - Befehle in Befehlspalette und Bereichsleiste (`check.*`), Prüfliste `docs/Pruefliste-Pruefen.md`, kopflose Bildschirmfotos
   (hell/dunkel, de/en) statt `MainForm.Shots`.
+- **Stand Teil 1 (Audit lesen):** Archivziele und abgeleitete Grenzwerte im Kern (`ArchiveTargets`), Prüfen einer Auswahl
+  (`CheckRun`: jeder gewählte Ordner zählt ab sich selbst, einzelne Dateien je Elternordner nur mit eigenen Befunden), Befehle
+  `check.audit` (Auswahl, **Rechtsklickmenü einer Zeile** – Vorgabe Knud 2026-12-14: ein oder mehrere markierte Ordner/Dateien) und
+  `check.auditFolder` (Ordner des Tabs, Rechtsklick auf freie Fläche), Bereichsleiste Resilienz, Prüffenster (Ziele mit Hinweisen,
+  Grenzwerte, „Ablage unter“, abbrechbares Einlesen, Kategorie-Filter, In Dateien zeigen, CSV). Ziele/Grenzwerte in `resilienz.ini`.
+  Offen in U3: Bereinigen, Umbenennen/Kürzen samt Abkürzungsfenster und KI, Nachweis, Zurücknehmen über `UndoJournal`,
+  Befundlisten-Cache, Prüfliste, Bildschirmfotos hell/dunkel/en.
 
 ### U4 – „Daten verteilen“: Ziele, Konten, Spiegeln, ein Auftragsmodell (L)
 Hier entsteht alles, was Spiegeln **und** später Sichern brauchen:

@@ -40,7 +40,8 @@ namespace Aitri
             new FeatureArea("Daten verteilen", new[] { new FeatureItem(null, "Spiegeln (kommt noch)") }),
             new FeatureArea("Resilienz", new[]
             {
-                new FeatureItem(null, "Prüfen (kommt noch)"), new FeatureItem(null, "Daten sichern (kommt noch)"),
+                new FeatureItem("check.audit"), new FeatureItem("check.auditFolder"),
+                new FeatureItem(null, "Bereinigen, Umbenennen, Kürzen (kommt noch)"), new FeatureItem(null, "Daten sichern (kommt noch)"),
             }),
         };
 
