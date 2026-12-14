@@ -2608,3 +2608,99 @@
 3020	There is no Windows menu inside a zip.
 3021	The entries are in different folders – only the row under the cursor is used.
 3025	The properties window is not responding (e.g. network drive) – try again later.
+3026	Custom overview
+3027	This overview comes from a newer version of ai.TRI – not everything is understood.
+3028	Source ‘{0}’ does not exist (yet) – showing the documents.
+3029	Unknown layout – shown as a list.
+3030	Document type ‘{0}’ no longer exists – ignored.
+3031	1 document without a date lies outside the period.
+3032	{0} documents without a date lie outside the period.
+3033	Period: date ‘{0}’ invalid – ignored.
+3034	Period: “last {0} years” invalid – ignored.
+3035	More than {0} filters – the rest ignored.
+3036	Field ‘{0}’ no longer exists – filter ignored.
+3037	Choice value ‘{1}’ no longer exists for ‘{0}’ – value ignored.
+3038	Choice value ‘{1}’ no longer exists for ‘{0}’ – filter ignored.
+3039	Unknown comparison for ‘{0}’.
+3040	Unknown comparison for ‘{0}’ – filter ignored.
+3041	Filter on ‘{0}’ without a suitable value – ignored.
+3042	“between” for ‘{0}’ needs exactly two values.
+3043	“is one of” for ‘{0}’ needs at least one value.
+3044	Filter on ‘{0}’ needs exactly one value.
+3045	“greater”, “less” and “between” do not work for ‘{0}’ (choice).
+3046	“greater”, “less” and “between” do not work for ‘{0}’ (choice) – filter ignored.
+3047	Filter on ‘{0}’: value ‘{1}’ does not fit the field – ignored.
+3048	Filter on ‘{0}’: ‘{1}’ is not a date (YYYY-MM-DD).
+3049	Filter on ‘{0}’: ‘{1}’ is not a number.
+3050	A building block has no field.
+3051	Field ‘{0}’ does not exist.
+3052	The overview needs a name.
+3053	The name is too long ({0} characters at most).
+3054	The description is too long ({0} characters at most).
+3055	Format version {0} is not supported.
+3056	Source ‘{0}’ does not exist.
+3057	Document type ‘{0}’ does not exist.
+3058	Period: date ‘{0}’ invalid.
+3059	Period: “from” is after “to”.
+3060	Period: “last {0} years” is not possible (1 to {1}).
+3061	Too many filters ({0} at most).
+3062	Choice value ‘{1}’ does not exist for ‘{0}’.
+3063	Unknown layout.
+3064	The list needs at least one column.
+3065	Too many columns ({0} at most).
+3066	Grouped needs one or two grouping fields.
+3067	Two groupings at most.
+3068	At least one measure.
+3069	The crosstab needs exactly one row field.
+3070	The crosstab needs a column field.
+3071	The crosstab shows exactly one measure.
+3072	Too many measures ({0} at most).
+3073	Unknown measure.
+3074	Measure “{0}” needs a field.
+3075	Measure “{0}” needs an amount or number field ({1} is neither).
+3076	Too many sort orders ({0} at most).
+3077	Sorting by the measure is only available when grouped and in the crosstab.
+3078	Sorting by ‘{0}’ is only possible here by a grouping field or the measure.
+3079	Average
+3080	Minimum
+3081	Maximum
+3082	(not stated)
+3083	Average {0}
+3084	Minimum {0}
+3085	Maximum {0}
+3086	(too large)
+3087	More than {0} measures – the rest ignored.
+3088	Unknown measure – ignored.
+3089	Measure “{0}” without a field – ignored.
+3090	Field ‘{0}’ no longer exists – measure ignored.
+3091	Measure “{0}” needs an amount or number field ({1} is neither) – ignored.
+3092	No measure – showing the count.
+3093	Amounts in {0} currencies – totalled separately.
+3094	1 document without {0} not totalled.
+3095	{0} documents without {1} not totalled.
+3096	1 document without {0} is listed under “(not stated)”.
+3097	{0} documents without {1} are listed under “(not stated)”.
+3098	All documents
+3099	More than {0} sort orders – the rest ignored.
+3100	Sorting by ‘{0}’ is only possible here by a grouping field or the measure – ignored.
+3101	Field ‘{0}’ no longer exists – sort order ignored.
+3102	Field ‘{0}’ no longer exists – grouping ignored.
+3103	More than {0} columns – the rest ignored.
+3104	Field ‘{0}’ no longer exists – column ignored.
+3105	No columns – showing date, sender, type and amount.
+3106	Sorting by the measure is only available when grouped and in the crosstab – ignored.
+3107	Two groupings at most – the rest ignored.
+3108	Grouped without a grouping field – one row for all documents.
+3109	The crosstab has one row field – the rest ignored.
+3110	Crosstab without a row field – one row for all documents.
+3111	Crosstab without a column field – columns by year.
+3112	Field ‘{0}’ no longer exists – columns by year.
+3113	The crosstab shows only the first measure.
+3114	Overall
+3115	More than {0} columns – the rest is under “(more)”.
+3116	(more)
+3117	Year
+3118	Month
+3119	File name
+3120	{0} (copy)
+3121	Copy of the built-in overview “{0}”.
