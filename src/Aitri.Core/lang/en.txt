@@ -3096,3 +3096,4 @@
 3517	mcp claude desktop claude code ai program share history log
 3518	Ad_just AI programs (MCP) …
 3519	Allow MCP server, shared folders, document data per client, add to Claude Desktop, command line for Claude Code, history
+3520	The zip self-test needs a folder: dir=<empty folder>

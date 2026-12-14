@@ -3453,3 +3453,4 @@
 3517	mcp claude desktop claude code ki-programm freigabe verlauf protokoll
 3518	KI-Programme (MCP) ver_walten …
 3519	MCP-Server erlauben, freigegebene Ordner, Belegdaten je Mandant, in Claude Desktop eintragen, Befehlszeile für Claude Code, Verlauf
+3520	Für den Selbsttest zip fehlt der Ordner: dir=<leerer Ordner>
