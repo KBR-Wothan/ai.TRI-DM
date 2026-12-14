@@ -25,6 +25,12 @@ namespace Aitri.Tasks
 
         /// <summary>Shell (Programme starten).</summary>
         IPlatform Platform { get; }
+
+        /// <summary>
+        /// Die eigenen Übersichten (Ordner „Übersichten“ im Einstellungsort, Stand 5); null = hier nicht möglich (kein Einstellungsort zum
+        /// Schreiben). Immer derselbe Speicher (er merkt sich, was er gelesen hat – für „inzwischen geändert“); angelegt erst bei Bedarf.
+        /// </summary>
+        OverviewStore? Overviews { get; }
     }
 
     /// <summary>

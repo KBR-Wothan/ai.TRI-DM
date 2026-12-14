@@ -2702,7 +2702,6 @@
 3117	Year
 3118	Month
 3119	File name
-3120	{0} (copy)
 3121	Copy of the built-in overview “{0}”.
 3122	The file does not contain an overview.
 3123	The file is not a valid overview (JSON not readable).
@@ -2723,3 +2722,127 @@
 3141	The overview could not be removed because the file ‘{0}’ is locked.
 3142	Renaming back only half succeeded: the files ‘{0}’ and ‘{1}’ both exist – please delete one by hand.
 3143	The overview could not be renamed back because the file ‘{0}’ is locked – everything stays as it was.
+3144	comma-separated – empty: all clients
+3145	YYYY-MM-DD
+3146	Add filter
+3147	Add column
+3148	Add measure
+3149	Add sort order
+3150	Show _totals
+3151	Document _types (none ticked: all)
+3152	_Filters (all must apply)
+3153	Colu_mns
+3154	_Grouping
+3155	_Measures
+3156	S_ort order
+3157	{0} (derived)
+3158	{0} (document data)
+3159	(none)
+3160	by the measure
+3161	‘{0}’ (unknown)
+3162	List (one row per document)
+3163	Grouped (up to two levels)
+3164	Crosstab
+3165	not equal
+3166	contains
+3167	starts with
+3168	greater than
+3169	less than
+3170	between
+3171	not empty
+3172	is one of
+3173	Grouping
+3174	Second group
+3175	Columns by
+3176	Clients
+3177	Period from
+3178	Period to
+3179	last n years
+3180	Show totals
+3181	Layout
+3182	Descri_ption (optional)
+3183	_Clients
+3184	Period (by the document date)
+3185	_from
+3186	t_o
+3187	or the last
+3188	_years
+3189	_Layout
+3190	Second gro_up
+3191	Columns _by
+3192	_Grouping (rows of the crosstab)
+3193	Column {0}
+3194	Measure {0}
+3195	Measure {0}: field
+3196	Sort order {0}
+3197	Sort order {0}: descending
+3198	Remove {0}
+3199	Filter: field
+3200	Filter: comparison
+3201	Column
+3202	Measure
+3203	Measure: field
+3204	Sort order
+3205	descending
+3206	Values, separated by ;
+3207	from
+3208	Value
+3209	to
+3210	Possible values: {0}
+3211	Filter {0}: field
+3212	Filter {0}: comparison
+3213	Filter {0}: value
+3214	Filter {0}: to
+3215	Remove filter {0}
+3216	Period: “last n years” needs a whole number.
+3217	The file names {0} grouping fields – the form takes the first {1}.
+3218	_Reload
+3219	Tab: next · Alt+underlined letter: go to building block · {0}: save · Esc: close (asks if there are changes)
+3220	New custom overview
+3221	Edit custom overview “{0}”
+3222	Custom overviews cannot be saved here (no settings location to write to).
+3223	Saving blocked: {0}
+3224	(and {0} more)
+3225	The changes to the overview have not been saved.
+3226	“Reload” brings the saved version into the form – the changes made here will be lost.
+3227	Reloading replaces the form with the saved version – the changes made here will be lost.
+3228	Reloaded: the form shows the saved version.
+3229	The overview no longer exists – saving creates it anew.
+3231	Preview of the table
+3232	Previe_w
+3233	Calculating preview …
+3234	Without document data there is no preview.
+3235	{0} rows – calculated from the saved document data.
+3236	{0} rows – calculated from the saved document data, client {1}.
+3237	Reading the document data …
+3238	The preview could not be calculated: {0}
+3239	_Edit
+3240	_New …
+3241	_Edit …
+3242	_Copy …
+3243	Re_name …
+3244	Problems of the custom overview
+3245	Custom overviews:
+3246	Custom overviews – {0}: new · {1}: edit · {2}: copy · {3}: rename · {4}: delete · {5}: undo
+3247	{0} (unreadable)
+3248	Custom overviews
+3249	(none yet – {0}: new)
+3250	The file “{0}” cannot be read: {1}
+3251	It can only be deleted ({0}).
+3252	This built-in overview cannot be described with the building blocks – copying is only available for the invoice overviews.
+3253	_Undo: {0}
+3254	“{0}” created
+3255	“{0}” changed
+3256	“{0}” renamed to “{1}”
+3257	“{0}” deleted
+3258	(by {0})
+3259	Rename custom overview “{0}”
+3260	Not renamed: {0}
+3261	Renamed: {0}
+3262	Delete the custom overview “{0}”?
+3263	It goes to the recycle bin; {0} in the overview window brings it back.
+3264	Deleted: {0} – {1}: undo.
+3265	Not undone: {0}
+3266	Undone: {0}
+3267	Copy of {0}
+3268	Reloading failed: {0}

@@ -229,6 +229,7 @@ namespace Aitri.Core.Tests
             OverviewStore s = Store();
             IOException e = Assert.Throws<IOException>(() => s.Save(Def("X"), "Gibt es nicht", "Fenster", null));
             Assert.Contains("neu laden", e.Message);
+            Assert.True(OverviewStore.IsConflict(e));
         }
 
         [Fact]
@@ -496,6 +497,8 @@ namespace Aitri.Core.Tests
             IOException e = Assert.Throws<IOException>(() => s.Save(Def("Rechnungen", "vom Fenster"), "Rechnungen", "Fenster", opened.ChangedUtc));
             Assert.Contains("inzwischen geändert", e.Message);
             Assert.Contains("neu laden", e.Message);
+            Assert.True(OverviewStore.IsConflict(e));   // das Formular bietet „Neu laden“ an
+            Assert.False(OverviewStore.IsConflict(Assert.Throws<IOException>(() => s.Save(Def("rechnungen"), null, "Fenster", null))));   // Name vergeben: nein
             Assert.Equal("vom Plan", s.LoadAll()[0].Def!.Description);   // nicht überschrieben
             Assert.Equal(2, s.History().Count);
 

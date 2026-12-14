@@ -3059,7 +3059,6 @@
 3117	Jahr
 3118	Monat
 3119	Dateiname
-3120	{0} (Kopie)
 3121	Kopie der eingebauten Übersicht „{0}“.
 3122	Die Datei enthält keine Übersicht.
 3123	Die Datei ist keine gültige Übersicht (JSON nicht lesbar).
@@ -3080,3 +3079,127 @@
 3141	Die Übersicht ließ sich nicht entfernen, weil die Datei ‚{0}‘ gesperrt ist.
 3142	Das Zurückbenennen ist nur halb gelungen: Die Dateien ‚{0}‘ und ‚{1}‘ bestehen beide – bitte eine von Hand löschen.
 3143	Die Übersicht ließ sich nicht zurückbenennen, weil die Datei ‚{0}‘ gesperrt ist – es bleibt alles beim Alten.
+3144	durch Komma getrennt – leer: alle Mandanten
+3145	JJJJ-MM-TT
+3146	Filter hinzufügen
+3147	Spalte hinzufügen
+3148	Kennzahl hinzufügen
+3149	Sortierung hinzufügen
+3150	Summen _zeigen
+3151	Beleg_typen (keiner angehakt: alle)
+3152	_Filter (alle müssen gelten)
+3153	Spalt_en
+3154	_Gruppierung
+3155	_Kennzahlen
+3156	S_ortierung
+3157	{0} (abgeleitet)
+3158	{0} (Belegdaten)
+3159	(keines)
+3160	nach der Kennzahl
+3161	‚{0}‘ (unbekannt)
+3162	Liste (eine Zeile je Beleg)
+3163	Gruppiert (bis zwei Ebenen)
+3164	Kreuztabelle
+3165	ungleich
+3166	enthält
+3167	beginnt mit
+3168	größer
+3169	kleiner
+3170	zwischen
+3171	nicht leer
+3172	ist einer von
+3173	Gruppierung
+3174	Zweite Gruppe
+3175	Spalten nach
+3176	Mandanten
+3177	Zeitraum von
+3178	Zeitraum bis
+3179	letzte n Jahre
+3180	Summen zeigen
+3181	Darstellung
+3182	Beschrei_bung (freiwillig)
+3183	_Mandanten
+3184	Zeitraum (über das Datum des Belegs)
+3185	_von
+3186	b_is
+3187	oder die letzten
+3188	_Jahre
+3189	_Darstellung
+3190	Zweite Gr_uppe
+3191	S_palten nach
+3192	_Gruppierung (Zeilen der Kreuztabelle)
+3193	Spalte {0}
+3194	Kennzahl {0}
+3195	Kennzahl {0}: Feld
+3196	Sortierung {0}
+3197	Sortierung {0}: absteigend
+3198	{0} entfernen
+3199	Filter: Feld
+3200	Filter: Vergleich
+3201	Spalte
+3202	Kennzahl
+3203	Kennzahl: Feld
+3204	Sortierung
+3205	absteigend
+3206	Werte, durch ; getrennt
+3207	von
+3208	Wert
+3209	bis
+3210	Mögliche Werte: {0}
+3211	Filter {0}: Feld
+3212	Filter {0}: Vergleich
+3213	Filter {0}: Wert
+3214	Filter {0}: bis
+3215	Filter {0} entfernen
+3216	Zeitraum: „letzte n Jahre“ braucht eine ganze Zahl.
+3217	Die Datei nennt {0} Gruppierfelder – das Formular übernimmt die ersten {1}.
+3218	Neu _laden
+3219	Tab: weiter · Alt+unterstrichener Buchstabe: zum Baustein · {0}: speichern · Esc: schließen (fragt bei Änderungen)
+3220	Neue eigene Übersicht
+3221	Eigene Übersicht „{0}“ bearbeiten
+3222	Eigene Übersichten lassen sich hier nicht speichern (kein Einstellungsort zum Schreiben).
+3223	Speichern gesperrt: {0}
+3224	(und {0} weitere)
+3225	Die Änderungen an der Übersicht sind nicht gespeichert.
+3226	„Neu laden“ holt die gespeicherte Fassung ins Formular – die Änderungen hier gehen dabei verloren.
+3227	Neu laden ersetzt das Formular durch die gespeicherte Fassung – die Änderungen hier gehen verloren.
+3228	Neu geladen: das Formular zeigt die gespeicherte Fassung.
+3229	Die Übersicht gibt es nicht mehr – Speichern legt sie neu an.
+3231	Vorschau der Tabelle
+3232	Vorsc_hau
+3233	Vorschau wird gerechnet …
+3234	Ohne Belegdaten gibt es keine Vorschau.
+3235	{0} Zeilen – gerechnet aus den gespeicherten Belegdaten.
+3236	{0} Zeilen – gerechnet aus den gespeicherten Belegdaten, Mandant {1}.
+3237	Die Belegdaten werden gelesen …
+3238	Die Vorschau ließ sich nicht rechnen: {0}
+3239	_Bearbeiten
+3240	_Neu …
+3241	_Bearbeiten …
+3242	_Kopieren …
+3243	_Umbenennen …
+3244	Probleme der eigenen Übersicht
+3245	Eigene Übersichten:
+3246	Eigene Übersichten – {0}: neu · {1}: bearbeiten · {2}: kopieren · {3}: umbenennen · {4}: löschen · {5}: rückgängig
+3247	{0} (nicht lesbar)
+3248	Eigene Übersichten
+3249	(noch keine – {0}: neu)
+3250	Die Datei „{0}“ lässt sich nicht lesen: {1}
+3251	Sie lässt sich nur löschen ({0}).
+3252	Diese eingebaute Übersicht lässt sich nicht mit den Bausteinen beschreiben – Kopieren gibt es nur für die Rechnungsübersichten.
+3253	_Rückgängig: {0}
+3254	„{0}“ angelegt
+3255	„{0}“ geändert
+3256	„{0}“ umbenannt in „{1}“
+3257	„{0}“ gelöscht
+3258	(von {0})
+3259	Eigene Übersicht „{0}“ umbenennen
+3260	Nicht umbenannt: {0}
+3261	Umbenannt: {0}
+3262	Die eigene Übersicht „{0}“ löschen?
+3263	Sie kommt in den Papierkorb; {0} im Übersichtsfenster holt sie zurück.
+3264	Gelöscht: {0} – {1}: rückgängig.
+3265	Nicht rückgängig gemacht: {0}
+3266	Rückgängig gemacht: {0}
+3267	Kopie von {0}
+3268	Neu laden ging nicht: {0}
