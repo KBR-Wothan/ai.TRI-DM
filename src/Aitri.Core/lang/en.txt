@@ -725,7 +725,6 @@
 1086	_Add
 1087	_Change
 1088	_Delete
-1089	Enter in the fields: add · select a row: into the fields, then Change · Del in the list: delete · Enter elsewhere: apply · Esc: discard
 1091	Page images are not possible: the PDF library PDFium is missing.
 1092	Sender list saved – the naming template was not, it is invalid: {0}
 1093	Applies to this run: {0} files, one request per file.
@@ -976,9 +975,6 @@
 1359	Off – this job does not use AI
 1360	local
 1361	{0} (no longer set up)
-1362	this job’s own list
-1363	the list of the job “{0}”
-1364	the list of the job “{0}” (not found)
 1365	The template is invalid: {0}
 1366	Example from the archive: “{0}” becomes “{1}”
 1367	City Utilities
@@ -994,7 +990,6 @@
 1378	Allowed on {0}: {1} – to {2}, model {3}.
 1379	It does not cover the current settings (e.g. another provider, another model or more data) – without confirming again, the job sends nothing without a window.
 1380	Choose input folder
-1381	Choose archive folder
 1382	Choose transfer folder
 1383	Choose error folder
 1384	Choose originals folder
@@ -1184,7 +1179,6 @@
 1572	“{0}” is not a receipt inbox job.
 1573	The settings are read-only (self-test) – no run, nothing written.
 1574	The job “{0}” has no valid input folder.
-1575	The job “{0}” has no valid archive folder.
 1576	The job “{0}” is already running – this run is skipped.
 1577	The run could not be started: {0}
 1578	started
@@ -1258,7 +1252,6 @@
 1646	{0} “{1}” is not readable ({2}) – if files are still there, the job keeps showing them unless they are moved.
 1647	In the {0} “{1}” there are still {2}.
 1648	{0}: now “{1}” (previously “{2}”).
-1649	Archive folder changed: the example index is read anew; learned entries with targets outside the new root are no longer used, but not deleted.
 1650	The archive index is read anew with the new settings.
 1651	Proposals already in the proposal list stay as they are and are marked “created before the settings changed”; “Propose again” creates them with the new settings.
 1652	Files already filed are not renamed or moved afterwards.
@@ -1272,9 +1265,7 @@
 1660	The files are moved to “{0}”.
 1661	The files stay there; the job keeps processing them.
 1662	Please enter an input folder.
-1663	Please enter an archive folder.
 1664	the input folder
-1665	the archive folder
 1666	the transfer folder
 1667	the error folder
 1668	the originals folder
@@ -1407,7 +1398,6 @@
 1798	Na_me
 1799	Name of the receipt without extension
 1800	Target
-1801	Target folder below the archive folder
 1802	_Folder … (Ctrl+O)
 1803	Proposal list
 1804	Rejected files
@@ -1415,15 +1405,12 @@
 1806	e.g. Receipt inbox private
 1807	_Input folder
 1808	where the scanner scans to
-1809	_Archive folder
 1810	top folder of the filing
 1811	_Transfer folder
 1812	_Error folder
 1813	_Keep originals
 1814	Keep originals, days
 1815	days, then to the Recycle Bin
-1816	Excluded archive folders
-1817	one folder per line relative to the archive folder, e.g. _Pictures
 1818	Schedule
 1819	Sched_ule
 1820	minutes
@@ -1431,7 +1418,6 @@
 1822	o’clock (hh:mm)
 1823	Check when ai.TRI o_pens
 1824	Te_xt recognition languages
-1825	Tesseract languages joined with +, e.g. deu+eng
 1826	Resolution (dpi)
 1827	Rotate and straighten pages
 1828	Skip existing text layer
@@ -1443,7 +1429,6 @@
 1834	Maximum target path length
 1835	AI p_rovider
 1836	Ask ever_y time
-1837	Num_ber of AI pages (at most)
 1838	Also send page ima_ges
 1839	What is sent
 1840	Filing and permission
@@ -1455,7 +1440,6 @@
 1846	PDF at most (pages)
 1847	Examples for the AI (at most)
 1848	Sender list and what was learned
-1849	Sender list from _job
 1850	Sen_der list …
 1851	_What was learned …
 1852	St_op reading
@@ -1465,7 +1449,6 @@
 1856	Learned approvals
 1857	Del: delete the selected entry · Enter or Esc: close
 1858	Without a window: the job runs on schedule or when ai.TRI opens and then sends without asking.
-1859	What is changed without asking: confidently recognized receipts are renamed and moved into existing archive folders – undoable and logged. New folders are never created automatically.
 1860	The permission applies only to this job, this provider and this model; it can be revoked in the job window at any time.
 1861	I _allow this for this job
 1862	_Confirm
@@ -1476,7 +1459,6 @@
 1867	Spe_lling
 1868	Spelling as short form
 1869	_Apply
-1870	Space: select or deselect a group · type a short form or choose a spelling · Enter: apply · Esc: apply nothing
 1871	Message from ai.TRI
 1872	Click or Enter opens the receipt inbox · Esc closes
 1874	Start automaticall_y in the notification area at sign-in
@@ -2913,6 +2895,146 @@
 3684	Shorten names
 3686	Asking the AI for suggestions … {0} of {1}
 3688	Asking the AI for abbreviations … {0} of {1}
-3689	ai.TRI – abbreviations
-3690	ai.TRI – Backup log
-3695	In the browser, {0} asks whether “rclone” may access your files. rclone is the transfer program that ai.TRI brings along for cloud targets – so the permission is for this program. The login data stays encrypted on this computer. You can revoke the access at any time in the account settings of {0}.
+3689	Insert token {0} at the cursor
+3690	Term, e.g. Higher Regional Court
+3691	Term
+3692	The term as it appears in the sender name – replaced wherever it occurs as a whole word
+3693	Short form, e.g. HRC
+3694	Short form of the term
+3695	The file name shows the short form instead
+3696	Remove abbreviation
+3697	Remove this abbreviation
+3698	The term “{0}” appears twice in the list.
+3699	Abbreviation “{0}”: {1}
+3700	The naming settings could not be read: {0}
+3701	Naming for all jobs saved.
+3702	The naming settings could not be saved: {0}
+3703	{0} entries deleted.
+3705	View and edit known senders and their spelling
+3706	See what the job has learned from your corrections
+3707	Template: {0} · name at most {1} characters (without extension) · at most {2} pages to the AI
+3708	with hints for the AI
+3709	Choose filing folder
+3710	English
+3711	French
+3712	Italian
+3713	Spanish
+3714	Dutch
+3715	Polish
+3716	Portuguese
+3717	Danish
+3718	Swedish
+3719	Czech
+3720	Turkish
+3721	Fraktur
+3722	Folder relative to the filing folder, e.g. _Pictures
+3723	Excluded filing folder
+3724	Folder relative to the filing folder, e.g. _Pictures or Old\\2010
+3725	Include subfolders
+3726	On: the folder and all folders below it are excluded. Off: only this folder – its subfolders remain possible targets.
+3727	Remove excluded folder
+3728	e.g. deu
+3729	Text recognition language
+3730	Tesseract language code, e.g. deu, eng, fra, ita, spa, nld
+3731	Remove language
+3732	Please enter the filing folder first – the excluded folders are folders inside it.
+3733	Choose excluded filing folder
+3734	“{0}” is not inside the filing folder “{1}” – only folders inside it can be excluded.
+3735	Include group
+3736	Checked: {0} of {1} groups – “Apply” applies all checked ones.
+3737	sender senders list short form long form spelling companies names receipts
+3738	naming template file names abbreviations abbreviation terms acronyms hints ai rename sender
+3740	Receipt inbox: sender list …
+3741	Naming and abbreviations …
+3742	The job “{0}” has no valid filing folder.
+3743	Filing folder changed: the example index is read anew; learned entries with targets outside the new root are no longer used, but not deleted.
+3744	Please enter a filing folder.
+3745	the filing folder
+3746	The long form must not start with “*”.
+3747	Naming for all jobs
+3748	Save – applies to all jobs right away
+3749	Discard the changes
+3750	Applies to all receipt inbox jobs and to “Names from content” in multi-rename.
+3751	Structure of the new file names. The AI fills in the placeholders in curly braces; an example is shown below.
+3752	Additional hints sent to the AI with every request, e.g. abbreviations for people or properties.
+3753	Longest new file name without “.pdf” – longer proposals are shortened.
+3754	Pages to the AI (at most)
+3755	At most this many pages of each receipt go to the AI as text.
+3756	Abbreviations (terms)
+3757	A term is replaced wherever it occurs in the sender name, the rest stays: “Oberlandesgericht → OLG” turns “Oberlandesgericht Brandenburg” into “OLG Brandenburg”. Whole words only, case-insensitive. Whole senders (e.g. “Dentist Peter Miller → Dentist Miller”) belong in the sender list.
+3758	No abbreviations yet.
+3759	Add abbreviation
+3760	Another abbreviation: the term on the left, the short form on the right
+3761	View and edit whole senders and their short form – applies to all jobs
+3762	Ctrl+click: mark further entries · Shift+click: mark a range · Delete or Del deletes all marked
+3763	How the sender is written in receipts or old file names, e.g. Stadtwerke Musterstadt GmbH
+3764	How the AI writes the sender in new file names, e.g. Stadtwerke
+3765	Add long form and short form from the fields as a new entry
+3766	Replace the selected row with the fields
+3767	Delete all marked entries
+3768	Add entries from a text file “long form=short form”
+3769	Save the list as a text file “long form=short form”
+3770	Apply and save the changes
+3771	Enter in the fields: add · select a row: into the fields, then Change · Ctrl/Shift+click: mark several · Del in the list: delete marked · Enter elsewhere: apply · Esc: discard
+3772	Template, hints for the AI, abbreviations and sender list apply to all jobs and to “Names from content”. The sender list opens from the “Naming” window.
+3773	Ad_just naming and abbreviations …
+3774	File name template, hints for the AI, maximum length, pages to the AI, abbreviations such as “Oberlandesgericht → OLG” and the sender list
+3775	Target folder below the filing folder
+3776	The job appears under this name in the job list and in the “Documents” menu.
+3777	1. Scan: the scanner puts the PDFs here. The job picks them up as soon as they are completely written.
+3778	empty = subfolder “Transfer” in the input folder
+3779	2. Text recognition: the searchable PDFs wait here until the AI has proposed a name and they have been filed. Empty = subfolder “Transfer” in the input folder.
+3780	Original = the original scan without text recognition. On: after text recognition it is kept for the set number of days – as a safeguard in case text recognition spoiled something – then it goes to the recycle bin. Off: straight to the recycle bin.
+3781	The originals are kept for this many days.
+3782	empty = subfolder “Originale” in the input folder
+3783	The original scans are kept here while “Keep originals” is on. Empty = subfolder “Originale” in the input folder.
+3784	_Archive (filing folder)
+3785	3. Naming and filing: top folder of your filing system. The AI proposes a folder inside it; filing moves the receipt there. The names of the existing files serve the AI as examples.
+3786	Excluded filing folders
+3787	Folders of the filing system that should never receive a receipt, e.g. _Pictures. Given relative to the filing folder.
+3788	none – every folder of the filing system can be a target
+3789	Add excluded filing folder
+3790	Choose a folder of the filing system that should never be a target
+3791	empty = subfolder “Fehler” in the input folder
+3792	When something goes wrong: whatever cannot be processed (not a PDF, damaged, already processed, text recognition failed three times) ends up here – with a .txt file stating the reason. Empty = subfolder “Fehler” in the input folder.
+3793	Languages the receipts are written in (Tesseract codes, e.g. deu = German, eng = English). Each additional language makes recognition a little slower.
+3794	Add text recognition language
+3795	Add another text recognition language
+3796	Resolution at which pages are read for text recognition. 300 suits most scans; more helps with small print but takes longer.
+3797	Straighten rotated or skewed pages before text recognition.
+3798	Do not recognize pages again that already contain text (e.g. digitally created PDFs).
+3799	Naming (for all jobs)
+3800	Edit naming for all jo_bs …
+3801	Template, hints for the AI, maximum length, pages to the AI and abbreviations – applies to all jobs; also under Settings → Naming
+3802	Longest full path of filing folder, subfolder and file name – very long paths cause problems on Windows.
+3803	Which AI proposes names and folders. “As in the AI settings” uses the provider set there for receipt intake.
+3804	Model of the chosen provider; empty = the provider's default.
+3805	Also send images of the pages to the AI – helps with poorly recognized text, but sends more data.
+3806	Proposal list: you check and approve every proposal. Automatic: confidently recognized receipts are filed without asking – undoable.
+3807	When the job runs by itself. Off = only via “Process now”. Switching it on requires a permission, because the job then sends to the AI without a window.
+3808	Interval between two runs in minutes
+3809	Time of the daily run, e.g. 07:30
+3810	Check and process the input folder once every time ai.TRI starts.
+3811	The job does not process larger PDFs; they go to the error folder.
+3812	The job does not process PDFs with more pages; they go to the error folder.
+3813	At most this many existing file names from the filing system go to the AI as examples.
+3814	The sender list applies to all jobs.
+3815	Stop reading the filing system – the next run will read it then.
+3816	Check and save the settings (Enter)
+3817	Close the window (Esc) – asks if there are unsaved changes
+3818	What is changed without asking: confidently recognized receipts are renamed and moved into existing filing folders – undoable and logged. New folders are never created automatically.
+3819	What for: the AI writes senders in new file names the way this list says – many spellings (long forms) become one short form. Here the list is pre-filled once from the names in your filing system.
+3820	One group per line: short form ← spellings found (number of files). Checked = the group is applied, unchecked = the group is left out. The selected line shows its short form below for editing.
+3821	_Check all
+3822	Check all groups
+3823	_Uncheck all
+3824	Remove all checks – then check individual groups
+3825	Short form of the selected group – the AI will write this sender like this in file names.
+3826	Use one of the spellings found as the short form
+3827	Applies all checked groups (not just the selected line) to the job's sender list. Existing entries stay as they are; nothing is renamed in the archive.
+3828	Apply nothing – the sender list can be filled later at any time
+3829	Click the check box or Space: check or uncheck a group · type a short form or choose a spelling · Enter: apply all checked · Esc: apply nothing
+3830	Change later: Settings (gear) → Naming → “Adjust naming and abbreviations …” → “Sender list …” – or in the job window at the very bottom “Sender list …”. There entries can be edited, merged, deleted and added again with “From the archive …”.
+3831	ai.TRI – abbreviations
+3832	ai.TRI – Backup log
+3837	In the browser, {0} asks whether “rclone” may access your files. rclone is the transfer program that ai.TRI brings along for cloud targets – so the permission is for this program. The login data stays encrypted on this computer. You can revoke the access at any time in the account settings of {0}.

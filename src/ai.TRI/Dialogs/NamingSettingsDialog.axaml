@@ -1,0 +1,68 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.NamingSettingsDialog"
+           Width="680"
+           AutomationProperties.Name="{l:Tr 'Benennung für alle Jobs'}">
+  <!-- Benennung für alle Jobs (naming.json): Vorlage, Hinweise, Höchstlänge, Seiten an die KI und die Abkürzungen (Begriffe). Gilt für jeden
+       Job des Belegeingangs und für „Namen aus dem Inhalt“ im Mehrfach-Umbenennen. -->
+  <Border Classes="overlay" Padding="14,12">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
+        <TextBlock x:Name="HintBlock" TextWrapping="Wrap" MinHeight="18" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button x:Name="OkButton" Classes="accent" MinWidth="96" IsDefault="True" Content="{l:Tr '_OK'}"
+                  ToolTip.Tip="{l:Tr 'Speichern – gilt sofort für alle Jobs'}" />
+          <Button x:Name="CloseButton" MinWidth="96" Content="{l:Tr 'Abbrechen'}" ToolTip.Tip="{l:Tr 'Änderungen verwerfen'}" />
+        </StackPanel>
+      </StackPanel>
+      <ScrollViewer MaxHeight="620" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="8" Margin="0,0,12,0">
+          <TextBlock FontWeight="SemiBold" Text="{l:Tr 'Benennung für alle Jobs'}" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="{l:Tr 'Gilt für alle Jobs des Belegeingangs und für „Namen aus dem Inhalt“ beim Mehrfach-Umbenennen.'}" />
+
+          <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <Label x:Name="TemplateLabel" VerticalAlignment="Center" Content="{l:Tr '_Vorlage der Benennung'}" />
+            <TextBox x:Name="TemplateBox" Grid.Column="1"
+                     ToolTip.Tip="{l:Tr 'Aufbau der neuen Dateinamen. Die Bausteine in geschweiften Klammern füllt die KI aus; darunter steht ein Beispiel.'}" />
+            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+              <WrapPanel x:Name="TokenPanel" />
+              <TextBlock x:Name="TemplateProblem" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+              <TextBlock x:Name="TemplateExample" Classes="muted" TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="200,*">
+            <Label x:Name="HintsLabel" VerticalAlignment="Top" Margin="0,6,0,0" Content="{l:Tr '_Hinweise für die KI'}" />
+            <TextBox x:Name="HintsBox" Grid.Column="1" AcceptsReturn="True" TextWrapping="Wrap" Height="64"
+                     PlaceholderText="{l:Tr 'z. B. Personenkürzel: MM = Max Mustermann'}"
+                     ToolTip.Tip="{l:Tr 'Zusätzliche Hinweise, die mit jeder Anfrage an die KI gehen, z. B. Kürzel von Personen oder Objekten.'}" />
+          </Grid>
+          <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Höchstlänge Name (ohne Endung)'}"
+                       ToolTip.Tip="{l:Tr 'Längster neuer Dateiname ohne „.pdf“ – längere Vorschläge werden gekürzt.'}" />
+            <NumericUpDown x:Name="MaxNameBox" Grid.Column="1" Width="140" HorizontalAlignment="Left" Minimum="16" Maximum="251"
+                           AutomationProperties.Name="{l:Tr 'Höchstlänge Name'}"
+                           ToolTip.Tip="{l:Tr 'Längster neuer Dateiname ohne „.pdf“ – längere Vorschläge werden gekürzt.'}" />
+            <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="{l:Tr 'Seiten an die KI (höchstens)'}"
+                       ToolTip.Tip="{l:Tr 'So viele Seiten jedes Belegs gehen höchstens als Text an die KI.'}" />
+            <NumericUpDown x:Name="PagesBox" Grid.Row="1" Grid.Column="1" Width="140" HorizontalAlignment="Left" Minimum="1" Maximum="50"
+                           AutomationProperties.Name="{l:Tr 'Seiten an die KI (höchstens)'}"
+                           ToolTip.Tip="{l:Tr 'So viele Seiten jedes Belegs gehen höchstens als Text an die KI.'}" />
+          </Grid>
+
+          <TextBlock Classes="group" Text="{l:Tr 'Abkürzungen (Begriffe)'}" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="{l:Tr 'Ein Begriff wird überall im Absendernamen ersetzt, der Rest bleibt: „Oberlandesgericht → OLG“ macht aus „Oberlandesgericht Brandenburg“ „OLG Brandenburg“. Nur ganze Wörter, ohne Groß-/Kleinschreibung. Ganze Absender (z. B. „Zahnarzt Peter Müller → Zahnarzt Müller“) stehen in der Absenderliste.'}" />
+          <TextBlock x:Name="TermsEmpty" Classes="muted" Text="{l:Tr 'Noch keine Abkürzungen.'}" />
+          <StackPanel x:Name="TermsPanel" Spacing="4" />
+          <Button x:Name="TermAdd" Content="+" HorizontalAlignment="Left" AutomationProperties.Name="{l:Tr 'Abkürzung hinzufügen'}"
+                  ToolTip.Tip="{l:Tr 'Eine weitere Abkürzung: links der Begriff, rechts die Kurzform'}" />
+          <Button x:Name="SendersButton" HorizontalAlignment="Left" Margin="0,6,0,0" Content="{l:Tr 'A_bsenderliste …'}"
+                  ToolTip.Tip="{l:Tr 'Ganze Absender und ihre Kurzform ansehen und bearbeiten – gilt für alle Jobs'}" />
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</d:Overlay>

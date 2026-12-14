@@ -77,6 +77,31 @@ namespace Aitri.Core.Tests
             Assert.Equal(FolderState.Excluded, ArchiveFolder.Resolve(fs, Root, ["Privat"], "Privat/Steuer", repair: false).State);
         }
 
+        /// <summary>„Unterordner einschließen“ aus (<see cref="InboxJob.ExcludedFolderOnly"/>): nur der Ordner selbst ist ausgeschlossen, seine Unterordner nicht.</summary>
+        [Fact]
+        public void Resolve_ExcludedFolderOnly_LeavesSubfolders()
+        {
+            RecordingFs fs = World();
+            string[] only = ["Privat"];
+            Assert.Equal(FolderState.Excluded, ArchiveFolder.Resolve(fs, Root, null, "Privat", repair: false, folderOnly: only).State);
+            Assert.Equal(FolderState.Existing, ArchiveFolder.Resolve(fs, Root, null, "Privat/Steuer", repair: false, folderOnly: only).State);
+            Assert.True(ArchiveFolder.IsExcluded(["Privat"], [], StringComparer.Ordinal, only));
+            Assert.False(ArchiveFolder.IsExcluded(["Privat", "Steuer"], [], StringComparer.Ordinal, only));
+            Assert.False(ArchiveFolder.IsExcluded(["Haus"], null, StringComparer.Ordinal, only));
+        }
+
+        /// <summary>Ohne einzeln ausgeschlossene Ordner bleibt die Fassung der Einstellungen wie bisher (ältere Vorschläge gelten nicht als veraltet); mit ändert sie sich.</summary>
+        [Fact]
+        public void SettingsVersion_ExcludedFolderOnly()
+        {
+            var ki = new KiSettings();
+            var job = new InboxJob { ArchiveRoot = Root, Excluded = ["_Bilder"] };
+            string before = job.SettingsVersion(ki);
+            Assert.Equal(before, job.Clone().SettingsVersion(ki));
+            job.ExcludedFolderOnly = ["Privat"];
+            Assert.NotEqual(before, job.SettingsVersion(ki));
+        }
+
         [Fact]
         public void Resolve_NewName_CheckedLikeAnyName()
         {

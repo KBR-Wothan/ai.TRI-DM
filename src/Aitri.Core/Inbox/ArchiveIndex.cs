@@ -51,12 +51,13 @@ namespace Aitri
         /// <summary>
         /// Die Ordner, die als Ziel in Frage kommen (Ordnerauswahl im Belegeingang): <see cref="Folders"/> ohne die in ausgeschlossenen Teilbäumen
         /// (<see cref="InboxJob.Excluded"/>, verglichen mit <paramref name="cmp"/> wie die Ordnerprüfung) – versteckte und Systemordner kennt der
-        /// Bestand ohnehin nicht. Reihenfolge wie <see cref="Folders"/>.
+        /// Bestand ohnehin nicht – und ohne die einzeln ausgeschlossenen Ordner (<paramref name="folderOnly"/>, <see cref="InboxJob.ExcludedFolderOnly"/>).
+        /// Reihenfolge wie <see cref="Folders"/>.
         /// </summary>
-        public IReadOnlyList<string> TargetFolders(IReadOnlyList<string>? excluded, StringComparer cmp)
+        public IReadOnlyList<string> TargetFolders(IReadOnlyList<string>? excluded, StringComparer cmp, IReadOnlyList<string>? folderOnly = null)
         {
             ArgumentNullException.ThrowIfNull(cmp);
-            return _order.Where(f => !ArchiveFolder.IsExcluded(f.Split(Path.DirectorySeparatorChar), excluded, cmp)).ToList();
+            return _order.Where(f => !ArchiveFolder.IsExcluded(f.Split(Path.DirectorySeparatorChar), excluded, cmp, folderOnly)).ToList();
         }
 
         /// <summary>Ordner (relativ zur Wurzel), die sich nicht lesen ließen – ihre Dateien fehlen. Nur nach <see cref="BuildAsync"/>, nicht gespeichert.</summary>

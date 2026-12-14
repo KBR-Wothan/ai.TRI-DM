@@ -173,6 +173,11 @@ namespace Aitri.Core.Tests
             Assert.Equal(["Belege Büro", "Belege privat"], Assert.Single(ui.JobPicks));
             Assert.Equal(buero.Id, Assert.Single(ui.EditedJobs)!.Id);
 
+            Assert.True(await r.ExecuteAsync("inbox.senders", c));   // Absenderliste direkt, ohne Job-Fenster
+            Assert.Equal(buero.Id, Assert.Single(ui.EditedSenders).Id);
+            Assert.Equal(2, ui.JobPicks.Count);
+            ui.JobPicks.RemoveAt(1);
+
             Assert.True(await r.ExecuteAsync("inbox.open", c));
             Assert.Equal(2, ui.JobPicks.Count);
             Assert.Equal("Belege Büro", Assert.Single(ui.OpenedInboxes));
