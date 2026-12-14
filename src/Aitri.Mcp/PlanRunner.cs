@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -21,23 +22,53 @@ namespace Aitri
         public const string Proposed = @"proposed", Executed = @"executed", Rejected = @"rejected";
 
         readonly object _sync = new();
+        readonly ConcurrentDictionary<string, Plan> _live = new(StringComparer.Ordinal);
 
         /// <summary>
         /// Führt die Aktionen mit den Nummern in <paramref name="selected"/> aus. Kein wartender Plan (unbekannt, abgelaufen, abgelehnt, schon
         /// gelaufen): <see cref="InvalidOperationException"/> mit übersetzter Meldung, nichts geschieht. Keine Aktion gewählt = ablehnen.
+        /// <paramref name="expected"/> (Planfenster): der <see cref="PlanStore.Fingerprint"/> des gezeigten Plans – hat sich der Plan seither
+        /// geändert, ebenso <see cref="InvalidOperationException"/> und nichts geschieht (ausgeführt wird nur, was gezeigt wurde).
         /// </summary>
-        public Task ExecuteAsync(string planId, IReadOnlySet<int> selected, CancellationToken ct)
+        public Task ExecuteAsync(string planId, IReadOnlySet<int> selected, CancellationToken ct, string? expected = null)
         {
             ArgumentNullException.ThrowIfNull(selected);
-            return Task.Run(() => RunAsync(planId, selected, ct), CancellationToken.None);
+            return Task.Run(() => RunAsync(planId, selected, expected, ct), CancellationToken.None);
         }
 
-        async Task RunAsync(string planId, IReadOnlySet<int> selected, CancellationToken ct)
+        /// <summary>
+        /// Der Stand der Aktionen eines Plans, der gerade läuft (je Aktion Ergebnis und Grund, nur im Speicher); null, wenn er nicht (mehr) läuft.
+        /// Für den Fortschritt im Planfenster – greift auf keine Datei zu.
+        /// </summary>
+        public IReadOnlyList<(ActionOutcome Outcome, string? Reason)>? Progress(string planId)
+        {
+            if (planId == null || !_live.TryGetValue(planId, out Plan? plan)) return null;
+            return plan.Actions.Select(a => (a.Outcome, a.Reason)).ToList();
+        }
+
+        /// <summary>Eine Aktion zum Anzeigen über ihre Art; eine unbekannte Art oder ein Fehler der Art: nur die Art, ohne Quelle.</summary>
+        public PlanActionView Describe(PlanAction a, PlanContext context)
+        {
+            ArgumentNullException.ThrowIfNull(a);
+            try
+            {
+                return KindOf(a)?.Describe(a, context) ?? new PlanActionView(a.Kind, "", null, null);
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                Trace.TraceError(@"PlanRunner: describe " + e.GetType().Name);
+                return new PlanActionView(a.Kind, "", null, null);
+            }
+        }
+
+        async Task RunAsync(string planId, IReadOnlySet<int> selected, string? expected, CancellationToken ct)
         {
             Plan plan;
             lock (_sync)
             {
                 plan = Claim(planId);
+                if (expected != null && !string.Equals(PlanStore.Fingerprint(plan), expected, StringComparison.Ordinal))
+                    throw new InvalidOperationException(L.T("Der Plan hat sich seit der Anzeige geändert – nichts ausgeführt. Bitte erneut prüfen."));
                 if (!selected.Any(i => i >= 0 && i < plan.Actions.Count))
                 {
                     RejectClaimed(plan);
@@ -52,6 +83,7 @@ namespace Aitri
                     a.Reason = null;
                 }
                 store.Save(plan);
+                _live[plan.Id] = plan;
             }
             store.Log(plan, Executed);
             try
@@ -90,7 +122,14 @@ namespace Aitri
                     a.Reason = PlanText.Cancelled;
                 }
                 plan.State = plan.Actions.Where(a => a.Selected).All(a => a.Outcome == ActionOutcome.Done) ? PlanState.Done : PlanState.Partial;
-                lock (_sync) store.Save(plan);
+                try
+                {
+                    lock (_sync) store.Save(plan);
+                }
+                finally
+                {
+                    _live.TryRemove(plan.Id, out _);
+                }
                 store.Log(plan, PlanText.State(plan.State));
             }
         }

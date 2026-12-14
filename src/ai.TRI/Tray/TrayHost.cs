@@ -34,7 +34,8 @@ namespace Aitri
     /// (<see cref="ISystemIntegration.StartProgram"/>); ein Doppelklick aufs Symbol startet höchstens ein Fenster.</item>
     /// <item>MCP-Server für KI-Programme (Konzept 5.6.2): eigene Pipe neben dem Kanal (<see cref="McpPipeServer"/>, je Verbindung eine
     /// <see cref="McpSession"/> mit dem Gastgeber <see cref="TrayMcp"/>, der Werkzeuge, Index und Datenbank erst beim ersten Aufruf baut); der
-    /// Schalter „MCP-Server erlauben“ wird vor jeder Anfrage geprüft.</item>
+    /// Schalter „MCP-Server erlauben“ wird vor jeder Anfrage geprüft. Schlägt ein KI-Programm einen Plan vor, kommt eine Meldung; ihr Klick (bzw.
+    /// „Pläne von KI-Programmen prüfen“ im Menü) öffnet das <see cref="PlanWindow"/> – nicht modal, der Infobereich bleibt bedienbar.</item>
     /// <item>Beenden (<see cref="Exit"/>): zuerst MCP-Pipe und Kanal zu, dann Zeitplaner aus und alle Läufe abgebrochen (<see cref="JobHost.CancelAll"/>,
     /// höchstens <see cref="ExitWait"/> auf ihr Aufräumen gewartet), tray.lock frei, dann <see cref="Exited"/> – auch wenn ein Schritt scheitert.
     /// Beim Abmelden: <see cref="Dispose"/> (dasselbe ohne Warten).</item>
@@ -127,6 +128,7 @@ namespace Aitri
             foreach (TrayState s in Enum.GetValues<TrayState>()) _icons[s] = LoadIcon(s);
             Icon = new TrayIcon { Icon = _icons[TrayState.Idle], ToolTipText = AppInfo.Name, IsVisible = false, Menu = new NativeMenu() };
             Icon.Clicked += (_, _) => OnIconClicked();
+            if (_mcp is TrayMcp tm) tm.PlanAdded += OnPlanAdded;   // kostet nichts: die Pläne entstehen erst beim ersten Bedarf
             BuildMenu();
         }
 
@@ -344,6 +346,8 @@ namespace Aitri
                 Command = new MenuCommand(() => OpenInbox(_jobNames.Count == 1 ? _jobNames[0] : null)),
             });
             menu.Items.Add(new NativeMenuItem(L.T("Aufgaben öffnen")) { Command = new MenuCommand(OpenTasks) });
+            if (_mcp is TrayMcp { HasPlans: true })
+                menu.Items.Add(new NativeMenuItem(L.T("Pläne von KI-Programmen prüfen")) { Command = new MenuCommand(() => OpenPlans(null)) });
             menu.Items.Add(new NativeMenuItemSeparator());
             menu.Items.Add(new NativeMenuItem(L.T("Beenden")) { Command = new MenuCommand(Exit) });
             Icon.Menu = menu;
@@ -490,14 +494,84 @@ namespace Aitri
         bool Show(IReadOnlyList<JobNotice> notices)
         {
             if (_exiting || _disposed || notices.Count == 0) return false;
-            NotificationWindow w = NotificationWindow.Show(Notification, notices, OnNoticeChosen);
-            if (w == Notification) return true;
+            Track(NotificationWindow.Show(Notification, notices, OnNoticeChosen));
+            return true;
+        }
+
+        /// <summary>Merkt sich das Fenster, das die Meldungen zeigt (UI-Thread).</summary>
+        void Track(NotificationWindow w)
+        {
+            if (w == Notification) return;
             Notification = w;
             w.Closed += (_, _) =>
             {
                 if (Notification == w) Notification = null;
             };
-            return true;
+        }
+
+        // ---------- Pläne von KI-Programmen (MCP, Konzept 5.6.5) ----------
+
+        /// <summary>Das offene Planfenster oder null (UI-Thread).</summary>
+        internal PlanWindow? Plans { get; private set; }
+
+        bool _openingPlans;   // das Planfenster wird gerade aufgebaut (UI-Thread)
+
+        /// <summary>
+        /// Ein KI-Programm hat einen Plan vorgeschlagen (Thread des Vorschlags): Meldung „{Programm} schlägt einen Plan vor ({n} Aktionen)“ – auch
+        /// ohne Hauptfenster; ein offenes Planfenster liest neu.
+        /// </summary>
+        void OnPlanAdded(Plan p)
+        {
+            if (_exiting || _disposed) return;
+            string id = p.Id, client = DisplayText.Visible(p.Client);
+            int count = p.Actions.Count;
+            _ui.Post(() =>
+            {
+                if (_exiting || _disposed) return;
+                Track(NotificationWindow.ShowPlan(Notification, id, L.F("{0} schlägt einen Plan vor ({1} Aktionen)", client, count), () => OpenPlans(id)));
+                Plans?.Reload(null);   // nur die Liste: der gezeigte Plan wechselt nicht unter den Händen
+            });
+        }
+
+        /// <summary>
+        /// Öffnet das Planfenster (UI-Thread; Klick auf die Meldung bzw. Menü) – mit <paramref name="planId"/> gleich bei diesem Plan. Pläne und
+        /// Ausführung holt es im Hintergrund (Dateien); steht es schon, kommt es nach vorn.
+        /// </summary>
+        public void OpenPlans(string? planId)
+        {
+            if (_exiting || _disposed || _mcp is not TrayMcp mcp) return;
+            if (Plans is { } open)
+            {
+                if (planId != null) open.Reload(planId);
+                open.Activate();
+                return;
+            }
+            if (_openingPlans) return;
+            _openingPlans = true;
+            Observe(Task.Run(() =>
+            {
+                (PlanRunner Runner, PlanStore Store, Func<PlanContext> Context, Func<Overviews.Data?> Data)? parts = null;
+                try
+                {
+                    parts = mcp.PlanParts();
+                }
+                finally
+                {
+                    _ui.Post(() =>
+                    {
+                        _openingPlans = false;
+                        if (parts is not { } x || _exiting || _disposed) return;
+                        var w = new PlanWindow(x.Runner, x.Store, x.Context, x.Data, planId);
+                        Plans = w;
+                        w.Closed += (_, _) =>
+                        {
+                            if (Plans == w) Plans = null;
+                        };
+                        w.Show();
+                        w.Activate();
+                    });
+                }
+            }));
         }
 
         // ---------- Jobs und Zustände lesen ----------
@@ -648,6 +722,7 @@ namespace Aitri
             (JobChannelServer? server, McpPipeServer? mcp, IDisposable? instance) = Take();
             Icon.IsVisible = false;
             Notification?.Close();
+            Plans?.Close();
             _ = FinishExitAsync(server, mcp, instance);
         }
 
@@ -751,7 +826,10 @@ namespace Aitri
                 {
                     _host.Started -= OnStarted;
                     _host.Finished -= OnFinished;
+                    if (_mcp is TrayMcp tm) tm.PlanAdded -= OnPlanAdded;
                     Notification?.Close();
+                    Plans?.Close();
+                    Plans = null;
                     Notification = null;
                     Icon.IsVisible = false;
                     Icon.Dispose();

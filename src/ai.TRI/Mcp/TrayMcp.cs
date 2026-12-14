@@ -32,8 +32,31 @@ namespace Aitri
             {
                 var store = new PlanStore(settingsDir, SystemClock.Instance, History);
                 ExpireWaiting(store);   // Start: was aus einem früheren Lauf noch wartet, ist abgelaufen
+                store.Added += p => PlanAdded?.Invoke(p);
                 return store;
             }, System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
+        }
+
+        /// <summary>
+        /// Ein KI-Programm hat einen Plan vorgeschlagen (Thread des Vorschlags): der Infobereich meldet ihn. Abonnieren kostet nichts – die
+        /// Pläne entstehen erst beim ersten Bedarf.
+        /// </summary>
+        public event Action<Plan>? PlanAdded;
+
+        /// <summary>Gibt es hier Pläne zum Bestätigen (Gastgeber des Infobereichs, <see cref="ForTray"/>)?</summary>
+        internal bool HasPlans => _runner != null;
+
+        Func<PlanContext>? _planContext;
+        Func<Overviews.Data?>? _sharedData;
+
+        /// <summary>
+        /// Was das Planfenster braucht: Ausführung, Pläne, Prüfkontext (je Aufruf frisch) und die Belegdaten der freigegebenen Mandanten für die
+        /// Vorschau eigener Übersichten (null = keine). Der erste Aufruf liest Dateien – nie auf dem UI-Thread. Null ohne Pläne.
+        /// </summary>
+        internal (PlanRunner Runner, PlanStore Store, Func<PlanContext> Context, Func<Overviews.Data?> Data)? PlanParts()
+        {
+            if (_runner == null || _planContext == null || _sharedData == null) return null;
+            return (_runner.Value, Plans, _planContext, _sharedData);
         }
 
         public McpHistory History { get; }
@@ -133,6 +156,13 @@ namespace Aitri
             };
             self.PlanKinds = [new FilePlanKind(self.PlanQueue, undo), new OverviewPlanKind()];
             self._runner = new Lazy<PlanRunner>(() => new PlanRunner(self.Plans, self.PlanKinds, PlanContext));
+            self._planContext = PlanContext;
+            // Vorschau im Planfenster: dieselbe Filterung auf freigegebene Mandanten wie die Belegdaten-Werkzeuge
+            self._sharedData = () =>
+            {
+                McpSettings s = self.LoadSettings();
+                return s.DocsVisible && docs() is { } store ? DocTools.SharedData(store, s) : null;
+            };
             return self;
         }
 
