@@ -2936,3 +2936,56 @@
 3357	Contains links – not copied, the source stays
 3358	Contains links – not copied
 3359	Another share lies inside – cannot be changed via MCP.
+3360	Re_ject
+3361	What changes
+3362	Plans from AI programs
+3363	Waiting plans
+3364	Actions of the plan
+3365	↑/↓: action · Space: deselect or select · ⌘A: select all · Enter: execute · Esc: close (the plan keeps waiting)
+3366	↑/↓: action · Space: deselect or select · Ctrl+A: select all · Enter: execute · Esc: close (the plan keeps waiting)
+3367	_Plans
+3368	Source → target
+3369	Result
+3370	A_ctions
+3371	Preview of the table (current document data, shared clients only)
+3372	The plans could not be read: {0}
+3373	The plan has changed – please review it again.
+3374	No plans are waiting for confirmation.
+3375	No plan selected.
+3376	from {0} · {1} · {2} actions
+3377	executed
+3378	partly executed
+3379	rejected
+3380	expired
+3381	running …
+3382	{0} rows – calculated from the current document data of the shared clients.
+3383	before: {0}
+3384	after: {0}
+3385	{0}: before {1}, after {2}
+3386	Executing the plan …
+3387	No action selected.
+3388	Executing the plan … {0} of {1} actions done
+3389	Done: {0} executed, {1} skipped, {2} failed.
+3390	Plan from {0} rejected – nothing changed.
+3391	{0} · {1} · {2} actions
+3392	Plan from {0} ({1}) has expired and was removed.
+3393	Create folder
+3394	Create overview
+3395	Change overview
+3396	Rename overview
+3397	Delete overview
+3398	Without shared document data there is no preview.
+3399	The document data could not be read – no preview.
+3400	The overview no longer exists.
+3401	The definition is missing.
+3402	Document types
+3403	Measures
+3404	Format
+3405	skipped: {0}
+3406	failed: {0}
+3407	Review plan
+3408	Click or Enter opens the plan for review · Esc closes
+3409	Click or Enter opens the document inbox or the plan · Esc closes
+3410	Review plans from AI programs
+3411	{0} proposes a plan ({1} actions)
+3412	The plan has changed since it was shown – nothing executed. Please review it again.

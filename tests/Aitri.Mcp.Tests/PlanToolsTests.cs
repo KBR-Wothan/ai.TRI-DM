@@ -292,6 +292,35 @@ namespace Aitri.Mcp.Tests
             await Assert.ThrowsAsync<InvalidOperationException>(() => _e.Execute("P-ZZZZZZ", 0));
         }
 
+        /// <summary>Das Planfenster gibt den Fingerabdruck des gezeigten Plans mit: hat sich die Plan-Datei seither geändert, geschieht nichts.</summary>
+        [Fact]
+        public async Task Execute_ChangedSinceShown_Refused()
+        {
+            _e.T.File("Archiv/a.txt", "a");
+            var (id, _) = await _e.Propose(new { op = "copy", from = "Archiv/a.txt", to = "Ablage/a.txt" });
+            string shown = PlanStore.Fingerprint(_e.Store.Get(id)!);
+            Assert.Equal(shown, PlanStore.Fingerprint(_e.Store.Get(id)!));   // stabil
+
+            Plan changed = _e.Store.Get(id)!;
+            changed.Actions[0].Data["to"] = "Ablage/b.txt";
+            _e.Store.Save(changed);
+            Assert.NotEqual(shown, PlanStore.Fingerprint(_e.Store.Get(id)!));
+            var e = await Assert.ThrowsAsync<InvalidOperationException>(() => _e.Runner.ExecuteAsync(id, new HashSet<int> { 0 }, TestContext.Current.CancellationToken, shown));
+            Assert.Contains("geändert", e.Message);
+            Assert.Equal(PlanState.Waiting, _e.Store.Get(id)!.State);
+            Assert.False(File.Exists(_e.T.P("Ablage/a.txt")));
+            Assert.False(File.Exists(_e.T.P("Ablage/b.txt")));
+
+            // Auswahl und Ergebnis zählen nicht zum Fingerabdruck; mit dem aktuellen läuft er
+            string now = PlanStore.Fingerprint(_e.Store.Get(id)!);
+            changed = _e.Store.Get(id)!;
+            changed.Actions[0].Selected = false;
+            _e.Store.Save(changed);
+            Assert.Equal(now, PlanStore.Fingerprint(_e.Store.Get(id)!));
+            await _e.Runner.ExecuteAsync(id, new HashSet<int> { 0 }, TestContext.Current.CancellationToken, now).WaitAsync(PlanEnv.Timeout, TestContext.Current.CancellationToken);
+            Assert.NotEqual(PlanState.Waiting, _e.Store.Get(id)!.State);
+        }
+
         [Fact]
         public async Task Decisions_Logged()
         {
