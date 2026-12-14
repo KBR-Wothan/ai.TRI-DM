@@ -422,6 +422,7 @@ namespace Aitri
             RightPanel.Show(ws.Right, ws.ActiveSide == Side.Right);
             UpdateQuickView();
             CmdLine.SetPrompt(ws.Active.Active.Path);
+            RefreshSearchBoxHint();
             FKeys.Refresh();
             if (IsVisible && !Compare.IsVisible && PanelAreaHasKeyboard() && !ActivePanel.ListHasFocus) ActivePanel.FocusList();
         }
@@ -544,6 +545,7 @@ namespace Aitri
             {
                 RememberNormalLater();
                 UpdatePaletteFieldVisibility();
+                UpdateSearchBoxVisibility();
             }
         }
 

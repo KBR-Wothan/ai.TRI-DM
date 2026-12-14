@@ -60,6 +60,7 @@ view.sortFolder     Ctrl+F8
 view.flat           Ctrl+B
 compare.folders     Shift+F2
 search.open         Alt+F7
+search.box          Ctrl+F, Ctrl+E
 sel.toggle          Insert, Space
 sel.pattern         Add
 sel.unpattern       Subtract
@@ -142,6 +143,7 @@ view.sortFolder     Ctrl+Alt+Meta+D3
 view.flat           Meta+B
 compare.folders     Meta+Shift+K
 search.open         Meta+F
+search.box          Meta+Alt+F
 sel.toggle          Space, Meta+Shift+Space
 sel.pattern         Add, Meta+Alt+OemPlus
 sel.unpattern       Subtract, Meta+Alt+OemMinus

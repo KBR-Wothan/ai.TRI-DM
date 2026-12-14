@@ -42,6 +42,7 @@ namespace Aitri
             SettingsButton.Click += () => router.Execute(SettingsCommand);
             InfoButton.Click += () => router.Execute(InfoCommand);
             InitFeatureBar(router);
+            InitSearchBox();
             RefreshTitleBar();
         }
 

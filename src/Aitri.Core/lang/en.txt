@@ -3145,3 +3145,8 @@
 3969	Favorite tab on/off
 3970	heart pin remember always open start
 3971	Only a tab showing a folder can be a favorite tab.
+3972	Search {0}
+3973	Search in folder (search box)
+3974	search box find folder subfolders name explorer
+3975	Search in folder
+3976	Also search file contents (with search index)
