@@ -12,7 +12,7 @@ namespace Aitri
     /// <c>tools/list</c>, <c>tools/call</c>, <c>notifications/cancelled</c> und vom Server <c>notifications/tools/list_changed</c>. Eine Nachricht
     /// je Zeile (UTF-8, „\n“) – auf stdio der Brücke wie auf der Pipe des Infobereichs (<see cref="PipeName"/>, getrennt vom Ein-Anfrage-Kanal
     /// der Jobs). Grenzen (Konzept 5.6.8): Zeilen bis <see cref="MaxLine"/>, Ergebnisse bis <see cref="MaxResultBytes"/>, je Verbindung höchstens
-    /// <see cref="MaxConcurrent"/> Aufrufe zugleich, lesende Werkzeuge höchstens <see cref="ReadTimeout"/>.
+    /// <see cref="MaxConcurrent"/> Aufrufe zugleich, lesende Werkzeuge höchstens <see cref="ReadTimeout"/>, vorschlagende <see cref="ProposeTimeout"/>.
     /// </summary>
     public static class McpProtocol
     {
@@ -24,6 +24,9 @@ namespace Aitri
         public const int MaxLine = 4 * 1024 * 1024, MaxResultBytes = 1_048_576, MaxConcurrent = 10;
 
         public static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
+
+        /// <summary>Zeitgrenze der vorschlagenden Werkzeuge (<see cref="IMcpTool.Changes"/>): sie prüfen bis zu 10.000 Aktionen; ausgeführt wird erst im Planfenster.</summary>
+        public static readonly TimeSpan ProposeTimeout = TimeSpan.FromSeconds(120);
 
         /// <summary>Die eigene Pipe des MCP-Servers im Infobereich-Prozess: der Name des Job-Kanals mit „-mcp“.</summary>
         public static string PipeName(string settingsDir) => JobChannelClient.PipeName(settingsDir) + @"-mcp";

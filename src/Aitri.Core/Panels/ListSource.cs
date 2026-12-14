@@ -69,6 +69,9 @@ namespace Aitri
         /// <summary>Sortierung beim Öffnen der Liste: Vorgabe nach Ordner; die Ordneransicht eines zip nach Name wie ein Ordner.</summary>
         public virtual SortKey InitialSort => SortKey.Folder;
 
+        /// <summary>Die Einträge stehen in verschiedenen Ordnern: die Spalte „Ordner“ wird gelegt (Vorgabe; die Ordneransicht eines zip nicht).</summary>
+        public virtual bool HasFolders => true;
+
         /// <summary>Die Einträge haben Fundstellen: die Spalte „Fundstelle“ wird gelegt.</summary>
         public virtual bool HasHits => false;
 

@@ -523,7 +523,8 @@ namespace Aitri
 
         sealed class GetDocumentTool(Deps deps) : DocTool(deps, GetDocument,
             @"Returns one document of a shared client by its id (from list_documents): all fields with certainty (""high""/""medium""/""low""), page "
-            + @"and excerpt where they were found, the review findings, its tasks and the assigned bank transactions.",
+            + @"and excerpt where they were found, the review findings, its tasks and the assigned bank transactions (account, counterparty and purpose "
+            + @"only for confirmed ones).",
             new JsonObject { [@"id"] = Prop(@"string", @"Document id (from list_documents).") }, @"id")
         {
             protected override JsonObject Run(McpArgs a, Ctx ctx)
@@ -574,19 +575,26 @@ namespace Aitri
                         foreach (PaymentLink l in p.Links)
                         {
                             if (l.Sha != d.Sha || l.State == PaymentLinkState.Rejected) continue;
-                            payments.Add(new JsonObject
+                            bool confirmed = l.State == PaymentLinkState.Confirmed;
+                            var po = new JsonObject
                             {
                                 [@"id"] = p.Tx.Id,
-                                [@"state"] = l.State == PaymentLinkState.Confirmed ? @"confirmed" : @"proposed",
+                                [@"state"] = confirmed ? @"confirmed" : @"proposed",
                                 [@"certainty"] = CertaintyKey(l.Certainty),
                                 [@"reason"] = Text(l.Reason),
                                 [@"date"] = Day(p.Tx.Date),
                                 [@"amount"] = p.Tx.Amount,
                                 [@"currency"] = Text(p.Tx.Currency, 20),
-                                [@"account"] = Text(p.Tx.Account),
-                                [@"counterparty"] = Text(p.Tx.Counterparty),
-                                [@"purpose"] = Text(p.Tx.Purpose),
-                            });
+                            };
+                            // Konto, Gegenseite und Verwendungszweck nur bei bestätigter Zuordnung: ein bloßer Vorschlag kann von einem Konto
+                            // eines nicht freigegebenen Mandanten stammen
+                            if (confirmed)
+                            {
+                                po[@"account"] = Text(p.Tx.Account);
+                                po[@"counterparty"] = Text(p.Tx.Counterparty);
+                                po[@"purpose"] = Text(p.Tx.Purpose);
+                            }
+                            payments.Add(po);
                         }
                 o[@"payments"] = payments;
                 ctx.Hits = 1;

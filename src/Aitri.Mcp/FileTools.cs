@@ -287,12 +287,15 @@ namespace Aitri
                 if (Iso(e.CreatedUtc) is { } c) o[@"created"] = c;
                 if (Iso(e.ModifiedUtc) is { } m) o[@"modified"] = m;
                 o[@"attributes"] = Array(Shown.Where(f => (e.Attributes & f) != 0).Select(f => Camel(f.ToString())));
-                o[@"hasDocumentData"] = !e.IsDir && HasDocumentData(ctx, r.FullPath);
+                // Datenbank gesperrt oder beschädigt: Antwort ohne den Belegteil statt eines Fehlers für die ganze Datei
+                bool? docData = e.IsDir ? false : HasDocumentData(ctx, r.FullPath);
+                if (docData is bool has) o[@"hasDocumentData"] = has;
+                else o[@"note"] = L.T("Die Belegdaten lassen sich gerade nicht lesen (gesperrt, kein Zugriff oder beschädigt).");
                 return Task.FromResult(o);
             }
 
-            /// <summary>Belegdaten zu dieser Datei – nur bei freigegebenen Belegdaten und nur für freigegebene Mandanten.</summary>
-            static bool HasDocumentData(Ctx ctx, string full)
+            /// <summary>Belegdaten zu dieser Datei – nur bei freigegebenen Belegdaten und nur für freigegebene Mandanten. Null: die Datenbank ließ sich nicht lesen.</summary>
+            static bool? HasDocumentData(Ctx ctx, string full)
             {
                 McpSettings s = ctx.Call.Settings;
                 if (!s.DocsVisible || ctx.Deps.Docs?.Invoke() is not { } store) return false;
@@ -310,9 +313,16 @@ namespace Aitri
                         if (final != null && cmp.Equals(final, full)) return true;
                     }
                 }
-                catch (Exception x) when (x is IOException or UnauthorizedAccessException or FsException)
+                catch (FsException x)
                 {
                     Trace.TraceWarning(@"FileTools: Belegdaten " + x.GetType().Name);
+                }
+                catch (Exception x) when (x is IOException or UnauthorizedAccessException or System.Data.Common.DbException)
+                {
+                    // Datenbank gesperrt (busy/locked), kein Zugriff oder beschädigt (DocStore meldet SqliteException als IOException): die Antwort
+                    // kommt ohne den Belegteil – nicht „keine Belegdaten“, denn das wüsste man nicht; die Meldung nennt den Pfad: nicht hinausgeben
+                    Trace.TraceWarning(@"FileTools: Belegdaten " + x.GetType().Name);
+                    return null;
                 }
                 return false;
             }

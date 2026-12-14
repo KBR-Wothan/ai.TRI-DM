@@ -215,7 +215,7 @@ namespace Aitri.Views
             // in einer Liste führen ◀ und ↑ in ihren Ordner zurück, ▶ gibt es dort nicht
             PathLine.SetNavState(tab.IsList || tab.History.CanBack, !tab.IsList && tab.History.CanForward,
                 tab.IsList || FsPath.Parent(tab.Path) != null);
-            // Listen-Tabs haben eigene Spalten („Ordner“, „Fundstelle“ – diese nur, wenn die Liste Fundstellen hat)
+            // Listen-Tabs haben eigene Spalten („Ordner“ – nicht in der Ordneransicht eines zip –, „Fundstelle“ – nur, wenn die Liste Fundstellen hat)
             if (_folderColumns != null && _listColumns != null)
             {
                 FileColumns columns = tab.IsList ? _listColumns : _folderColumns;
@@ -225,6 +225,10 @@ namespace Aitri.Views
             bool hits = tab.List?.HasHits == true;
             List.ShowHits = hits;
             Header.ShowHits = hits;
+            // die Ordneransicht eines zip zeigt eine Ebene wie ein Ordner: keine (leere) Spalte „Ordner“
+            bool folders = tab.List?.HasFolders != false;
+            List.ShowFolders = folders;
+            Header.ShowFolders = folders;
             List.Folder = tab.Path;
             List.ShellIcons = tab.List is not ZipSource;   // virtuelle Pfade im zip nie ans System
             if (!ReferenceEquals(List.View, tab.View)) List.View = tab.View;

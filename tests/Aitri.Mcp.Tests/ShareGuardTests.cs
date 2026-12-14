@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using Aitri.Core.Tests;
 using Xunit;
 
 namespace Aitri.Mcp.Tests
@@ -170,6 +171,44 @@ namespace Aitri.Mcp.Tests
             Assert.Equal(@"D:\Alt\Archiv\x.pdf", g.Resolve("Archiv (2)/x.pdf", true, McpAccess.Read)?.FullPath);
             Assert.Equal("Archiv (2)/x.pdf", g.Display(@"D:\Alt\Archiv\x.pdf"));
             Assert.Null(g.Resolve("Fehlt", true, McpAccess.Read));
+        }
+
+        [Fact]
+        public void Shares_NameWithColon_StaysAddressable_Unique()
+        {
+            LinkedFs fs = new LinkedFs().File(@"C:\Daten\Archiv\x.pdf").File(@"D:\Belege\y.pdf").File(@"E:\Post\z.pdf").Dir(@"F:\Alt");
+            var g = new ShareGuard(fs, [
+                Share(@"C:\Daten\Archiv", name: "C:"),        // sähe aus wie ein Laufwerk
+                Share(@"D:\Belege", name: "C"),               // derselbe Name nach dem Bereinigen: eindeutig gemacht
+                Share(@"E:\Post", name: "Post:Eingang"),
+                Share(@"F:\Alt", name: ":"),                  // nur Doppelpunkt: Ordnername
+            ]);
+
+            Assert.Equal(["C", "C (2)", "PostEingang", "Alt"], g.Shares.Select(s => s.Name));
+            Assert.All(g.Shares, s => Assert.DoesNotContain(':', s.Name));
+            Assert.Equal(@"C:\Daten\Archiv\x.pdf", g.Resolve("C/x.pdf", true, McpAccess.Read)?.FullPath);
+            Assert.Equal(@"D:\Belege\y.pdf", g.Resolve("C (2)/y.pdf", true, McpAccess.Read)?.FullPath);
+            Assert.Equal(@"E:\Post\z.pdf", g.Resolve("PostEingang/z.pdf", true, McpAccess.Read)?.FullPath);
+            Assert.Equal("C/x.pdf", g.Display(@"C:\Daten\Archiv\x.pdf"));
+            Assert.Equal("PostEingang/z.pdf", g.Display(@"E:\Post\z.pdf"));
+            // jede Freigabe ist über ihren Namen ansprechbar
+            Assert.All(g.Shares, s => Assert.Equal(s.Root, g.Resolve(s.Name, true, McpAccess.Read)?.FullPath));
+        }
+
+        [Fact]
+        public void PlatformWithoutLinkResolution_LinkInShare_NotFound()
+        {
+            // FakeFileSystem überschreibt FinalPath nicht: die Standard-Umsetzung gilt (wie auf einer neuen Plattform ohne eigene Auflösung)
+            var linkDir = new FileEntry { Name = "Verweis", Kind = EntryKind.Directory, IsLink = true };
+            var fs = new FakeFileSystem()
+                .AddDir(@"C:\", FakeFileSystem.Dir("Daten"))
+                .AddDir(@"C:\Daten", FakeFileSystem.File("R-1043.pdf"), linkDir)
+                .AddDir(@"C:\Daten\Verweis", FakeFileSystem.File("geheim.pdf"));
+            var g = new ShareGuard(fs, [Share(@"C:\Daten")]);
+            Assert.Equal(@"C:\Daten\R-1043.pdf", g.Resolve("Daten/R-1043.pdf", true, McpAccess.Read)?.FullPath);
+            Assert.Null(g.Resolve("Daten/Verweis", true, McpAccess.Read));
+            Assert.Null(g.Resolve("Daten/Verweis/geheim.pdf", true, McpAccess.Read));
+            Assert.Null(g.Resolve(@"C:\Daten\Verweis\geheim.pdf", true, McpAccess.Read));
         }
 
         [Fact]

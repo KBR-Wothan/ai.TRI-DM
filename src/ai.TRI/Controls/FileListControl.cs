@@ -212,6 +212,21 @@ namespace Aitri.Controls
 
         bool _showHits;
 
+        /// <summary>Die Einträge der Liste stehen in verschiedenen Ordnern: die Spalte „Ordner“ wird gelegt (die Ordneransicht eines zip nicht).</summary>
+        public bool ShowFolders
+        {
+            get => _showFolders;
+            set
+            {
+                if (_showFolders == value) return;
+                _showFolders = value;
+                InvalidateRows();
+                InvalidateVisual();
+            }
+        }
+
+        bool _showFolders = true;
+
         /// <summary>Doppelklick auf einen Eintrag (der Cursor steht dann darauf).</summary>
         public event Action<FileItem>? ItemActivated;
 
