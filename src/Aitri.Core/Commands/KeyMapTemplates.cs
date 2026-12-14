@@ -18,7 +18,7 @@ namespace Aitri
         public const string Commander = "commander";
         public const string Mac = "mac";
         public const string Explorer = "explorer";
-        public static readonly string[] Names = { Commander, Explorer, Mac };
+        public static readonly string[] Names = { Commander, Mac, Explorer };
 
         // Tabellen als @"…": technische Angaben, die tools\lang.ps1 nicht als zu übersetzenden Text sammeln soll.
         // Je Zeile: Befehl, dann die Tasten durch Komma getrennt.

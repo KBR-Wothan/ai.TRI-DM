@@ -264,7 +264,7 @@ namespace Aitri.Tests
             Assert.Null(CommandMenu.TitleOf(m));
             // wie im Explorer: Ansicht › · Sortieren nach › | Einfügen · Rückgängig | Neu › | Neu laden · Prüfen | In Terminal öffnen · Eigenschaften
             Assert.Equal(new[] { "clip.paste", "undo.last", "nav.refresh", "check.auditFolder", "nav.terminal", "nav.folderProperties" }, Ids(m));
-            Assert.Equal(new[] { "Einfügen", "Rückgängig", "Neu laden", "Prüfen (Archivtauglichkeit) …", "In Terminal öffnen", "Eigenschaften" },
+            Assert.Equal(new[] { "Einfügen", "Rückgängig", "Neu laden", "Ordner prüfen (Archivtauglichkeit) …", "In Terminal öffnen", "Eigenschaften" },
                 CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
             var subs = CommandMenu.Submenus(m);
             Assert.Equal(new[] { "Ansicht", "Sortieren nach", "Neu" }, subs.Select(x => x.Label));
@@ -319,13 +319,13 @@ namespace Aitri.Tests
             CommandMenu.Click(m, "file.properties");
             Pump.Until(() => platform.PropertiesShown.Count == 1);
             Assert.Equal(Path.Combine(a, "eins.txt"), platform.PropertiesShown.Single());
-            Pump.Until(() => w.OpenMenu == null);
+            CloseMenu(w);
 
             m = RightClickRow(w, rt, "eins.txt");
             CommandMenu.Click(m, "file.openWith");
             Pump.Until(() => platform.OpenWithShown.Count == 1);
             Assert.Equal(Path.Combine(a, "eins.txt"), platform.OpenWithShown.Single());
-            Pump.Until(() => w.OpenMenu == null);
+            CloseMenu(w);
 
             // Alt+Eingabe: Eigenschaften der Cursorzeile
             Assert.True(rt.Ws.Left.Active.View.TrySelect("sub"));
@@ -341,12 +341,12 @@ namespace Aitri.Tests
             CommandMenu.Click(m, "nav.folderProperties");
             Pump.Until(() => platform.PropertiesShown.Count == 3);
             Assert.Equal(a, platform.PropertiesShown.Last());
-            Pump.Until(() => w.OpenMenu == null);
+            CloseMenu(w);
             m = RightClick(w, free);
             CommandMenu.Click(m, "nav.terminal");
             Pump.Until(() => platform.TerminalRuns.Count == 1);
             Assert.Equal(((string?)null, a), platform.TerminalRuns.Single());
-            Pump.Until(() => w.OpenMenu == null);
+            CloseMenu(w);
 
             // Ordner: in neuem Tab öffnen (gleich aktiv, der alte Tab bleibt)
             m = RightClickRow(w, rt, "sub");
@@ -678,7 +678,7 @@ namespace Aitri.Tests
 
             ContextMenu m = RightClickRow(w, rt, "eins.txt");
             Assert.Equal(("Als Pfad kopieren", (string?)null), CommandMenu.HeaderOf(Item(m, "nav.copyPath")));
-            Assert.Equal(("Kopieren", "F5"), CommandMenu.HeaderOf(Item(m, "file.copy")));
+            Assert.Equal(("In anderes Panel kopieren", "F5"), CommandMenu.HeaderOf(Item(m, "file.copy")));
             CloseMenu(w);
 
             w.Execute("app.palette");

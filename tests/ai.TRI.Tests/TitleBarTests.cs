@@ -315,8 +315,12 @@ namespace Aitri.Tests
             // Titel, Symbol und der freie Platz zwischen Palettenfeld und Zahnrad: Zieh-Fläche
             Assert.Equal(WindowDecorationsElementRole.TitleBar, RoleAt(w, BoundsIn(w, Find<TextBlock>(w, "TitleText")).Center));
             Assert.Equal(WindowDecorationsElementRole.TitleBar, RoleAt(w, BoundsIn(w, Find<Image>(w, "TitleIcon")).Center));
-            double gap = (BoundsIn(w, buttons[0]).Right + BoundsIn(w, buttons[1]).Left) / 2;
+            // rechts davon steht das Suchfeld (eigene Fläche, kein Ziehen), sofern das Fenster breit genug ist
+            var search = Find<Control>(w, "SearchBoxHost");
+            double right = search.IsVisible ? BoundsIn(w, search).Left : BoundsIn(w, buttons[1]).Left;
+            double gap = (BoundsIn(w, buttons[0]).Right + right) / 2;
             Assert.Equal(WindowDecorationsElementRole.TitleBar, RoleAt(w, new Point(gap, 16)));
+            if (search.IsVisible) Assert.Equal(WindowDecorationsElementRole.User, RoleAt(w, BoundsIn(w, search).Center));
 
             // ein Klick nimmt der Liste den Fokus nicht
             var list = Find<FilePanel>(w, "LeftPanel").FileList;
