@@ -236,7 +236,7 @@ namespace Aitri
             // dazu der Eintrag in Claude Desktop: zeigt er auf eine andere exe, einmal fragen (nur mit erlaubtem MCP-Server)
             AppRuntime rt = _rt;
             var claude = new StartupJobs.ClaudeCheck(rt.Store.Place, rt.ExePath, rt.ClaudeDirs.AppData, rt.ClaudeDirs.LocalAppData,
-                s => rt.Saver.SaveAsync(McpSettings.FileName, () => rt.Store.Save(McpSettings.FileName, s)));
+                write => rt.Saver.SaveAsync(McpSettings.FileName, write));
             StartJobs = new StartupJobs(_rt.Services, JobChannelClient.PipeName(_rt.Store.Place.Dir), _ui!, ShowNotices, _rt.Platform.Fs, SystemClock.Instance,
                 claude).RunAsync();
             // einmaliger Hinweis: Belegarchive, die noch kein Suchort sind (nur im Fenster, das den Index pflegt; nie automatisch)
