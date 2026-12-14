@@ -3074,3 +3074,9 @@
 3132	Es gibt nichts, was sich zurücknehmen ließe.
 3133	Die Übersicht wurde seither geändert – Rückgängig überschreibt sie nicht.
 3134	Die gesicherte Fassung fehlt im Verlauf.
+3135	Der Ordner der Übersichten lässt sich nicht lesen – es wurde nichts geändert.
+3136	Die Übersicht ließ sich nicht umbenennen, weil die Datei ‚{0}‘ gesperrt ist – es bleibt alles beim Alten.
+3137	Die Übersicht ließ sich nicht umbenennen: Die Datei ‚{0}‘ ist gesperrt, die neue ‚{1}‘ ist schon angelegt – bitte eine der beiden von Hand löschen.
+3141	Die Übersicht ließ sich nicht entfernen, weil die Datei ‚{0}‘ gesperrt ist.
+3142	Das Zurückbenennen ist nur halb gelungen: Die Dateien ‚{0}‘ und ‚{1}‘ bestehen beide – bitte eine von Hand löschen.
+3143	Die Übersicht ließ sich nicht zurückbenennen, weil die Datei ‚{0}‘ gesperrt ist – es bleibt alles beim Alten.
