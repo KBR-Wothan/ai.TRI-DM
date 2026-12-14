@@ -98,13 +98,18 @@ namespace Aitri.Dialogs
             SetSelected(at);
         }
 
-        /// <summary>Eine Seite weiter (1) oder zurück (-1).</summary>
-        public void Page(int direction)
+        /// <summary>So viele Zeilen passen etwa in den sichtbaren Bereich (mindestens 1) – Schrittweite von Bild↑/↓.</summary>
+        public int RowsPerPage
         {
-            double rowHeight = SelectedIndex >= 0 && _rows[SelectedIndex].Bounds.Height > 0 ? _rows[SelectedIndex].Bounds.Height : FallbackRowHeight;
-            int rows = Math.Max(1, (int)(_scroll.Viewport.Height / rowHeight) - 1);
-            Move(direction * rows);
+            get
+            {
+                double rowHeight = SelectedIndex >= 0 && _rows[SelectedIndex].Bounds.Height > 0 ? _rows[SelectedIndex].Bounds.Height : FallbackRowHeight;
+                return Math.Max(1, (int)(_scroll.Viewport.Height / rowHeight) - 1);
+            }
         }
+
+        /// <summary>Eine Seite weiter (1) oder zurück (-1).</summary>
+        public void Page(int direction) => Move(direction * RowsPerPage);
 
         /// <summary>Der Inhalt einer Zeile (für Tests).</summary>
         internal Control? RowContent(int i) => i >= 0 && i < _rows.Count ? _rows[i].Child : null;
