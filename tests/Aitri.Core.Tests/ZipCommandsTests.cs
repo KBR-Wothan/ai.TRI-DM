@@ -11,7 +11,7 @@ namespace Aitri.Core.Tests
     /// <summary>
     /// zip-Archive wie Ordner (Konzept 5.1) über die Befehle am echten Dateisystem: öffnen mit Enter bzw. Strg+Bild↓, hinein und hinaus
     /// (Cursor auf dem Archiv), innere zips mit Größengrenze, nur lesend (ändernde Befehle nennen das Packen, Kopieren in ein zip ebenso),
-    /// Namenssuche, Ansehen über den Temp-Ordner, flache Ansicht, Eigenschaften. In der Sprach-Sammlung wegen Meldungsvergleichen.
+    /// Namenssuche, Ansehen über den Temp-Ordner, flache Ansicht (Eigenschaften im zip: <see cref="ShellCommandsTests"/>). In der Sprach-Sammlung wegen Meldungsvergleichen.
     /// </summary>
     [Collection(LanguageCollection.Name)]
     [SupportedOSPlatform("windows")]
@@ -408,20 +408,6 @@ namespace Aitri.Core.Tests
             }
             Assert.False(await e.Run("ki.summarize"));
             Assert.Empty(e.Ui.KiTools);
-        }
-
-        [Fact]
-        public async Task Properties_InZip_ShowsEntryInfo_ElsewhereReason()
-        {
-            using Env e = await Setup();
-            Assert.Equal("Eigenschaften gibt es bisher nur für Einträge in zip-Archiven.", e.WhyNot("shell.properties"));
-            await e.OpenZip();
-            e.Select("Notiz.txt");
-            Assert.True(await e.Run("shell.properties"));
-            var (node, archive) = Assert.Single(e.Ui.ZipInfos);
-            Assert.Equal("Notiz.txt", node.Inner);
-            Assert.Equal(17, node.Size);
-            Assert.Equal(e.Zip, archive);
         }
 
         static async Task WaitUntil(Func<bool> condition)

@@ -5,6 +5,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Aitri.Platform.Windows
 {
@@ -90,19 +92,34 @@ namespace Aitri.Platform.Windows
             Start(BuildTerminalStart(command, workingDir, File.Exists(wt) ? wt : null), workingDir);
         }
 
-        /// <summary>Baut den Aufruf: mit Windows Terminal (<paramref name="wtPath"/> gesetzt) ein neues Fenster, sonst cmd /k in einer eigenen Konsole.</summary>
+        /// <summary>
+        /// Baut den Aufruf: mit Windows Terminal (<paramref name="wtPath"/> gesetzt) ein neues Fenster, sonst in einer eigenen Konsole – mit
+        /// Befehl <c>cmd /k</c>, ohne („Terminal hier“, Festlegung 6) <c>powershell.exe -NoExit</c>.
+        /// </summary>
         internal static ProcessStartInfo BuildTerminalStart(string? command, string workingDir, string? wtPath)
         {
-            bool hasCmd = !string.IsNullOrWhiteSpace(command);
+            string? cmd = string.IsNullOrWhiteSpace(command) ? null : command;
             if (wtPath != null)
             {
                 // wt trennt Befehle an ';'\'
-                string args = "-d " + Quote(workingDir) + (hasCmd ? " cmd /k " + Quote(command!.Replace(";", "\\;")) : "");
+                string args = "-d " + Quote(workingDir) + (cmd != null ? " cmd /k " + Quote(cmd.Replace(";", "\\;")) : "");
                 return new ProcessStartInfo(wtPath, args) { UseShellExecute = true, WorkingDirectory = workingDir };
             }
             // cmd entfernt bei /k "..." genau das äußere Anführungszeichenpaar; innere bleiben erhalten
-            return new ProcessStartInfo("cmd.exe", hasCmd ? "/k \"" + command + "\"" : "/k") { UseShellExecute = true, WorkingDirectory = workingDir };
+            if (cmd != null) return new ProcessStartInfo("cmd.exe", "/k \"" + cmd + "\"") { UseShellExecute = true, WorkingDirectory = workingDir };
+            return new ProcessStartInfo(@"powershell.exe", @"-NoExit") { UseShellExecute = true, WorkingDirectory = workingDir };
         }
+
+        // ---- Eigenschaften und Kontextmenü (eigene STA-Fäden, nie auf dem UI-Thread) ----
+
+        public bool CanShowProperties => true;
+
+        public void ShowProperties(IReadOnlyList<string> paths) => WinProperties.Show(paths);
+
+        public bool HasSystemContextMenu => true;
+
+        public Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX, int screenY, CancellationToken ct)
+            => WinContextMenu.ShowAsync(paths, ownerWindow, screenX, screenY, ct);
 
         /// <summary>Argument im Stil von CommandLineToArgvW: Backslashes vor einem Anführungszeichen (auch dem schließenden) werden verdoppelt.</summary>
         internal static string Quote(string s)

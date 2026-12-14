@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.Versioning;
 using System.Threading;
 using Aitri.Platform.Windows;
@@ -12,7 +13,7 @@ namespace Aitri.Tests
     /// <summary>
     /// Die Windows-Plattform mit Ersatzstellen: <see cref="IFileSystem.Drives"/> liefert <see cref="DriveList"/> (und wartet auf
     /// <see cref="DrivesGate"/>, wie ein getrenntes Netzlaufwerk), <see cref="IShell.RunInTerminal"/> merkt sich nur den Aufruf – Tests
-    /// öffnen nie ein echtes Fenster. <see cref="IShell.Recycle"/> merkt sich nur die Pfade (nichts landet im echten Papierkorb);
+    /// öffnen nie ein echtes Fenster (Eigenschaften und Windows-Menü: nur aufgezeichnet, <see cref="SystemMenuCalls"/>). <see cref="IShell.Recycle"/> merkt sich nur die Pfade (nichts landet im echten Papierkorb);
     /// <see cref="CanRecycleResult"/> und <see cref="WhoLocksResult"/> ersetzen, wenn gesetzt, die Antworten des Systems. Zurückholen
     /// aus dem Papierkorb gibt es hier nicht; externe Programme und Bearbeiten werden nur aufgezeichnet (<see cref="OpenWithCalls"/>,
     /// <see cref="Edited"/>); geschützte Werte liegen nur im Speicher.
@@ -57,6 +58,15 @@ namespace Aitri.Tests
         public bool DrivesOnUiThread { get; private set; }
 
         public ConcurrentQueue<(string? Command, string Dir)> TerminalRuns { get; } = new();
+
+        /// <summary>Angeforderte Eigenschaftenfenster (Pfade; es öffnet sich nichts).</summary>
+        public ConcurrentQueue<string[]> PropertiesCalls { get; } = new();
+
+        /// <summary>Angeforderte Windows-Menüs: Pfade, Besitzerfenster, Bildschirmstelle (es öffnet sich nichts).</summary>
+        public ConcurrentQueue<(string[] Paths, nint Owner, int X, int Y)> SystemMenuCalls { get; } = new();
+
+        /// <summary>Antwort der Ersatz-Shell auf ein Windows-Menü.</summary>
+        public SystemMenuResult SystemMenuAnswer { get; set; } = SystemMenuResult.Dismissed;
 
         /// <summary>Pfade, die in den Papierkorb sollten (sie bleiben liegen, außer mit <see cref="BinDir"/>).</summary>
         public ConcurrentQueue<string> Recycled { get; } = new();
@@ -223,6 +233,17 @@ namespace Aitri.Tests
         sealed class RecordingShell(IShell inner, FakePlatform owner) : IShell
         {
             public void RunInTerminal(string? command, string workingDir) => owner.TerminalRuns.Enqueue((command, workingDir));
+
+            // Eigenschaften und Windows-Menü wie unter Windows vorhanden, aber nur aufgezeichnet
+            public bool CanShowProperties => true;
+            public void ShowProperties(IReadOnlyList<string> paths) => owner.PropertiesCalls.Enqueue(paths.ToArray());
+            public bool HasSystemContextMenu => true;
+            public System.Threading.Tasks.Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX,
+                int screenY, CancellationToken ct)
+            {
+                owner.SystemMenuCalls.Enqueue((paths.ToArray(), ownerWindow, screenX, screenY));
+                return System.Threading.Tasks.Task.FromResult(owner.SystemMenuAnswer);
+            }
 
             public bool CanRecycle(string path) => owner.CanRecycleResult ?? inner.CanRecycle(path);
 
