@@ -114,7 +114,28 @@ namespace Aitri.Dialogs
 
         public override void FocusInitial() => SearchBox.Focus(NavigationMethod.Tab);
 
-        static string TemplateName(string template) => template == KeyMapTemplates.Mac ? L.T("Mac-tauglich") : L.T("Commander");
+        /// <summary>Anzeigename einer Vorlage (Auswahllisten hier und in den Einstellungen).</summary>
+        internal static string TemplateName(string template) => template switch
+        {
+            KeyMapTemplates.Mac => L.T("Mac-tauglich"),
+            KeyMapTemplates.Explorer => L.T("Windows Explorer"),
+            _ => L.T("Commander"),
+        };
+
+        /// <summary>
+        /// Lädt eine Vorlage über <paramref name="host"/>; hat die Belegung eigene Änderungen, wird vorher gefragt (Standard: behalten).
+        /// True = geladen. Wirft, wenn das Laden scheitert (die bisherige Belegung gilt dann weiter).
+        /// </summary>
+        internal static async Task<bool> LoadTemplateAsync(IKeyMapHost host, string template)
+        {
+            if (template == host.Keys.Template) return false;
+            if (host.Keys.HasOverrides && !await host.ConfirmAsync(
+                    L.F("Eigene Änderungen an der Tastenbelegung verwerfen und die Vorlage „{0}“ laden?", TemplateName(template)),
+                    L.T("_Verwerfen und laden"), L.T("_Behalten")))
+                return false;
+            host.ReplaceKeys(KeyMap.FromTemplate(template));
+            return true;
+        }
 
         /// <summary>Hinweis, dass Befehle, die nur per Taste erreichbar sind, die Taste der Vorlage zurückbekommen haben (Import, Start).</summary>
         public static string RestoredMessage(IEnumerable<CommandDef> commands, IEnumerable<string> ids)
@@ -418,15 +439,12 @@ namespace Aitri.Dialogs
             StopRecording();
             try
             {
-                if (host.Keys.HasOverrides && !await host.ConfirmAsync(
-                        L.F("Eigene Änderungen an der Tastenbelegung verwerfen und die Vorlage „{0}“ laden?", TemplateName(template)),
-                        L.T("_Verwerfen und laden"), L.T("_Behalten")))
+                if (!await LoadTemplateAsync(host, template))
                 {
                     ShowTemplate(host.Keys.Template);
                     TemplateBox.Focus(NavigationMethod.Tab);
                     return;
                 }
-                host.ReplaceKeys(KeyMap.FromTemplate(template));
                 ShowTemplate(template);
                 Refresh();
                 ShowHint(L.F("Vorlage „{0}“ geladen.", TemplateName(template)), error: false);

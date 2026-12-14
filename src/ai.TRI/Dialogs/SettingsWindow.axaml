@@ -32,6 +32,11 @@
                Eigener Gruppenname „Anpassen“ (nicht „Bedienung“: das ist der Abschnitt des Infofensters, englisch „How to use“) -->
           <StackPanel x:Name="OperationGroup" Spacing="4">
             <TextBlock Classes="group" Margin="0,0,0,2" Text="{l:Tr 'Anpassen'}" />
+            <!-- Vorlage der Tastenbelegung direkt hier (Commander, Windows Explorer, Mac); F-Tasten-Leiste, Menüs und Hinweise folgen ihr -->
+            <Grid x:Name="KeysTemplateRow" ColumnDefinitions="220,*" Margin="0,0,0,4">
+              <Label x:Name="KeysTemplateLabel" Content="{l:Tr 'Tastenvorlage'}" />
+              <ComboBox x:Name="KeysTemplateBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+            </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button x:Name="KeyMapButton" Content="{l:Tr 'Tastenbeleg_ung …'}" />
               <Button x:Name="ColumnsButton" Content="{l:Tr 'Sp_alten …'}" />
@@ -145,6 +150,17 @@
               <TextBlock x:Name="KiUsageNote" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="False"
                          Text="{l:Tr 'Für Modelle ohne Preis zählen nur die Tokens; ihre Kosten fehlen in der Summe.'}" />
             </StackPanel>
+          </StackPanel>
+
+          <!-- Benennung: gilt für alle Jobs des Belegeingangs und „Namen aus dem Inhalt“ (naming.json) – eigenes Fenster -->
+          <StackPanel x:Name="NamingGroup" Spacing="4">
+            <TextBlock Classes="group" Text="{l:Tr 'Benennung'}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="{l:Tr 'Vorlage, Hinweise für die KI, Abkürzungen und Absenderliste gelten für alle Jobs und für „Namen aus dem Inhalt“. Die Absenderliste öffnet sich aus dem Fenster „Benennung“.'}" />
+            <WrapPanel ItemSpacing="8" LineSpacing="6">
+              <Button x:Name="NamingButton" Content="{l:Tr 'Benennung und Abkürzungen ver_walten …'}"
+                      ToolTip.Tip="{l:Tr 'Vorlage der Dateinamen, Hinweise für die KI, Höchstlänge, Seiten an die KI, Abkürzungen wie „Oberlandesgericht → OLG“ und die Absenderliste'}" />
+            </WrapPanel>
           </StackPanel>
 
           <!-- KI-Programme (MCP): Schalter, Freigaben, Belegdaten, Claude Desktop und Verlauf in einer eigenen Überlagerung (McpSettingsWindow,

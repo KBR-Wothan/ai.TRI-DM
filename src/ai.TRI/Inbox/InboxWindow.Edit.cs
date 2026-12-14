@@ -61,7 +61,7 @@ namespace Aitri.Inbox
             ArchiveIndex? index = await IndexAsync();
             if (index == null || _closed || !ReferenceEquals(Current, row)) return;
             StringComparer names = host.Platform.Fs.NameComparer;
-            IReadOnlyList<string> folders = index.TargetFolders(_job.Excluded, names);
+            IReadOnlyList<string> folders = index.TargetFolders(_job.Excluded, names, _job.ExcludedFolderOnly);
             if (await OverlayWindow.ShowAsync(this, new FolderPickDialog(folders, row.Folder, names)) is not FolderChoice choice || _closed) return;
             FocusList();
             await RecheckAsync(row, Edited(row, name, choice.Folder));

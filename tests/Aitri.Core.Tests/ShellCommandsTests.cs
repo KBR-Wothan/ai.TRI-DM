@@ -170,13 +170,13 @@ namespace Aitri.Core.Tests
             using Env e = await Setup();
             // Ordner-Tab: sein Ordner, ohne Befehl
             e.Select("Notiz.txt");
-            Assert.True(await e.Run("shell.terminal"));
+            Assert.True(await e.Run("nav.terminal"));
             Assert.Equal(((string?)null, e.Akten), e.Stub.Terminals.Last());
 
             // Listen-Tab: der Ordner der Cursorzeile
             await e.ShowFlat();
             e.Left.View.Cursor = e.Left.View.Visible.ToList().FindIndex(i => i.Entry.Name == "Brief.txt");
-            Assert.True(await e.Run("shell.terminal"));
+            Assert.True(await e.Run("nav.terminal"));
             Assert.Equal(((string?)null, e.T.P("Akten/Briefe")), e.Stub.Terminals.Last());
 
             // zip-Tab: der Ordner, in dem das zip liegt – auch in einem Ordner des zip
@@ -184,7 +184,7 @@ namespace Aitri.Core.Tests
             await e.OpenZip();
             e.Select("Rechnungen");
             Assert.True(await e.Run("nav.open"));
-            Assert.True(await e.Run("shell.terminal"));
+            Assert.True(await e.Run("nav.terminal"));
             Assert.Equal(((string?)null, e.Akten), e.Stub.Terminals.Last());
             Assert.Equal(3, e.Stub.Terminals.Count);
             Assert.Empty(e.Ui.Notes);
@@ -195,7 +195,7 @@ namespace Aitri.Core.Tests
         {
             using Env e = await Setup();
             e.Stub.TerminalThrows = new FsException(FsError.NotFound, e.Akten, "Programm fehlt (Test)");
-            Assert.True(await e.Run("shell.terminal"));
+            Assert.True(await e.Run("nav.terminal"));
             Assert.Equal(("Programm fehlt (Test)", true), Assert.Single(e.Ui.Notes));
         }
 
@@ -208,13 +208,13 @@ namespace Aitri.Core.Tests
             MenuShell shell = e.Menu!;
             // Markierte (im selben Ordner): ein gemeinsames Fenster
             e.Mark("Notiz.txt", "Rechnungen");
-            Assert.True(await e.Run("shell.properties"));
+            Assert.True(await e.Run("file.properties"));
             Assert.Equal(new[] { e.T.P("Akten/Notiz.txt"), e.T.P("Akten/Rechnungen") }, Assert.Single(shell.PropertiesCalls).Order(StringComparer.Ordinal));
 
             // ohne Markierung: die Cursorzeile
             e.Left.View.UnmarkAll();
             e.Select("Archiv.zip");
-            Assert.True(await e.Run("shell.properties"));
+            Assert.True(await e.Run("file.properties"));
             Assert.Equal(new[] { e.Zip }, shell.PropertiesCalls[^1]);
             Assert.Empty(e.Ui.Notes);
 
@@ -224,14 +224,14 @@ namespace Aitri.Core.Tests
             rows.Single(i => i.Entry.Name == "R-1043.pdf").Marked = true;
             rows.Single(i => i.Entry.Name == "Brief.txt").Marked = true;
             e.Left.View.Cursor = rows.FindIndex(i => i.Entry.Name == "Brief.txt");
-            Assert.True(await e.Run("shell.properties"));
+            Assert.True(await e.Run("file.properties"));
             Assert.Equal(new[] { e.T.P("Akten/Briefe/Brief.txt") }, shell.PropertiesCalls[^1]);
             Assert.Equal(("Die Einträge liegen in verschiedenen Ordnern – es gilt nur die Zeile unter dem Cursor.", false), Assert.Single(e.Ui.Notes));
 
             // Listen-Tab, Markierte aus einem Ordner: alle (echte Pfade)
             rows.Single(i => i.Entry.Name == "Brief.txt").Marked = false;
             rows.Single(i => i.Entry.Name == "R-1100.pdf").Marked = true;
-            Assert.True(await e.Run("shell.properties"));
+            Assert.True(await e.Run("file.properties"));
             Assert.Equal(new[] { e.T.P("Akten/Rechnungen/R-1043.pdf"), e.T.P("Akten/Rechnungen/R-1100.pdf") }, shell.PropertiesCalls[^1].Order(StringComparer.Ordinal));
             Assert.Equal(4, shell.PropertiesCalls.Count);
             Assert.Empty(e.Ui.ZipInfos);
@@ -243,7 +243,7 @@ namespace Aitri.Core.Tests
             using Env e = await Setup();
             await e.OpenZip();
             e.Select("Notiz.txt");
-            Assert.True(await e.Run("shell.properties"));
+            Assert.True(await e.Run("file.properties"));
             var (node, archive) = Assert.Single(e.Ui.ZipInfos);
             Assert.Equal("Notiz.txt", node.Inner);
             Assert.Equal(17, node.Size);
@@ -251,7 +251,7 @@ namespace Aitri.Core.Tests
             Assert.Empty(e.Menu!.PropertiesCalls);   // virtuelle Pfade gehen nie an Windows
             // auch ein Ordner im zip: die eigene Anzeige
             e.Select("Rechnungen");
-            Assert.True(await e.Run("shell.properties"));
+            Assert.True(await e.Run("file.properties"));
             Assert.Equal("Rechnungen", e.Ui.ZipInfos[^1].Node.Inner);
             Assert.Empty(e.Menu.PropertiesCalls);
         }
@@ -263,14 +263,14 @@ namespace Aitri.Core.Tests
         {
             using Env e = await Setup(menu: false);
             Assert.DoesNotContain(e.R.All, d => d.Id == "shell.systemMenu");
-            Assert.Contains(e.R.All, d => d.Id == "shell.terminal");
-            Assert.Contains(e.R.All, d => d.Id == "shell.properties");
+            Assert.Contains(e.R.All, d => d.Id == "nav.terminal");
+            Assert.Contains(e.R.All, d => d.Id == "file.properties");
             // ohne Eigenschaftenfenster des Systems: nur im zip
             e.Select("Notiz.txt");
-            Assert.Equal("Eigenschaften zeigt das System hier nicht an.", e.WhyNot("shell.properties"));
+            Assert.Equal("Eigenschaften zeigt das System hier nicht an.", e.WhyNot("file.properties"));
             await e.OpenZip();
             e.Select("Notiz.txt");
-            Assert.Null(e.WhyNot("shell.properties"));
+            Assert.Null(e.WhyNot("file.properties"));
             // jeder Befehl hat in jeder Vorlage eine Taste oder steht in der Palette
             foreach (string template in KeyMapTemplates.Names)
             {

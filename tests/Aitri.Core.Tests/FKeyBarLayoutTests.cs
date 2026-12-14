@@ -31,6 +31,23 @@ namespace Aitri.Core.Tests
             Assert.Equal(Mods.None, slots[0].Modifier);
         }
 
+        /// <summary>Explorer-Vorlage: eigene Aufteilung mit den Explorer-Kürzeln, die Zwischenablage zuerst.</summary>
+        [Fact]
+        public void Build_Explorer_OwnSlots()
+        {
+            var slots = FKeyBarLayout.Build(KeyMap.FromTemplate("explorer"));
+            Assert.Equal(new[]
+            {
+                "Ausschneiden", "Kopieren", "Einfügen", "Umbenennen", "Papierkorb", "Neuer Ordner", "Suchen", "Neu laden", "Eigenschaften",
+                "Kopieren nach", "Verschieben nach", "Alle Befehle",
+            }, slots.Select(s => s.Label));
+            Assert.Equal(new[]
+            {
+                "Strg+X", "Strg+C", "Strg+V", "F2", "Entf", "Strg+Umschalt+N", "F3", "F5", "Alt+Eingabe", "Umschalt+F5", "Umschalt+F6", "Strg+P",
+            }, slots.Select(s => s.KeyText));
+            Assert.Equal("clip.copy", slots[1].CommandIds[0]);
+        }
+
         [Fact]
         public void Build_Mac_UsesMacKeys()
         {

@@ -37,6 +37,9 @@ namespace Aitri
         volatile RunStats? _shown;
 
         /// <param name="termForTitle">Begriff für den Titel; leer: der Text, sonst der Name der Suche.</param>
+        /// <summary>Kommt aus dem Suchfeld oben rechts (<see cref="SearchCommands.QuickSearch"/>): eine neue Suche dort ersetzt diese Liste.</summary>
+        public bool FromBox { get; init; }
+
         public SearchSource(SearchEngine engine, SearchQuery q, string termForTitle)
         {
             ArgumentNullException.ThrowIfNull(engine);

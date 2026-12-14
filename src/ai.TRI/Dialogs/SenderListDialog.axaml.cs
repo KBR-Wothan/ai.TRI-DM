@@ -172,20 +172,28 @@ namespace Aitri.Dialogs
             ShowHint(L.T("Eintrag geändert."), error: false);
         }
 
+        /// <summary>Löscht alle markierten Einträge (Strg/Umschalt+Klick markiert mehrere); danach ist die Zeile an der ersten Stelle gewählt.</summary>
         void Remove()
         {
-            int i = EntryList.SelectedIndex;
-            if (i < 0 || i >= _list.Entries.Count)
+            List<int> marked = EntryList.Selection.SelectedIndexes.Where(x => x >= 0 && x < _list.Entries.Count).Distinct().OrderBy(x => x).ToList();
+            if (marked.Count == 0)
             {
                 ShowHint(L.T("Bitte erst einen Eintrag wählen."), error: true);
                 return;
             }
-            string removed = _list.Entries[i].Long;
-            _list.Remove(removed);
-            Refresh(i);
+            List<string> removed = marked.Select(x => _list.Entries[x].Long).ToList();
+            foreach (string r in removed) _list.Remove(r);
+            Refresh(marked[0]);
             if (_list.Entries.Count > 0) EntryList.ContainerFromIndex(EntryList.SelectedIndex)?.Focus(NavigationMethod.Tab);
             else LongInput.Focus(NavigationMethod.Tab);
-            ShowHint(L.F("Gelöscht: {0}", removed), error: false);
+            ShowHint(removed.Count == 1 ? L.F("Gelöscht: {0}", removed[0]) : L.F("{0} Einträge gelöscht.", removed.Count), error: false);
+        }
+
+        // für Tests: Einträge markieren wie mit Strg+Klick
+        internal void Mark(params int[] indexes)
+        {
+            EntryList.Selection.Clear();
+            foreach (int i in indexes) EntryList.Selection.Select(i);
         }
 
         /// <summary>
@@ -272,9 +280,9 @@ namespace Aitri.Dialogs
                 string text = await Task.Run(() => ReadText(path));
                 if (IsClosed) return;
                 SenderList imported = SenderList.Import(text, out IReadOnlyList<string> problems);
-                foreach (var (longForm, shortForm) in imported.Entries) _list.Add(longForm, shortForm);
+                foreach (SenderList.Item e in imported.All) _list.Add(e.Long, e.Short, e.Term);   // Begriffe („*“) bleiben Begriffe
                 Refresh(-1);
-                string head = L.F("{0} Einträge übernommen, {1} Zeilen übergangen", imported.Entries.Count, problems.Count);
+                string head = L.F("{0} Einträge übernommen, {1} Zeilen übergangen", imported.All.Count, problems.Count);
                 if (problems.Count == 0)
                 {
                     ShowHint(head, error: false);

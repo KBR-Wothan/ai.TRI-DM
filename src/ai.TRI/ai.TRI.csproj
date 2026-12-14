@@ -28,6 +28,8 @@
     <ProjectReference Include="..\Aitri.Index\Aitri.Index.csproj" />
     <!-- MCP-Server (Infobereich) und die MCP-Brücke -->
     <ProjectReference Include="..\Aitri.Mcp\Aitri.Mcp.csproj" />
+    <!-- Resilienz (früher CSS ArchiveManager): Prüfen, später Verteilen und Sichern -->
+    <ProjectReference Include="..\Aitri.Resilienz\Aitri.Resilienz.csproj" />
     <!-- Leseprozess: aitri-docreader.exe liegt im Programmordner neben ai.TRI.exe (beim Bauen und beim Publish) -->
     <ProjectReference Include="..\Aitri.DocReader\Aitri.DocReader.csproj" />
     <!-- PDF-Hilfsprozess des Belegeingangs: aitri-pdftool.exe liegt ebenso im Programmordner neben ai.TRI.exe -->

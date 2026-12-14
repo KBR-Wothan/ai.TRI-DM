@@ -315,8 +315,12 @@ namespace Aitri.Tests
             // Titel, Symbol und der freie Platz zwischen Palettenfeld und Zahnrad: Zieh-Fläche
             Assert.Equal(WindowDecorationsElementRole.TitleBar, RoleAt(w, BoundsIn(w, Find<TextBlock>(w, "TitleText")).Center));
             Assert.Equal(WindowDecorationsElementRole.TitleBar, RoleAt(w, BoundsIn(w, Find<Image>(w, "TitleIcon")).Center));
-            double gap = (BoundsIn(w, buttons[0]).Right + BoundsIn(w, buttons[1]).Left) / 2;
+            // rechts davon steht das Suchfeld (eigene Fläche, kein Ziehen), sofern das Fenster breit genug ist
+            var search = Find<Control>(w, "SearchBoxHost");
+            double right = search.IsVisible ? BoundsIn(w, search).Left : BoundsIn(w, buttons[1]).Left;
+            double gap = (BoundsIn(w, buttons[0]).Right + right) / 2;
             Assert.Equal(WindowDecorationsElementRole.TitleBar, RoleAt(w, new Point(gap, 16)));
+            if (search.IsVisible) Assert.Equal(WindowDecorationsElementRole.User, RoleAt(w, BoundsIn(w, search).Center));
 
             // ein Klick nimmt der Liste den Fokus nicht
             var list = Find<FilePanel>(w, "LeftPanel").FileList;
@@ -325,6 +329,96 @@ namespace Aitri.Tests
             var dlg = WaitForOverlay<InfoDialog>(w);
             dlg.Cancel();
             Pump.Until(() => Overlays(w).Current == null && list.IsFocused);
+            w.Close();
+        }
+
+        // ---- Bereichsleiste: Funktionsbereiche mit Menüs unter der Titelleiste ----
+
+        [AvaloniaFact]
+        public void FeatureBar_AreasInOrder_MenusHoldRegisteredCommands_PlannedDisabled()
+        {
+            using var env = new TestEnv();
+            var (w, rt) = Open(env);
+            var bar = Find<StackPanel>(w, "FeatureBar");
+            Assert.True(bar.IsEffectivelyVisible);
+            var buttons = bar.Children.OfType<Button>().ToList();
+            Assert.Equal(new[] { "Dateien", "Belege", "Wissen", "Ziele & Aufgaben", "Daten verteilen", "Resilienz" },
+                buttons.Select(b => AutomationProperties.GetName(b)).ToArray());
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                Button b = buttons[i];
+                MainWindow.FeatureArea area = MainWindow.FeatureAreas[i];
+                Assert.False(b.Focusable, area.Name);
+                Assert.True(b.Bounds.Width > 0, area.Name);
+                var items = ((MenuFlyout)b.Flyout!).Items.OfType<MenuItem>().ToList();
+                Assert.Equal(area.Items.Count, items.Count);   // kein Befehl fehlt in der Registrierung
+                for (int k = 0; k < items.Count; k++)
+                {
+                    MainWindow.FeatureItem item = area.Items[k];
+                    if (item.CommandId is { } id)
+                    {
+                        Assert.Contains(rt.Commands.All, d => d.Id == id);
+                        Assert.Equal(id, items[k].Tag);
+                        Assert.True(items[k].IsEnabled, id);
+                    }
+                    else
+                        Assert.False(items[k].IsEnabled, item.Planned);
+                }
+            }
+            // Geplantes führt nichts aus und ist als solches benannt
+            MenuItem[] resilienz = ((MenuFlyout)buttons[5].Flyout!).Items.OfType<MenuItem>().ToArray();
+            Assert.Equal(new object?[] { "check.audit", "check.auditFolder", null }, resilienz.Select(m => m.Tag).ToArray());
+            Assert.Equal(new[] { "Daten sichern (kommt noch)" },
+                resilienz.Where(m => m.Tag == null).Select(m => (string)m.Header!).ToArray());
+
+            // Englisch: Leiste neu aufgebaut
+            L.Init("en");
+            w.Retranslate();
+            Assert.Equal("Files", AutomationProperties.GetName(Find<StackPanel>(w, "FeatureBar").Children.OfType<Button>().First()));
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void FeatureBar_MenuItem_RunsCommand()
+        {
+            using var env = new TestEnv();
+            var (w, _) = Open(env);
+            var dateien = Find<StackPanel>(w, "FeatureBar").Children.OfType<Button>().First();
+            var palette = ((MenuFlyout)dateien.Flyout!).Items.OfType<MenuItem>().First(m => (string?)m.Tag == "app.palette");
+            palette.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            var p = WaitForOverlay<CommandPalette>(w);
+            p.Cancel();
+            Pump.Until(() => Overlays(w).Current == null);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Strg+1 … Strg+6 öffnen die Bereichsmenüs in der Reihenfolge der Leiste; der Tooltip nennt die Taste; solange Strg gedrückt ist,
+        /// zeigen die Knöpfe ihre Ziffer. Alt+Ziffer bleibt bei den Favoriten.
+        /// </summary>
+        [AvaloniaFact]
+        public void FeatureBar_CtrlDigit_OpensArea_TooltipAndDigits()
+        {
+            using var env = new TestEnv();
+            var (w, _) = Open(env);
+            var buttons = Find<StackPanel>(w, "FeatureBar").Children.OfType<Button>().ToList();
+            Assert.Equal("Belege (Strg+2)", ToolTip.GetTip(buttons[1]));
+            Assert.Equal("Resilienz (Strg+6)", ToolTip.GetTip(buttons[5]));
+
+            w.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
+            Pump.Until(() => w.AreaDigitsShown);
+            w.KeyPress(Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2, "2");
+            Pump.Until(() => buttons[1].Flyout!.IsOpen);
+            Assert.False(w.AreaDigitsShown);                                   // das Menü ist offen: Ziffern weg
+            w.KeyRelease(Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2, "2");
+            w.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+            buttons[1].Flyout!.Hide();
+            Pump.Until(() => !buttons[1].Flyout!.IsOpen);
+
+            w.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
+            Pump.Until(() => w.AreaDigitsShown);
+            w.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+            Pump.Until(() => !w.AreaDigitsShown);
             w.Close();
         }
 

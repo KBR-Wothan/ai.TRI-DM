@@ -5,6 +5,9 @@ using System.Threading.Tasks;
 
 namespace Aitri
 {
+    /// <summary>Dateien und Ordner in der Zwischenablage: volle Pfade; <c>Cut</c>: ausgeschnitten (Einfügen verschiebt).</summary>
+    public sealed record FileClipboard(IReadOnlyList<string> Paths, bool Cut);
+
     /// <summary>
     /// Was Befehle von der Oberfläche brauchen: Dialoge, Auswahllisten, Fokus, Meldungen. Implementiert von der Oberfläche,
     /// in Tests von einem Ersatz. Rückgabe null heißt jeweils: abgebrochen.
@@ -29,6 +32,9 @@ namespace Aitri
 
         /// <summary>Öffnet die Liste der zuletzt besuchten Ordner an der Pfadleiste des aktiven Panels; die Wahl öffnet den Ordner dort.</summary>
         Task ShowRecentFoldersAsync();
+
+        /// <summary>Setzt den Fokus in das Suchfeld oben rechts (alles darin markiert). Ohne Suchfeld: nichts.</summary>
+        Task FocusSearchBoxAsync() => Task.CompletedTask;
 
         /// <summary>Setzt den Fokus in die Befehlszeile und fügt, falls angegeben, Text an der Einfügemarke ein.</summary>
         Task FocusCommandLineAsync(string? insert);
@@ -223,6 +229,18 @@ namespace Aitri
         Task<InboxJob?> EditJobAsync(InboxJob? job);
 
         /// <summary>
+        /// Absenderliste eines Jobs (die eigene oder die mitbenutzte eines anderen Jobs) ansehen und bearbeiten – direkt, ohne das Job-Fenster;
+        /// mit „Aus dem Archiv …“, wenn der Archivbestand des Jobs eingelesen ist. Fertig, wenn der Dialog zu ist.
+        /// </summary>
+        Task EditSendersAsync(InboxJob job);
+
+        /// <summary>
+        /// Benennung für alle Jobs (Vorlage, Hinweise, Höchstlänge, Seiten an die KI, Abkürzungen) im eigenen Fenster ansehen und ändern;
+        /// gespeichert in naming.json. Fertig, wenn das Fenster zu ist.
+        /// </summary>
+        Task EditNamingAsync();
+
+        /// <summary>
         /// Belegeingang-Fenster (Konzept 5.8) öffnen – oder, ist es schon offen, nach vorn holen – mit dem Job <paramref name="jobName"/> (null =
         /// der schon gewählte bzw. der erste). Fertig, sobald das Fenster offen ist.
         /// </summary>
@@ -242,6 +260,9 @@ namespace Aitri
 
         /// <summary>Kontoumsätze abgleichen (Konzept „Daten aus Belegen“, Stufe F) öffnen – oder, ist das Fenster schon offen, nach vorn holen.</summary>
         Task OpenPaymentsAsync();
+
+        /// <summary>„Resilienz › Prüfen“ für <paramref name="paths"/> (Ordner und Dateien) öffnen (Plan U3); ein schon offenes Prüffenster übernimmt die neue Auswahl.</summary>
+        Task OpenCheckAsync(IReadOnlyList<string> paths);
 
         /// <summary>Wahl eines Jobs, wenn es mehrere gibt (Befehle des Belegeingangs); liefert den gewählten Namen, null = abgebrochen.</summary>
         Task<string?> PickJobAsync(IReadOnlyList<string> jobNames);
@@ -265,6 +286,18 @@ namespace Aitri
 
         /// <summary>Legt <paramref name="text"/> in die Zwischenablage (UI-Thread). Ist sie nicht erreichbar, wirft die Methode mit übersetzter Meldung.</summary>
         Task CopyTextAsync(string text);
+
+        /// <summary>
+        /// Legt Dateien und Ordner in die Zwischenablage des Systems (Strg+C / Strg+X), so dass auch der Explorer sie einfügen kann;
+        /// <paramref name="cut"/>: ausschneiden (Einfügen verschiebt). Ist sie nicht erreichbar, wirft die Methode mit übersetzter Meldung.
+        /// </summary>
+        Task SetFileClipboardAsync(IReadOnlyList<string> paths, bool cut) => throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
+
+        /// <summary>Dateien und Ordner in der Zwischenablage (auch aus dem Explorer); null, wenn sie keine enthält.</summary>
+        Task<FileClipboard?> GetFileClipboardAsync() => Task.FromResult<FileClipboard?>(null);
+
+        /// <summary>Leert die Zwischenablage (nach dem Einfügen ausgeschnittener Dateien, wie im Explorer).</summary>
+        Task ClearClipboardAsync() => Task.CompletedTask;
 
         /// <summary>Führt ein KI-Werkzeug von Stand 4.1 aus (Zusammenfassen, Ordner aufräumen, Fehler erklären) – Ablauf, Rückfrage, Dialoge.</summary>
         Task RunKiToolAsync(KiTool tool);

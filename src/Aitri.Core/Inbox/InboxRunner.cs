@@ -141,7 +141,7 @@ namespace Aitri
             if (string.IsNullOrWhiteSpace(j.InputDir) || !FsPath.IsFullyQualified(j.InputDir.Trim()))
                 return L.F("Der Job „{0}“ hat keinen gültigen Eingangsordner.", j.Name);
             if (string.IsNullOrWhiteSpace(j.ArchiveRoot) || !FsPath.IsFullyQualified(j.ArchiveRoot.Trim()))
-                return L.F("Der Job „{0}“ hat keinen gültigen Archivordner.", j.Name);
+                return L.F("Der Job „{0}“ hat keinen gültigen Ablageordner.", j.Name);
             return null;
         }
 
@@ -607,6 +607,8 @@ namespace Aitri
                 {
                     examples = ExampleSelector.Select(index, learned, senders, doc!.Text ?? "", j.MaxExamples);
                     IReadOnlyList<string> folders = ExampleSelector.FolderList(index, examples);
+                    if (j.ExcludedFolderOnly.Count > 0)   // einzeln ausgeschlossene Ordner bietet die Anfrage nicht als Ziel an (ihre Unterordner schon)
+                        folders = folders.Where(f => !ArchiveFolder.IsExcluded(f.Split(Path.DirectorySeparatorChar), null, _fs.NameComparer, j.ExcludedFolderOnly)).ToList();
                     try
                     {
                         request = InboxNamer.BuildRequest(j, senders, doc, examples, folders, name, hint);

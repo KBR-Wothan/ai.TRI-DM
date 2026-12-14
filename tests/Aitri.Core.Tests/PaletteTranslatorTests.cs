@@ -213,6 +213,7 @@ namespace Aitri.Core.Tests
                 "panel.switch", "panel.swap", "tab.new", "tab.next", "tab.prev",
                 "view.hidden", "view.sortName", "view.sortExt", "view.sortDate", "view.sortSize", "view.columns", "view.fileBuiltin", "view.quick",
                 "view.sortCreated", "view.sortFolder",   // Stand 4: Sortieren nach Erstellt und nach Ordner (nur Listen)
+                "view.sortAscending", "view.sortDescending",   // Sortierrichtung ausdrücklich (Rechtsklickmenü „Sortieren nach“)
                 "view.flat",   // Stand 4: zeigt die Dateien eines Ordners als Liste (bzw. zurück), liest nur, ändert keine Datei
                 "sel.toggle", "sel.pattern", "sel.unpattern", "sel.invert", "sel.all", "sel.none",
                 "sel.toggleSize",   // Stand 5: markiert wie sel.toggle und berechnet die Größe eines Ordners (liest nur)

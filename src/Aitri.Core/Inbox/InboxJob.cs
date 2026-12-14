@@ -34,8 +34,13 @@ namespace Aitri
         public bool KeepOriginals = true;
         public int KeepDays = 30;
         public string ArchiveRoot = "";
-        /// <summary>Teilbäume, die nie Ziel sein dürfen, relativ zur Archivwurzel.</summary>
+        /// <summary>Teilbäume, die nie Ziel sein dürfen, relativ zur Archivwurzel (der Ordner samt allen Unterordnern).</summary>
         public List<string> Excluded = [];
+        /// <summary>
+        /// Ordner, die selbst nie Ziel sein dürfen, deren Unterordner aber schon (Job-Fenster: „Unterordner einschließen“ aus), relativ zur
+        /// Archivwurzel. Fehlt in älteren Job-Dateien (dann leer).
+        /// </summary>
+        public List<string> ExcludedFolderOnly = [];
         public string OcrLanguages = @"deu+eng";
         public int OcrDpi = 300;
         public bool OcrRotate = true;
@@ -161,6 +166,13 @@ namespace Aitri
             List<string> excluded = (Excluded ?? []).Where(e => e != null).OrderBy(e => e, StringComparer.OrdinalIgnoreCase).ThenBy(e => e, StringComparer.Ordinal).ToList();
             Part(excluded.Count.ToString(CultureInfo.InvariantCulture));
             foreach (string e in excluded) Part(e);
+            // nur mit Einträgen: ältere Fassungen (ohne diese Angabe) bleiben gleich
+            List<string> only = (ExcludedFolderOnly ?? []).Where(e => e != null).OrderBy(e => e, StringComparer.OrdinalIgnoreCase).ThenBy(e => e, StringComparer.Ordinal).ToList();
+            if (only.Count > 0)
+            {
+                Part(@"only:" + only.Count.ToString(CultureInfo.InvariantCulture));
+                foreach (string e in only) Part(e);
+            }
             KiRoute? route = EffectiveRoute(ki);
             KiProviderConfig? provider = ProviderOf(ki, route);
             Part(route?.ProviderId);
@@ -184,6 +196,8 @@ namespace Aitri
             OcrLanguages ??= "";
             Excluded ??= [];
             Excluded.RemoveAll(e => e == null);
+            ExcludedFolderOnly ??= [];
+            ExcludedFolderOnly.RemoveAll(e => e == null);
             Naming ??= DefaultNaming();
             Naming.Template ??= new NamingProfile().Template;
             Naming.Hints ??= "";

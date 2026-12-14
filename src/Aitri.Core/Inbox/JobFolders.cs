@@ -35,7 +35,7 @@ namespace Aitri
             Add(Kind.Error, true, L.T("der bisherige Fehlerordner"), l.Error);
             Add(Kind.Originals, false, L.T("der Ordner der Originale"), j.OriginalsPath());
             Add(Kind.Originals, true, L.T("der bisherige Ordner der Originale"), l.Originals);
-            if (archive) Add(Kind.Archive, false, L.T("der Archivordner"), j.ArchiveRoot);
+            if (archive) Add(Kind.Archive, false, L.T("der Ablageordner"), j.ArchiveRoot);
             return dirs;
         }
 

@@ -5,7 +5,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
+using System.IO;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
 namespace Aitri
@@ -38,6 +41,7 @@ namespace Aitri
             rt.Services.KiAvailable = Ki.IsAvailable;   // Befehle von Stand 4.1: Verfügbarkeit aus dem Zwischenspeicher, ohne Dateizugriff
             _ = Ki.RefreshAvailabilityAsync();   // im Hintergrund; bis dahin zeigt keine Funktion einen KI-Eintrag
             if (rt.Services.Searches is { } searches) searches.Changed += () => SaveSearches(searches);
+            if (OperatingSystem.IsWindows()) rt.Services.Changes.Changed += DropCheckCaches;
         }
 
         // ---- Dateioperationen ----
@@ -442,6 +446,12 @@ namespace Aitri
         }
 
         /// <summary>Strg+K, Strg+Enter, Strg+Umschalt+Enter: Fokus in die Befehlszeile, ggf. mit Text an der Einfügemarke.</summary>
+        public Task FocusSearchBoxAsync()
+        {
+            _window.FocusSearchBox();
+            return Task.CompletedTask;
+        }
+
         public Task FocusCommandLineAsync(string? insert)
         {
             _window.FocusCommandLine(insert);
@@ -460,6 +470,50 @@ namespace Aitri
         {
             if (_window.Clipboard is not { } clipboard) throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
             await clipboard.SetTextAsync(text);
+        }
+
+        /// <summary>
+        /// Windows-Format, mit dem der Explorer ausgeschnittene von kopierten Dateien unterscheidet: 4 Byte, 2 = verschieben, 5 = kopieren
+        /// (DROPEFFECT_MOVE, DROPEFFECT_COPY | DROPEFFECT_LINK).
+        /// </summary>
+        static readonly DataFormat<byte[]> DropEffectFormat = DataFormat.CreateBytesPlatformFormat(@"Preferred DropEffect");
+        const int DropEffectMove = 2, DropEffectCopy = 5;
+
+        /// <summary>Strg+C / Strg+X: Dateien und Ordner als Dateiliste in die Zwischenablage, dazu „ausgeschnitten“ für den Explorer.</summary>
+        public async Task SetFileClipboardAsync(IReadOnlyList<string> paths, bool cut)
+        {
+            if (_window.Clipboard is not { } clipboard) throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
+            var data = new DataTransfer();
+            foreach (string path in paths)
+            {
+                IStorageItem? item = Directory.Exists(path)
+                    ? await _window.StorageProvider.TryGetFolderFromPathAsync(path)
+                    : await _window.StorageProvider.TryGetFileFromPathAsync(path);
+                if (item != null) data.Add(DataTransferItem.CreateFile(item));
+            }
+            if (data.Items.Count == 0) throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
+            data.Add(DataTransferItem.Create(DropEffectFormat, BitConverter.GetBytes(cut ? DropEffectMove : DropEffectCopy)));
+            await clipboard.SetDataAsync(data);
+            await clipboard.FlushAsync();   // Windows: bleibt nach dem Beenden für den Explorer erhalten
+        }
+
+        /// <summary>Strg+V: die Dateiliste der Zwischenablage (auch aus dem Explorer); ausgeschnitten, wenn „Preferred DropEffect“ verschieben sagt.</summary>
+        public async Task<FileClipboard?> GetFileClipboardAsync()
+        {
+            if (_window.Clipboard is not { } clipboard) throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
+            using IAsyncDataTransfer? data = await clipboard.TryGetDataAsync();
+            if (data == null || await data.TryGetFilesAsync() is not { Length: > 0 } items) return null;
+            var paths = items.Select(i => i.TryGetLocalPath()).OfType<string>().ToList();
+            if (paths.Count == 0) return null;
+            bool cut = data.Contains(DropEffectFormat) && await data.TryGetValueAsync(DropEffectFormat) is { Length: >= 4 } effect
+                && (BitConverter.ToInt32(effect, 0) & DropEffectMove) != 0;
+            return new FileClipboard(paths, cut);
+        }
+
+        /// <summary>Nach dem Einfügen ausgeschnittener Dateien: Zwischenablage leeren (wie der Explorer).</summary>
+        public async Task ClearClipboardAsync()
+        {
+            if (_window.Clipboard is { } clipboard) await clipboard.ClearAsync();
         }
 
         /// <summary>Befehl „Zuletzt besuchte Ordner“: die ▾-Liste der Pfadleiste des aktiven Panels (wartet nicht auf die Wahl).</summary>

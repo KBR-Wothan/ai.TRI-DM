@@ -341,6 +341,57 @@ namespace Aitri.Core.Tests
 
         // ---- Sitzung ----
 
+        /// <summary>
+        /// Favoritenreiter: rücken nach links, bleiben bei „Andere schließen“ nicht betroffen (siehe CoreCommands), kommen geschlossen beim
+        /// nächsten Start wieder (hinter den offenen), aufgehoben stehen sie direkt hinter den verbleibenden; Listen-Tabs nie.
+        /// </summary>
+        [Fact]
+        public async Task Session_FavoriteTabs_LeftSavedEvenWhenClosed()
+        {
+            var fs = new FakeFileSystem().AddDir(P("X"), F("x")).AddDir(P("Y"), F("y")).AddDir(P("Z"), F("z"));
+            var side = new PanelSide(new FakePlatform(fs), P("X"));
+            try
+            {
+                await side.Active.NavigateAsync(P("X"));
+                PanelTab y = side.NewTab(P("Y"));
+                await y.NavigateAsync(P("Y"));
+                PanelTab z = side.NewTab(P("Z"));
+                await z.NavigateAsync(P("Z"));
+                side.ActiveIndex = 1;   // Y aktiv
+
+                side.ToggleFavorite(2);   // Z wird Favorit: ganz nach links, Y bleibt aktiv
+                Assert.Equal(new[] { P("Z"), P("X"), P("Y") }, side.Tabs.Select(t => t.Path));
+                Assert.True(z.IsFavorite);
+                Assert.Same(y, side.Active);
+                side.ToggleFavorite(2);   // Y auch: hinter Z
+                Assert.Equal(new[] { P("Z"), P("Y"), P("X") }, side.Tabs.Select(t => t.Path));
+
+                List<TabState> saved = TabState.FromSide(side, out int active);
+                Assert.Equal(new[] { true, true, false }, saved.Select(t => t.Favorite));
+                Assert.Equal(1, active);
+
+                // Z geschlossen: wird trotzdem gespeichert, hinter dem offenen Favoriten Y
+                side.CloseTab(0);
+                Assert.Equal(new[] { P("Y"), P("X") }, side.Tabs.Select(t => t.Path));
+                saved = TabState.FromSide(side, out active);
+                Assert.Equal(new[] { P("Y"), P("Z"), P("X") }, saved.Select(t => t.Path));
+                Assert.Equal(new[] { true, true, false }, saved.Select(t => t.Favorite));
+                Assert.Equal(0, active);   // Y
+
+                // aufheben: Y steht hinter den verbleibenden Favoriten (keine) und wird nicht mehr als Favorit gespeichert
+                side.ToggleFavorite(0);
+                Assert.False(y.IsFavorite);
+                saved = TabState.FromSide(side, out active);
+                Assert.Equal(new[] { P("Z"), P("Y"), P("X") }, saved.Select(t => t.Path));
+                Assert.Equal(new[] { true, false, false }, saved.Select(t => t.Favorite));
+                Assert.Equal(1, active);
+            }
+            finally
+            {
+                foreach (PanelTab tab in side.Tabs) tab.Dispose();
+            }
+        }
+
         [Fact]
         public async Task Session_ListTabsNotSaved_ActiveIndexAdjusted()
         {

@@ -39,6 +39,9 @@ namespace Aitri.Dialogs
     /// </summary>
     public partial class CommandPalette : Overlay
     {
+        /// <summary>Leichte Auswahl am Ort: das Fenster bleibt hell.</summary>
+        public override bool DimsBackground => false;
+
         const string ErrorClass = "error", MutedClass = "muted";
 
         IReadOnlyList<PaletteItem> _all = Array.Empty<PaletteItem>();

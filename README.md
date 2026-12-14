@@ -8,12 +8,15 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 **Stand 5 (Version 0.5.0) liegt vor: zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
-Format von `sha256sum`, „Terminal hier“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
+Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
 Übersichten** beschreibt man aus Bausteinen; ai.TRI rechnet sie bei jedem Öffnen aus den Belegdaten neu. Als **MCP-Server** lässt ai.TRI
 ein KI-Programm wie Claude Desktop oder Claude Code in freigegebenen Ordnern lesen und Belegdaten freigegebener Mandanten abfragen; ändern
 kann es nur über Pläne, die man in ai.TRI bestätigt (Einzelheiten unter *zip-Archive*, *Ordnergrößen*, *Prüfsummen*, *Terminal,
-Eigenschaften, Windows-Kontextmenü*, *Eigene Übersichten* und *ai.TRI als MCP-Server*). Ob daraus Version 1.0.0 wird, entscheidet der Test
-von Hand.
+Eigenschaften, Windows-Kontextmenü*, *Eigene Übersichten* und *ai.TRI als MCP-Server*). Version 0.5.0 enthält auch alles aus den Zwischenversionen von Stand 4: 0.4.1 ergänzte die Bereichsleiste unter der Titelleiste;
+0.4.2 brachte Rechtsklickmenüs, Zwischenablage (Strg+X/C/V) und Suchfeld wie im Explorer, Strg+1–6 für die Bereiche, Favoritenreiter sowie die
+ersten Resilienz-Funktionen (Prüfen, Bereinigen); 0.4.3 verbesserte den Dialog „Prüfen“ (Mehrfachauswahl, Rechtsklickmenü, Endgültig löschen).
+Im zip gelten auch die Explorer-Befehle als nur lesend: Strg+X und Strg+V gehen dort nicht, aus dem zip kopiert man durch Entpacken, und das
+Suchfeld sucht im zip wie Alt+F7 nur nach Namen. Ob daraus Version 1.0.0 wird, entscheidet der Test von Hand.
 
 Davor kam **Stand 4 (Version 0.4.0)**: Suche, flache Ansicht, Ordnervergleich. Inhaltssuche in PDF, Word (.docx) und Textdateien über einen
 lokalen Suchindex (auf Wunsch ohne Index), Treffer laufend in einem eigenen Tab mit Fundstelle und Seitenzahl und einer ehrlichen Angabe,
@@ -44,7 +47,7 @@ Im Repository liegen in `docs/superpowers/`:
 - [Bauplan Stand 4](docs/superpowers/plans/2026-12-11-aitri-stand-4.md)
 - [Bauplan Stand 5](docs/superpowers/plans/2026-12-13-aitri-stand-5.md)
 
-Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen [CSS ArchiveManager](https://github.com/KBR-Wothan/CSS-ArchiveManager), der danach in ai.TRI aufgeht.
+Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen CSS ArchiveManager, der danach in ai.TRI aufgeht. Sein Quelltext samt Git-Geschichte liegt seit 2026-12-13 unter `legacy/ArchiveManager/` (wird nicht gebaut); Ablauf siehe `docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md`.
 
 ## Technik
 
@@ -170,7 +173,7 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 - **Ordnergrößen:** die Leertaste markiert und berechnet die Größe eines Ordners, „Alle Ordnergrößen“ (Alt+Umschalt+Eingabe) die aller
   Ordner – im Hintergrund, abbrechbar.
 - **Prüfsummen** (SHA-256, MD5, SHA-1) erstellen und prüfen im Format von `sha256sum`.
-- **Terminal hier** (Strg+Umschalt+T), **Eigenschaften** (Alt+Eingabe) und **Weitere Optionen (Windows)** – das Explorer-Kontextmenü
+- **In Terminal öffnen** (Strg+Umschalt+T), **Eigenschaften** (Alt+Eingabe) und **Weitere Optionen (Windows)** – das Explorer-Kontextmenü
   (Strg+Umschalt+F10, Umschalt+Rechtsklick oder letzter Eintrag des eigenen Menüs), ohne dass eine hängende Erweiterung ai.TRI blockiert.
 - **Eigene Übersichten** aus Bausteinen (Filter, Liste, Gruppen, Kreuztabelle, Kennzahlen) im Übersichtsfenster, auch als Kopie der
   eingebauten Rechnungsübersichten; ehrlich gerechnet (keine Summen über Währungen hinweg, leere Felder werden genannt), Strg+Z.
@@ -666,7 +669,7 @@ benennen bzw. verschieben (bei verschobenen Dateien und umbenannten Ordnern – 
 
 ## Terminal, Eigenschaften, Windows-Kontextmenü
 
-- **Terminal hier** (Strg+Umschalt+T; Mac-tauglich Cmd+Alt+T) öffnet Windows Terminal im Ordner des aktiven Panels, ohne Windows Terminal
+- **In Terminal öffnen** (Strg+Umschalt+T; Mac-tauglich Cmd+Alt+T; auch im Menü der freien Fläche) öffnet Windows Terminal im Ordner des aktiven Panels, ohne Windows Terminal
   PowerShell. Im Suchergebnis und in der flachen Ansicht gilt der Ordner der Cursorzeile, im zip der Ordner, in dem das zip liegt. (Ein
   Befehl aus der Befehlszeile, Strg+K, läuft wie bisher mit `cmd /k`.)
 - **Eigenschaften** (Alt+Eingabe; Mac-tauglich Cmd+I) öffnet das Eigenschaftenfenster von Windows für die Markierung bzw. die Cursorzeile –
@@ -1414,7 +1417,7 @@ reserviert.
 Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 
 - Stand 5: Als Archiv öffnen Cmd+Alt+↓, Packen Cmd+Alt+P, Entpacken Cmd+Alt+X, Markieren und Ordnergröße Leertaste (Markieren allein
-  Cmd+Umschalt+Leertaste), Alle Ordnergrößen Cmd+Alt+S, Eigenschaften Cmd+I (wie „Informationen“ im Finder), Terminal hier Cmd+Alt+T;
+  Cmd+Umschalt+Leertaste), Alle Ordnergrößen Cmd+Alt+S, Eigenschaften Cmd+I (wie „Informationen“ im Finder), In Terminal öffnen Cmd+Alt+T;
   „Weitere Optionen (Windows)“ gibt es auf dem Mac nicht. Im Übersichtsfenster Cmd+N, Cmd+E, Cmd+D, Cmd+R, Cmd+Rücktaste, Cmd+Z, im
   Planfenster Cmd+A.
 - Stand 4.1: Zusammenfassen Cmd+Alt+U, Ordner aufräumen Cmd+Alt+O, Fehler erklären Cmd+Alt+E.
@@ -1424,6 +1427,10 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 - Stand 2.1: Pfad kopieren Cmd+Alt+C, Rechtsklickmenü Strg+Cmd+M.
 - Stand 2: Ansehen Cmd+Y, eingebauter Betrachter Cmd+Umschalt+Y, Bearbeiten Cmd+E.
 - Stand 2: Schnellansicht Cmd+Alt+Y, Mehrfach-Umbenennen Cmd+Umschalt+R, Rückgängig Cmd+Z.
+
+In der Vorlage „Windows Explorer“ liegen die Befehle von Stand 5 wie im Commander (Packen Alt+F5, Entpacken Alt+F9, Alle Ordnergrößen
+Alt+Umschalt+Eingabe, Eigenschaften Alt+Eingabe, In Terminal öffnen Strg+Umschalt+T, Weitere Optionen (Windows) Strg+Umschalt+F10); Als Archiv
+öffnen ist Strg+Bild↓ (Gegenstück zu Strg+Bild↑), Markieren und Ordnergröße die Leertaste (Markieren allein Einfg bzw. Strg+Leertaste).
 
 | Befehl | Taste |
 |---|---|
@@ -1445,7 +1452,7 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 | Rechtsklickmenü | Umschalt+F10, Kontextmenütaste |
 | Weitere Optionen (Windows) – das Explorer-Kontextmenü | Strg+Umschalt+F10, Umschalt+Rechtsklick |
 | Eigenschaften | Alt+Eingabe |
-| Terminal hier | Strg+Umschalt+T |
+| In Terminal öffnen | Strg+Umschalt+T |
 | Besuchsverlauf löschen | – |
 | Panel wechseln | Tab |
 | Seiten tauschen | Strg+U |

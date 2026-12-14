@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Kern des früheren CSS ArchiveManagers (1.8.2): Prüfen (Audit, Bereinigen, Umbenennen/Kürzen, Nachweis, Zurücknehmen) und
+    Sichern/Spiegeln (rclone, Ziele, Zeitreise, Vergleich). U1a des Plans docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md:
+    unverändert übernommen, nur Namensraum (ToxArchiv -> Aitri.Resilienz) und Projekt neu. Seit U1: Sprachtexte über Aitri.L
+    (src\Aitri.Core\lang), Typen ohne Namensgleichheit mit Aitri.Core. Noch eigen: Native (Windows-API), Settings/AppPaths – folgt in U1/U2.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Aitri.Resilienz</RootNamespace>
+    <!-- Code aus dem ArchiveManager: ohne Nullable-Anmerkungen und ohne implizite Usings; Nullable wird dateiweise eingeschaltet -->
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- DPAPI für das rclone-Konfigurationskennwort (bis U2 über ISecretStore); KI seit U1 über Aitri.Ki/KiService -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
+  </ItemGroup>
+</Project>

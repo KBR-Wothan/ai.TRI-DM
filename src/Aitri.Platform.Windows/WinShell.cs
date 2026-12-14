@@ -152,6 +152,10 @@ namespace Aitri.Platform.Windows
             catch (Win32Exception ex) { throw WinErrors.Make(ex.NativeErrorCode, path); }
         }
 
+        public bool HasSystemDialogs => true;
+
+        public void ShowOpenWith(string path) => WinSystemDialogs.OpenWith(path);
+
         public byte[]? IconPng(string path, bool isDir, int size) => icons.IconPng(path, isDir, size);
 
         public IReadOnlyList<string> WhoLocks(string path) => WinLocks.WhoLocks(path);
