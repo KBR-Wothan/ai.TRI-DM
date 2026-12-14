@@ -552,7 +552,7 @@ namespace Aitri.Core.Tests
             e.Select("a.txt", "sub");
 
             Assert.True(await e.Run("clip.copy"));
-            Assert.Equal(new FileClipboard(new[] { e.T.P("L/a.txt"), e.T.P("L/sub") }, false).Paths, e.Ui.FileClip!.Paths);
+            Assert.Equal(new[] { e.T.P("L/sub"), e.T.P("L/a.txt") }, e.Ui.FileClip!.Paths);   // in der Reihenfolge des Panels (Ordner zuerst)
             Assert.False(e.Ui.FileClip.Cut);
 
             e.Ws.ActiveSide = Side.Right;
