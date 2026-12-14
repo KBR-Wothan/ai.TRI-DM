@@ -18,8 +18,9 @@ namespace Aitri
     // Verfügbarkeit und Ausführung benutzen dieselbe Auswahl (R1). Kontextmenü-Taste/Umschalt+F10 (Befehl app.contextMenu) öffnen das Menü
     // der Cursorzeile. Die Pfadleiste hat ihr eigenes Menü (PathBar).
     // „Weitere Optionen (Windows)“ (shell.systemMenu, nur wenn die Shell ein Windows-Menü hat) ist der letzte Eintrag von Zeilen- und
-    // Leerflächenmenü; Umschalt+Rechtsklick öffnet es direkt. Es erscheint am Mauszeiger, wenn ein Rechtsklick es ausgelöst hat, sonst an der
-    // Cursorzeile; der UI-Thread wartet nie darauf (ShowSystemMenuAsync).
+    // Leerflächenmenü (dort das Menü der freien Fläche des Ordners); Umschalt+Rechtsklick öffnet es direkt, mit den erweiterten Einträgen.
+    // Es erscheint am Mauszeiger, wenn ein Rechtsklick es ausgelöst hat, sonst an der Cursorzeile; der UI-Thread wartet nie darauf
+    // (ShowSystemMenuAsync).
     public partial class MainWindow
     {
         static readonly CommandMenuEntry Sep = CommandMenuEntry.Separator;
@@ -27,6 +28,7 @@ namespace Aitri
 
         ContextMenu? _menu;
         PixelPoint? _systemMenuAt;                  // nur während ein Befehl aus einem Mausmenü startet: die Stelle des Rechtsklicks
+        bool _systemMenuExtended;                   // … und ob es Umschalt+Rechtsklick war (erweiterte Einträge)
         CancellationTokenSource? _systemMenuCts;    // das offene Windows-Menü (höchstens eins; ein neues oder das Schließen bricht es ab)
 
         /// <summary>Hat die Shell ein Windows-Menü (dann ist der Befehl registriert)?</summary>
@@ -110,7 +112,7 @@ namespace Aitri
                         new CommandMenuEntry("view.hidden", "Ausgeblendete Dateien", () => tab.View.ShowHidden),
                         new CommandMenuEntry("view.columns", "Spalten …"),
                     };
-                    if (systemMenu) area.AddRange([Sep, new CommandMenuEntry(SystemMenuCommand)]);   // für den Ordner des Tabs
+                    if (systemMenu) area.AddRange([Sep, new CommandMenuEntry(SystemMenuCommand)]);   // das Menü der freien Fläche des Ordners
                     entries = area;
                     break;
             }
@@ -189,19 +191,26 @@ namespace Aitri
             }, DispatcherPriority.Input);
 
         /// <summary>
-        /// Führt einen Befehl eines Menüs aus; <paramref name="mouseAt"/>: die Stelle des Rechtsklicks, an der ein Windows-Menü erscheint (es
-        /// übernimmt sie beim Start des Befehls, der bis dahin ohne Warten läuft; danach gilt sie nicht mehr).
+        /// Führt einen Befehl eines Menüs aus; <paramref name="mouseAt"/>: die Stelle des Rechtsklicks, an der ein Windows-Menü erscheint,
+        /// <paramref name="extended"/>: Umschalt+Rechtsklick (erweiterte Einträge). Das Windows-Menü übernimmt beides beim Start des Befehls, der
+        /// bis dahin ohne Warten läuft; danach gilt es nicht mehr.
         /// </summary>
-        void RunMenuCommand(string id, bool currentOnly, bool emptyArea, PixelPoint? mouseAt)
+        void RunMenuCommand(string id, bool currentOnly, bool emptyArea, PixelPoint? mouseAt, bool extended = false)
         {
             _systemMenuAt = mouseAt;
+            _systemMenuExtended = extended;
             try { _router!.Execute(id, NewContext(currentOnly, emptyArea)); }
-            finally { _systemMenuAt = null; }
+            finally
+            {
+                _systemMenuAt = null;
+                _systemMenuExtended = false;
+            }
         }
 
         /// <summary>
-        /// Umschalt+Rechtsklick: gleich „Weitere Optionen (Windows)“ am Mauszeiger – für die Zeile (wie das Zeilenmenü: markiert alle Markierten,
-        /// sonst nur sie) bzw. auf der freien Fläche für den Ordner. Ohne Windows-Menü (Mac) das eigene Menü; im zip meldet der Befehl seinen Grund.
+        /// Umschalt+Rechtsklick: gleich „Weitere Optionen (Windows)“ am Mauszeiger, mit den erweiterten Einträgen wie im Explorer – für die Zeile
+        /// (wie das Zeilenmenü: markiert alle Markierten, sonst nur sie) bzw. auf der freien Fläche das Menü der freien Fläche des Ordners. Ohne
+        /// Windows-Menü (Mac) das eigene Menü; im zip meldet der Befehl seinen Grund.
         /// </summary>
         void ShowSystemMenuAtMouse(FilePanel panel, PanelMenu kind, FileItem? item)
         {
@@ -213,7 +222,7 @@ namespace Aitri
             }
             _menu?.Close();
             bool row = kind == PanelMenu.Row && item != null;
-            RunMenuCommand(SystemMenuCommand, currentOnly: row && item is { Marked: false }, emptyArea: !row, MenuScreenPoint(panel));
+            RunMenuCommand(SystemMenuCommand, currentOnly: row && item is { Marked: false }, emptyArea: !row, MenuScreenPoint(panel), extended: true);
         }
 
         /// <summary>Bildschirmstelle (physische Pixel) des letzten Rechtsklicks in der Liste des Panels.</summary>
@@ -231,11 +240,15 @@ namespace Aitri
         /// „Weitere Optionen (Windows)“ (<see cref="IUiHost.ShowSystemMenuAsync"/>): das Windows-Menü der Shell am Rechtsklick bzw. an der
         /// Cursorzeile, Besitzer dieses Fenster. Aufbau und Anzeige laufen auf einem eigenen Faden der Plattform; hier wird nur auf die Aufgabe
         /// gewartet, die Oberfläche bleibt bedienbar. Ein neues Windows-Menü und das Schließen des Fensters brechen ein offenes ab.
+        /// <paramref name="background"/>: das Menü der freien Fläche des Ordners; nach Umschalt+Rechtsklick mit den erweiterten Einträgen.
         /// </summary>
-        internal async Task ShowSystemMenuAsync(IReadOnlyList<string> paths)
+        internal async Task ShowSystemMenuAsync(IReadOnlyList<string> paths, bool background)
         {
             PixelPoint at = _systemMenuAt ?? CursorScreenPoint();
+            SystemMenuOptions options = (background ? SystemMenuOptions.Background : SystemMenuOptions.None)
+                | (_systemMenuExtended ? SystemMenuOptions.ExtendedVerbs : SystemMenuOptions.None);
             _systemMenuAt = null;
+            _systemMenuExtended = false;
             nint owner = TryGetPlatformHandle()?.Handle ?? 0;
             _systemMenuCts?.Cancel();
             var cts = new CancellationTokenSource();
@@ -243,7 +256,7 @@ namespace Aitri
             SystemMenuResult result;
             try
             {
-                result = await _rt!.Platform.Shell.ShowSystemContextMenuAsync(paths, owner, at.X, at.Y, cts.Token);
+                result = await _rt!.Platform.Shell.ShowSystemContextMenuAsync(paths, owner, at.X, at.Y, options, cts.Token);
             }
             finally
             {
