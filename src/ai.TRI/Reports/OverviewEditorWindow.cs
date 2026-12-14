@@ -48,6 +48,8 @@ namespace Aitri.Reports
         string? _oldName;
         DateTime? _expected;
         string _clean = "";
+        readonly Control _form;
+        IInputElement? _focusBeforeSaving;
         bool _allowClose, _isClosed, _asking, _saving, _loading;
         IReadOnlyList<string> _errors = [];
 
@@ -78,7 +80,7 @@ namespace Aitri.Reports
             if (Application.Current?.TryFindResource(@"AitriWindowBackground", out object? bg) == true && bg is IBrush b) Background = b;
 
             _fields = FieldChoices();
-            Control form = BuildForm();
+            _form = BuildForm();
             Control preview = BuildPreview();
             _saveButton.Click += (_, _) => _ = SaveAsync();
             _reloadButton.Click += (_, _) => _ = ReloadAsync();
@@ -104,9 +106,9 @@ namespace Aitri.Reports
             DockPanel.SetDock(bottom, Dock.Bottom);
 
             var columns = new Grid { ColumnDefinitions = new ColumnDefinitions(@"5*,12,6*") };
-            Grid.SetColumn(form, 0);
+            Grid.SetColumn(_form, 0);
             Grid.SetColumn(preview, 2);
-            columns.Children.Add(form);
+            columns.Children.Add(_form);
             columns.Children.Add(preview);
 
             var root = new DockPanel { Margin = new Thickness(12) };
@@ -146,6 +148,8 @@ namespace Aitri.Reports
         internal bool Dirty => !string.Equals(OverviewStore.Serialize(Pull()), _clean, StringComparison.Ordinal);
         internal bool Idle => !_saving && !_loading && !_asking && _preview.Current;
         internal string Status => _status.Text ?? "";
+        /// <summary>Wird gerade gespeichert bzw. neu geladen (das Formular ist dann gesperrt)?</summary>
+        internal bool Saving => _saving;
         internal string SaveReason => _saveReason.Text ?? "";
         internal IReadOnlyList<string> Errors => _errors;
         internal Button SaveButton => _saveButton;
@@ -303,6 +307,26 @@ namespace Aitri.Reports
 
         // ---------- Speichern, Neu laden ----------
 
+        /// <summary>
+        /// Während gespeichert bzw. neu geladen wird (die Sperre des Speichers kann bis 15 s warten), lässt sich das Formular nicht ändern –
+        /// sonst ginge, was in dieser Zeit getippt wird, mit dem Schließen nach dem Speichern still verloren. Danach (bei Fehler) wieder
+        /// bedienbar, der Fokus kommt zurück.
+        /// </summary>
+        void SetSaving(bool on, string? text = null)
+        {
+            _saving = on;
+            if (on)
+            {
+                _focusBeforeSaving = FocusManager?.GetFocusedElement();
+                if (text != null) ShowStatus(text, error: false);
+            }
+            _form.IsEnabled = !on;
+            _cancelButton.IsEnabled = !on;
+            UpdateSaveButton();
+            if (!on && _focusBeforeSaving is InputElement back && back.IsEffectivelyEnabled && back.IsEffectivelyVisible) back.Focus(NavigationMethod.Tab);
+            if (!on) _focusBeforeSaving = null;
+        }
+
         async Task SaveAsync()
         {
             if (_saving || _asking || _isClosed || _store is not { } store) return;
@@ -315,8 +339,7 @@ namespace Aitri.Reports
             OverviewDef def = Pull();
             string? old = _oldName;
             DateTime? expected = _expected;
-            _saving = true;
-            UpdateSaveButton();
+            SetSaving(true, L.T("Wird gespeichert …"));
             try
             {
                 Saved = await Task.Run(() => store.Save(def, old, Origin, expected));
@@ -332,8 +355,7 @@ namespace Aitri.Reports
             }
             finally
             {
-                _saving = false;
-                UpdateSaveButton();
+                SetSaving(false);
             }
             _allowClose = true;
             Close();
@@ -349,8 +371,7 @@ namespace Aitri.Reports
             if (Dirty && !await AskAsync(L.T("Neu laden ersetzt das Formular durch die gespeicherte Fassung – die Änderungen hier gehen verloren."),
                     L.T("Neu _laden"), L.T("_Zurück")))
                 return;
-            _saving = true;
-            UpdateSaveButton();
+            SetSaving(true, L.T("Wird neu geladen …"));
             IReadOnlyList<StoredOverview> all;
             try
             {
@@ -364,8 +385,7 @@ namespace Aitri.Reports
             }
             finally
             {
-                _saving = false;
-                UpdateSaveButton();
+                SetSaving(false);
             }
             if (_isClosed) return;
             string? name = _oldName?.Trim();

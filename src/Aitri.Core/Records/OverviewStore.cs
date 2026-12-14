@@ -648,11 +648,20 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Nimmt die jüngste nicht zurückgenommene Änderung zurück: stellt die vorige Fassung her bzw. entfernt die angelegte Übersicht.
-        /// Null mit <paramref name="problem"/>, wenn es nichts zurückzunehmen gibt oder die Übersicht seither geändert wurde – dann bleibt
-        /// alles, wie es ist (es wird nie etwas überschrieben). Sonst der zurückgenommene Eintrag (<see cref="OverviewChange.Undone"/>).
+        /// Nimmt die jüngste nicht zurückgenommene Änderung zurück: stellt die vorige Fassung her bzw. entfernt die angelegte Übersicht
+        /// (die Datei kommt in den Papierkorb, eine Kopie bleibt im Verlauf – nie endgültig weg). Null mit <paramref name="problem"/>, wenn es
+        /// nichts zurückzunehmen gibt oder die Übersicht seither geändert wurde – dann bleibt alles, wie es ist (es wird nie etwas
+        /// überschrieben). Sonst der zurückgenommene Eintrag (<see cref="OverviewChange.Undone"/>).
         /// </summary>
-        public OverviewChange? UndoLast(out string? problem)
+        public OverviewChange? UndoLast(out string? problem) => UndoLast(null, out problem);
+
+        /// <summary>
+        /// Wie <see cref="UndoLast(out string?)"/>, aber nur, wenn die jüngste nicht zurückgenommene Änderung (unter der Sperre geprüft) genau
+        /// <paramref name="expectedId"/> ist – die, die der Nutzer angezeigt bekam („Rückgängig: …“). Ist inzwischen etwas anderes die
+        /// jüngste (z. B. ein MCP-Plan oder ein zweites Fenster), wird nichts zurückgenommen und <paramref name="problem"/> sagt es.
+        /// Null = ohne diese Prüfung.
+        /// </summary>
+        public OverviewChange? UndoLast(Guid? expectedId, out string? problem)
         {
             problem = null;
             using IDisposable guard = Lock();
@@ -660,7 +669,13 @@ namespace Aitri
             Entry? e = ReadJournal().LastOrDefault(x => !x.Change.Undone);
             if (e == null)
             {
-                problem = L.T("Es gibt nichts, was sich zurücknehmen ließe.");
+                problem = expectedId == null ? L.T("Es gibt nichts, was sich zurücknehmen ließe.")
+                    : L.T("Inzwischen geändert – die angezeigte Änderung ist nicht mehr die jüngste. Es wurde nichts zurückgenommen.");
+                return null;
+            }
+            if (expectedId != null && e.Change.Id != expectedId.Value)
+            {
+                problem = L.T("Inzwischen geändert – die angezeigte Änderung ist nicht mehr die jüngste. Es wurde nichts zurückgenommen.");
                 return null;
             }
             string seither = L.T("Die Übersicht wurde seither geändert – Rückgängig überschreibt sie nicht.");
@@ -685,11 +700,38 @@ namespace Aitri
             {
                 case OverviewChangeKind.Created:
                     if (!IsAfterState()) { problem = seither; return null; }
-                    try { File.Delete(path); }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        problem = L.F("Die Übersicht ließ sich nicht entfernen, weil die Datei ‚{0}‘ gesperrt ist.", e.File);
-                        return null;
+                        // nie endgültig weg: erst eine Kopie in den Verlauf (unter der Id des Eintrags, sie lebt so lange wie er), dann in
+                        // den Papierkorb; ohne Papierkorb ist die Kopie das Netz
+                        byte[] current;
+                        try { current = ReadShared(path); }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            problem = L.F("Die Übersicht ließ sich nicht entfernen, weil die Datei ‚{0}‘ gesperrt ist.", e.File);
+                            return null;
+                        }
+                        string keep = HistoryPath(e.Change.Id);
+                        WriteFileAtomic(keep, current);
+                        try
+                        {
+                            if (_shell != null && _shell.CanRecycle(path))
+                            {
+                                IReadOnlyList<RecycleFailure> failed = _shell.Recycle([path]);
+                                if (failed.Count > 0 || File.Exists(path))
+                                {
+                                    if (FileIs(path, e.AfterHash)) TryDelete(keep);
+                                    problem = L.F("Die Übersicht ließ sich nicht in den Papierkorb legen: {0}", failed.Count > 0 ? failed[0].Message : e.File);
+                                    return null;
+                                }
+                            }
+                            else File.Delete(path);
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            if (FileIs(path, e.AfterHash)) TryDelete(keep);
+                            problem = L.F("Die Übersicht ließ sich nicht entfernen, weil die Datei ‚{0}‘ gesperrt ist.", e.File);
+                            return null;
+                        }
                     }
                     _seen.TryRemove(path, out _);
                     break;

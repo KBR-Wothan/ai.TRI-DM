@@ -501,6 +501,7 @@ namespace Aitri.Tests
             Assert.Contains("inzwischen geändert", ed.Status);
             Assert.Contains("Neu laden", ed.Status);
             Assert.Equal("vom Plan", Store().LoadAll().Single().Def?.Description);   // nicht überschrieben
+            Assert.True(ed.DescriptionBox.IsEffectivelyEnabled && ed.CancelButton.IsEnabled);   // nach dem Fehlschlag wieder bedienbar
 
             Click(ed.ReloadButton);
             Answer(Confirm(ed), yes: true);
@@ -513,6 +514,75 @@ namespace Aitri.Tests
             Click(ed.SaveButton);
             Pump.Until(() => !ed.IsVisible);
             Assert.Equal("zweiter Versuch", Store().LoadAll().Single().Def?.Description);
+            ow.Close();
+        }
+
+        /// <summary>
+        /// Während des Speicherns (hier wartet der Speicher auf seine Sperre, die ein anderer Prozess hält) ist das Formular gesperrt: was
+        /// in dieser Zeit getippt würde, ginge mit dem Schließen verloren. Gespeichert wird genau, was beim Klick im Formular stand.
+        /// </summary>
+        [AvaloniaFact]
+        public void Save_WhileStoreLocked_FormLocked_NothingTypedLost()
+        {
+            MainWindow w = Open(ListDef("Strom", "eins"));
+            OverviewWindow ow = Overviews(w);
+            ow.SelectCustom("Strom");
+            WaitIdle(ow);
+            Press(ow, Key.F4, PhysicalKey.F4);
+            OverviewEditorWindow ed = Editor(ow);
+            ed.DescriptionBox.Text = "zwei";
+            ed.DescriptionBox.Focus(NavigationMethod.Tab);
+            Pump.Until(() => ed.Idle && ed.Dirty);
+
+            using (FileLock.Acquire(Path.Combine(Folder, OverviewStore.HistoryFolder, "lock"), TimeSpan.FromSeconds(5)))
+            {
+                Click(ed.SaveButton);
+                Pump.Until(() => ed.Saving);
+                Assert.False(ed.DescriptionBox.IsEffectivelyEnabled);
+                Assert.False(ed.NameBox.IsEffectivelyEnabled);
+                Assert.False(ed.AddFilterButton.IsEffectivelyEnabled);
+                Assert.False(ed.SaveButton.IsEnabled);
+                Assert.False(ed.CancelButton.IsEnabled);
+                Assert.Equal("Wird gespeichert …", ed.Status);
+                ed.KeyTextInput(" und mehr");                               // kommt nicht an
+                Pump.Until(() => true);
+                Assert.Equal("zwei", ed.DescriptionBox.Text);
+                Press(ed, Key.Escape, PhysicalKey.Escape);                    // schließt während des Speicherns nicht
+                Assert.True(ed.IsVisible);
+            }
+            Pump.Until(() => !ed.IsVisible);
+            Assert.NotNull(ed.Saved);
+            Assert.Equal("zwei", Store().LoadAll().Single().Def?.Description);
+            ow.Close();
+        }
+
+        /// <summary>
+        /// Strg+Z nimmt nur die Änderung zurück, die „Rückgängig: …“ zeigt: kam inzwischen eine andere dazu (ein zweiter Prozess, z. B. ein
+        /// MCP-Plan), wird nichts zurückgenommen, die Liste und der Knopf zeigen den neuen Stand; das nächste Strg+Z betrifft dann diese.
+        /// </summary>
+        [AvaloniaFact]
+        public void CtrlZ_AfterExternalChange_Refused_LabelUpdated()
+        {
+            MainWindow w = Open(ListDef("Strom"));
+            OverviewWindow ow = Overviews(w);
+            Assert.Equal("_Rückgängig: „Strom“ angelegt (von Test)", ow.UndoButton.Content);
+
+            Store().Save(ListDef("Wasser"), null, "MCP: Claude Desktop", null);   // nach dem Laden, von anderswo
+            Press(ow, Key.Z, PhysicalKey.Z, RawInputModifiers.Control, "z");
+            Pump.Until(() => ow.Idle && ow.Status.StartsWith("Nicht rückgängig gemacht", StringComparison.Ordinal));
+            Assert.Contains("Inzwischen geändert", ow.Status);
+            Assert.Contains("„Wasser“ angelegt (von MCP: Claude Desktop)", ow.Status);
+            Assert.Equal(["Strom", "Wasser"], Store().LoadAll().Select(s => s.Def?.Name));   // nichts zurückgenommen
+            Assert.DoesNotContain(Store().History(), h => h.Undone);
+            Assert.Equal("_Rückgängig: „Wasser“ angelegt (von MCP: Claude Desktop)", ow.UndoButton.Content);
+            Assert.Contains("Wasser", ow.KindTexts);
+
+            // jetzt betrifft Strg+Z das Angezeigte: „Wasser“ geht in den Papierkorb, eine Kopie bleibt im Verlauf
+            Press(ow, Key.Z, PhysicalKey.Z, RawInputModifiers.Control, "z");
+            Pump.Until(() => ow.Idle && ow.Status.StartsWith("Rückgängig gemacht", StringComparison.Ordinal));
+            Assert.Equal(["Strom"], Store().LoadAll().Select(s => s.Def?.Name));
+            Assert.Contains(_platform.Recycled, p => p.EndsWith("Wasser.json", StringComparison.Ordinal));
+            Assert.Single(Directory.GetFiles(Path.Combine(Folder, OverviewStore.HistoryFolder), "*.json"));
             ow.Close();
         }
 
