@@ -222,6 +222,18 @@ namespace Aitri.Mcp.Tests
             Assert.False(Directory.Exists(Path.Combine(_e.SettingsDir, PlanStore.Folder)) && Directory.EnumerateFiles(Path.Combine(_e.SettingsDir, PlanStore.Folder)).Any());
         }
 
+
+        [Fact]
+        public async Task Propose_TooManyWaitingPlans_ToolError_NoNewPlan()
+        {
+            for (int i = 0; i < PlanStore.MaxWaitingPerClient; i++) await _e.Propose(new { op = "mkdir", path = "Archiv/N" + i });
+            ToolOutcome o = await _e.Call(PlanTools.ProposeFilePlan, new { actions = new[] { new { op = "mkdir", path = "Archiv/Zuviel" } } });
+            Assert.True(o.IsError);
+            Assert.Equal("Zu viele offene Pläne – erst in ai.TRI entscheiden.", o.Result.GetValue<string>());
+            Assert.Equal(McpLogEntry.Denied, o.Log.Result);
+            Assert.Equal(PlanStore.MaxWaitingPerClient, _e.Store.Waiting().Count);
+        }
+
         /// <summary>Eine Testart „dummy“: Prüfung, Anzeige und Ausführung laufen über die Schnittstelle, ohne dass PlanRunner sie kennt.</summary>
         sealed class DummyKind : IPlanActionKind
         {
