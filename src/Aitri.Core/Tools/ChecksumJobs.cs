@@ -207,6 +207,7 @@ namespace Aitri
             var recycled = new List<UndoStep>();
             var parts = new List<(Output Output, string Part)>();
             var created = new List<string>();
+            var createdSet = new HashSet<string>(fs.NameComparer);
             try
             {
                 foreach (Output o in outputs)
@@ -231,13 +232,17 @@ namespace Aitri
                         fs.Rename(part, o.Target, replace, durable: o.Replace);
                         return true;
                     }).ConfigureAwait(false);
-                    if (renamed) created.Add(o.Target);
+                    if (renamed)
+                    {
+                        created.Add(o.Target);
+                        createdSet.Add(o.Target);
+                    }
                 }
             }
             finally
             {
                 foreach (var (o, part) in parts)
-                    if (!created.Contains(o.Target)) RemovePart(fs, part);
+                    if (!createdSet.Contains(o.Target)) RemovePart(fs, part);
                 foreach (UndoStep s in recycled) undo.Add(s);
                 foreach (string target in created) undo.AddAt(fs, UndoStepKind.Created, "", target);
                 undo.Commit(this, Request.BaseDir);
@@ -301,8 +306,8 @@ namespace Aitri
     /// </summary>
     public sealed class ChecksumVerifyJob : Job
     {
-        /// <summary>Größer ist keine Prüfsummendatei mehr (sie würde ganz in den Speicher gelesen).</summary>
-        const long MaxFileBytes = 64L * 1024 * 1024;
+        /// <summary>Größer ist keine Prüfsummendatei mehr (rund 200.000 Zeilen; sie wird ganz in den Speicher gelesen).</summary>
+        const long MaxFileBytes = 16L * 1024 * 1024;
 
         readonly IPlatform _platform;
         readonly object _lock = new();
@@ -373,11 +378,11 @@ namespace Aitri
         {
             IFileSystem fs = _platform.Fs;
             if (FsPath.Parent(ChecksumFile) is not { } dir || !OpChecks.IsFull(ChecksumFile)) throw Fail(ChecksumFile, L.T("Bitte einen vollständigen Pfad angeben."));
-            (IReadOnlyList<ChecksumLine> lines, IReadOnlyList<int> bad) = ReadFile(fs, ChecksumFile, ctx);
+            (IReadOnlyList<ChecksumLine> lines, IReadOnlyList<int> bad, int badTotal) = ReadFile(fs, ChecksumFile, ctx);
             if (lines.Count == 0) throw Fail(ChecksumFile, L.T("Die Datei enthält keine Prüfsummen."));
             HashKind kind = ChecksumFormat.KindOf(FsPath.Name(ChecksumFile), lines[0].Hex)
                 ?? throw Fail(ChecksumFile, L.T("Die Art der Prüfsumme ist nicht erkennbar (Endung .sha256, .md5 oder .sha1, oder ein Hex-Text mit 64, 32 bzw. 40 Zeichen)."));
-            ctx.Report(p => p.FilesTotal = lines.Count + bad.Count);
+            ctx.Report(p => p.FilesTotal = lines.Count + badTotal);
 
             // erst klären, was gelesen wird (nur Stat, nie außerhalb), dann lesen
             var work = new List<Work>();
@@ -428,6 +433,8 @@ namespace Aitri
             }
             foreach (int n in bad)
                 Add(new ChecksumResult(L.F("Zeile {0}", n), ChecksumState.Unreadable, L.T("Zeile nicht lesbar")));
+            if (badTotal > bad.Count)
+                Add(new ChecksumResult("…", ChecksumState.Unreadable, L.F("… und {0} weitere unlesbare Zeilen", badTotal - bad.Count)));
         }
 
         /// <summary>Meldet den Grund; wer sie wirft (<c>throw Fail(…)</c>), beendet den Auftrag als gescheitert.</summary>
@@ -437,7 +444,7 @@ namespace Aitri
             return new JobAbortedException();
         }
 
-        (IReadOnlyList<ChecksumLine> Lines, IReadOnlyList<int> Bad) ReadFile(IFileSystem fs, string path, JobContext ctx)
+        (IReadOnlyList<ChecksumLine> Lines, IReadOnlyList<int> Bad, int BadTotal) ReadFile(IFileSystem fs, string path, JobContext ctx)
         {
             try
             {
@@ -455,8 +462,8 @@ namespace Aitri
                     if ((read += n) > MaxFileBytes) throw Fail(path, L.T("Die Datei ist zu groß für eine Prüfsummendatei."));
                     ms.Write(buffer, 0, n);
                 }
-                IReadOnlyList<ChecksumLine> lines = ChecksumFormat.Parse(ChecksumFormat.Decode(ms.ToArray()), out IReadOnlyList<int> bad);
-                return (lines, bad);
+                IReadOnlyList<ChecksumLine> lines = ChecksumFormat.Parse(ChecksumFormat.Decode(ms.ToArray()), out IReadOnlyList<int> bad, out int badTotal);
+                return (lines, bad, badTotal);
             }
             catch (Exception e) when (JobErrors.Classify(e, path) is { } fe)
             {

@@ -2598,3 +2598,4 @@
 3009	Results
 3010	Save as _text …
 3011	Tab: filter, list, buttons · ↑/↓: list · Ctrl+S: save as text · Enter or Esc: close
+3012	… and {0} more unreadable lines
