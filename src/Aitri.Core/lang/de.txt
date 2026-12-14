@@ -2965,3 +2965,99 @@
 3023	user32.dll
 3024	bcfce0a0-ec17-11d0-8d10-00a0c90f2719
 3025	Das Eigenschaftenfenster antwortet nicht (z. B. Netzlaufwerk) – später erneut versuchen.
+3026	Eigene Übersicht
+3027	Die Übersicht stammt aus einer neueren Fassung von ai.TRI – nicht alles wird verstanden.
+3028	Quelle ‚{0}‘ gibt es (noch) nicht – gezeigt werden die Belege.
+3029	Darstellung unbekannt – als Liste gezeigt.
+3030	Belegtyp ‚{0}‘ gibt es nicht mehr – ignoriert.
+3031	1 Beleg ohne Datum liegt außerhalb des Zeitraums.
+3032	{0} Belege ohne Datum liegen außerhalb des Zeitraums.
+3033	Zeitraum: Datum ‚{0}‘ ungültig – ignoriert.
+3034	Zeitraum: „letzte {0} Jahre“ ungültig – ignoriert.
+3035	Mehr als {0} Filter – die übrigen ignoriert.
+3036	Feld ‚{0}‘ gibt es nicht mehr – Filter ignoriert.
+3037	Auswahlwert ‚{1}‘ gibt es bei ‚{0}‘ nicht mehr – Wert ignoriert.
+3038	Auswahlwert ‚{1}‘ gibt es bei ‚{0}‘ nicht mehr – Filter ignoriert.
+3039	Vergleich bei ‚{0}‘ unbekannt.
+3040	Vergleich bei ‚{0}‘ unbekannt – Filter ignoriert.
+3041	Filter auf ‚{0}‘ ohne passenden Wert – ignoriert.
+3042	„zwischen“ bei ‚{0}‘ braucht genau zwei Werte.
+3043	„ist einer von“ bei ‚{0}‘ braucht mindestens einen Wert.
+3044	Filter auf ‚{0}‘ braucht genau einen Wert.
+3045	„größer“, „kleiner“ und „zwischen“ gehen nicht bei ‚{0}‘ (Auswahl).
+3046	„größer“, „kleiner“ und „zwischen“ gehen nicht bei ‚{0}‘ (Auswahl) – Filter ignoriert.
+3047	Filter auf ‚{0}‘: Wert ‚{1}‘ passt nicht zum Feld – ignoriert.
+3048	Filter auf ‚{0}‘: ‚{1}‘ ist kein Datum (JJJJ-MM-TT).
+3049	Filter auf ‚{0}‘: ‚{1}‘ ist keine Zahl.
+3050	Ein Baustein hat kein Feld.
+3051	Feld ‚{0}‘ gibt es nicht.
+3052	Die Übersicht braucht einen Namen.
+3053	Der Name ist zu lang (höchstens {0} Zeichen).
+3054	Die Beschreibung ist zu lang (höchstens {0} Zeichen).
+3055	Formatversion {0} wird nicht unterstützt.
+3056	Quelle ‚{0}‘ gibt es nicht.
+3057	Belegtyp ‚{0}‘ gibt es nicht.
+3058	Zeitraum: Datum ‚{0}‘ ungültig.
+3059	Zeitraum: „von“ liegt nach „bis“.
+3060	Zeitraum: „letzte {0} Jahre“ geht nicht (1 bis {1}).
+3061	Zu viele Filter (höchstens {0}).
+3062	Auswahlwert ‚{1}‘ gibt es bei ‚{0}‘ nicht.
+3063	Darstellung unbekannt.
+3064	Die Liste braucht mindestens eine Spalte.
+3065	Zu viele Spalten (höchstens {0}).
+3066	Gruppiert braucht ein oder zwei Gruppierfelder.
+3067	Höchstens zwei Gruppierungen.
+3068	Mindestens eine Kennzahl.
+3069	Die Kreuztabelle braucht genau ein Zeilenfeld.
+3070	Die Kreuztabelle braucht ein Spaltenfeld.
+3071	Die Kreuztabelle zeigt genau eine Kennzahl.
+3072	Zu viele Kennzahlen (höchstens {0}).
+3073	Kennzahl unbekannt.
+3074	Kennzahl „{0}“ braucht ein Feld.
+3075	Kennzahl „{0}“ braucht ein Betrags- oder Zahlenfeld ({1} ist keins).
+3076	Zu viele Sortierungen (höchstens {0}).
+3077	Sortierung nach der Kennzahl gibt es nur gruppiert und in der Kreuztabelle.
+3078	Sortierung nach ‚{0}‘ geht hier nur nach einem Gruppierfeld oder der Kennzahl.
+3079	Durchschnitt
+3080	Minimum
+3081	Maximum
+3082	(ohne Angabe)
+3083	Durchschnitt {0}
+3084	Minimum {0}
+3085	Maximum {0}
+3086	(zu groß)
+3087	Mehr als {0} Kennzahlen – die übrigen ignoriert.
+3088	Kennzahl unbekannt – ignoriert.
+3089	Kennzahl „{0}“ ohne Feld – ignoriert.
+3090	Feld ‚{0}‘ gibt es nicht mehr – Kennzahl ignoriert.
+3091	Kennzahl „{0}“ braucht ein Betrags- oder Zahlenfeld ({1} ist keins) – ignoriert.
+3092	Keine Kennzahl – gezeigt wird die Anzahl.
+3093	Beträge in {0} Währungen – getrennt summiert.
+3094	1 Beleg ohne {0} nicht summiert.
+3095	{0} Belege ohne {1} nicht summiert.
+3096	1 Beleg ohne {0} steht unter „(ohne Angabe)“.
+3097	{0} Belege ohne {1} stehen unter „(ohne Angabe)“.
+3098	Alle Belege
+3099	Mehr als {0} Sortierungen – die übrigen ignoriert.
+3100	Sortierung nach ‚{0}‘ geht hier nur nach einem Gruppierfeld oder der Kennzahl – ignoriert.
+3101	Feld ‚{0}‘ gibt es nicht mehr – Sortierung ignoriert.
+3102	Feld ‚{0}‘ gibt es nicht mehr – Gruppierung ignoriert.
+3103	Mehr als {0} Spalten – die übrigen ignoriert.
+3104	Feld ‚{0}‘ gibt es nicht mehr – Spalte ignoriert.
+3105	Keine Spalten – gezeigt werden Datum, Absender, Typ und Betrag.
+3106	Sortierung nach der Kennzahl gibt es nur gruppiert und in der Kreuztabelle – ignoriert.
+3107	Höchstens zwei Gruppierungen – weitere ignoriert.
+3108	Gruppiert ohne Gruppierfeld – eine Zeile für alle Belege.
+3109	Die Kreuztabelle hat ein Zeilenfeld – weitere ignoriert.
+3110	Kreuztabelle ohne Zeilenfeld – eine Zeile für alle Belege.
+3111	Kreuztabelle ohne Spaltenfeld – Spalten nach Jahr.
+3112	Feld ‚{0}‘ gibt es nicht mehr – Spalten nach Jahr.
+3113	Die Kreuztabelle zeigt nur die erste Kennzahl.
+3114	Gesamt
+3115	Mehr als {0} Spalten – der Rest steht unter „(weitere)“.
+3116	(weitere)
+3117	Jahr
+3118	Monat
+3119	Dateiname
+3120	{0} (Kopie)
+3121	Kopie der eingebauten Übersicht „{0}“.
