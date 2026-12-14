@@ -249,11 +249,26 @@ namespace Aitri
 
         // ---------- Schreiben ----------
 
-        static IOException ChangedMeanwhile() => new(L.T("Die Übersicht wurde inzwischen geändert (oder gelöscht) – neu laden und erneut ändern."));
+        const string ConflictKey = @"Aitri.OverviewConflict";
+
+        static IOException Conflict(string message)
+        {
+            var e = new IOException(message);
+            e.Data[ConflictKey] = true;
+            return e;
+        }
+
+        /// <summary>
+        /// Ist <paramref name="e"/> die Ablehnung „inzwischen geändert“ bzw. „gibt es nicht mehr“ von <see cref="Save"/> oder
+        /// <see cref="Delete"/>? Dann hilft Neu laden (das Formular bietet es an); andere Ablehnungen (Name vergeben, Datei gesperrt) nicht.
+        /// </summary>
+        public static bool IsConflict(Exception e) => e is IOException && e.Data[ConflictKey] is true;
+
+        static IOException ChangedMeanwhile() => Conflict(L.T("Die Übersicht wurde inzwischen geändert (oder gelöscht) – neu laden und erneut ändern."));
 
         static IOException Similar() => new(L.T("Ein ähnlicher Name ist schon vergeben."));
 
-        static IOException Gone() => new(L.T("Die Übersicht gibt es nicht mehr – neu laden."));
+        static IOException Gone() => Conflict(L.T("Die Übersicht gibt es nicht mehr – neu laden."));
 
         /// <summary>
         /// Stimmt die Datei noch mit dem Stand beim Öffnen überein? Verglichen wird genau die Zeit, die <see cref="StoredOverview.ChangedUtc"/>

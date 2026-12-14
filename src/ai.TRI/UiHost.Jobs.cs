@@ -194,6 +194,12 @@ namespace Aitri
         AppServices ITasksWindowHost.Services => _rt.Services;
         IPlatform ITasksWindowHost.Platform => _rt.Platform;
 
+        OverviewStore? _overviewStore;
+
+        /// <summary>Die eigenen Übersichten: ein Speicher je Oberfläche, erst beim ersten Zugriff angelegt (ohne Dateizugriff).</summary>
+        OverviewStore? ITasksWindowHost.Overviews
+            => _rt.Services.Jobs is { CanSave: true } jobs ? _overviewStore ??= new OverviewStore(jobs.SettingsDir, _rt.Platform.Shell) : null;
+
         /// <summary>Jobwahl der Befehle des Belegeingangs (<see cref="JobPickDialog"/>, Überlagerung im Hauptfenster).</summary>
         public async Task<string?> PickJobAsync(IReadOnlyList<string> jobNames)
             => await _window.ShowOverlayAsync(new JobPickDialog(jobNames)) as string;

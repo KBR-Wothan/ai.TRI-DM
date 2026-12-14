@@ -15,6 +15,9 @@ namespace Aitri
         public static bool CanCopy(OverviewKind k) => k is OverviewKind.Invoices or OverviewKind.InvoicesBySender or OverviewKind.InvoicesByCostCenter
             or OverviewKind.InvoicesByObject or OverviewKind.InvoicesByCategory;
 
+        /// <summary>Name einer Kopie (eingebaute wie eigene Übersicht): „Kopie von {Name}“ – eine Regel für alle Kopien.</summary>
+        public static string CopyName(string name) => L.F("Kopie von {0}", name);
+
         /// <summary>Eine neue, eigenständige Beschreibung als Kopie der eingebauten Übersicht; null, wenn sie sich nicht kopieren lässt.</summary>
         public static OverviewDef? For(OverviewKind k)
         {
@@ -22,7 +25,7 @@ namespace Aitri
             string name = Overviews.Kinds.First(x => x.Kind == k).Name;
             var def = new OverviewDef
             {
-                Name = L.F("{0} (Kopie)", name),
+                Name = CopyName(name),
                 Description = L.F("Kopie der eingebauten Übersicht „{0}“.", name),
                 Types = [.. Overviews.InvoiceTypes],
                 Totals = true,
