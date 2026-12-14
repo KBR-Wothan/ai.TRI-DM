@@ -4590,3 +4590,7 @@
 4721	Eingabe: entpacken (in die Warteschlange) · Alt+D/U: direkt hinein oder in einen Unterordner · Esc: abbrechen
 4722	Icon\uF00D
 4723	details größe attribute sicherheit dateieigenschaften info gepackt
+4724	Prüfsummen _prüfen
+4725	Die Auswahl antwortet nicht – nichts geprüft. Später erneut versuchen (F5).
+4726	Die Einträge antworten nicht – nichts in die Zwischenablage gelegt.
+4727	Ordner im zip haben keine Eigenschaften des Systems – erst entpacken.

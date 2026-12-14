@@ -29,7 +29,8 @@ namespace Aitri
                 c => PropertiesWhyNot(c) == null, PropertiesAsync, PropertiesWhyNot);
             r.Add(new CommandDef("nav.folderProperties", "Eigenschaften des Ordners", Nav, Keywords: "details größe attribute sicherheit ordnereigenschaften"),
                 c => c.Platform.Shell.CanShowProperties && !Tab(c).IsList, c => ShowPropertiesAsync(c, [Tab(c).Path]),
-                c => !c.Platform.Shell.CanShowProperties ? NoSystemProperties() : CommandSelection.NoFolderReason(c));
+                c => !c.Platform.Shell.CanShowProperties ? NoSystemProperties()
+                    : InZip(c) ? L.T("Ordner im zip haben keine Eigenschaften des Systems – erst entpacken.") : CommandSelection.NoFolderReason(c));
             r.Add(new CommandDef("file.openWith", "Öffnen mit …", FilesCat, Keywords: "programm auswählen andere app"),
                 c => Dialogs(c) && !InZip(c) && CurrentFile(c) != null, OpenWithAsync,
                 c => !Dialogs(c) ? OnlyWindows()

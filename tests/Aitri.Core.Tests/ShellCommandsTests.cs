@@ -31,6 +31,10 @@ namespace Aitri.Core.Tests
         }
 
         public bool HasSystemContextMenu => true;
+
+        /// <summary>„Öffnen mit“ des Systems vorhanden (Vorgabe: nein); der Dialog selbst öffnet sich nie.</summary>
+        public bool HasSystemDialogs { get; set; }
+
         public Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX, int screenY, CancellationToken ct)
         {
             lock (MenuCalls) MenuCalls.Add(paths.ToArray());
@@ -282,6 +286,37 @@ namespace Aitri.Core.Tests
             var withMenu = new CommandRegistry();
             ShellCommands.Register(withMenu, new MenuShell());
             Assert.True(Assert.Single(withMenu.All, d => d.Id == "shell.systemMenu").InPalette);
+        }
+
+        /// <summary>
+        /// „Öffnen mit“, „In neuem Tab öffnen“ und „Eigenschaften des Ordners“ im zip: gehen nicht, jeweils mit einem Grund, der vom zip spricht
+        /// (nicht vom Suchergebnis); im Ordner davor gehen sie.
+        /// </summary>
+        [Fact]
+        public async Task OpenWith_NewTab_FolderProperties_InZip_UnavailableWithReason()
+        {
+            using Env e = await Setup();
+            e.Menu!.HasSystemDialogs = true;
+            e.Select("Notiz.txt");
+            Assert.True(e.R.CanExecute("file.openWith", e.C()));
+            Assert.True(e.R.CanExecute("nav.folderProperties", e.C()));
+            e.Select("Rechnungen");
+            Assert.True(e.R.CanExecute("nav.openInNewTab", e.C()));
+
+            await e.OpenZip();
+            e.Select("Notiz.txt");
+            Assert.False(e.R.CanExecute("file.openWith", e.C()));
+            Assert.Equal("Im zip lässt sich eine Datei erst nach dem Entpacken mit einem anderen Programm öffnen.", e.WhyNot("file.openWith"));
+            Assert.False(await e.Run("file.openWith"));
+            e.Select("Rechnungen");
+            Assert.False(e.R.CanExecute("nav.openInNewTab", e.C()));
+            Assert.Equal("Ein Ordner im zip lässt sich nicht in einem neuen Tab öffnen.", e.WhyNot("nav.openInNewTab"));
+            Assert.False(await e.Run("nav.openInNewTab"));
+            Assert.Single(e.Ws.Left.Tabs);
+            Assert.False(e.R.CanExecute("nav.folderProperties", e.C(emptyArea: true)));
+            Assert.Equal("Ordner im zip haben keine Eigenschaften des Systems – erst entpacken.", e.WhyNot("nav.folderProperties"));
+            Assert.False(await e.Run("nav.folderProperties", emptyArea: true));
+            Assert.Empty(e.Menu.PropertiesCalls);
         }
 
         [Fact]
