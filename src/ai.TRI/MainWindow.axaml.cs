@@ -233,8 +233,12 @@ namespace Aitri
             // Hinweise des Suchindex (z. B. beschädigt und neu aufgebaut), auch solche, die schon vor dem ersten Bild entstanden sind
             _rt.IndexNotices.Attach(text => _ui!.Notify(text, error: true));
             // Jobs: „Beim Öffnen prüfen“, Meldungen ohne Infobereich, vorgemerkte Originale (alles im Hintergrund, Rückfragen als Dialog)
-            StartJobs = new StartupJobs(_rt.Services, JobChannelClient.PipeName(_rt.Store.Place.Dir), _ui!, ShowNotices, _rt.Platform.Fs, SystemClock.Instance)
-                .RunAsync();
+            // dazu der Eintrag in Claude Desktop: zeigt er auf eine andere exe, einmal fragen (nur mit erlaubtem MCP-Server)
+            AppRuntime rt = _rt;
+            var claude = new StartupJobs.ClaudeCheck(rt.Store.Place, rt.ExePath, rt.ClaudeDirs.AppData, rt.ClaudeDirs.LocalAppData,
+                s => rt.Saver.SaveAsync(McpSettings.FileName, () => rt.Store.Save(McpSettings.FileName, s)));
+            StartJobs = new StartupJobs(_rt.Services, JobChannelClient.PipeName(_rt.Store.Place.Dir), _ui!, ShowNotices, _rt.Platform.Fs, SystemClock.Instance,
+                claude).RunAsync();
             // einmaliger Hinweis: Belegarchive, die noch kein Suchort sind (nur im Fenster, das den Index pflegt; nie automatisch)
             ArchiveHint = _ui!.ArchiveHintAsync();
             _ = ArchiveHint.ContinueWith(t => Trace.TraceError(@"MainWindow: archive hint " + t.Exception?.GetBaseException()), CancellationToken.None,

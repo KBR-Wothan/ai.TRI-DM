@@ -30,6 +30,10 @@ namespace Aitri.Tests
         public string Data { get; }
         public string SettingsDir => Path.Combine(ExeDir, SettingsLocation.PortableFolder);
 
+        /// <summary>Ersatz für APPDATA bzw. LOCALAPPDATA (Konfiguration von Claude Desktop); Ordner entstehen erst, wenn ein Test sie anlegt.</summary>
+        public string AppDataDir => Path.Combine(Root, "appdata");
+        public string LocalAppDataDir => Path.Combine(Root, "localappdata");
+
         /// <summary>Schreibt Einstellungsdateien so, wie das Programm sie liest.</summary>
         public SettingsStore Store => new(new SettingsPlace(SettingsDir, true, true, null));
 
@@ -94,6 +98,8 @@ namespace Aitri.Tests
             // der einmalige Hinweis auf Belegarchive (Task 14) käme sonst in jedem Test mit einem Belegeingang-Job als Dialog dazwischen: nur, wer
             // ihn prüft, schaltet ihn ein (vor dem Hauptfenster, nur im Speicher)
             if (!ArchiveHint) rt.Services.Settings.Search.ArchiveHintShown = true;
+            // Claude Desktop (MCP-Einstellungen, Start-Hook): nur Temp-Ordner, nie die echte Konfiguration dieses Rechners
+            rt.ClaudeDirs = (AppDataDir, LocalAppDataDir);
             _runtimes.Add(rt);
             return rt;
         }

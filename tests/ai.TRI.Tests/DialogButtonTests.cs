@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
+using System.Threading.Tasks;
 using Aitri.Dialogs;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -78,12 +79,19 @@ namespace Aitri.Tests
                 ("SenderSeedDialog", new Aitri.Inbox.SenderSeedDialog()),
                 ("LearnedWindow", new Aitri.Inbox.LearnedWindow()),
                 ("InboxWindow", new Aitri.Inbox.InboxWindow()),
+                // Stand 5: KI-Programme (MCP) und MCP-Verlauf (Überlagerungen aus Code)
+                ("McpSettingsWindow", new McpSettingsWindow(new FakeMcpSettingsHost())),
+                ("McpHistoryWindow", new McpHistoryWindow(new McpHistory(Path.Combine(Path.GetTempPath(), "aitri-kein-verlauf-" + Guid.NewGuid().ToString("N")),
+                    () => DateTime.UtcNow), () => DateTime.UtcNow, _ => Task.FromResult<string?>(null))),
             };
             // alle Textpaare, mit denen das Programm Rückfragen stellt (Text aus dem Code, daher hier über L.T)
             (string, string)[] pairs =
             {
                 ("Abbrechen und _beenden", "_Weiterlaufen lassen"), ("_Ausführen", "Abbrechen"), ("_Verwerfen und laden", "_Behalten"),
                 ("_Ersetzen", "_Behalten"), ("_Entfernen", "_Behalten"), ("_Trotzdem", "Abbrechen"),
+                // Stand 5: MCP
+                ("MCP-Server _erlauben", "Abbrechen"), ("_Eintragen", "Abbrechen"), ("_Austragen", "Abbrechen"), ("Verlauf _leeren", "Abbrechen"),
+                ("_Korrigieren", "_Nein"),
             };
             foreach ((string yes, string no) in pairs)
             {

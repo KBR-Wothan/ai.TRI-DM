@@ -42,6 +42,12 @@ namespace Aitri
         /// <summary>„Eigene Übersichten über MCP anlegen und ändern lassen“.</summary>
         public bool OverviewsByMcp = true;
 
+        /// <summary>
+        /// Die Frage beim Start „Der Eintrag in Claude Desktop zeigt auf eine andere ai.TRI.exe – korrigieren?“ wurde für diese exe mit Nein
+        /// beantwortet: für sie wird nicht wieder gefragt (null = noch nie abgelehnt). Nur das Hauptfenster schreibt es, nie der MCP-Server.
+        /// </summary>
+        public string? ClaudeStaleDeclined;
+
         /// <summary>Sieht ein KI-Programm Belegdaten: Freigabe an und mindestens ein Mandant.</summary>
         public bool DocsVisible => DocsShared && Clients.Count > 0;
 
