@@ -1142,7 +1142,6 @@
 1186	Duplizieren
 1187	tab.closeOthers
 1188	Andere schließen
-1189	Ausgeblendete Dateien
 1190	Spalten …
 1191	Tab duplizieren
 1192	kopie klonen
@@ -3183,9 +3182,9 @@
 3292	Prüfe das Ziel …
 3293	{0} von {1} übertragen
 3294	Der Pfad enthält Zeichen, die in Ordnerpfaden nicht erlaubt sind (< > | ? * \").
-3295	Der Pfad ist nicht vollständig. Er muss mit einem Laufwerksbuchstaben (z. B. D:\\Daten) oder einem Netzwerkpfad (z. B. \\\\NAS\\Freigabe) beginnen.
+3295	Der Pfad ist nicht vollständig. Er muss mit einem Laufwerksbuchstaben (z. B. D:\\Daten) oder einem Netzwerkpfad (z. B. \\\\<Server>\\<Freigabe>) beginnen.
 3296	Der Pfad ist nicht korrekt geschrieben und kann nicht ausgewertet werden.
-3297	Beim Netzwerkpfad fehlt die Freigabe. Bitte Server und Freigabe angeben, z. B. \\\\NAS\\Freigabe.
+3297	Beim Netzwerkpfad fehlt die Freigabe. Bitte Server und Freigabe angeben, z. B. \\\\<Server>\\<Freigabe>.
 3298	Der Ordner wurde nicht gefunden. Bitte Schreibweise prüfen – oder das Laufwerk/NAS ist nicht verbunden.
 3299	Der Netzwerkpfad ist nicht erreichbar. Ist das NAS eingeschaltet und im Netzwerk verbunden? Stimmt der Freigabename?
 3300	Der Zugriff auf diesen Ordner wurde verweigert. Ihr Benutzerkonto hat dort keine Berechtigung.
@@ -3791,10 +3790,6 @@
 3904	{0}: nicht gefunden
 3905	Pfad
 3906	Pruefen.KI
-3907	_Bereinigen …
-3908	Namen _reparieren …
-3909	_Namen kürzen …
-3910	P_fade kürzen …
 3911	K_I beim Kürzen
 3913	Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade.
 3914	{0} Elemente (Datenmüll) werden in den Quarantäne-Ordner verschoben:
@@ -3815,26 +3810,115 @@
 3930	{0} von {1} gewählt
 3931	Pruefen.WerkslisteInBenennung
 3932	Quarantaene
-3933	Bereinigen verschiebt in die Quarantäne; jede Änderung lässt sich im Hauptfenster über Rückgängig zurücknehmen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen
 3934	Geändert wird erst mit „Umbenennen“; alles lässt sich danach im Hauptfenster über Rückgängig zurücknehmen.
-3935	_Weitere Prüfungen ▾
-3936	Geschützte oder beschädigte Dateien finden
-3937	Liest den Anfang (bei PDF auch das Ende) jeder Datei und meldet, was sich später im Archiv nicht mehr öffnen lässt: Kennwort, verschlüsselte PDFs, beschädigte Dateien, Inhalt passt nicht zur Endung. Ändert nichts.
-3938	Prüfsummenliste erstellen …
-3939	Nachweis, dass das Archiv vollständig und unverändert ist: speichert für jede Datei die SHA-256-Prüfsumme (Format „Prüfsumme *Pfad“, lesbar auch mit 7-Zip und sha256sum).
-3940	Mit Prüfsummenliste vergleichen …
-3941	Vergleicht die Auswahl mit einer früher erstellten Prüfsummenliste – etwa die Kopie am Archivziel: fehlende, veränderte und neu hinzugekommene Dateien. Ändert nichts.
-3942	Mit den geänderten Grenzwerten neu bewertet, ohne neu einzulesen.
-3943	Stand vom {0} (gespeicherte Befundliste) – Änderungen danach fehlen; F5 prüft neu.
-3944	Prüfe Dateiinhalte …
-3945	Prüfsummenliste (SHA-256)
-3947	Auswahl
-3948	Prüfsummenliste speichern
-3949	Pruefsummen
-3950	Prüfsummenliste wählen
-3951	Inhalt geprüft: {0} Dateien, {1} · {2} Befunde
-3952	{0} nur online vorhandene Dateien nicht gelesen
-3953	Die Auswahl liegt auf verschiedenen Laufwerken – dafür lässt sich keine gemeinsame Prüfsummenliste erstellen.
-3954	Prüfsummenliste gespeichert: {0} · {1} Dateien, {2} · Pfade ab {3}
-3955	Die Auswahl liegt auf verschiedenen Laufwerken – dafür lässt sich keine gemeinsame Prüfsummenliste prüfen.
-3956	Verglichen mit {0}: {1} von {2} Dateien unverändert · {3} Abweichungen · Pfade ab {4}
+3935	Änderungsdatum
+3936	view.sortCreated
+3937	Erstelldatum
+3938	Aufsteigend
+3939	Absteigend
+3940	Ausgeblendete Elemente
+3941	Sortieren nach
+3942	nav.terminal
+3943	nav.folderProperties
+3944	Eigenschaften
+3945	nav.openInNewTab
+3946	file.openWith
+3947	Als Pfad kopieren
+3948	file.properties
+3949	Aufsteigend sortieren
+3950	richtung a-z
+3951	Absteigend sortieren
+3952	richtung z-a umgekehrt
+3953	details größe attribute sicherheit dateieigenschaften
+3954	Eigenschaften zeigt das System hier nur für ein Element – nur eines wählen.
+3955	Eigenschaften des Ordners
+3956	details größe attribute sicherheit ordnereigenschaften
+3957	Öffnen mit …
+3958	programm auswählen andere app
+3959	„Öffnen mit“ gibt es für Dateien.
+3960	Öffnen mit
+3961	In Terminal öffnen
+3962	konsole eingabeaufforderung powershell cmd shell
+3963	In neuem Tab öffnen
+3964	registerkarte tab
+3965	„In neuem Tab öffnen“ gibt es für Ordner.
+3966	Diesen Dialog gibt es nur unter Windows.
+3967	Favoritenreiter
+3968	Favoritenreiter: öffnet bei jedem Start. Doppelklick hebt das auf.
+3969	Favoritenreiter an/aus
+3970	herz anheften merken immer öffnen start
+3971	Nur ein Tab mit einem Ordner kann Favoritenreiter sein.
+3972	In {0} suchen
+3973	Im Ordner suchen (Suchfeld)
+3974	suchfeld suche finden ordner unterordner name explorer
+3975	Im Ordner suchen
+3976	Auch in Dateiinhalten suchen (mit Suchindex)
+3977	Windows Explorer
+3978	clip.paste
+3979	clip.cut
+3980	clip.copy
+3981	In anderes Panel kopieren
+3982	In anderes Panel verschieben
+3983	Ausschneiden
+3984	zwischenablage verschieben
+3985	In die Zwischenablage kopieren
+3986	zwischenablage kopieren
+3987	Einfügen
+3988	zwischenablage einfügen
+3989	1 Eintrag ausgeschnitten.
+3990	{0} Einträge ausgeschnitten.
+3991	1 Eintrag in die Zwischenablage kopiert.
+3992	{0} Einträge in die Zwischenablage kopiert.
+3993	Die Zwischenablage enthält keine Dateien.
+3994	Die ausgeschnittenen Einträge liegen schon in diesem Ordner.
+3995	search.box
+3996	Kopieren nach
+3997	Verschieben nach
+3998	explorer
+3999	Tastenvorlage
+4002	Die Befunde wurden inzwischen neu geprüft – bitte erneut wählen.
+4003	In Dateien zeigen
+4004	Bereinigen …
+4005	Endgültig löschen …
+4006	Namen reparieren …
+4007	Namen kürzen …
+4008	Pfade kürzen …
+4009	Erst wenn der laufende Vorgang fertig ist.
+4010	Unter den angezeigten bzw. gewählten Befunden ist nichts für „{0}“.
+4011	Bereinigen
+4012	Endgültig löschen ist gerade nicht möglich.
+4013	{0}: {1} von {2} gelöscht, {3} Fehler
+4015	1 markierter Befund
+4016	{0} markierte Befunde
+4017	alle {0} angezeigten Befunde
+4018	Wirkt auf {0}.
+4019	_Endgültig löschen ({0}) …
+4020	_Bereinigen ({0}) …
+4021	Namen _reparieren ({0}) …
+4022	_Namen kürzen ({0}) …
+4023	P_fade kürzen ({0}) …
+4024	Lösche … (abbrechen lässt es sich in den Aufträgen des Hauptfensters)
+4025	Betrifft {0}.
+4027	Mehrere Befunde wählen: Strg+Klick, Umschalt+Klick, Strg+A. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen
+4028	Erst Befunde markieren – endgültig gelöscht wird nur, was markiert ist.
+4029	_Weitere Prüfungen ▾
+4030	Geschützte oder beschädigte Dateien finden
+4031	Liest den Anfang (bei PDF auch das Ende) jeder Datei und meldet, was sich später im Archiv nicht mehr öffnen lässt: Kennwort, verschlüsselte PDFs, beschädigte Dateien, Inhalt passt nicht zur Endung. Ändert nichts.
+4032	Prüfsummenliste erstellen …
+4033	Nachweis, dass das Archiv vollständig und unverändert ist: speichert für jede Datei die SHA-256-Prüfsumme (Format „Prüfsumme *Pfad“, lesbar auch mit 7-Zip und sha256sum).
+4034	Mit Prüfsummenliste vergleichen …
+4035	Vergleicht die Auswahl mit einer früher erstellten Prüfsummenliste – etwa die Kopie am Archivziel: fehlende, veränderte und neu hinzugekommene Dateien. Ändert nichts.
+4036	Mit den geänderten Grenzwerten neu bewertet, ohne neu einzulesen.
+4037	Stand vom {0} (gespeicherte Befundliste) – Änderungen danach fehlen; F5 prüft neu.
+4038	Prüfe Dateiinhalte …
+4039	Prüfsummenliste (SHA-256)
+4040	Auswahl
+4041	Prüfsummenliste speichern
+4042	Pruefsummen
+4043	Prüfsummenliste wählen
+4044	Inhalt geprüft: {0} Dateien, {1} · {2} Befunde
+4045	{0} nur online vorhandene Dateien nicht gelesen
+4046	Die Auswahl liegt auf verschiedenen Laufwerken – dafür lässt sich keine gemeinsame Prüfsummenliste erstellen.
+4047	Prüfsummenliste gespeichert: {0} · {1} Dateien, {2} · Pfade ab {3}
+4048	Die Auswahl liegt auf verschiedenen Laufwerken – dafür lässt sich keine gemeinsame Prüfsummenliste prüfen.
+4049	Verglichen mit {0}: {1} von {2} Dateien unverändert · {3} Abweichungen · Pfade ab {4}

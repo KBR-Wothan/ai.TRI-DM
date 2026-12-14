@@ -59,6 +59,15 @@ namespace Aitri
                 try { ui._rt.Services.Changes.Report(changes); }
                 finally { _checkReporting = false; }
             }
+            public KeyMap Keys => ui._window.Keys;
+
+            public Job? DeletePermanent(IReadOnlyList<string> paths)
+            {
+                if (ui._rt.Services.Queue is not { } queue) return null;
+                var job = new DeleteJob(ui._rt.Platform, paths, permanent: true, ui._rt.Services.Undo);
+                queue.Enqueue(job);
+                return job;
+            }
         }
 
         [ThreadStatic] static bool _checkReporting;

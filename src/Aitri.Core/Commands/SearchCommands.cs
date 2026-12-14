@@ -32,6 +32,11 @@ namespace Aitri
             r.Add(new CommandDef(@"search.open", "Suchen", SearchCat, Keywords: "suche finden inhalt volltext text dateien"),
                 c => c.Services.Search != null, OpenAsync,
                 c => c.Services.Search == null ? L.T("In diesem Fenster gibt es keine Suche.") : null);
+            // Suchfeld oben rechts wie im Explorer: im aktuellen Ordner samt Unterordnern, nach Namen bzw. Inhalt (QuickSearch)
+            r.Add(new CommandDef(@"search.box", "Im Ordner suchen (Suchfeld)", SearchCat, KiDirect: false,
+                    Keywords: "suchfeld suche finden ordner unterordner name explorer"),
+                c => c.Services.Search != null, c => c.Ui.FocusSearchBoxAsync(),
+                c => c.Services.Search == null ? L.T("In diesem Fenster gibt es keine Suche.") : null);
             r.Add(new CommandDef(@"search.gaps", "Nicht durchsuchte Dateien", SearchCat,
                     Keywords: "suche lücken nicht durchsucht gründe scan verschlüsselt fehlt unvollständig"),
                 c => Source(c) != null, c => c.Ui.ShowGapsAsync(Source(c)!),
@@ -131,6 +136,36 @@ namespace Aitri
             // ShowListAsync meldet Scheitern im Tab (Statuszeile); was trotzdem wirft, darf nicht unbeobachtet bleiben
             _ = shown.ContinueWith(t => Trace.TraceError(@"search.open: " + t.Exception?.GetBaseException()), CancellationToken.None,
                 TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        }
+
+        /// <summary>
+        /// Suchfeld oben rechts (wie im Explorer): sucht im Ordner des aktiven Tabs samt Unterordnern nach Namen, die
+        /// <paramref name="text"/> enthalten – mit <paramref name="content"/> stattdessen im Inhalt (Suchsprache, Index wo vorhanden). Das
+        /// Ergebnis erscheint als Liste in einem neuen Tab; steht der aktive Tab schon auf einem Ergebnis des Suchfelds, ersetzt es dieses
+        /// (Weitertippen und Enter sucht neu, ohne Tabs anzuhäufen). Ausgangsordner ist dann derselbe. False: nichts gesucht (leerer Text,
+        /// keine Suche, ungültig – der Grund ist gemeldet).
+        /// </summary>
+        public static bool QuickSearch(CommandContext c, string text, bool content)
+        {
+            text = text.Trim();
+            if (text.Length == 0 || c.Services.Search is not { } engine) return false;
+            PanelTab active = c.Ws.Active.Active;
+            bool replace = active.List is SearchSource { FromBox: true };
+            string folder = replace && active.List?.BaseDir is { } baseDir ? baseDir : active.Path;
+            var q = content
+                ? new SearchQuery(text, "", NameMode.Contains, null, 0, SearchWhere.CurrentFolder, [folder], UseIndex: true)
+                : new SearchQuery("", text, NameMode.Contains, null, 0, SearchWhere.CurrentFolder, [folder], UseIndex: true);
+            if (q.Validate() is { } problem)
+            {
+                c.Ui.Notify(problem, error: true);
+                return false;
+            }
+            c.Services.Searches?.Add(q);
+            PanelTab tab = replace ? active : c.Ws.Active.NewTab(folder, countVisit: false);
+            Task shown = tab.ShowListAsync(new SearchSource(engine, q, text) { FromBox = true });
+            _ = shown.ContinueWith(t => Trace.TraceError(@"search.box: " + t.Exception?.GetBaseException()), CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            return true;
         }
 
         /// <summary>F3 auf einem Treffer: der erste gesuchte Begriff (F25) und der Dokumenttext aus Index bzw. Leseprozess.</summary>

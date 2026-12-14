@@ -62,6 +62,7 @@ namespace Aitri.Dialogs
         Func<Task<string?>>? _pickProgram;
         Func<Task<IReadOnlyList<string>>>? _autostartHints;
         Func<string, Task> _runCommand = _ => Task.CompletedTask;
+        IKeyMapHost? _keys;   // ohne: keine Auswahl der Tastenvorlage
         bool _portable;
         string? _initialGroup;   // F19: an dieser Gruppe öffnen
         bool _updating;      // Felder werden vom Programm gefüllt: deren Änderung nicht als Eingabe werten
@@ -74,6 +75,7 @@ namespace Aitri.Dialogs
             SizeLabel.Target = SizeBox;
             MarkLabel.Target = MarkBox;
             LanguageLabel.Target = LanguageBox;
+            KeysTemplateLabel.Target = KeysTemplateBox;
             _groups = new Dictionary<string, StackPanel>(StringComparer.Ordinal)
             {
                 ["operation"] = OperationGroup, ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["programs"] = ProgramsGroup,
@@ -81,6 +83,7 @@ namespace Aitri.Dialogs
             };
             _options.AddRange(new Option[]
             {
+                new(@"keyTemplate", KeysTemplateRow, KeysTemplateLabel, KeysTemplateBox, OperationGroup, Shown: () => _keys != null),
                 new("keyMap", KeyMapButton, KeyMapButton, KeyMapButton, OperationGroup),
                 new("columns", ColumnsButton, ColumnsButton, ColumnsButton, OperationGroup),
                 new("favorites", FavoritesButton, FavoritesButton, FavoritesButton, OperationGroup),
@@ -131,6 +134,7 @@ namespace Aitri.Dialogs
             };
             CompactBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.List, () => _s.Compact = CompactBox.IsChecked == true);
             LanguageBox.SelectionChanged += (_, _) => OnLanguageChosen();
+            KeysTemplateBox.SelectionChanged += (_, _) => OnKeysTemplateChosen();
             HiddenBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Hidden, () => _s.ShowHidden = HiddenBox.IsChecked == true);
             RecycleBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.ConfirmRecycle = RecycleBox.IsChecked == true);
             VerifyBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.Copy.Verify = VerifyBox.IsChecked == true);
@@ -154,8 +158,9 @@ namespace Aitri.Dialogs
         /// </param>
         public SettingsWindow(AppSettings settings, SettingsPlace place, IReadOnlyList<string> fonts, Action<SettingsEffect> changed,
             Func<Task<string?>>? pickProgram = null, IKiSettingsHost? ki = null, Func<Task<IReadOnlyList<string>>>? autostartHints = null,
-            Func<string, Task>? runCommand = null, bool search = false, string? group = null) : this()
+            Func<string, Task>? runCommand = null, bool search = false, string? group = null, IKeyMapHost? keys = null) : this()
         {
+            _keys = keys;
             _initialGroup = group;
             if (runCommand != null) _runCommand = runCommand;
             _s = settings;
@@ -186,6 +191,44 @@ namespace Aitri.Dialogs
             if (ki != null) InitKi(ki);
             if (search) InitSearch();
             ShowChoices();
+        }
+
+        /// <summary>Die Vorlagen in der eingestellten Sprache, die geltende gewählt (ohne Wirtsfenster: leer).</summary>
+        void ShowKeysTemplate()
+        {
+            if (_keys == null) return;
+            bool was = _updating;
+            _updating = true;
+            try
+            {
+                KeysTemplateBox.ItemsSource = KeyMapTemplates.Names.Select(KeyMapWindow.TemplateName).ToList();
+                KeysTemplateBox.SelectedIndex = Array.IndexOf(KeyMapTemplates.Names, _keys.Keys.Template);
+            }
+            finally { _updating = was; }
+        }
+
+        /// <summary>Vorlage gewählt: laden (eigene Änderungen nur nach Rückfrage verwerfen); F-Tasten-Leiste und Menüs folgen sofort.</summary>
+        void OnKeysTemplateChosen()
+        {
+            int i = KeysTemplateBox.SelectedIndex;
+            if (_updating || _keys == null || i < 0 || i >= KeyMapTemplates.Names.Length) return;
+            _ = LoadKeysTemplateAsync(_keys, KeyMapTemplates.Names[i]);
+        }
+
+        async Task LoadKeysTemplateAsync(IKeyMapHost keys, string template)
+        {
+            try
+            {
+                await KeyMapWindow.LoadTemplateAsync(keys, template);
+            }
+            catch (Exception ex)
+            {
+                // bewusst jede Ausnahme: die bisherige Belegung gilt weiter, die Auswahl zeigt sie wieder
+                Trace.TraceError(@"SettingsWindow: Vorlage " + template + ": " + ex);
+            }
+            if (IsClosed) return;
+            ShowKeysTemplate();
+            KeysTemplateBox.Focus(NavigationMethod.Tab);
         }
 
         /// <summary>Knopf der Gruppe „Anpassen“: der Befehl öffnet seine Überlagerung und ersetzt damit diese Einstellungen.</summary>
@@ -308,6 +351,7 @@ namespace Aitri.Dialogs
                 FontBox.SelectedIndex = font + 1;
                 LanguageBox.ItemsSource = new[] { L.T("Wie das System") }.Concat(L.Names).ToList();
                 LanguageBox.SelectedIndex = Array.IndexOf(L.Codes, _s.Language) + 1;   // unbekannt: wie das System
+                ShowKeysTemplate();
                 PlaceKind.Text = _portable ? L.T("portabel (neben dem Programm)") : L.T("APPDATA (im Benutzerprofil)");
                 ShowRules(viewers: true);
                 ShowRules(viewers: false);

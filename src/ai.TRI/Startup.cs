@@ -59,6 +59,7 @@ namespace Aitri
             var commands = new CommandRegistry();
             CoreCommands.Register(commands);
             FileCommands.Register(commands);
+            ShellCommands.Register(commands);
             UndoCommands.Register(commands);
             ViewCommands.Register(commands);
             InboxCommands.Register(commands);
@@ -251,6 +252,7 @@ namespace Aitri
                     if (v.Descending != st.Descending) v.SetSort(st.Sort);   // gleicher Schlüssel kehrt die Richtung um
                 }
                 v.ShowHidden = showHidden;
+                side.Tabs[i].IsFavorite = st.Favorite;
             }
             side.ActiveIndex = Math.Clamp(active, 0, side.Tabs.Count - 1);
         }

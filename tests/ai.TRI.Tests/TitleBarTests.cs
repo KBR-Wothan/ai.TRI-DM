@@ -315,8 +315,12 @@ namespace Aitri.Tests
             // Titel, Symbol und der freie Platz zwischen Palettenfeld und Zahnrad: Zieh-Fläche
             Assert.Equal(WindowDecorationsElementRole.TitleBar, RoleAt(w, BoundsIn(w, Find<TextBlock>(w, "TitleText")).Center));
             Assert.Equal(WindowDecorationsElementRole.TitleBar, RoleAt(w, BoundsIn(w, Find<Image>(w, "TitleIcon")).Center));
-            double gap = (BoundsIn(w, buttons[0]).Right + BoundsIn(w, buttons[1]).Left) / 2;
+            // rechts davon steht das Suchfeld (eigene Fläche, kein Ziehen), sofern das Fenster breit genug ist
+            var search = Find<Control>(w, "SearchBoxHost");
+            double right = search.IsVisible ? BoundsIn(w, search).Left : BoundsIn(w, buttons[1]).Left;
+            double gap = (BoundsIn(w, buttons[0]).Right + right) / 2;
             Assert.Equal(WindowDecorationsElementRole.TitleBar, RoleAt(w, new Point(gap, 16)));
+            if (search.IsVisible) Assert.Equal(WindowDecorationsElementRole.User, RoleAt(w, BoundsIn(w, search).Center));
 
             // ein Klick nimmt der Liste den Fokus nicht
             var list = Find<FilePanel>(w, "LeftPanel").FileList;
@@ -385,6 +389,36 @@ namespace Aitri.Tests
             var p = WaitForOverlay<CommandPalette>(w);
             p.Cancel();
             Pump.Until(() => Overlays(w).Current == null);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Strg+1 … Strg+6 öffnen die Bereichsmenüs in der Reihenfolge der Leiste; der Tooltip nennt die Taste; solange Strg gedrückt ist,
+        /// zeigen die Knöpfe ihre Ziffer. Alt+Ziffer bleibt bei den Favoriten.
+        /// </summary>
+        [AvaloniaFact]
+        public void FeatureBar_CtrlDigit_OpensArea_TooltipAndDigits()
+        {
+            using var env = new TestEnv();
+            var (w, _) = Open(env);
+            var buttons = Find<StackPanel>(w, "FeatureBar").Children.OfType<Button>().ToList();
+            Assert.Equal("Belege (Strg+2)", ToolTip.GetTip(buttons[1]));
+            Assert.Equal("Resilienz (Strg+6)", ToolTip.GetTip(buttons[5]));
+
+            w.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
+            Pump.Until(() => w.AreaDigitsShown);
+            w.KeyPress(Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2, "2");
+            Pump.Until(() => buttons[1].Flyout!.IsOpen);
+            Assert.False(w.AreaDigitsShown);                                   // das Menü ist offen: Ziffern weg
+            w.KeyRelease(Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2, "2");
+            w.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+            buttons[1].Flyout!.Hide();
+            Pump.Until(() => !buttons[1].Flyout!.IsOpen);
+
+            w.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
+            Pump.Until(() => w.AreaDigitsShown);
+            w.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+            Pump.Until(() => !w.AreaDigitsShown);
             w.Close();
         }
 

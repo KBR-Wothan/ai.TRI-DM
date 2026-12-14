@@ -32,6 +32,11 @@
                Eigener Gruppenname „Anpassen“ (nicht „Bedienung“: das ist der Abschnitt des Infofensters, englisch „How to use“) -->
           <StackPanel x:Name="OperationGroup" Spacing="4">
             <TextBlock Classes="group" Margin="0,0,0,2" Text="{l:Tr 'Anpassen'}" />
+            <!-- Vorlage der Tastenbelegung direkt hier (Commander, Windows Explorer, Mac); F-Tasten-Leiste, Menüs und Hinweise folgen ihr -->
+            <Grid x:Name="KeysTemplateRow" ColumnDefinitions="220,*" Margin="0,0,0,4">
+              <Label x:Name="KeysTemplateLabel" Content="{l:Tr 'Tastenvorlage'}" />
+              <ComboBox x:Name="KeysTemplateBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+            </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button x:Name="KeyMapButton" Content="{l:Tr 'Tastenbeleg_ung …'}" />
               <Button x:Name="ColumnsButton" Content="{l:Tr 'Sp_alten …'}" />

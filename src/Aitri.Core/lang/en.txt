@@ -812,7 +812,6 @@
 1184	Choose columns …
 1186	Duplicate
 1188	Close others
-1189	Hidden files
 1190	Columns …
 1191	Duplicate tab
 1192	copy clone duplicate
@@ -2688,9 +2687,9 @@
 3292	Checking the target …
 3293	{0} of {1} transferred
 3294	The path contains characters that are not allowed in folder paths (< > | ? * \").
-3295	The path is incomplete. It must start with a drive letter (e.g. D:\\Data) or a network path (e.g. \\\\NAS\\Share).
+3295	The path is incomplete. It must start with a drive letter (e.g. D:\\Data) or a network path (e.g. \\\\<Server>\\<Share>).
 3296	The path is not written correctly and cannot be evaluated.
-3297	The share is missing from the network path. Please specify server and share, e.g. \\\\NAS\\Share.
+3297	The share is missing from the network path. Please specify server and share, e.g. \\\\<Server>\\<Share>.
 3298	The folder was not found. Please check the spelling – or the drive/NAS is not connected.
 3299	The network path cannot be reached. Is the NAS switched on and connected to the network? Is the share name correct?
 3300	Access to this folder was denied. Your user account has no permission there.
@@ -3091,10 +3090,6 @@
 3903	{0}: no parent folder
 3904	{0}: not found
 3905	Path
-3907	_Clean up …
-3908	_Repair names …
-3909	Shorten _names …
-3910	Shorten _paths …
 3911	A_I when shortening
 3913	Names that cannot be shortened sensibly with the abbreviations are suggested by the AI. Only names and the folder name are sent – no contents, no full paths.
 3914	{0} items (junk) will be moved to the quarantine folder:
@@ -3113,26 +3108,104 @@
 3928	_All
 3929	_None
 3930	{0} of {1} selected
-3933	Clean up moves to quarantine; every change can be undone via Undo in the main window. Enter: show in files · F5: check again · Esc: close
 3934	Nothing changes until “Rename”; everything can be undone afterwards via Undo in the main window.
-3935	_More checks ▾
-3936	Find protected or damaged files
-3937	Reads the beginning (for PDF also the end) of every file and reports what can no longer be opened later in the archive: password, encrypted PDFs, damaged files, content does not match the extension. Changes nothing.
-3938	Create checksum list …
-3939	Proof that the archive is complete and unchanged: saves the SHA-256 checksum of every file (format “checksum *path”, also readable with 7-Zip and sha256sum).
-3940	Compare with checksum list …
-3941	Compares the selection with a checksum list created earlier – for example the copy at the archive target: missing, changed and newly added files. Changes nothing.
-3942	Re-evaluated with the changed limits, without reading again.
-3943	As of {0} (saved findings list) – later changes are missing; F5 checks again.
-3944	Checking file contents …
-3945	Checksum list (SHA-256)
-3947	Selection
-3948	Save checksum list
-3949	Checksums
-3950	Choose checksum list
-3951	Content checked: {0} files, {1} · {2} findings
-3952	{0} online-only files not read
-3953	The selection is on different drives – no common checksum list can be created for it.
-3954	Checksum list saved: {0} · {1} files, {2} · paths from {3}
-3955	The selection is on different drives – no common checksum list can be checked for it.
-3956	Compared with {0}: {1} of {2} files unchanged · {3} differences · paths from {4}
+3935	Date modified
+3937	Date created
+3938	Ascending
+3939	Descending
+3940	Hidden items
+3941	Sort by
+3944	Properties
+3947	Copy as path
+3949	Sort ascending
+3950	direction a-z
+3951	Sort descending
+3952	direction z-a reverse
+3953	details size attributes security file properties
+3954	The system shows properties here for one item only – select just one.
+3955	Folder properties
+3956	details size attributes security folder properties
+3957	Open with …
+3958	program choose other app
+3959	“Open with” is for files.
+3960	Open with
+3961	Open in Terminal
+3962	console command prompt powershell cmd shell
+3963	Open in new tab
+3964	tab register
+3965	“Open in new tab” is for folders.
+3966	This dialog is only available on Windows.
+3967	Favorite tab
+3968	Favorite tab: opens at every start. Double-click to undo.
+3969	Favorite tab on/off
+3970	heart pin remember always open start
+3971	Only a tab showing a folder can be a favorite tab.
+3972	Search {0}
+3973	Search in folder (search box)
+3974	search box find folder subfolders name explorer
+3975	Search in folder
+3976	Also search file contents (with search index)
+3977	Windows Explorer
+3981	Copy to other panel
+3982	Move to other panel
+3983	Cut
+3984	clipboard move
+3985	Copy to clipboard
+3986	clipboard copy
+3987	Paste
+3988	clipboard paste
+3989	1 item cut.
+3990	{0} items cut.
+3991	1 item copied to the clipboard.
+3992	{0} items copied to the clipboard.
+3993	The clipboard contains no files.
+3994	The cut items are already in this folder.
+3996	Copy to
+3997	Move to
+3999	Key template
+4002	The findings have been checked again in the meantime – please select again.
+4003	Show in files
+4004	Clean up …
+4005	Delete permanently …
+4006	Repair names …
+4007	Shorten names …
+4008	Shorten paths …
+4009	Only when the running operation has finished.
+4010	Nothing for \"{0}\" among the shown or selected findings.
+4011	Clean up
+4012	Deleting permanently is not possible right now.
+4013	{0}: {1} of {2} deleted, {3} errors
+4015	1 selected finding
+4016	{0} selected findings
+4017	all {0} shown findings
+4018	Acts on {0}.
+4019	_Delete permanently ({0}) …
+4020	_Clean up ({0}) …
+4021	_Repair names ({0}) …
+4022	Shorten _names ({0}) …
+4023	Shorten _paths ({0}) …
+4024	Deleting … (it can be cancelled in the main window's jobs)
+4025	Affects {0}.
+4027	Select several findings: Ctrl+click, Shift+click, Ctrl+A. All actions act on the selected findings – if nothing is selected, on all shown (delete permanently only on selected ones); the number is on the button. Clean up moves to quarantine; changes can be undone via Undo in the main window, permanent deletion cannot. Enter: show in files · {0}: menu · F5: check again · Esc: close
+4028	Select findings first – only what is selected is deleted permanently.
+4029	_More checks ▾
+4030	Find protected or damaged files
+4031	Reads the beginning (for PDF also the end) of every file and reports what can no longer be opened later in the archive: password, encrypted PDFs, damaged files, content does not match the extension. Changes nothing.
+4032	Create checksum list …
+4033	Proof that the archive is complete and unchanged: saves the SHA-256 checksum of every file (format “checksum *path”, also readable with 7-Zip and sha256sum).
+4034	Compare with checksum list …
+4035	Compares the selection with a checksum list created earlier – for example the copy at the archive target: missing, changed and newly added files. Changes nothing.
+4036	Re-evaluated with the changed limits, without reading again.
+4037	As of {0} (saved findings list) – later changes are missing; F5 checks again.
+4038	Checking file contents …
+4039	Checksum list (SHA-256)
+4040	Selection
+4041	Save checksum list
+4042	Checksums
+4043	Choose checksum list
+4044	Content checked: {0} files, {1} · {2} findings
+4045	{0} online-only files not read
+4046	The selection is on different drives – no common checksum list can be created for it.
+4047	Checksum list saved: {0} · {1} files, {2} · paths from {3}
+4048	The selection is on different drives – no common checksum list can be checked for it.
+4049	Compared with {0}: {1} of {2} files unchanged · {3} differences · paths from {4}

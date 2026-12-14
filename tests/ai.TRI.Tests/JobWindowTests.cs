@@ -242,7 +242,7 @@ namespace Aitri.Tests
             Assert.True(jw.SendersButton.IsEnabled);
             InboxJob saved = Load("Belege");
             Assert.Equal(_env.Folder("Scan"), saved.InputDir);
-            Assert.Equal(94, saved.Naming.MaxNameLength);   // gezeigt 90, gespeichert mit Endung
+            Assert.Equal(new NamingProfile().MaxNameLength, saved.Naming.MaxNameLength);   // die gemeinsame Benennung aller Jobs (Vorgabe)
             Close(w, jw);
             Pump.Until(() => result.IsCompleted);
             Assert.Equal(saved.Id, result.Result!.Id);
@@ -1169,7 +1169,8 @@ namespace Aitri.Tests
             sd.ShortBox.Text = "Notar B.";
             Click(sd.ApplyButton);
             Pump.Until(() => !dw.IsVisible);
-            Pump.Until(() => jw.Idle && File.Exists(Path.Combine(JobDir("Belege"), JobSenders.FileName)));
+            // die Absenderliste gilt für alle Jobs (Einstellungsort), nicht mehr je Job
+            Pump.Until(() => jw.Idle && JobSenders.For(new InboxJob(), JobDir("Belege")).Load().Entries.Count == 3);
             SenderList list = JobSenders.For(new InboxJob(), JobDir("Belege")).Load();
             Assert.Equal([("Notar Beispiel", "Notar B."), ("Notar Beispiell", "Notar B."), ("Stadtwerke Musterstadt", "Stadtwerke Musterstadt")],
                 list.Entries.OrderBy(e => e.Long, StringComparer.Ordinal).ToArray());
