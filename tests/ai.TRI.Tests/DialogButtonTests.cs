@@ -83,6 +83,7 @@ namespace Aitri.Tests
                 ("McpSettingsWindow", new McpSettingsWindow(new FakeMcpSettingsHost())),
                 ("McpHistoryWindow", new McpHistoryWindow(new McpHistory(Path.Combine(Path.GetTempPath(), "aitri-kein-verlauf-" + Guid.NewGuid().ToString("N")),
                     () => DateTime.UtcNow), () => DateTime.UtcNow, _ => Task.FromResult<string?>(null))),
+                ("ChecksumOpenDialog", new ChecksumOpenDialog("a.sha256")),
             };
             // alle Textpaare, mit denen das Programm Rückfragen stellt (Text aus dem Code, daher hier über L.T)
             (string, string)[] pairs =
@@ -136,6 +137,31 @@ namespace Aitri.Tests
             Assert.Contains("accent", learned.CloseButton.Classes);
             Assert.Contains('_', learned.CloseButton.Content as string ?? "");
             Assert.Contains("accent", new Aitri.Inbox.InboxWindow().ApproveButton.Classes);
+        }
+
+        /// <summary>
+        /// Rückfrage auf einer Prüfsummendatei: die Zugriffstasten von „Prüfen“ und „Öffnen“ stehen so im Hinweis („Alt+P/Ö“ bzw. „Alt+V/O“),
+        /// und der Knopf sagt dasselbe wie der Hinweis – auf Deutsch und Englisch.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData("de", "Alt+P/Ö", "prüfen")]
+        [InlineData("en", "Alt+V/O", "verify")]
+        public void ChecksumOpenDialog_AccessKeysMatchHint(string lang, string keys, string verb)
+        {
+            L.Init(lang);
+            var dialog = new ChecksumOpenDialog("a.sha256");
+            static char Key(Button b)
+            {
+                string text = b.Content as string ?? "";
+                int at = text.IndexOf('_');
+                Assert.True(at >= 0 && at + 1 < text.Length, text);
+                return char.ToUpper(text[at + 1], System.Globalization.CultureInfo.InvariantCulture);
+            }
+            string hint = dialog.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").Single(t => t.Contains("Alt+", StringComparison.Ordinal));
+            Assert.Equal(keys, $"Alt+{Key(dialog.VerifyButton)}/{Key(dialog.OpenButton)}");
+            Assert.Contains(keys, hint, StringComparison.Ordinal);
+            Assert.Contains(verb, ((string)dialog.VerifyButton.Content!).Replace("_", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(verb, hint, StringComparison.Ordinal);
         }
 
         [AvaloniaFact]

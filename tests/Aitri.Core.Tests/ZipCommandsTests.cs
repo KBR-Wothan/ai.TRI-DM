@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
@@ -115,6 +116,7 @@ namespace Aitri.Core.Tests
             ViewCommands.Register(r);
             SearchCommands.Register(r);
             KiCommands.Register(r);
+            CheckCommands.Register(r);
             return new Env { T = t, Ws = ws, R = r, Ui = ui, S = s, C = new CommandContext { Ws = ws, Platform = p, Ui = ui, Services = s } };
         }
 
@@ -249,6 +251,8 @@ namespace Aitri.Core.Tests
         [InlineData("file.mkdir")]
         [InlineData("file.newFile")]
         [InlineData("edit.file")]
+        [InlineData("clip.cut")]
+        [InlineData("clip.paste")]
         public async Task ModifyingCommands_InZip_UnavailableWithReason(string id)
         {
             using Env e = await Setup();
@@ -258,6 +262,102 @@ namespace Aitri.Core.Tests
             Assert.Equal("zip-Archive lassen sich nicht ändern – neu packen (Alt+F5).", e.WhyNot(id));
             Assert.False(await e.Run(id));
             Assert.Empty(Some(e.S.Queue).Jobs);
+        }
+
+        /// <summary>Strg+C im zip: geht nicht (die Einträge haben keine Pfade auf dem Datenträger), der Grund nennt Entpacken mit seiner Taste.</summary>
+        [Fact]
+        public async Task ClipCopy_InZip_UnavailableWithUnpackReason()
+        {
+            using Env e = await Setup();
+            e.Select("Notiz.txt");
+            Assert.True(e.R.CanExecute("clip.copy", e.C));   // im Ordner davor geht es
+            await e.OpenZip();
+            e.Select("Notiz.txt");
+            Assert.False(e.R.CanExecute("clip.copy", e.C));
+            Assert.Equal("Aus einem zip wird durch Entpacken kopiert (Alt+F9).", e.WhyNot("clip.copy"));
+            Assert.False(await e.Run("clip.copy"));
+            Assert.Null(e.Ui.FileClip);
+        }
+
+        /// <summary>„Prüfen“ und „Ordner prüfen“ im zip: gehen nicht, mit dem Grund, dass erst entpackt werden muss.</summary>
+        [Fact]
+        public async Task Check_InZip_UnavailableWithReason()
+        {
+            using Env e = await Setup();
+            await e.OpenZip();
+            e.Select("Notiz.txt");
+            foreach (string id in new[] { "check.audit", "check.auditFolder" })
+            {
+                Assert.False(e.R.CanExecute(id, e.C), id);
+                Assert.Equal("Einträge eines zip lassen sich erst nach dem Entpacken prüfen.", e.WhyNot(id));
+                Assert.False(await e.Run(id));
+            }
+            Assert.DoesNotContain(e.Ui.Calls, x => x.StartsWith(nameof(IUiHost.OpenCheckAsync), StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Suchfeld im zip: nur nach Namen (mit „Inhalt“ ein Hinweis), das Ergebnis als neuer Tab mit einer Namenssuche im zip; eine zweite
+        /// Suche aus dem Ergebnis ersetzt die erste im selben Tab.
+        /// </summary>
+        [Fact]
+        public async Task SearchBox_InZip_NameOnly_SecondSearchReplacesFirst()
+        {
+            using Env e = await Setup();
+            await e.OpenZip();
+            PanelTab zipTab = e.Left;
+            Assert.True(e.R.CanExecute("search.box", e.C));   // ohne Suche des Fensters: im zip trotzdem
+            Assert.False(SearchCommands.QuickSearch(e.C, "  ", content: false));   // leer: nichts gesucht
+
+            Assert.True(SearchCommands.QuickSearch(e.C, "*.pdf", content: true));
+            Assert.Equal(("Im zip wird nur nach Namen gesucht.", false), Assert.Single(e.Ui.Notes));
+            PanelTab result = e.Ws.Left.Active;
+            Assert.NotSame(zipTab, result);
+            await WaitUntil(() => result.State == LoadState.Idle && result.List is ZipSource { NameFilter: not null });
+            ZipSource first = Assert.IsType<ZipSource>(result.List);
+            Assert.Equal("*.pdf", first.NameFilter);
+            Assert.Equal(new[] { "R-1043.pdf", "R-1100.pdf" }, Shown(result).OrderBy(n => n, StringComparer.Ordinal));
+            Assert.IsType<ZipSource>(zipTab.List);   // das zip bleibt in seinem Tab
+            Assert.Equal(e.Zip, zipTab.Path);
+            int tabs = e.Ws.Left.Tabs.Count;
+
+            // zweite Suche aus dem Ergebnis: derselbe Tab, die neue Namenssuche statt der alten
+            Assert.True(SearchCommands.QuickSearch(e.C, "Notiz*", content: false));
+            Assert.Same(result, e.Ws.Left.Active);
+            Assert.Equal(tabs, e.Ws.Left.Tabs.Count);
+            await WaitUntil(() => result.State == LoadState.Idle && result.List is ZipSource { NameFilter: "Notiz*" });
+            Assert.Equal(new[] { "Notiz.txt" }, Shown(result));
+            Assert.Single(e.Ui.Notes);   // ohne „Inhalt“ kein weiterer Hinweis
+        }
+
+        /// <summary>
+        /// Ein Favoritenreiter, der ein zip zeigt (auch einen Ordner darin), wird mit dem Ordner gespeichert, in dem das zip liegt – offen wie
+        /// geschlossen; nie mit dem Pfad im Archiv, den es nach einem Neustart nicht gibt.
+        /// </summary>
+        [Fact]
+        public async Task FavoriteTab_ShowingZip_SavedWithContainingFolder()
+        {
+            using Env e = await Setup();
+            PanelSide side = e.Ws.Left;
+            side.ToggleFavorite(0);
+            Assert.True(e.Left.IsFavorite);
+            await e.OpenZip();
+            e.Select("Rechnungen");
+            Assert.True(await e.Run("nav.open"));
+            Assert.Equal(Path.Combine(e.Zip, "Rechnungen"), e.Left.Path);
+
+            List<TabState> saved = TabState.FromSide(side, out _);
+            Assert.Equal(e.T.P("Akten"), Assert.Single(saved, t => t.Favorite).Path);
+
+            // geschlossen: bleibt als Favorit erhalten, ebenfalls mit dem Ordner des zip
+            PanelTab zipTab = e.Left;
+            await side.NewTab(e.T.P("Ziel")).NavigateAsync(e.T.P("Ziel"));
+            side.CloseTab(side.Tabs.IndexOf(zipTab));
+            TabState closed = Assert.Single(side.ClosedFavorites);
+            Assert.Equal(e.T.P("Akten"), closed.Path);
+            Assert.True(closed.Favorite);
+            Assert.Equal(SortKey.Name, closed.Sort);
+            saved = TabState.FromSide(side, out _);
+            Assert.Equal(e.T.P("Akten"), Assert.Single(saved, t => t.Favorite).Path);
         }
 
         [Fact]

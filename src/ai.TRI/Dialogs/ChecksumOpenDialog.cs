@@ -7,7 +7,7 @@ using Avalonia.Layout;
 namespace Aitri.Dialogs
 {
     /// <summary>
-    /// Enter auf einer Prüfsummendatei (Konzept 5.3): „Prüfen“ (Standardknopf, Alt+P) prüft die Dateien, die sie nennt, „Öffnen“ (Alt+Ö) startet
+    /// Enter auf einer Prüfsummendatei (Konzept 5.3): „Prüfsummen prüfen“ (Standardknopf, Alt+P) prüft die Dateien, die sie nennt, „Öffnen“ (Alt+Ö) startet
     /// sie mit dem Standardprogramm; Esc tut nichts (Ergebnis null). Das Ergebnis ist ein <see cref="ChecksumOpen"/>.
     /// </summary>
     public sealed class ChecksumOpenDialog : Overlay
@@ -22,7 +22,8 @@ namespace Aitri.Dialogs
             Width = 520;
             string heading = L.T("Prüfsummendatei");
             AutomationProperties.SetName(this, heading);
-            _verify = new Button { Content = L.T("_Prüfen"), IsDefault = true, MinWidth = 110 };
+            // eigener Text (nicht das „_Prüfen“ des Prüffensters): englisch „_Verify checksums“, passend zum Hinweis „Alt+V/O“
+            _verify = new Button { Content = L.T("Prüfsummen _prüfen"), IsDefault = true, MinWidth = 110 };
             _verify.Classes.Add("accent");
             _open = new Button { Content = L.T("_Öffnen"), MinWidth = 110 };
             var cancel = new Button { Content = L.T("Abbrechen"), IsCancel = true, MinWidth = 96 };
@@ -48,6 +49,7 @@ namespace Aitri.Dialogs
 
         // für Tests
         internal Button VerifyButton => _verify;
+        internal Button OpenButton => _open;
 
         public override void FocusInitial() => _verify.Focus(NavigationMethod.Tab);
     }

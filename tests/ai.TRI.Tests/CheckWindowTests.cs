@@ -156,6 +156,33 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        // ---- Anti-Freeze ----
+
+        /// <summary>Ob ein gewählter Pfad ein Ordner ist, fragt das Prüfen-Fenster im Hintergrund, nie auf dem UI-Thread (Netzlaufwerk).</summary>
+        [AvaloniaFact]
+        public void DirectoryProbe_NeverOnUiThread()
+        {
+            using var env = new TestEnv();
+            var seen = new System.Collections.Concurrent.ConcurrentQueue<(string Path, bool OnUi)>();
+            Func<string, bool> before = CheckWindow.DirExists;
+            CheckWindow.DirExists = p =>
+            {
+                seen.Enqueue((p, Dispatcher.UIThread.CheckAccess()));
+                return Directory.Exists(p);
+            };
+            try
+            {
+                string root = Sample(env);
+                var (w, cw, _) = Open(env, root);
+                Assert.Contains(seen, s => s.Path == root);
+                Assert.All(seen, s => Assert.False(s.OnUi, s.Path + " auf dem UI-Thread geprüft"));
+                Assert.True(cw.Result!.Sources.Count > 0);
+                cw.Close();
+                w.Close();
+            }
+            finally { CheckWindow.DirExists = before; }
+        }
+
         // ---- Mehrfachauswahl ----
 
         [AvaloniaFact]
