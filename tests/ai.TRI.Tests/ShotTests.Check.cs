@@ -34,6 +34,8 @@ namespace Aitri.Tests
             readonly FakePlatform _platform = new();
             public IFileSystem Fs => _platform.Fs;
             public void Changed(IReadOnlyList<PathChange> changes) { }
+            public KeyMap Keys { get; } = KeyMap.FromTemplate(KeyMapTemplates.Commander);
+            public Job? DeletePermanent(IReadOnlyList<string> paths) => null;
         }
 
         /// <summary>Vorschläge „Namen kürzen“ mit Herkunft Regeln, KI, abgeschnitten und einem nicht kürzbaren Eintrag.</summary>

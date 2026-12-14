@@ -3790,10 +3790,6 @@
 3904	{0}: nicht gefunden
 3905	Pfad
 3906	Pruefen.KI
-3907	_Bereinigen …
-3908	Namen _reparieren …
-3909	_Namen kürzen …
-3910	P_fade kürzen …
 3911	K_I beim Kürzen
 3913	Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade.
 3914	{0} Elemente (Datenmüll) werden in den Quarantäne-Ordner verschoben:
@@ -3814,7 +3810,6 @@
 3930	{0} von {1} gewählt
 3931	Pruefen.WerkslisteInBenennung
 3932	Quarantaene
-3933	Bereinigen verschiebt in die Quarantäne; jede Änderung lässt sich im Hauptfenster über Rückgängig zurücknehmen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen
 3934	Geändert wird erst mit „Umbenennen“; alles lässt sich danach im Hauptfenster über Rückgängig zurücknehmen.
 3935	Änderungsdatum
 3936	view.sortCreated
@@ -3881,3 +3876,28 @@
 3997	Verschieben nach
 3998	explorer
 3999	Tastenvorlage
+4002	Die Befunde wurden inzwischen neu geprüft – bitte erneut wählen.
+4003	In Dateien zeigen
+4004	Bereinigen …
+4005	Endgültig löschen …
+4006	Namen reparieren …
+4007	Namen kürzen …
+4008	Pfade kürzen …
+4009	Erst wenn der laufende Vorgang fertig ist.
+4010	Unter den angezeigten bzw. gewählten Befunden ist nichts für „{0}“.
+4011	Bereinigen
+4012	Endgültig löschen ist gerade nicht möglich.
+4013	{0}: {1} von {2} gelöscht, {3} Fehler
+4015	1 markierter Befund
+4016	{0} markierte Befunde
+4017	alle {0} angezeigten Befunde
+4018	Wirkt auf {0}.
+4019	_Endgültig löschen ({0}) …
+4020	_Bereinigen ({0}) …
+4021	Namen _reparieren ({0}) …
+4022	_Namen kürzen ({0}) …
+4023	P_fade kürzen ({0}) …
+4024	Lösche … (abbrechen lässt es sich in den Aufträgen des Hauptfensters)
+4025	Betrifft {0}.
+4027	Mehrere Befunde wählen: Strg+Klick, Umschalt+Klick, Strg+A. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen
+4028	Erst Befunde markieren – endgültig gelöscht wird nur, was markiert ist.

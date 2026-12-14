@@ -29,6 +29,12 @@ namespace Aitri.Controls
     }
 
     /// <summary>
+    /// Eine eigene Aktion eines Rechtsklickmenüs (<see cref="CommandMenu.Build(string?, IReadOnlyList{MenuAction?})"/>): Kennung (für Tests),
+    /// angezeigter Name, Taste (null = keine), Grund, warum sie nicht verfügbar ist (null = verfügbar), und was ein Klick tut.
+    /// </summary>
+    public sealed record MenuAction(string Id, string Name, string? Key, string? WhyNot, Action Run);
+
+    /// <summary>
     /// Baut ein Rechtsklickmenü (A2) aus Befehlen: je Eintrag der Name, rechts daneben die geltende Taste (<see cref="KeyDisplay.First"/>;
     /// ohne Taste kein Tastentext). Ob ein Eintrag verfügbar ist, sagt <see cref="CommandRegistry.WhyNot"/> mit dem Kontext, mit dem der
     /// Eintrag auch ausgeführt wird (R1); nicht verfügbare sind deaktiviert, ihr Hinweis nennt den Grund. Oben steht wahlweise ein Kopf
@@ -41,16 +47,49 @@ namespace Aitri.Controls
         public static ContextMenu Build(string? title, IReadOnlyList<CommandMenuEntry> entries, CommandRegistry commands, CommandContext context,
             KeyMap keys, Action<string> run)
         {
-            var items = new List<Control>();
-            if (title != null)
-            {
-                var head = new MenuItem { Header = title, IsEnabled = false, FontWeight = FontWeight.SemiBold };
-                head.Classes.Add(TitleClass);
-                items.Add(head);
-                items.Add(new Separator());
-            }
+            List<Control> items = Head(title);
             items.AddRange(Items(entries, commands, context, keys, run));
             return new ContextMenu { ItemsSource = items };
+        }
+
+        /// <summary>
+        /// Ein Menü aus eigenen Aktionen eines Fensters (ohne Befehlsliste, etwa die Befunde in „Prüfen“), aufgebaut wie die übrigen: Kopf,
+        /// Name mit Taste, nicht verfügbare deaktiviert mit Grund als Hinweis. null in <paramref name="actions"/> trennt Gruppen.
+        /// </summary>
+        public static ContextMenu Build(string? title, IReadOnlyList<MenuAction?> actions)
+        {
+            List<Control> items = Head(title);
+            foreach (MenuAction? a in actions)
+            {
+                if (a == null)
+                {
+                    if (items.Count > 0 && items[^1] is not Separator) items.Add(new Separator());
+                    continue;
+                }
+                var item = new MenuItem { Header = WithKey(a.Name, a.Key), Tag = a.Id };
+                if (a.WhyNot is { } why)
+                {
+                    item.IsEnabled = false;
+                    ToolTip.SetTip(item, why);
+                    ToolTip.SetShowOnDisabled(item, true);
+                }
+                Action run = a.Run;
+                item.Click += (_, _) => run();
+                items.Add(item);
+            }
+            while (items.Count > 0 && items[^1] is Separator) items.RemoveAt(items.Count - 1);
+            return new ContextMenu { ItemsSource = items };
+        }
+
+        static List<Control> Head(string? title)
+        {
+            var items = new List<Control>();
+            if (title == null) return items;
+            var head = new MenuItem { Header = title, IsEnabled = false, FontWeight = FontWeight.SemiBold };
+            head.Classes.Add(TitleClass);
+            items.Add(head);
+            items.Add(new Separator());
+            return items;
         }
 
         static List<Control> Items(IReadOnlyList<CommandMenuEntry> entries, CommandRegistry commands, CommandContext context, KeyMap keys,

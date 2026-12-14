@@ -3090,10 +3090,6 @@
 3903	{0}: no parent folder
 3904	{0}: not found
 3905	Path
-3907	_Clean up …
-3908	_Repair names …
-3909	Shorten _names …
-3910	Shorten _paths …
 3911	A_I when shortening
 3913	Names that cannot be shortened sensibly with the abbreviations are suggested by the AI. Only names and the folder name are sent – no contents, no full paths.
 3914	{0} items (junk) will be moved to the quarantine folder:
@@ -3112,7 +3108,6 @@
 3928	_All
 3929	_None
 3930	{0} of {1} selected
-3933	Clean up moves to quarantine; every change can be undone via Undo in the main window. Enter: show in files · F5: check again · Esc: close
 3934	Nothing changes until “Rename”; everything can be undone afterwards via Undo in the main window.
 3935	Date modified
 3937	Date created
@@ -3168,3 +3163,28 @@
 3996	Copy to
 3997	Move to
 3999	Key template
+4002	The findings have been checked again in the meantime – please select again.
+4003	Show in files
+4004	Clean up …
+4005	Delete permanently …
+4006	Repair names …
+4007	Shorten names …
+4008	Shorten paths …
+4009	Only when the running operation has finished.
+4010	Nothing for \"{0}\" among the shown or selected findings.
+4011	Clean up
+4012	Deleting permanently is not possible right now.
+4013	{0}: {1} of {2} deleted, {3} errors
+4015	1 selected finding
+4016	{0} selected findings
+4017	all {0} shown findings
+4018	Acts on {0}.
+4019	_Delete permanently ({0}) …
+4020	_Clean up ({0}) …
+4021	_Repair names ({0}) …
+4022	Shorten _names ({0}) …
+4023	Shorten _paths ({0}) …
+4024	Deleting … (it can be cancelled in the main window's jobs)
+4025	Affects {0}.
+4027	Select several findings: Ctrl+click, Shift+click, Ctrl+A. All actions act on the selected findings – if nothing is selected, on all shown (delete permanently only on selected ones); the number is on the button. Clean up moves to quarantine; changes can be undone via Undo in the main window, permanent deletion cannot. Enter: show in files · {0}: menu · F5: check again · Esc: close
+4028	Select findings first – only what is selected is deleted permanently.
