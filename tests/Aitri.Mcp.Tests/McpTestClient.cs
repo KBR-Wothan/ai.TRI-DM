@@ -24,6 +24,7 @@ namespace Aitri.Mcp.Tests
 
         readonly object _sync = new();
         readonly List<JsonElement> _received = [];
+        readonly List<string> _raw = [];
         readonly Func<string, Task> _send;
         readonly Action _dispose;
         SemaphoreSlim _arrived = new(0);
@@ -97,8 +98,18 @@ namespace Aitri.Mcp.Tests
         {
             JsonElement e;
             using (JsonDocument doc = JsonDocument.Parse(line)) e = doc.RootElement.Clone();
-            lock (_sync) _received.Add(e);
+            lock (_sync)
+            {
+                _received.Add(e);
+                _raw.Add(line);
+            }
             _arrived.Release();
+        }
+
+        /// <summary>Die empfangenen Zeilen genau so, wie sie geschickt wurden (für Größenprüfungen).</summary>
+        public IReadOnlyList<string> RawLines
+        {
+            get { lock (_sync) return _raw.ToList(); }
         }
 
         public IReadOnlyList<JsonElement> Received
