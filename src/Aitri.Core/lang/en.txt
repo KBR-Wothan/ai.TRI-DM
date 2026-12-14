@@ -2846,3 +2846,6 @@
 3266	Undone: {0}
 3267	Copy of {0}
 3268	Reloading failed: {0}
+3269	Reloading …
+3270	Undo now concerns: {0}
+3271	Changed meanwhile – the change shown is no longer the most recent one. Nothing was undone.

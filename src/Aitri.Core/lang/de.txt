@@ -3203,3 +3203,6 @@
 3266	Rückgängig gemacht: {0}
 3267	Kopie von {0}
 3268	Neu laden ging nicht: {0}
+3269	Wird neu geladen …
+3270	Rückgängig betrifft jetzt: {0}
+3271	Inzwischen geändert – die angezeigte Änderung ist nicht mehr die jüngste. Es wurde nichts zurückgenommen.
