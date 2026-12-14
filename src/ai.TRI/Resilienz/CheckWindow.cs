@@ -14,6 +14,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Controls.Primitives;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
@@ -73,7 +74,9 @@ namespace Aitri.Views
         readonly Button _namesButton = new() { Content = L.T("_Namen kürzen …") };
         readonly Button _pathsButton = new() { Content = L.T("P_fade kürzen …") };
         readonly CheckBox _kiBox = new() { Content = L.T("K_I beim Kürzen") };
+        readonly Button _moreButton = new() { Content = L.T("_Weitere Prüfungen ▾") };
         readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+        readonly DispatcherTimer _reeval = new() { Interval = TimeSpan.FromMilliseconds(500) };
         IReadOnlyList<string> _paths = [];
         CheckResult? _result;
         IReadOnlyList<Rec> _shown = [];
@@ -118,11 +121,22 @@ namespace Aitri.Views
             var prefixRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             prefixRow.Children.Add(prefixLabel);
             prefixRow.Children.Add(_prefix);
-            _prefix.TextChanged += (_, _) => Remember();
+            _prefix.TextChanged += (_, _) => { Remember(); ScheduleReevaluate(); };
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
             buttons.Children.Add(_runButton);
             buttons.Children.Add(_cancelButton);
+            buttons.Children.Add(new Border { Width = 16 });
+            buttons.Children.Add(_moreButton);
+            var more = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+            more.Items.Add(MoreItem(L.T("Geschützte oder beschädigte Dateien finden"), ContentAsync,
+                L.T("Liest den Anfang (bei PDF auch das Ende) jeder Datei und meldet, was sich später im Archiv nicht mehr öffnen lässt: Kennwort, verschlüsselte PDFs, beschädigte Dateien, Inhalt passt nicht zur Endung. Ändert nichts.")));
+            more.Items.Add(new Separator());
+            more.Items.Add(MoreItem(L.T("Prüfsummenliste erstellen …"), ManifestAsync,
+                L.T("Nachweis, dass das Archiv vollständig und unverändert ist: speichert für jede Datei die SHA-256-Prüfsumme (Format „Prüfsumme *Pfad“, lesbar auch mit 7-Zip und sha256sum).")));
+            more.Items.Add(MoreItem(L.T("Mit Prüfsummenliste vergleichen …"), VerifyAsync,
+                L.T("Vergleicht die Auswahl mit einer früher erstellten Prüfsummenliste – etwa die Kopie am Archivziel: fehlende, veränderte und neu hinzugekommene Dateien. Ändert nichts.")));
+            _moreButton.Flyout = more;
             _runButton.Click += (_, _) => Run(CheckAsync);
             _cancelButton.Click += (_, _) => { if (_progress != null) _progress.Cancel = true; };
 
@@ -191,9 +205,10 @@ namespace Aitri.Views
             Content = root;
 
             _timer.Tick += (_, _) => { if (_progress != null) _status.Text = _progress.Text; };
+            _reeval.Tick += (_, _) => { _reeval.Stop(); Run(ReevaluateAsync); };
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
             Opened += (_, _) => _runButton.Focus(NavigationMethod.Tab);
-            Closed += (_, _) => { if (_progress != null) _progress.Cancel = true; _timer.Stop(); };
+            Closed += (_, _) => { if (_progress != null) _progress.Cancel = true; _timer.Stop(); _reeval.Stop(); };
 
             LoadRemembered();
             SetPaths(paths, autoCheck);
@@ -205,6 +220,10 @@ namespace Aitri.Views
         internal IReadOnlyList<Rec> Shown => _shown;
         internal string Status => _status.Text ?? "";
         internal Func<Task<string?>>? PickExport { get; set; }
+        internal Func<Task<string?>>? PickManifestSave { get; set; }
+        internal Func<Task<string?>>? PickManifestOpen { get; set; }
+        internal Task OpenForTestAsync() => OpenAsync();
+        internal Task ReevaluateForTestAsync() => ReevaluateAsync();
         internal Task CheckForTestAsync() => CheckAsync();
         internal void ShowResultForTest(CheckResult r) => ShowResult(r);
 
@@ -219,7 +238,7 @@ namespace Aitri.Views
             ToolTip.SetTip(_what, string.Join("\n", _paths));
             _result = null;
             ShowCategories();
-            if (check) Dispatcher.UIThread.Post(() => Run(CheckAsync), DispatcherPriority.Background);
+            if (check) Dispatcher.UIThread.Post(() => Run(OpenAsync), DispatcherPriority.Background);
         }
 
         static NumericUpDown Number(int min, int max) => new() { Minimum = min, Maximum = max, Increment = 1, FormatString = "0", Width = 112 };
@@ -241,7 +260,7 @@ namespace Aitri.Views
             ToolTip.SetTip(box, tip);
             AutomationProperties.SetName(box, label);
             box.Margin = new Thickness(0, 0, 16, 4);
-            box.ValueChanged += (_, _) => { Remember(); ShowDerived(); };
+            box.ValueChanged += (_, _) => { Remember(); ShowDerived(); ScheduleReevaluate(); };
             panel.Children.Add(l);
             panel.Children.Add(box);
         }
@@ -262,6 +281,7 @@ namespace Aitri.Views
             _loading = false;
             Remember();
             ShowDerived();
+            ScheduleReevaluate();
         }
 
         void ShowDerived()
@@ -346,18 +366,13 @@ namespace Aitri.Views
             var p = new Progress();
             _progress = p;
             IReadOnlyList<string> paths = _paths;
-            var options = new Dictionary<string, Options>(StringComparer.OrdinalIgnoreCase);
-            foreach (string path in paths)
-            {
-                string dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path) ?? path;
-                options[dir] = OptionsFor(dir);
-            }
+            Func<string, Options> options = OptionsMap(paths);
             ShowStatus(L.T("Lese ein …"), error: false);
             UpdateButtons();
             _timer.Start();
             try
             {
-                CheckResult r = await Task.Run(() => CheckRun.Run(paths, dir => options.TryGetValue(dir, out Options? o) ? o : OptionsFor(dir), p));
+                CheckResult r = await Task.Run(() => CheckRun.Run(paths, options, p, cache: true));
                 if (!ReferenceEquals(paths, _paths)) return;   // inzwischen neue Auswahl
                 ShowResult(r);
             }
@@ -369,11 +384,68 @@ namespace Aitri.Views
             }
         }
 
+        /// <summary>Grenzwerte je möglichem Prüfordner der Auswahl, auf dem UI-Thread gelesen – für die Arbeit im Hintergrund.</summary>
+        Func<string, Options> OptionsMap(IReadOnlyList<string> paths)
+        {
+            var map = new Dictionary<string, Options>(StringComparer.OrdinalIgnoreCase);
+            foreach (string path in paths)
+            {
+                string dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path) ?? path;
+                Options o = OptionsFor(dir.Length > 3 ? dir.TrimEnd('\\') : dir);
+                map[dir] = o;
+                map[o.Root] = o;
+                if (Path.GetDirectoryName(dir) is { } parent && !map.ContainsKey(parent)) map[parent] = OptionsFor(parent);
+            }
+            Options fallback = map.Values.FirstOrDefault() ?? OptionsFor(@"C:\");
+            return dir => map.TryGetValue(dir, out Options? o) ? o : CopyFor(fallback, dir);
+        }
+
+        /// <summary>Gleiche Grenzwerte für einen anderen Ordner (ohne Zugriff auf die Bedienelemente).</summary>
+        static Options CopyFor(Options o, string root) => new()
+        {
+            Root = root, MaxPath = o.MaxPath, MaxName = o.MaxName, MaxItems = o.MaxItems, PrefixLen = o.PrefixLen, MaxDepth = o.MaxDepth,
+            MaxSize = o.MaxSize, Deep = o.Deep, ICloud = o.ICloud, ByteNames = o.ByteNames, Exclude = o.Exclude,
+        };
+
+        /// <summary>Beim Öffnen: liegt für alle gewählten Ordner eine gespeicherte Befundliste vor, gleich diese zeigen (mit Stand); sonst einlesen.</summary>
+        async Task OpenAsync()
+        {
+            if (_progress != null || _paths.Count == 0) return;
+            IReadOnlyList<string> paths = _paths;
+            Func<string, Options> options = OptionsMap(paths);
+            CheckResult? cached = await Task.Run(() => CheckRun.FromCache(paths, options));
+            if (!ReferenceEquals(paths, _paths) || _progress != null) return;
+            if (cached != null) ShowResult(cached);
+            else await CheckAsync();
+        }
+
+        void ScheduleReevaluate()
+        {
+            if (_loading || _result is not { Sources.Count: > 0 }) return;
+            _reeval.Stop();
+            _reeval.Start();
+        }
+
+        /// <summary>Grenzwerte oder Ziele geändert: Befunde ohne erneutes Einlesen neu bewerten (nur Pfad-, Namen-, Größen-, Ebenen- und Mengengrenzen).</summary>
+        async Task ReevaluateAsync()
+        {
+            if (_result is not { } r || _progress != null || r.Sources.Count == 0) return;
+            var map = new Dictionary<string, Options>(StringComparer.OrdinalIgnoreCase);
+            foreach (CheckSource src in r.Sources) map[src.Root] = OptionsFor(src.Root);
+            CheckResult? n = await Task.Run(() => CheckRun.Reevaluate(r, root => map[root]));
+            if (n == null || !ReferenceEquals(r, _result) || _progress != null) return;
+            _lastAction = L.T("Mit den geänderten Grenzwerten neu bewertet, ohne neu einzulesen.");
+            _lastActionError = false;
+            ShowResult(n);
+        }
+
         void ShowResult(CheckResult r)
         {
             _result = r;
-            string head = L.F("Geprüft: {0} Dateien, {1} Ordner, {2} · {3} Befunde", r.Files.ToString(@"N0", CultureInfo.CurrentCulture),
+            string head = r.Heading ?? L.F("Geprüft: {0} Dateien, {1} Ordner, {2} · {3} Befunde", r.Files.ToString(@"N0", CultureInfo.CurrentCulture),
                 r.Dirs.ToString(@"N0", CultureInfo.CurrentCulture), Fmt.Size(r.Bytes), r.Recs.Count.ToString(@"N0", CultureInfo.CurrentCulture));
+            if (r.CachedAt is { } at)
+                head = L.F("Stand vom {0} (gespeicherte Befundliste) – Änderungen danach fehlen; F5 prüft neu.", at.ToString(@"g", CultureInfo.CurrentCulture)) + "\n" + head;
             if (r.Cancelled) head = L.T("Abgebrochen – die Befunde sind unvollständig.") + " " + head;
             if (r.Problems.Count > 0) head += "\n" + string.Join("\n", r.Problems);
             bool error = r.Cancelled || r.Problems.Count > 0;
@@ -450,6 +522,7 @@ namespace Aitri.Views
             _namesButton.IsEnabled = idle && r != null && CheckActions.Count(r, CheckFix.ShortNames) > 0;
             _pathsButton.IsEnabled = idle && r != null && CheckActions.Count(r, CheckFix.ShortPaths) > 0;
             _kiBox.IsEnabled = _host.Ki != null;
+            _moreButton.IsEnabled = idle && _paths.Count > 0;
         }
 
         void ShowStatus(string text, bool error)
@@ -582,6 +655,87 @@ namespace Aitri.Views
             _lastAction = string.Join("\n", lines);
             _lastActionError = errors > 0 || journalProblem != null;
             await CheckAsync();
+        }
+
+        MenuItem MoreItem(string header, Func<Task> action, string tip)
+        {
+            var item = new MenuItem { Header = header };
+            ToolTip.SetTip(item, tip);
+            item.Click += (_, _) => Run(action);
+            return item;
+        }
+
+        /// <summary>Weitere Prüfung im Hintergrund; ihr Ergebnis ersetzt die Liste (F5 zeigt wieder das Audit).</summary>
+        async Task OtherAsync(string text, Func<IReadOnlyList<string>, Func<string, Options>, Progress, CheckResult> work)
+        {
+            IReadOnlyList<string> paths = _paths;
+            if (paths.Count == 0) return;
+            Func<string, Options> options = OptionsMap(paths);
+            CheckResult? r = await BusyAsync(text, p => work(paths, options, p));
+            if (r == null) { ShowStatus(L.T("Abgebrochen."), error: true); return; }
+            if (ReferenceEquals(paths, _paths)) ShowResult(r);
+        }
+
+        Task ContentAsync() => OtherAsync("Prüfe Dateiinhalte …", CheckProof.Content);
+
+        async Task ManifestAsync()
+        {
+            string? file = PickManifestSave != null ? await PickManifestSave() : await PickManifestSaveAsync();
+            if (file == null) return;
+            await OtherAsync("Berechne Prüfsummen …", (paths, options, p) => CheckProof.Manifest(paths, options, file, p));
+        }
+
+        async Task VerifyAsync()
+        {
+            string? file = PickManifestOpen != null ? await PickManifestOpen() : await PickManifestOpenAsync();
+            if (file == null) return;
+            await OtherAsync("Prüfe gegen Prüfsummenliste …", (paths, options, p) => CheckProof.Verify(paths, options, file, p));
+        }
+
+        static FilePickerFileType Sha256Type => new(L.T("Prüfsummenliste (SHA-256)")) { Patterns = [@"*.sha256", @"*.txt"] };
+
+        async Task<IStorageFolder?> ProofFolderAsync()
+        {
+            try
+            {
+                string dir = Path.Combine(ResilienzPaths.Check, @"Nachweise");
+                Directory.CreateDirectory(dir);
+                return await StorageProvider.TryGetFolderFromPathAsync(dir);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        }
+
+        async Task<string?> PickManifestSaveAsync()
+        {
+            string name = _paths.Count == 1 ? Path.GetFileName(_paths[0].TrimEnd('\\')) : L.T("Auswahl");
+            IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = L.T("Prüfsummenliste speichern"), SuggestedStartLocation = await ProofFolderAsync(),
+                SuggestedFileName = L.T("Pruefsummen") + "-" + name + "-" + DateTime.Now.ToString(@"yyMMdd-HHmm", CultureInfo.InvariantCulture) + @".sha256",
+                DefaultExtension = @"sha256", FileTypeChoices = [Sha256Type], ShowOverwritePrompt = true,
+            });
+            return LocalPath(file);
+        }
+
+        async Task<string?> PickManifestOpenAsync()
+        {
+            IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = L.T("Prüfsummenliste wählen"), SuggestedStartLocation = await ProofFolderAsync(), AllowMultiple = false,
+                FileTypeFilter = [Sha256Type, FilePickerFileTypes.All],
+            });
+            return LocalPath(files.Count > 0 ? files[0] : null);
+        }
+
+        string? LocalPath(IStorageFile? file)
+        {
+            if (file == null) return null;
+            using (file)
+            {
+                string? path = file.TryGetLocalPath();
+                if (path == null) ShowStatus(L.T("Nur Dateien mit einem lokalen Pfad lassen sich verwenden."), error: true);
+                return path;
+            }
         }
 
         async Task ExportAsync()

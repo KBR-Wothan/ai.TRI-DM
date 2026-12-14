@@ -38,6 +38,7 @@ namespace Aitri
             rt.Services.KiAvailable = Ki.IsAvailable;   // Befehle von Stand 4.1: Verfügbarkeit aus dem Zwischenspeicher, ohne Dateizugriff
             _ = Ki.RefreshAvailabilityAsync();   // im Hintergrund; bis dahin zeigt keine Funktion einen KI-Eintrag
             if (rt.Services.Searches is { } searches) searches.Changed += () => SaveSearches(searches);
+            if (OperatingSystem.IsWindows()) rt.Services.Changes.Changed += DropCheckCaches;
         }
 
         // ---- Dateioperationen ----

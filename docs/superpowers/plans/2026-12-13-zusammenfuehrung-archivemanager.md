@@ -179,7 +179,12 @@ hängen an ai.TRI. Bewusst **nicht** umgebaut:
   kein eigenes Abkürzungsfenster; die 35 Werks-Abkürzungen werden einmalig in die globale Benennung (Begriffe) übernommen, eigene
   Einträge bleiben; Füllwörter ohne Kurzform bleiben fest im Kürzen. Platzhalter „Bereinigen, Umbenennen, Kürzen“ in der
   Bereichsleiste entfällt.
-  Offen in U3: Nachweis (Prüfsummenliste), Befundlisten-Cache, Ideenspeicher für Abkürzungen.
+- **Stand Teil 3 (Nachweis, gespeicherte Befundliste):** `CheckProof` (Inhalt prüfen: Kennwort/verschlüsselt/beschädigt/falscher Typ;
+  Prüfsummenliste erstellen und vergleichen, Pfade ab dem gemeinsamen Ordner der Auswahl) im Menü „Weitere Prüfungen“. `CheckRun`
+  speichert jede eingelesene Ordnerliste (`ScanCache`); beim Öffnen einer reinen Ordnerauswahl erscheint sie sofort mit Stand-Zeile, F5
+  liest neu. Geänderte Grenzwerte/Ziele bewerten ohne neues Einlesen neu (`CheckRun.Reevaluate`). Eigene Änderungen von ai.TRI
+  (`OwnChanges`) verwerfen die Listen der betroffenen Ordner.
+  Offen in U3 (Teil 4): Dubletten (Gruppenfenster), übergroße Dateien (löschen/verschieben), Verweise (Liste + Reparatur), leere Ordner.
 
 ### U4 – „Daten verteilen“: Ziele, Konten, Spiegeln, ein Auftragsmodell (L)
 Hier entsteht alles, was Spiegeln **und** später Sichern brauchen:

@@ -3817,3 +3817,24 @@
 3932	Quarantaene
 3933	Bereinigen verschiebt in die Quarantäne; jede Änderung lässt sich im Hauptfenster über Rückgängig zurücknehmen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen
 3934	Geändert wird erst mit „Umbenennen“; alles lässt sich danach im Hauptfenster über Rückgängig zurücknehmen.
+3935	_Weitere Prüfungen ▾
+3936	Geschützte oder beschädigte Dateien finden
+3937	Liest den Anfang (bei PDF auch das Ende) jeder Datei und meldet, was sich später im Archiv nicht mehr öffnen lässt: Kennwort, verschlüsselte PDFs, beschädigte Dateien, Inhalt passt nicht zur Endung. Ändert nichts.
+3938	Prüfsummenliste erstellen …
+3939	Nachweis, dass das Archiv vollständig und unverändert ist: speichert für jede Datei die SHA-256-Prüfsumme (Format „Prüfsumme *Pfad“, lesbar auch mit 7-Zip und sha256sum).
+3940	Mit Prüfsummenliste vergleichen …
+3941	Vergleicht die Auswahl mit einer früher erstellten Prüfsummenliste – etwa die Kopie am Archivziel: fehlende, veränderte und neu hinzugekommene Dateien. Ändert nichts.
+3942	Mit den geänderten Grenzwerten neu bewertet, ohne neu einzulesen.
+3943	Stand vom {0} (gespeicherte Befundliste) – Änderungen danach fehlen; F5 prüft neu.
+3944	Prüfe Dateiinhalte …
+3945	Prüfsummenliste (SHA-256)
+3947	Auswahl
+3948	Prüfsummenliste speichern
+3949	Pruefsummen
+3950	Prüfsummenliste wählen
+3951	Inhalt geprüft: {0} Dateien, {1} · {2} Befunde
+3952	{0} nur online vorhandene Dateien nicht gelesen
+3953	Die Auswahl liegt auf verschiedenen Laufwerken – dafür lässt sich keine gemeinsame Prüfsummenliste erstellen.
+3954	Prüfsummenliste gespeichert: {0} · {1} Dateien, {2} · Pfade ab {3}
+3955	Die Auswahl liegt auf verschiedenen Laufwerken – dafür lässt sich keine gemeinsame Prüfsummenliste prüfen.
+3956	Verglichen mit {0}: {1} von {2} Dateien unverändert · {3} Abweichungen · Pfade ab {4}

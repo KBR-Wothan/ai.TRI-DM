@@ -3115,3 +3115,24 @@
 3930	{0} of {1} selected
 3933	Clean up moves to quarantine; every change can be undone via Undo in the main window. Enter: show in files · F5: check again · Esc: close
 3934	Nothing changes until “Rename”; everything can be undone afterwards via Undo in the main window.
+3935	_More checks ▾
+3936	Find protected or damaged files
+3937	Reads the beginning (for PDF also the end) of every file and reports what can no longer be opened later in the archive: password, encrypted PDFs, damaged files, content does not match the extension. Changes nothing.
+3938	Create checksum list …
+3939	Proof that the archive is complete and unchanged: saves the SHA-256 checksum of every file (format “checksum *path”, also readable with 7-Zip and sha256sum).
+3940	Compare with checksum list …
+3941	Compares the selection with a checksum list created earlier – for example the copy at the archive target: missing, changed and newly added files. Changes nothing.
+3942	Re-evaluated with the changed limits, without reading again.
+3943	As of {0} (saved findings list) – later changes are missing; F5 checks again.
+3944	Checking file contents …
+3945	Checksum list (SHA-256)
+3947	Selection
+3948	Save checksum list
+3949	Checksums
+3950	Choose checksum list
+3951	Content checked: {0} files, {1} · {2} findings
+3952	{0} online-only files not read
+3953	The selection is on different drives – no common checksum list can be created for it.
+3954	Checksum list saved: {0} · {1} files, {2} · paths from {3}
+3955	The selection is on different drives – no common checksum list can be checked for it.
+3956	Compared with {0}: {1} of {2} files unchanged · {3} differences · paths from {4}

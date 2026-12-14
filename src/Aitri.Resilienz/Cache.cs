@@ -223,6 +223,29 @@ namespace Aitri.Resilienz
             try { File.Delete(FileFor(root)); } catch (Exception) { }
         }
 
+        /// <summary>
+        /// Verwirft die gespeicherten Befundlisten aller Ordner, in denen (oder über denen) einer der Pfade liegt – nach Änderungen, die ai.TRI
+        /// selbst vorgenommen hat (Aufträge wie Kopieren, Verschieben, Löschen; Umbenennen in der Liste). Liest nur den Kopf jeder gespeicherten Liste.
+        /// </summary>
+        public static void DropAffected(IEnumerable<string> paths)
+        {
+            if (Settings.ReadOnly) return;
+            var list = new List<string>();
+            foreach (string x in paths) if (!string.IsNullOrEmpty(x)) list.Add(x.TrimEnd('\\'));
+            if (list.Count == 0) return;
+            foreach (string root in Roots())
+            {
+                string r = root.TrimEnd('\\');
+                foreach (string x in list)
+                    if (string.Equals(x, r, StringComparison.OrdinalIgnoreCase) || x.StartsWith(r + "\\", StringComparison.OrdinalIgnoreCase)
+                        || r.StartsWith(x + "\\", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Drop(root);
+                        break;
+                    }
+            }
+        }
+
         /// <summary>Verwirft alle gespeicherten Befundlisten (z. B. nach „Rückgängig“, das beliebige Ordner betreffen kann).</summary>
         public static void DropAll()
         {

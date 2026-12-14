@@ -1,8 +1,8 @@
-# Prüfliste „Resilienz › Prüfen“ (U3, Teil 1+2: Audit, Bereinigen, Umbenennen, Kürzen) – Test von Hand
+# Prüfliste „Resilienz › Prüfen“ (U3, Teil 1–3: Audit, Bereinigen, Umbenennen, Kürzen, Nachweis) – Test von Hand
 
-Nur unter Windows. Teil 1 liest nur; Teil 2 (Abschnitt D) ändert Dateien – nur im Testordner prüfen. Nachweis (Prüfsummen) folgt.
+Nur unter Windows. Teil 1 liest nur; Teil 2 (Abschnitt D) ändert Dateien – nur im Testordner prüfen. Dubletten, übergroße Dateien, Verweise und leere Ordner folgen.
 
-**Vorbereitung:** `tools\test.ps1` – alle Tests grün (insbesondere `CheckRunTests`, `CheckActionsTests`, `ArchiveTargetsTests`, `CheckCommandsTests`,
+**Vorbereitung:** `tools\test.ps1` – alle Tests grün (insbesondere `CheckRunTests`, `CheckActionsTests`, `CheckProofTests`, `ArchiveTargetsTests`, `CheckCommandsTests`,
 `ContextMenuTests`, `TitleBarTests`). Einen Testordner anlegen mit: einer Datei mit sehr langem Namen (> 50 Zeichen ohne Endung), einem
 tief verschachtelten Pfad (> 260 Zeichen), `Thumbs.db`, einer Datei mit `~$` am Anfang und einem Unterordner mit vielen Dateien.
 
@@ -55,3 +55,20 @@ Zusätzlich im Testordner: eine Datei `Angebot .pdf` (Leerzeichen vor dem Punkt)
       (Dateien kommen aus der Quarantäne zurück).
 - [ ] Gesperrte Datei (in Word geöffnet) beim Umbenennen: zählt als Fehler, Rest läuft durch.
 - [ ] Englisch: Vorschlagsfenster und Rückfragen vollständig englisch.
+
+## E. Gespeicherte Befundliste, Neubewertung, Nachweis (Teil 3)
+
+- [ ] Großen Ordner prüfen, Fenster schließen, erneut „Prüfen …“ auf denselben Ordner (auch nach Neustart): Befunde erscheinen sofort,
+      darüber „Stand vom … (gespeicherte Befundliste) …“. F5 bzw. „Prüfen“ liest neu ein, die Zeile verschwindet.
+- [ ] Im Dateimanager in diesem Ordner etwas umbenennen oder verschieben, dann „Prüfen …“: es wird neu eingelesen (Liste verworfen).
+      Änderungen durch andere Programme (Explorer) erkennt ai.TRI nicht – dann zeigt nur die Stand-Zeile, wie alt die Liste ist.
+- [ ] Auswahl mit einzelnen Dateien: immer neu eingelesen (keine gespeicherte Liste).
+- [ ] Nach dem Prüfen „Name“ von 50 auf 20 stellen bzw. ein Archivziel dazu nehmen: nach etwa einer halben Sekunde ändern sich die Befunde
+      ohne erneutes Einlesen, Statuszeile „Mit den geänderten Grenzwerten neu bewertet …“.
+- [ ] „Weitere Prüfungen ▾ → Geschützte oder beschädigte Dateien finden“: Word-Datei mit Kennwort, PDF mit Kennwort und eine in `.pdf`
+      umbenannte Textdatei werden gemeldet; OneDrive-Datei „nur online“ wird nicht heruntergeladen (Hinweis in der Kopfzeile).
+- [ ] „Prüfsummenliste erstellen …“: Speichern-Dialog schlägt `<Einstellungsordner>\Pruefen\Nachweise\Pruefsummen-<Ordner>-<Datum>.sha256` vor;
+      Datei lässt sich mit 7-Zip (CRC SHA → Prüfen) bzw. `sha256sum -c` prüfen; Pfade zählen ab dem geprüften Ordner.
+- [ ] Ordner kopieren (z. B. auf USB-Stick), dort „Mit Prüfsummenliste vergleichen …“ mit der gespeicherten Liste: 0 Abweichungen.
+      Eine Datei ändern, eine löschen, eine hinzufügen: je ein Befund „verändert“, „fehlt“, „nicht in der Liste“.
+- [ ] Danach F5: wieder das Audit.
