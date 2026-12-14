@@ -6,8 +6,9 @@ ein Netzlaufwerk, das hängt, und die eigenen Belegdaten. Jeden Punkt abhaken; A
 bis 4.1 ([Pruefliste-Stand-1.md](Pruefliste-Stand-1.md), [Pruefliste-Stand-2.md](Pruefliste-Stand-2.md),
 [Pruefliste-Stand-2-1.md](Pruefliste-Stand-2-1.md), [Pruefliste-Stand-3.md](Pruefliste-Stand-3.md),
 [Pruefliste-Stand-3-1.md](Pruefliste-Stand-3-1.md), [Pruefliste-Stand-4.md](Pruefliste-Stand-4.md),
-[Pruefliste-Stand-4-1.md](Pruefliste-Stand-4-1.md)) gelten weiter; hier steht nur, was Stand 5 dazubringt. Ob aus 0.5.0 die Version
-1.0.0 wird, entscheidet dieser Test.
+[Pruefliste-Stand-4-1.md](Pruefliste-Stand-4-1.md)) und die Prüfliste „Prüfen“ ([Pruefliste-Pruefen.md](Pruefliste-Pruefen.md), mit
+0.5.0 erstmals auch die Abschnitte E und F) gelten weiter; hier steht nur, was Stand 5 dazubringt, und wie es mit den Versionen
+0.4.1–0.4.3 zusammenspielt. Ob aus 0.5.0 die Version 1.0.0 wird, entscheidet dieser Test.
 
 **Vorbereitung:**
 
@@ -35,13 +36,23 @@ bis 4.1 ([Pruefliste-Stand-1.md](Pruefliste-Stand-1.md), [Pruefliste-Stand-2.md]
       danach ist der Ordner leer bzw. weg.
 - [ ] `ai.TRI.exe --selftest overview out=overview.txt` – `overviewList`, `overviewGrouped`, `overviewCrosstab` alle `ok`, Exit 0;
       im Einstellungsordner ist nichts Neues entstanden.
-- [ ] Mit den Einstellungen von 0.4.0 starten: alles wie vorher; in den Einstellungen die neue Gruppe „KI-Programme (MCP)“, der Server ist
-      **aus**, keine Freigabe.
+- [ ] Mit den Einstellungen von 0.4.3 starten (darunter eine `keys.json` mit der Vorlage „Windows Explorer“ und einer eigenen Taste,
+      z. B. auf „Eigenschaften“ oder „In Terminal öffnen“): alles wie vorher, die eigene Taste gilt weiter; in den Einstellungen die neue
+      Gruppe „KI-Programme (MCP)“, der Server ist **aus**, keine Freigabe.
 - [ ] Befehlspalette: „zip“, „packen“, „entpacken“, „größe“, „prüfsumme“, „terminal“, „eigenschaften“, „weitere optionen“, „mcp“,
       „updates“ finden die neuen Befehle; jeder zeigt seine Taste (Als Archiv öffnen Strg+Bild↓, Packen Alt+F5, Entpacken Alt+F9, Markieren
-      und Ordnergröße Leertaste, Alle Ordnergrößen Alt+Umschalt+Eingabe, Eigenschaften Alt+Eingabe, Terminal hier Strg+Umschalt+T, Weitere
+      und Ordnergröße Leertaste, Alle Ordnergrößen Alt+Umschalt+Eingabe, Eigenschaften Alt+Eingabe, In Terminal öffnen Strg+Umschalt+T, Weitere
       Optionen (Windows) Strg+Umschalt+F10). Vorlage „Mac-tauglich“ kurz einschalten: Cmd+Alt+↓, Cmd+Alt+P, Cmd+Alt+X, Cmd+Alt+S, Cmd+I,
       Cmd+Alt+T stehen dort, „Weitere Optionen (Windows)“ nicht; zurückschalten.
+- [ ] **Vorlage „Windows Explorer“** einschalten: Strg+Bild↓ öffnet ein zip als Archiv, die **Leertaste** markiert und berechnet auf einem
+      Ordner seine Größe (bis 0.4.3 war sie dort frei), Einfg und Strg+Leertaste markieren ohne Größe; Alt+F5, Alt+F9, Alt+Umschalt+Eingabe,
+      Alt+Eingabe, Strg+Umschalt+T und Strg+Umschalt+F10 wie im Commander; F3, Strg+F und Strg+E gehen ins Suchfeld, Strg+X/C/V wie im
+      Explorer. Im Tastenfenster meldet die Vorlage keinen Konflikt; zurückschalten.
+- [ ] **Menüs:** Rechtsklick auf eine Datei zeigt die Explorer-artigen Einträge (Öffnen mit …, Ausschneiden, Kopieren, In anderes Panel
+      kopieren/verschieben, Als Pfad kopieren, Prüfen (Archivtauglichkeit) …), dazu die Einträge von Stand 5 (Prüfsummen erstellen und
+      prüfen, Eigenschaften) und **„Weitere Optionen (Windows)“ als letzten Eintrag**; das Menü erscheint am Mauszeiger. Rechtsklick auf
+      die freie Fläche: Ansicht, Sortieren nach (auch Aufsteigend/Absteigend), Einfügen, Neu, „Ordner prüfen (Archivtauglichkeit) …“,
+      „In Terminal öffnen“, „Eigenschaften“ (des Ordners) – kein Eintrag doppelt, „Weitere Optionen (Windows)“ wieder zuletzt.
 
 ## B. Claude Desktop eintragen und nutzen
 
@@ -114,6 +125,15 @@ bis 4.1 ([Pruefliste-Stand-1.md](Pruefliste-Stand-1.md), [Pruefliste-Stand-2.md]
       liegt nichts.
 - [ ] Im zip: F2, F6, F7, F8 und Kopieren **in** das zip sind nicht verfügbar und nennen den Grund („zip-Archive lassen sich nicht ändern –
       neu packen (Alt+F5).“).
+- [ ] **Zwischenablage im zip:** Strg+X und Strg+V nennen denselben Grund; Strg+C nennt „Aus einem zip wird durch Entpacken kopiert
+      (Alt+F9).“. Eine im Explorer kopierte Datei lässt sich im zip nicht einfügen, im Ordner daneben schon.
+- [ ] **Suchfeld im zip** (Strg+F): sucht nur nach Namen (mit „Inhalt“ kommt der Hinweis „Im zip wird nur nach Namen gesucht.“), das
+      Ergebnis erscheint in einem neuen Tab, das zip bleibt in seinem; eine zweite Suche aus dem Ergebnis ersetzt es im selben Tab.
+- [ ] Im zip sind „Öffnen mit …“, „In neuem Tab öffnen“, „Eigenschaften“ der freien Fläche (Eigenschaften des Ordners), „Prüfen
+      (Archivtauglichkeit) …“ und „Ordner prüfen …“ blass; der Tooltip nennt einen Grund, der vom zip spricht (nicht vom Suchergebnis).
+- [ ] **Favoritenreiter mit zip:** einen Favoritenreiter (Doppelklick auf den Reiter) per Eingabe in ein zip und dort in einen Ordner
+      wechseln, ai.TRI beenden und neu starten: der Favoritenreiter öffnet den Ordner, in dem das zip liegt (kein Fehler, kein „Ordner“
+      mit dem Namen des zip). Ebenso, wenn der Reiter vor dem Beenden geschlossen wurde.
 - [ ] **Packen** (Alt+F5) zweier Ordner ins andere Panel, Komprimierung „Schnell“; Esc während des Packens eines großen Ordners lässt kein
       halbes zip zurück; noch einmal packen auf denselben Namen: Konfliktdialog. Strg+Z legt das neue zip in den Papierkorb. Das zip öffnet
       sich in 7-Zip und im Explorer, Umlaute stimmen.
@@ -134,7 +154,7 @@ bis 4.1 ([Pruefliste-Stand-1.md](Pruefliste-Stand-1.md), [Pruefliste-Stand-2.md]
 
 ## F. Terminal, Eigenschaften, Windows-Kontextmenü (echter Windows-Rechner, Vorlage „Commander“)
 
-- [ ] **Terminal hier** (Strg+Umschalt+T): Windows Terminal im Ordner des Panels; ohne Windows Terminal PowerShell im Ordner. In einer
+- [ ] **In Terminal öffnen** (Strg+Umschalt+T): Windows Terminal im Ordner des Panels; ohne Windows Terminal PowerShell im Ordner. In einer
       flachen Liste: der Ordner der Cursorzeile; im zip: der Ordner, in dem das zip liegt.
 - [ ] **Eigenschaften** (Alt+Eingabe) auf einer Datei, einem Ordner und **mehreren** markierten Dateien: das Eigenschaftenfenster von
       Windows bzw. das gemeinsame Fenster öffnet sich, ist mit Tab bedienbar und bleibt offen, während ai.TRI bedienbar bleibt. Im zip:
@@ -160,6 +180,9 @@ bis 4.1 ([Pruefliste-Stand-1.md](Pruefliste-Stand-1.md), [Pruefliste-Stand-2.md]
       antwortet nicht …“, und die Oberfläche bleibt die ganze Zeit bedienbar. Kommt die Freigabe zurück, erscheint kein verspätetes Menü.
 - [ ] Im zip-Tab ist „Weitere Optionen (Windows)“ blass mit dem Tooltip „Im zip gibt es das Windows-Menü nicht.“; Umschalt+Rechtsklick
       nennt diesen Grund.
+- [ ] **Netzlaufwerk und Zwischenablage/Prüfen:** auf dem verbundenen Laufwerk Einträge markieren, die Freigabe trennen, dann Strg+C bzw.
+      „Prüfen (Archivtauglichkeit) …“: ai.TRI bleibt bedienbar; nach höchstens 10 Sekunden kommt „Die Einträge antworten nicht – nichts
+      in die Zwischenablage gelegt.“ bzw. im Prüffenster „Die Auswahl antwortet nicht – nichts geprüft. …“.
 
 ## G. Eigene Übersichten
 
@@ -180,7 +203,9 @@ bis 4.1 ([Pruefliste-Stand-1.md](Pruefliste-Stand-1.md), [Pruefliste-Stand-2.md]
       `plan-window`, `mcp-settings`, `mcp-history` (hell/dunkel, deutsch/englisch) ansehen: nichts abgeschnitten, was gelesen werden muss,
       keine deutschen Reste im Englischen, nur neutrale Beispieldaten.
 - [ ] Oberfläche auf Englisch: Pack- und Entpackdialog, Prüfsummen, Übersichtsfenster und Formular, Planfenster, „KI-Programme (MCP)“,
-      Verlauf und die Meldung am Infobereich vollständig übersetzt; die Zugriffstasten jedes Dialogs sind eindeutig.
+      Verlauf und die Meldung am Infobereich vollständig übersetzt; die Zugriffstasten jedes Dialogs sind eindeutig. Die Rückfrage auf einer
+      Prüfsummendatei heißt „Verify checksums“ (Alt+V) bzw. „Open“ (Alt+O), wie im Hinweis darunter; im MCP-Verlauf steht „running“ klein
+      wie die übrigen Zustände.
 
 ## I. Offene Punkte (bewusst nicht in Stand 5)
 

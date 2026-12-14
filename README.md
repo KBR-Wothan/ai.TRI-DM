@@ -15,8 +15,12 @@ kann es nur über Pläne, die man in ai.TRI bestätigt (Einzelheiten unter *zip-
 Eigenschaften, Windows-Kontextmenü*, *Eigene Übersichten* und *ai.TRI als MCP-Server*). Version 0.5.0 enthält auch alles aus den Zwischenversionen von Stand 4: 0.4.1 ergänzte die Bereichsleiste unter der Titelleiste;
 0.4.2 brachte Rechtsklickmenüs, Zwischenablage (Strg+X/C/V) und Suchfeld wie im Explorer, Strg+1–6 für die Bereiche, Favoritenreiter sowie die
 ersten Resilienz-Funktionen (Prüfen, Bereinigen); 0.4.3 verbesserte den Dialog „Prüfen“ (Mehrfachauswahl, Rechtsklickmenü, Endgültig löschen).
+Erstmals veröffentlicht werden mit 0.5.0 außerdem die übrigen Teile von „Prüfen“ (gespeicherte Befundliste und Neubewertung, Nachweis per
+Prüfsummenliste, leere Ordner, inhaltlich gleiche Dateien, Verweise; siehe *Prüfen (Archivtauglichkeit)*).
 Im zip gelten auch die Explorer-Befehle als nur lesend: Strg+X und Strg+V gehen dort nicht, aus dem zip kopiert man durch Entpacken, und das
-Suchfeld sucht im zip wie Alt+F7 nur nach Namen. Ob daraus Version 1.0.0 wird, entscheidet der Test von Hand.
+Suchfeld sucht im zip wie Alt+F7 nur nach Namen. **Änderung für die Vorlage „Windows Explorer“:** die Leertaste, dort bisher frei,
+markiert jetzt und berechnet auf einem Ordner seine Größe (auch auf Netzlaufwerken, im Hintergrund und abbrechbar); nur markieren weiter mit
+Einfg oder Strg+Leertaste. Ob daraus Version 1.0.0 wird, entscheidet der Test von Hand.
 
 Davor kam **Stand 4 (Version 0.4.0)**: Suche, flache Ansicht, Ordnervergleich. Inhaltssuche in PDF, Word (.docx) und Textdateien über einen
 lokalen Suchindex (auf Wunsch ohne Index), Treffer laufend in einem eigenen Tab mit Fundstelle und Seitenzahl und einer ehrlichen Angabe,
@@ -30,7 +34,8 @@ Befehlspalette, F-Tasten-Leiste, eigenes Rechtsklickmenü, Adresszeile wie im Ex
 Rückgängig, Mehrfach-Umbenennen, Betrachter, Schnellansicht, externe Betrachter und Editoren sowie die KI-Grundlage mit vier KI-Funktionen.
 Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
 
-6. Bereich **„Prüfen“**: alle Funktionen des heutigen ArchiveManagers.
+6. Bereich **„Prüfen“**: die übrigen Funktionen des ArchiveManagers (Verweise reparieren, übergroße Dateien verschieben; Prüfen auch auf
+   anderen Systemen als Windows). Prüfen und Bereinigen sind schon enthalten (siehe *Prüfen (Archivtauglichkeit)*).
 7. Bereich **„Sichern“**: Sicherung mit Aufträgen, Cloud-Zielen, Spiegeln und Vergleichsansicht.
 
 Im Repository liegen in `docs/superpowers/`:
@@ -164,6 +169,20 @@ angleichen*, *Listen-Tabs*):
 dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorschau und einer Rückgängig-Aktion (Strg+Umschalt+O) und
 **Fehler erklären** (Strg+Umschalt+E) mit anonymisierten Pfaden.
 
+**Versionen 0.4.1 bis 0.4.3 – Bereichsleiste, Bedienung wie im Explorer, erste Resilienz-Funktionen:**
+
+- **Bereichsleiste** unter der Titelleiste (0.4.1): je Funktionsbereich (Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen,
+  Resilienz) ein Knopf mit Menü; **Strg+1 bis Strg+6** (Mac Cmd+1 bis Cmd+6) öffnen die Menüs (0.4.2).
+- **Rechtsklickmenüs wie im Explorer** (0.4.2): auf einer Zeile und auf der freien Fläche, mit den gewohnten Einträgen wie „Öffnen mit …“,
+  „In neuem Tab öffnen“, „Eigenschaften des Ordners“ und Sortieren (auch „Aufsteigend“/„Absteigend“).
+- **Zwischenablage** Strg+X / Strg+C / Strg+V (0.4.2): Dateien und Ordner, mit dem Explorer austauschbar; Einfügen läuft ohne Dialog als
+  Auftrag der Warteschlange in den Ordner des aktiven Tabs; dazu die Tastenvorlage **„Windows Explorer“**.
+- **Suchfeld oben rechts** (Strg+F, Strg+E; 0.4.2): sucht im Ordner des aktiven Tabs samt Unterordnern nach Namen bzw. mit „Inhalt“ im
+  Dateitext; das Ergebnis erscheint als Liste, eine weitere Suche aus dem Ergebnis ersetzt es.
+- **Favoritenreiter** (0.4.2): Doppelklick auf einen Ordner-Reiter (oder „Favoritenreiter an/aus“) heftet ihn an – er steht links, öffnet
+  bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
+- **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
+
 **Stand 5 (Version 0.5.0) – zip, Werkzeuge, eigene Übersichten, MCP-Server** (siehe die gleichnamigen Abschnitte):
 
 - **zip-Archive wie Ordner:** Eingabe auf einer `.zip`-Datei zeigt ihren Inhalt im Panel (nur lesend), Strg+Bild↓ öffnet auch `.docx`,
@@ -289,7 +308,7 @@ Datei und in keinem Export.
 - **Lostippen filtert** die Liste: einfach Buchstaben tippen; Rücktaste löscht ein Zeichen, **Esc** leert den Filter.
   Alt+Buchstabe springt zum nächsten Eintrag mit diesem Anfangsbuchstaben, ohne zu filtern.
 - **Markieren** mit Einfg oder Leertaste (der Cursor rückt weiter; die Leertaste berechnet auf einem Ordner zusätzlich seine Größe, siehe
-  *Ordnergrößen*), nach Muster mit Num + / Num -, umkehren mit Num *.
+  *Ordnergrößen*), nach Muster mit Num + / Num -, umkehren mit Num *. In der Vorlage 
   Befehle wirken auf die markierten Einträge, sonst auf den unter dem Cursor.
 - **Befehlspalette Strg+P** (auch über das Feld „Befehl suchen …“ in der Titelleiste): jeden Befehl per Name oder Suchwort finden und
   ausführen; daneben steht seine Taste. Mit eingerichteter KI versteht sie auch ganze Sätze (siehe *KI*).
@@ -326,8 +345,9 @@ Datei und in keinem Export.
   Rückfrage beim Papierkorb, Vorgaben für Kopieren und Verschieben, Programme zum Ansehen und Bearbeiten, KI, Jobs (Infobereich bei
   jeder Anmeldung starten), **Suche** (Knopf „Suchorte und Index verwalten …“, siehe *Suche → Einstellungsgruppe „Suche“*), **KI-Programme
   (MCP)** (Knopf „KI-Programme (MCP) verwalten …“, siehe *ai.TRI als MCP-Server*). Spalten wählt der Befehl „Spalten wählen“.
-- **Suchen Alt+F7**, **flache Ansicht Strg+B**, **Ordner vergleichen Umschalt+F2**: siehe die eigenen Abschnitte unten.
-- **Tastenbelegung** (Befehlspalette → „Tastenbelegung“): jede Taste änderbar, Vorlagen „Commander“ und „Mac-tauglich“, Export und
+- **Suchen Alt+F7**, **flache Ansicht Strg+B**, **Ordner vergleichen Umschalt+F2**: siehe die eigenen Abschnitte unten. Das **Suchfeld**
+  oben rechts (Strg+F, Strg+E) sucht im Ordner samt Unterordnern nach Namen bzw. mit 
+- **Tastenbelegung** (Befehlspalette → „Tastenbelegung“): Commander und Mac-tauglich, Export und„Commander“ und „Mac-tauglich“, Export und
   Import als JSON.
 - **Belegeingang** (Befehlspalette → „Belegeingang öffnen“, „Belegeingang: neuer Job …“): siehe *Belegeingang*.
 
@@ -666,6 +686,40 @@ benennen bzw. verschieben (bei verschobenen Dateien und umbenannten Ordnern – 
   Text.
 - Beide laufen als Auftrag in der Warteschlange (Fortschritt in Bytes, abbrechbar); große Dateien werden gestreamt. Im zip gibt es sie
   nicht.
+
+## Prüfen (Archivtauglichkeit)
+
+Prüft Ordner und Dateien, ob sie sich so in ein Archiv- oder Cloud-Ziel übernehmen lassen (übernommen aus dem CSS ArchiveManager, bisher
+nur unter Windows). Erreichbar im Rechtsklickmenü – „Prüfen (Archivtauglichkeit) …“ für die markierten Einträge bzw. die Zeile,
+„Ordner prüfen (Archivtauglichkeit) …“ auf der freien Fläche für den Ordner des Tabs –, über den Bereichsknopf „Resilienz“ (Strg+6) und
+die Befehlspalette („prüfen“, „archiv“). Ein schon offenes Prüffenster übernimmt eine neue Auswahl. Im zip geht Prüfen nicht (erst
+entpacken), ebenso wenig „Ordner prüfen“ in einem Suchergebnis.
+
+- **Ziele und Grenzwerte:** Archivziele (z. B. OneDrive/SharePoint, Windows, FAT32, Google Drive, macOS, Linux, iCloud) setzen die
+  Grenzwerte für Pfadlänge, Namenslänge, Dateigröße, Ebenen und Elemente je Ordner; „Ablage unter“ rechnet einen späteren Zielpfad mit ein.
+  Ziele, Grenzwerte und Ablage merkt sich `resilienz.ini` im Einstellungsordner. Wer Grenzwerte oder Ziele nach dem Prüfen ändert, sieht
+  die Befunde neu bewertet, ohne dass neu eingelesen wird.
+- **Befundliste** nach Kategorien (Filter mit Anzahl), Mehrfachauswahl (Strg/Umschalt+Klick, Strg+A, Umschalt+Pfeile), Rechtsklickmenü
+  (auch Umschalt+F10); „In Dateien zeigen“ (Doppelklick, Eingabe) setzt im Hauptfenster den Cursor auf den Eintrag, „Als CSV …“ speichert
+  für Excel. Aktionen wirken auf die markierten Befunde, ohne Markierung auf alle angezeigten.
+- **Gespeicherte Befundliste:** erneutes Prüfen desselben Ordners zeigt die letzte Liste sofort mit „Stand vom …“; F5 liest neu ein.
+  Eigene Änderungen im Dateimanager verwerfen die Liste; Änderungen anderer Programme erkennt ai.TRI nicht.
+- **Bereinigen …** verschiebt Datenmüll (z. B. `Thumbs.db`, `desktop.ini`, `~$`-Dateien), leere Ordner und überzählige inhaltlich gleiche
+  Dateien in den Ordner `Quarantaene` im Einstellungsordner (je Lauf ein Unterordner mit Datum und Uhrzeit, der Ursprungspfad wird
+  nachgebildet) – nie den geprüften Ordner selbst, von inhaltlich gleichen Dateien bleibt je Gruppe immer eine.
+- **Namen reparieren …**, **Namen kürzen …**, **Pfade kürzen …** mit Vorschlagsfenster (jede Zeile abwählbar, „Neu“ von Hand änderbar);
+  gekürzt wird mit den Begriffen aus Einstellungen → Benennung (beim ersten Mal kommen die Abkürzungen der ArchiveManager-Werksliste dazu),
+  auf Wunsch mit der KI („KI beim Kürzen“, gesendet werden nur Namen und der Name des Ordners).
+- **Endgültig löschen …** (Umschalt+F8, Umschalt+Entf) für markierte Befunde, mit Rückfrage.
+- **Weitere Prüfungen ▾:** geschützte oder beschädigte Dateien finden (Kennwort, falsche Endung), inhaltlich gleiche Dateien finden
+  (Gruppen, unabhängig von Name, Datum und Ordner), Verweise auf Dateien auflisten (ins Leere oder aus dem Ordner hinaus; ändert nichts).
+- **Nachweis:** „Prüfsummenliste erstellen …“ schreibt eine SHA-256-Liste im Format von `sha256sum` (Vorschlag im Ordner
+  `Pruefen\Nachweise` des Einstellungsordners); „Mit Prüfsummenliste vergleichen …“ meldet fehlende, veränderte und neu hinzugekommene
+  Dateien, etwa an der Kopie am Archivziel.
+- Jede ändernde Aktion ist **ein** Schritt für **Rückgängig** im Hauptfenster (Strg+Z), auch das Bereinigen.
+
+Noch nicht enthalten: Verweise reparieren und übergroße Dateien verschieben (bis dahin über den Dateimanager). Die Prüfliste für den Test von
+Hand steht in `docs/Pruefliste-Pruefen.md`.
 
 ## Terminal, Eigenschaften, Windows-Kontextmenü
 
@@ -1411,10 +1465,12 @@ Feldwerte). Eine Datei je Monat im Ordner `MCP-Verlauf`, zwölf Monate lang. Das
 
 ## Tastenübersicht (Vorlage „Commander“)
 
-Befehle ohne Taste erreicht man über die Befehlspalette (Strg+P). Strg+1, Strg+2 und Strg+3 sind für die späteren Bereiche
-reserviert.
+Befehle ohne Taste erreicht man über die Befehlspalette (Strg+P). Strg+1 bis Strg+6 gehören den Bereichsknöpfen unter der Titelleiste
+(sie öffnen deren Menüs) und lassen sich nicht anders belegen.
 
-Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
+Mac-tauglich:
+
+„Mac-tauglich“:
 
 - Stand 5: Als Archiv öffnen Cmd+Alt+↓, Packen Cmd+Alt+P, Entpacken Cmd+Alt+X, Markieren und Ordnergröße Leertaste (Markieren allein
   Cmd+Umschalt+Leertaste), Alle Ordnergrößen Cmd+Alt+S, Eigenschaften Cmd+I (wie „Informationen“ im Finder), In Terminal öffnen Cmd+Alt+T;
@@ -1431,6 +1487,10 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 In der Vorlage „Windows Explorer“ liegen die Befehle von Stand 5 wie im Commander (Packen Alt+F5, Entpacken Alt+F9, Alle Ordnergrößen
 Alt+Umschalt+Eingabe, Eigenschaften Alt+Eingabe, In Terminal öffnen Strg+Umschalt+T, Weitere Optionen (Windows) Strg+Umschalt+F10); Als Archiv
 öffnen ist Strg+Bild↓ (Gegenstück zu Strg+Bild↑), Markieren und Ordnergröße die Leertaste (Markieren allein Einfg bzw. Strg+Leertaste).
+Die Leertaste war in dieser Vorlage bis 0.4.3 frei; seit 0.5.0 berechnet sie auf einem Ordner auch dessen Größe. Sonst gilt dort:
+Zwischenablage Strg+X / Strg+C / Strg+V, Suchfeld F3, Strg+F, Strg+E, Adressleiste F4, Strg+L, Alt+D, Neu laden F5, Umbenennen F2, Papierkorb
+Entf, Strg+D, Neuer Ordner Strg+Umschalt+N, Zurück Rücktaste, übergeordneter Ordner Alt+↑, Kopieren und Verschieben ins andere Panel
+Umschalt+F5 / Umschalt+F6, Favoriten Strg+Umschalt+D, Ansehen Alt+V, Bearbeiten Alt+E, Neue Datei Alt+N, Schnellansicht Alt+P.
 
 | Befehl | Taste |
 |---|---|
@@ -1446,6 +1506,8 @@ Alt+Umschalt+Eingabe, Eigenschaften Alt+Eingabe, In Terminal öffnen Strg+Umscha
 | Im linken / rechten Panel öffnen | Strg+← / Strg+→ |
 | Pfad eingeben | Strg+L |
 | Pfad kopieren | Strg+Umschalt+C |
+| Im Ordner suchen (Suchfeld) | Strg+F, Strg+E |
+| Menü eines Bereichsknopfs (Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen, Resilienz) | Strg+1 … Strg+6 |
 | Gehe zu Ordner des Eintrags (Listen-Tabs) | Umschalt+Eingabe |
 | Als Archiv öffnen | Strg+Bild↓ |
 | Zuletzt besuchte Ordner | – |
@@ -1453,14 +1515,19 @@ Alt+Umschalt+Eingabe, Eigenschaften Alt+Eingabe, In Terminal öffnen Strg+Umscha
 | Weitere Optionen (Windows) – das Explorer-Kontextmenü | Strg+Umschalt+F10, Umschalt+Rechtsklick |
 | Eigenschaften | Alt+Eingabe |
 | In Terminal öffnen | Strg+Umschalt+T |
+| Eigenschaften des Ordners | – |
+| Öffnen mit … | – |
+| In neuem Tab öffnen | – |
 | Besuchsverlauf löschen | – |
 | Panel wechseln | Tab |
 | Seiten tauschen | Strg+U |
 | Neuer Tab / Tab schließen | Strg+T / Strg+W |
 | Nächster / voriger Tab | Strg+Tab / Strg+Umschalt+Tab |
+| Favoritenreiter an/aus | – (Doppelklick auf den Reiter) |
 | Versteckte Dateien ein/aus | Strg+H |
 | Nach Name / Endung / Datum / Größe sortieren (nochmals: umgekehrt) | Strg+F3 / Strg+F4 / Strg+F5 / Strg+F6 |
 | Nach Erstellungsdatum / nach Ordner (Listen-Tabs) sortieren | Strg+F7 / Strg+F8 |
+| Aufsteigend / Absteigend sortieren | – |
 | Flache Ansicht ein/aus | Strg+B |
 | Spalten wählen | – |
 | Markieren | Einfg |
@@ -1469,6 +1536,7 @@ Alt+Umschalt+Eingabe, Eigenschaften Alt+Eingabe, In Terminal öffnen Strg+Umscha
 | Nach Muster markieren / Markierung aufheben | Num + / Num - |
 | Markierung umkehren | Num * |
 | Alles / nichts markieren | Strg+A / Strg+Umschalt+A |
+| Ausschneiden / In die Zwischenablage kopieren / Einfügen | Strg+X / Strg+C / Strg+V |
 | Befehlszeile | Strg+K |
 | Namen / Pfad in Befehlszeile | Strg+Eingabe / Strg+Umschalt+Eingabe |
 | Ansehen | F3 |
@@ -1486,6 +1554,7 @@ Alt+Umschalt+Eingabe, Eigenschaften Alt+Eingabe, In Terminal öffnen Strg+Umscha
 | Packen (zip) | Alt+F5 |
 | Entpacken | Alt+F9 |
 | Prüfsummen erstellen / Prüfsummen prüfen | – |
+| Prüfen (Archivtauglichkeit) … / Ordner prüfen (Archivtauglichkeit) … | – |
 | Rückgängig | Strg+Z |
 | Rückgängig-Verlauf | – |
 | Zusammenfassen (KI) | Strg+Umschalt+Q |
