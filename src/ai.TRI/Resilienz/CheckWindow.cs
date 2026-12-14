@@ -180,7 +180,8 @@ namespace Aitri.Views
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 6, 0, 0), Classes = { "muted" },
             };
             DockPanel.SetDock(hint, Dock.Bottom);
-            var bottom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+            // bricht um, statt bei schmalem Fenster (oder langen Zahlen auf den Knöpfen) rechts abzuschneiden
+            var bottom = new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Margin = new Thickness(0, 6, 0, 0) };
             bottom.Children.Add(_showButton);
             bottom.Children.Add(_exportButton);
             bottom.Children.Add(new Border { Width = 16 });
