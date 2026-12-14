@@ -1,0 +1,26 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.ChecksumResultWindow"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="760">
+  <!-- Ergebnis einer Prüfung: Titel, Zähler je Zustand, Filter, Liste (Probleme oben), Export als Text (Strg+S); Enter und Esc schließen -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock x:Name="CountsBlock" TextWrapping="Wrap" />
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <TextBlock Text="{l:Tr 'Zeigen'}" VerticalAlignment="Center" />
+        <ComboBox x:Name="FilterBox" Grid.Column="1" MinWidth="200" HorizontalAlignment="Left" AutomationProperties.Name="{l:Tr 'Zeigen'}" />
+      </Grid>
+      <ListBox x:Name="ResultList" MaxHeight="380" MinHeight="120" AutomationProperties.Name="{l:Tr 'Ergebnisse'}" />
+      <TextBlock x:Name="StatusText" Classes="muted" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+        <Button x:Name="SaveButton" MinWidth="170" Content="{l:Tr 'Als _Text speichern …'}" />
+        <Button x:Name="CloseButton" Classes="accent" MinWidth="110" IsDefault="True" IsCancel="True" Content="{l:Tr '_Schließen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Tab: Filter, Liste, Knöpfe · ↑/↓: Liste · Strg+S: als Text speichern · Eingabe oder Esc: schließen'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>

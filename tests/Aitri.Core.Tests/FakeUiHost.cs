@@ -65,6 +65,20 @@ namespace Aitri.Core.Tests
         public System.Func<UnpackRequest, UnpackRequest?> UnpackAnswer { get; set; } = p => p;
         public Task<UnpackRequest?> AskUnpackAsync(UnpackRequest proposal) { Calls.Add(nameof(AskUnpackAsync)); UnpackProposals.Add(proposal); return Task.FromResult(UnpackAnswer(proposal)); }
 
+        /// <summary>Vorschläge des Prüfsummen-Dialogs; Antwort: <see cref="ChecksumAnswer"/> (Standard: unverändert bestätigen, null = abgebrochen).</summary>
+        public List<ChecksumRequest> ChecksumProposals { get; } = new();
+        public System.Func<ChecksumRequest, ChecksumRequest?> ChecksumAnswer { get; set; } = p => p;
+        public Task<ChecksumRequest?> AskChecksumAsync(ChecksumRequest proposal) { Calls.Add(nameof(AskChecksumAsync)); ChecksumProposals.Add(proposal); return Task.FromResult(ChecksumAnswer(proposal)); }
+
+        /// <summary>Antwort auf „Prüfen oder Öffnen“ (Enter auf einer Prüfsummendatei); die Namen der gefragten Dateien in <see cref="ChecksumOpenAsked"/>.</summary>
+        public ChecksumOpen? ChecksumOpenAnswer { get; set; } = ChecksumOpen.Verify;
+        public List<string> ChecksumOpenAsked { get; } = new();
+        public Task<ChecksumOpen?> AskChecksumOpenAsync(string fileName) { Calls.Add(nameof(AskChecksumOpenAsync)); ChecksumOpenAsked.Add(fileName); return Task.FromResult(ChecksumOpenAnswer); }
+
+        /// <summary>Die Aufträge, deren Ergebnis gezeigt wurde.</summary>
+        public List<ChecksumVerifyJob> ChecksumResults { get; } = new();
+        public Task ShowChecksumResultAsync(ChecksumVerifyJob job) { Calls.Add(nameof(ShowChecksumResultAsync)); ChecksumResults.Add(job); return Task.CompletedTask; }
+
         public Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle)
         {
             Calls.Add(nameof(ConfirmDeleteAsync));

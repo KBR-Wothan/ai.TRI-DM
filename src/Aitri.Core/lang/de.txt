@@ -2892,3 +2892,63 @@
 2946	Markieren und Ordnergröße
 2947	größe ordnergröße speicherplatz belegt berechnen leertaste
 2948	PanelTab: Ordnergröße von 
+2949	Prüfsummen erstellen
+2950	„{0}“ berechnen:
+2951	{0} markierte Elemente berechnen:
+2952	Neben jeder Datei entsteht eine Datei mit der Endung „{0}“.
+2953	Es entsteht „{0}“ in {1}
+2954	Prüfsummendatei
+2955	_Prüfen
+2956	_Öffnen
+2957	Eingabe: prüfen · Alt+P/Ö: prüfen oder öffnen · Esc: nichts tun
+2958	„{0}“ prüfen oder öffnen?
+2959	Gespeichert: {0}
+2960	Nicht gespeichert: {0}
+2961	Textdatei
+2962	Ergebnis als Text speichern
+2963	checksum.create
+2964	checksum.verify
+2965	Werkzeuge
+2966	prüfsumme hash sha256 md5 sha1 integrität vergleichen
+2967	Prüfsummen prüfen
+2968	Die Einträge liegen auf verschiedenen Laufwerken – so lassen sie sich nicht gemeinsam berechnen.
+2969	Im zip lassen sich nur Dateien auf dem Datenträger prüfen – die Prüfsummendatei erst entpacken.
+2970	Prüfsummen prüfen geht mit einer Datei – der Prüfsummendatei.
+2971	Die Prüfung ist fehlgeschlagen.
+2972	Prüfsummen erstellen ({0} Dateien)
+2973	Bitte einen vollständigen Pfad angeben.
+2974	Keine Dateien zum Berechnen
+2975	Liegt nicht im Ausgangsordner – nicht berechnet
+2976	Verknüpfung wird nicht verfolgt
+2977	„{0}“ gibt es schon. Soll die Datei ersetzt werden? Die alte Datei kommt in den Papierkorb.
+2978	{0} Prüfsummendateien gibt es schon, z. B. „{1}“. Sollen sie ersetzt werden? Die alten Dateien kommen in den Papierkorb.
+2979	Prüfsummendatei ersetzen?
+2980	_Abbrechen
+2981	Prüfsummen prüfen: {0}
+2982	OK
+2983	Abweichend
+2984	Fehlt
+2985	Nicht lesbar
+2986	Die Datei enthält keine Prüfsummen.
+2987	Die Art der Prüfsumme ist nicht erkennbar (Endung .sha256, .md5 oder .sha1, oder ein Hex-Text mit 64, 32 bzw. 40 Zeichen).
+2988	Länge der Prüfsumme passt nicht zur Art
+2989	berechnet: {0}
+2990	Zeile {0}
+2991	Zeile nicht lesbar
+2992	Das ist ein Ordner.
+2993	Die Datei ist zu groß für eine Prüfsummendatei.
+2994	Verknüpfung im Pfad – nicht gelesen
+2995	Ist ein Ordner
+2996	Pfad außerhalb
+3000	_SHA-256
+3001	_MD5
+3002	SHA-_1
+3003	Ausgabe
+3004	Eine _gemeinsame Datei
+3005	_Je Datei eine Datei
+3006	_Erstellen
+3007	Eingabe: erstellen (in die Warteschlange) · Alt+S/M/1: Art · Alt+G/J: Ausgabe · Esc: abbrechen
+3008	Zeigen
+3009	Ergebnisse
+3010	Als _Text speichern …
+3011	Tab: Filter, Liste, Knöpfe · ↑/↓: Liste · Strg+S: als Text speichern · Eingabe oder Esc: schließen

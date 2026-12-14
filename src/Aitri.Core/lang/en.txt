@@ -2540,3 +2540,61 @@
 2945	There are no folders here whose size could be calculated.
 2946	Mark and folder size
 2947	size foldersize disk space used calculate spacebar
+2949	Create checksums
+2950	Calculate \"{0}\":
+2951	Calculate {0} marked items:
+2952	A file with the extension \"{0}\" is created next to each file.
+2953	\"{0}\" will be created in {1}
+2954	Checksum file
+2955	_Verify
+2956	_Open
+2957	Enter: verify · Alt+V/O: verify or open · Esc: do nothing
+2958	Verify or open \"{0}\"?
+2959	Saved: {0}
+2960	Not saved: {0}
+2961	Text file
+2962	Save result as text
+2965	Tools
+2966	checksum hash sha256 md5 sha1 integrity compare verify
+2967	Verify checksums
+2968	The entries are on different drives – they cannot be calculated together.
+2969	In a zip only files on disk can be verified – extract the checksum file first.
+2970	Verify checksums works with a file – the checksum file.
+2971	The verification failed.
+2972	Create checksums ({0} files)
+2973	Please enter a complete path.
+2974	No files to calculate
+2975	Not inside the source folder – not calculated
+2976	Link is not followed
+2977	\"{0}\" already exists. Replace the file? The old file goes to the recycle bin.
+2978	{0} checksum files already exist, e.g. \"{1}\". Replace them? The old files go to the recycle bin.
+2979	Replace checksum file?
+2980	_Cancel
+2981	Verify checksums: {0}
+2982	OK
+2983	Mismatch
+2984	Missing
+2985	Unreadable
+2986	The file contains no checksums.
+2987	The kind of checksum cannot be recognized (extension .sha256, .md5 or .sha1, or a hex text of 64, 32 or 40 characters).
+2988	The length of the checksum does not match the kind
+2989	calculated: {0}
+2990	Line {0}
+2991	Line not readable
+2992	This is a folder.
+2993	The file is too large for a checksum file.
+2994	Link in the path – not read
+2995	Is a folder
+2996	Path outside
+3000	_SHA-256
+3001	_MD5
+3002	SHA-_1
+3003	Output
+3004	One _common file
+3005	One file _per file
+3006	_Create
+3007	Enter: create (queued) · Alt+S/M/1: kind · Alt+C/P: output · Esc: cancel
+3008	Show
+3009	Results
+3010	Save as _text …
+3011	Tab: filter, list, buttons · ↑/↓: list · Ctrl+S: save as text · Enter or Esc: close

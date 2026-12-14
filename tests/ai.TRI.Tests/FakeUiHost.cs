@@ -33,6 +33,9 @@ namespace Aitri.Tests
         public Task<CopyRequest?> AskCopyAsync(CopyRequest proposal) => None<CopyRequest>(nameof(AskCopyAsync));
         public Task<PackRequest?> AskPackAsync(PackRequest proposal) => None<PackRequest>(nameof(AskPackAsync));
         public Task<UnpackRequest?> AskUnpackAsync(UnpackRequest proposal) => None<UnpackRequest>(nameof(AskUnpackAsync));
+        public Task<ChecksumRequest?> AskChecksumAsync(ChecksumRequest proposal) => None<ChecksumRequest>(nameof(AskChecksumAsync));
+        public Task<ChecksumOpen?> AskChecksumOpenAsync(string fileName) { Calls.Add(nameof(AskChecksumOpenAsync)); return Task.FromResult<ChecksumOpen?>(null); }
+        public Task ShowChecksumResultAsync(ChecksumVerifyJob job) => Done(nameof(ShowChecksumResultAsync));
         public Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle) { Calls.Add(nameof(ConfirmDeleteAsync)); return Task.FromResult(false); }
         public Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate, string? hint = null) => None<string>(nameof(AskNameAsync));
         public Task ShowZipEntryInfoAsync(ZipNode node, string displayPath) => Done(nameof(ShowZipEntryInfoAsync));

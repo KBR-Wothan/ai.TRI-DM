@@ -123,7 +123,7 @@ namespace Aitri
 
         /// <summary>
         /// Auf einem Eintrag: Öffnen · Ansehen · Bearbeiten | Kopieren · Verschieben · Umbenennen (bei mehreren: Mehrfach-Umbenennen) | In den
-        /// Papierkorb · Endgültig löschen | Pfad kopieren | Neuer Ordner – in einer Liste statt „Neuer Ordner“ (dort gibt es keinen
+        /// Papierkorb · Endgültig löschen | Pfad kopieren | Prüfsummen erstellen · prüfen | Neuer Ordner – in einer Liste statt „Neuer Ordner“ (dort gibt es keinen
         /// Zielordner) „Gehe zu Ordner des Eintrags“.
         /// </summary>
         static IReadOnlyList<CommandMenuEntry> RowEntries(bool several, bool list) => new[]
@@ -140,6 +140,9 @@ namespace Aitri
             new CommandMenuEntry("file.deletePermanent"),
             Sep,
             new CommandMenuEntry("nav.copyPath"),
+            Sep,
+            new CommandMenuEntry("checksum.create"),
+            new CommandMenuEntry("checksum.verify"),
             Sep,
             new CommandMenuEntry(list ? @"nav.gotoFolder" : "file.mkdir"),
         };
