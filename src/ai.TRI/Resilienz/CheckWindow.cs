@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
 using System.Threading.Tasks;
+using Aitri.Dialogs;
 using Aitri.Resilienz;
 using Avalonia;
 using Avalonia.Automation;
@@ -18,20 +19,42 @@ using Avalonia.Threading;
 
 namespace Aitri.Views
 {
+    /// <summary>Was das Prüffenster von ai.TRI braucht: In Dateien zeigen, Begriffe aus Benennung, KI, Rückgängig, gemeldete Änderungen.</summary>
+    public interface ICheckHost
+    {
+        Task ShowInFilesAsync(string dir, string name);
+
+        /// <summary>Die Begriffe aus Einstellungen → Benennung (Langform, Kurzform); beim ersten Aufruf ergänzt um die Werksliste.</summary>
+        Task<IReadOnlyList<KeyValuePair<string, string>>> TermsAsync();
+
+        /// <summary>Der Weg zur KI (Zustimmung, Limit); null = ohne.</summary>
+        KiService? Ki { get; }
+
+        /// <summary>Rückgängig-Journal; null = nichts aufzeichnen.</summary>
+        UndoJournal? Undo { get; }
+
+        IFileSystem Fs { get; }
+
+        /// <summary>Pfade, die das Prüffenster geändert hat (Listen-Tabs führen sie nach).</summary>
+        void Changed(IReadOnlyList<PathChange> changes);
+    }
+
     /// <summary>
-    /// „Resilienz › Prüfen“ (früher CSS ArchiveManager, Plan U3, erste Scheibe): prüft die im Dateimanager gewählten Ordner und Dateien auf
+    /// „Resilienz › Prüfen“ (früher CSS ArchiveManager, Plan U3): prüft die im Dateimanager gewählten Ordner und Dateien auf
     /// Archivtauglichkeit. Oben die Archivziele (OneDrive/SharePoint, Dropbox, …; Hinweis je Ziel als Tooltip) – sie setzen die Grenzwerte,
     /// die sich von Hand verschärfen oder lockern lassen; „Ablage unter“ zählt den Zielpfad im Archiv mit. „Prüfen“ liest im Hintergrund
-    /// (abbrechbar), danach die Befunde mit Filter nach Kategorie, „In Dateien zeigen“ und CSV-Export. Liest nur, ändert nichts – Bereinigen,
-    /// Umbenennen und Kürzen folgen. Ziele und Grenzwerte merkt sich resilienz.ini.
+    /// (abbrechbar), danach die Befunde mit Filter nach Kategorie, „In Dateien zeigen“ und CSV-Export. Teil 2: „Bereinigen“ verschiebt Datenmüll in
+    /// die Quarantäne, „Namen reparieren“, „Namen kürzen“ und „Pfade kürzen“ zeigen Vorschläge (<see cref="ProposalsWindow"/>; Kürzen mit den
+    /// Begriffen aus Benennung, auf Wunsch mit KI) – jede Änderung steht danach im Rückgängig-Verlauf, danach wird neu geprüft. Ziele und
+    /// Grenzwerte merkt sich resilienz.ini.
     /// </summary>
     [SupportedOSPlatform("windows")]
     public sealed class CheckWindow : Window
     {
         const string Widths = @"150,220,*,320";
-        const string KeyTargets = "Pruefen.Ziele", KeyLimits = "Pruefen.Grenzen", KeyPrefix = "Pruefen.Ablage";
+        const string KeyTargets = "Pruefen.Ziele", KeyLimits = "Pruefen.Grenzen", KeyPrefix = "Pruefen.Ablage", KeyKi = "Pruefen.KI";
 
-        readonly Func<string, string, Task> _showInFiles;
+        readonly ICheckHost _host;
         readonly TextBlock _what = new() { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
         readonly List<(ArchiveTargetInfo Info, CheckBox Box)> _targets = new();
         readonly NumericUpDown _maxPath = Number(20, 32767), _maxName = Number(8, 255), _maxSize = Number(1, 1 << 20), _maxDepth = Number(1, 1000), _maxItems = Number(10, 1_000_000);
@@ -45,16 +68,23 @@ namespace Aitri.Views
         readonly TextBlock _detail = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 36 };
         readonly Button _showButton = new() { Content = L.T("In _Dateien zeigen") };
         readonly Button _exportButton = new() { Content = L.T("Als _CSV …") };
+        readonly Button _cleanButton = new() { Content = L.T("_Bereinigen …") };
+        readonly Button _repairButton = new() { Content = L.T("Namen _reparieren …") };
+        readonly Button _namesButton = new() { Content = L.T("_Namen kürzen …") };
+        readonly Button _pathsButton = new() { Content = L.T("P_fade kürzen …") };
+        readonly CheckBox _kiBox = new() { Content = L.T("K_I beim Kürzen") };
         readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
         IReadOnlyList<string> _paths = [];
         CheckResult? _result;
         IReadOnlyList<Rec> _shown = [];
         Progress? _progress;
         bool _loading;
+        string? _lastAction;
+        bool _lastActionError;
 
-        public CheckWindow(IReadOnlyList<string> paths, Func<string, string, Task> showInFiles, bool autoCheck = true)
+        public CheckWindow(IReadOnlyList<string> paths, ICheckHost host, bool autoCheck = true)
         {
-            _showInFiles = showInFiles ?? throw new ArgumentNullException(nameof(showInFiles));
+            _host = host ?? throw new ArgumentNullException(nameof(host));
             Title = L.T("Prüfen (Archivtauglichkeit)");
             Width = 1200;
             Height = 760;
@@ -112,13 +142,23 @@ namespace Aitri.Views
 
             var hint = new TextBlock
             {
-                Text = L.T("Liest nur, ändert nichts. Bereinigen, Umbenennen und Kürzen folgen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen"),
+                Text = L.T("Bereinigen verschiebt in die Quarantäne; jede Änderung lässt sich im Hauptfenster über Rückgängig zurücknehmen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen"),
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 6, 0, 0), Classes = { "muted" },
             };
             DockPanel.SetDock(hint, Dock.Bottom);
             var bottom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
             bottom.Children.Add(_showButton);
             bottom.Children.Add(_exportButton);
+            bottom.Children.Add(new Border { Width = 16 });
+            foreach (Button x in new[] { _cleanButton, _repairButton, _namesButton, _pathsButton }) bottom.Children.Add(x);
+            _kiBox.VerticalAlignment = VerticalAlignment.Center;
+            ToolTip.SetTip(_kiBox, L.T("Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade."));
+            bottom.Children.Add(_kiBox);
+            _cleanButton.Click += (_, _) => Run(CleanAsync);
+            _repairButton.Click += (_, _) => Run(() => RenameAsync(CheckFix.Repair));
+            _namesButton.Click += (_, _) => Run(() => RenameAsync(CheckFix.ShortNames));
+            _pathsButton.Click += (_, _) => Run(() => RenameAsync(CheckFix.ShortPaths));
+            _kiBox.IsCheckedChanged += (_, _) => Remember();
             DockPanel.SetDock(bottom, Dock.Bottom);
             var detail = new Border { Child = _detail, Padding = new Thickness(6), Margin = new Thickness(0, 6, 0, 0), BorderThickness = new Thickness(1), BorderBrush = Brushes.Gray };
             DockPanel.SetDock(detail, Dock.Bottom);
@@ -251,6 +291,7 @@ namespace Aitri.Views
             _maxDepth.Value = Math.Clamp(At(3, ArchiveTargets.MaxDepth(on).Value), 1, 1000);
             _maxItems.Value = Math.Clamp(At(4, ArchiveTargets.DefaultMaxItems), 10, 1_000_000);
             _prefix.Text = Resilienz.Settings.Get(KeyPrefix, "");
+            _kiBox.IsChecked = Resilienz.Settings.GetBool(KeyKi, false);
             _loading = false;
             ShowDerived();
         }
@@ -261,6 +302,7 @@ namespace Aitri.Views
             Resilienz.Settings.Set(KeyTargets, ((int)On).ToString(CultureInfo.InvariantCulture));
             Resilienz.Settings.Set(KeyLimits, string.Join("|", new[] { _maxPath, _maxName, _maxSize, _maxDepth, _maxItems }.Select(x => Val(x).ToString(CultureInfo.InvariantCulture))));
             Resilienz.Settings.Set(KeyPrefix, _prefix.Text ?? "");
+            Resilienz.Settings.Set(KeyKi, _kiBox.IsChecked == true);
             Resilienz.Settings.Save();
         }
 
@@ -334,7 +376,9 @@ namespace Aitri.Views
                 r.Dirs.ToString(@"N0", CultureInfo.CurrentCulture), Fmt.Size(r.Bytes), r.Recs.Count.ToString(@"N0", CultureInfo.CurrentCulture));
             if (r.Cancelled) head = L.T("Abgebrochen – die Befunde sind unvollständig.") + " " + head;
             if (r.Problems.Count > 0) head += "\n" + string.Join("\n", r.Problems);
-            ShowStatus(head, error: r.Cancelled || r.Problems.Count > 0);
+            bool error = r.Cancelled || r.Problems.Count > 0;
+            if (_lastAction != null) { head = _lastAction + "\n" + head; error |= _lastActionError; _lastAction = null; }
+            ShowStatus(head, error);
             ShowCategories();
         }
 
@@ -400,6 +444,12 @@ namespace Aitri.Views
             _cancelButton.IsEnabled = !idle;
             _showButton.IsEnabled = Current != null;
             _exportButton.IsEnabled = idle && _shown.Count > 0;
+            CheckResult? r = _result;
+            _cleanButton.IsEnabled = idle && r != null && CheckActions.Count(r, CheckFix.Clean) > 0;
+            _repairButton.IsEnabled = idle && r != null && CheckActions.Count(r, CheckFix.Repair) > 0;
+            _namesButton.IsEnabled = idle && r != null && CheckActions.Count(r, CheckFix.ShortNames) > 0;
+            _pathsButton.IsEnabled = idle && r != null && CheckActions.Count(r, CheckFix.ShortPaths) > 0;
+            _kiBox.IsEnabled = _host.Ki != null;
         }
 
         void ShowStatus(string text, bool error)
@@ -408,7 +458,131 @@ namespace Aitri.Views
             _status.Classes.Set("error", error);
         }
 
-        Task ShowInFilesAsync() => Current is { } r ? _showInFiles(r.Dir, r.Name) : Task.CompletedTask;
+        Task ShowInFilesAsync() => Current is { } r ? _host.ShowInFilesAsync(r.Dir, r.Name) : Task.CompletedTask;
+
+        /// <summary>Arbeit im Hintergrund mit Fortschritt in der Statuszeile und „Abbrechen“; null = abgebrochen oder schon beschäftigt.</summary>
+        async Task<T?> BusyAsync<T>(string text, Func<Progress, T> work) where T : class
+        {
+            if (_progress != null) return null;
+            var p = new Progress();
+            _progress = p;
+            ShowStatus(L.T(text), error: false);
+            UpdateButtons();
+            _timer.Start();
+            try
+            {
+                T result = await Task.Run(() => work(p));
+                return p.Cancel ? null : result;
+            }
+            finally
+            {
+                _timer.Stop();
+                _progress = null;
+                UpdateButtons();
+            }
+        }
+
+        /// <summary>Grenzwerte je Prüfordner, wie sie jetzt im Fenster stehen (auf dem UI-Thread gelesen).</summary>
+        Func<string, Options> OptionsSnapshot(CheckResult r)
+        {
+            var map = new Dictionary<string, Options>(StringComparer.OrdinalIgnoreCase);
+            foreach (KeyValuePair<string, List<Rec>> part in r.Parts) map[part.Key] = OptionsFor(part.Key);
+            return root => map[root];
+        }
+
+        /// <summary>„Bereinigen“: Datenmüll nach Rückfrage in die Quarantäne (ein Unterordner je Lauf, darunter der Ursprungspfad).</summary>
+        async Task CleanAsync()
+        {
+            if (_result is not { } r) return;
+            List<Rec> items = CheckActions.Junk(r);
+            if (items.Count == 0) return;
+            string q = ResilienzPaths.Quarantine;
+            string msg = L.F("{0} Elemente (Datenmüll) werden in den Quarantäne-Ordner verschoben:", items.Count.ToString(@"N0", CultureInfo.CurrentCulture))
+                + "\n" + q + "\n\n" + L.T("Von dort lassen sie sich über Rückgängig wiederherstellen.");
+            if (!await ConfirmDialog.AskAsync(this, msg, L.T("_Verschieben"), L.T("Abbrechen"), yesIsDefault: false)) return;
+            string run = Path.Combine(q, DateTime.Now.ToString(@"yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture));
+            List<Rec>? res = await BusyAsync("Verschiebe in Quarantäne …", p => Engine.ExecDelete(items, run, false, p));
+            await FinishAsync(L.T("Bereinigen (Quarantäne)"), res);
+        }
+
+        /// <summary>Namen reparieren bzw. kürzen: Vorschläge planen (beim Kürzen auf Wunsch mit KI), zeigen, die gewählten umbenennen.</summary>
+        async Task RenameAsync(CheckFix fix)
+        {
+            if (_result is not { } r) return;
+            string title = fix switch
+            {
+                CheckFix.Repair => L.T("Namen reparieren"),
+                CheckFix.ShortNames => L.T("Namen kürzen"),
+                _ => L.T("Pfade kürzen"),
+            };
+            List<KeyValuePair<string, string>> abbr = fix == CheckFix.Repair ? new() : Abbr.ForShortening(await _host.TermsAsync());
+            KiService? ki = _host.Ki;
+            AiNames? ai = fix != CheckFix.Repair && _kiBox.IsChecked == true && ki != null ? new AiNames() : null;
+            Func<string, Options> options = OptionsSnapshot(r);
+            List<RenameProposal>? props = await BusyAsync("Erzeuge Vorschläge …", p => CheckActions.Plan(r, fix, options, abbr, p, ai));
+            if (props == null) { ShowStatus(L.T("Abgebrochen – es wurde nichts geändert."), error: false); return; }
+            string? note = null;
+            if (ai != null && ki != null && ai.Pending.Count > 0)
+            {
+                var p = new Progress();
+                _progress = p;
+                UpdateButtons();
+                _timer.Start();
+                string? problem;
+                try
+                {
+                    problem = await NameKi.ShortenAsync(ki, ai, L.Current, abbr, p, interactive: true, confirmedNow: false, jobId: null!, default);
+                }
+                finally
+                {
+                    _timer.Stop();
+                    _progress = null;
+                    UpdateButtons();
+                }
+                if (p.Cancel) { ShowStatus(L.T("Abgebrochen – es wurde nichts geändert."), error: false); return; }
+                ai.Collecting = false;
+                note = problem != null ? problem + " " + L.T("Es werden die Vorschläge der Regeln verwendet.") : L.F("{0} Namen wurden der KI zum Kürzen vorgelegt.", ai.Pending.Count);
+                props = await BusyAsync("Erzeuge Vorschläge …", q => CheckActions.Plan(r, fix, options, abbr, q, ai));
+                if (props == null) { ShowStatus(L.T("Abgebrochen – es wurde nichts geändert."), error: false); return; }
+            }
+            if (props.Count == 0) { ShowStatus(L.F("{0}: keine Vorschläge – es wurde nichts geändert.", title), error: false); return; }
+            var dialog = new ProposalsWindow(title, props, note);
+            if (!await dialog.ShowDialog<bool>(this)) { ShowStatus(L.T("Abgebrochen – es wurde nichts geändert."), error: false); return; }
+            List<RenameProposal> chosen = props.Where(x => x.Checked && !string.Equals(x.OldName, x.NewName, StringComparison.Ordinal)).ToList();
+            if (chosen.Count == 0) return;
+            List<Rec>? res = await BusyAsync("Benenne um …", p => Engine.ExecRenames(chosen, p));
+            await FinishAsync(title, res);
+        }
+
+        /// <summary>
+        /// Nach einer Änderung: gelungene Schritte als eine Aktion ins Rückgängig-Journal, an die Listen-Tabs melden, Zusammenfassung, neu
+        /// prüfen. <paramref name="res"/> null = abgebrochen, bevor etwas geschah.
+        /// </summary>
+        async Task FinishAsync(string title, List<Rec>? res)
+        {
+            if (res == null) { ShowStatus(L.T("Abgebrochen."), error: true); return; }
+            var steps = CheckActions.Steps(res);
+            string? journalProblem = null;
+            if (steps.Count > 0)
+            {
+                UndoJournal? journal = _host.Undo;
+                IFileSystem fs = _host.Fs;
+                await Task.Run(() =>
+                {
+                    var undo = new UndoRecorder(journal, title, UndoRecorder.UserOrigin);
+                    foreach (var (renamed, from, to) in steps) undo.AddAt(fs, renamed ? UndoStepKind.Renamed : UndoStepKind.Moved, from, to);
+                    undo.Commit(m => journalProblem = m);
+                });
+                _host.Changed(steps.Select(x => new PathChange(x.From, x.Renamed ? x.To : null)).ToList());
+            }
+            int errors = res.Count(x => x.Cat == C.ResErr), skipped = res.Count(x => x.Cat == C.ResSkip);
+            var lines = new List<string> { L.F("{0}: {1} erledigt, {2} übersprungen, {3} Fehler", title, steps.Count, skipped, errors) };
+            lines.AddRange(res.Where(x => x.Cat != C.ResOk).Take(5).Select(x => x.FullPath + ": " + x.Status));
+            if (journalProblem != null) lines.Add(journalProblem);
+            _lastAction = string.Join("\n", lines);
+            _lastActionError = errors > 0 || journalProblem != null;
+            await CheckAsync();
+        }
 
         async Task ExportAsync()
         {

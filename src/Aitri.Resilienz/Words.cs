@@ -45,6 +45,9 @@ namespace Aitri.Resilienz
 
         /// <summary>Datenordner der Sicherung, solange <see cref="BackupPaths.DataDirOverride"/> nichts anderes sagt.</summary>
         public static string Backup { get { return Path.Combine(Root, "Sicherung"); } }
+
+        /// <summary>Quarantäne für „Bereinigen“ (Prüfen, U3): Root\Quarantaene, darunter der Ursprungspfad nachgebildet.</summary>
+        public static string Quarantine { get { return Path.Combine(Root, "Quarantaene"); } }
     }
 
     /// <summary>Herkunft eines Vorschlags im Ideenspeicher.</summary>

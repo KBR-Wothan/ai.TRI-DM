@@ -14,6 +14,8 @@ namespace Aitri.Resilienz
         /// <summary>Einträge, die nicht (mehr) da sind oder sich nicht lesen ließen – je eine Zeile „Pfad: Grund“.</summary>
         public List<string> Problems = new List<string>();
         public bool Cancelled;
+        /// <summary>Befunde je Prüfordner (Pfadlängen zählen ab ihm; Kürzen von Pfaden plant je Prüfordner).</summary>
+        public List<KeyValuePair<string, List<Rec>>> Parts = new List<KeyValuePair<string, List<Rec>>>();
     }
 
     /// <summary>
@@ -53,6 +55,7 @@ namespace Aitri.Resilienz
                 try { s.Run(); }
                 catch (Exception e) { result.Problems.Add(folder + ": " + e.Message); continue; }
                 result.Recs.AddRange(s.Recs);
+                result.Parts.Add(new KeyValuePair<string, List<Rec>>(folder, s.Recs));
                 result.Files += s.Files; result.Dirs += s.Dirs; result.Bytes += s.Bytes;
             }
             foreach (KeyValuePair<string, HashSet<string>> kv in files)
@@ -61,7 +64,9 @@ namespace Aitri.Resilienz
                 var s = new Scanner(options(kv.Key), p);
                 try { s.RunLevel(); }
                 catch (Exception e) { result.Problems.Add(kv.Key + ": " + e.Message); continue; }
-                result.Recs.AddRange(s.Recs.Where(r => !r.IsDir && kv.Value.Contains(r.FullPath)));
+                List<Rec> own = s.Recs.Where(r => !r.IsDir && kv.Value.Contains(r.FullPath)).ToList();
+                result.Recs.AddRange(own);
+                result.Parts.Add(new KeyValuePair<string, List<Rec>>(kv.Key, own));
                 foreach (string f in kv.Value)
                 {
                     try { result.Bytes += new FileInfo(f).Length; result.Files++; }
