@@ -233,6 +233,59 @@ namespace Aitri.Mcp.Tests
             Assert.Equal("Archiv/2025/neu.pdf", g.Display(@"C:\Daten\Archiv\2025\neu.pdf"));
             Assert.True(g.IsInside(@"c:\daten\archiv\2025\rechnung.pdf"));
         }
+
+        /// <summary>
+        /// Fremde Rechner und Geräte werden schon am Text abgewiesen – ohne einen einzigen Dateisystemaufruf (sonst meldete sich Windows beim
+        /// fremden Rechner mit den Anmeldedaten des Benutzers an oder öffnete eine Pipe), mit derselben Antwort wie „nicht gefunden“.
+        /// </summary>
+        [Theory]
+        [InlineData(@"\\other\x\y")]
+        [InlineData(@"\\host@80\x")]
+        [InlineData(@"\\host@SSL@443\x\y")]
+        [InlineData(@"//other/x/y")]
+        [InlineData(@"\\?\GLOBALROOT\Device\NamedPipe\x")]
+        [InlineData(@"\\.\pipe\x")]
+        [InlineData(@"\\?\UNC\other\x\y")]
+        [InlineData(@"\\?\UNC\server\share\Archiv\a.pdf")]   // auch die Freigabe selbst nicht in Namensraumform, wenn sie nicht so eingetragen ist
+        [InlineData(@"\\?\C:\Daten\Archiv\2025\Rechnung.pdf")]
+        [InlineData(@"\\server")]
+        [InlineData(@"\\server\other\x")]
+        [InlineData(@"1:\Daten\Archiv")]
+        public void Resolve_ForeignHostOrDevice_NoFileSystemCall_NotFound(string request)
+        {
+            LinkedFs fs = Archive().File(@"\\server\share\Archiv\a.pdf");
+            var g = new ShareGuard(fs, [Share(@"C:\Daten\Archiv", McpAccess.Propose), Share(@"\\server\share\Archiv", McpAccess.Propose)]);
+            fs.Calls.Clear();
+
+            Assert.Null(g.Resolve(request, true, McpAccess.Read));
+            Assert.Null(g.Resolve(request, false, McpAccess.Propose));
+            Assert.Null(g.Display(request));
+            Assert.False(g.IsInside(request));
+            Assert.Empty(fs.Calls);
+        }
+
+        [Fact]
+        public void Resolve_UncShare_FullUncRequestInside()
+        {
+            LinkedFs fs = new LinkedFs().File(@"\\server\share\Archiv\2025\a.pdf").File(@"\\server\share\Privat\b.pdf");
+            var g = new ShareGuard(fs, [Share(@"\\server\share\Archiv")]);
+
+            ResolvedPath r = Assert.IsType<ResolvedPath>(g.Resolve(@"\\SERVER\Share\Archiv\2025\a.pdf", true, McpAccess.Read));
+            Assert.Equal(@"\\server\share\Archiv\2025\a.pdf", r.FullPath);
+            Assert.Equal("Archiv/2025/a.pdf", r.Display);
+            Assert.Equal("Archiv/2025/a.pdf", g.Display(@"\\server\share\Archiv\2025\a.pdf"));
+            Assert.Null(g.Resolve(@"\\server\share\Privat\b.pdf", true, McpAccess.Read));   // gleicher Rechner, außerhalb: nicht gefunden
+
+            // eingetragen über ein Laufwerk: die aufgelöste UNC-Wurzel zählt; in Namensraumform eingetragen: genau diese Form
+            LinkedFs mapped = new LinkedFs().File(@"\\server\share\Archiv\a.pdf").Link(@"Z:\", @"\\server\share");
+            Assert.Equal("Archiv/a.pdf", new ShareGuard(mapped, [Share(@"Z:\Archiv")]).Display(@"\\server\share\Archiv\a.pdf"));
+            LinkedFs ns = new LinkedFs().File(@"C:\Daten\Archiv\a.pdf").Link(@"\\?\C:\", @"C:\");
+            var nsGuard = new ShareGuard(ns, [Share(@"\\?\C:\Daten\Archiv")]);
+            Assert.Equal("Archiv/a.pdf", nsGuard.Display(@"\\?\C:\Daten\Archiv\a.pdf"));
+            ns.Calls.Clear();
+            Assert.Null(nsGuard.Display(@"\\?\C:\Daten\Privat\x.pdf"));
+            Assert.Empty(ns.Calls);
+        }
     }
 
     /// <summary>
@@ -244,6 +297,9 @@ namespace Aitri.Mcp.Tests
     {
         readonly Dictionary<string, (string Path, bool IsDir)> _items = new(StringComparer.OrdinalIgnoreCase);
         readonly List<(string Link, string Target)> _links = [];
+
+        /// <summary>Jeder Aufruf mit Pfad oder Name (Methode: Argument) – für „kein Dateisystemaufruf“.</summary>
+        public List<string> Calls { get; } = [];
 
         public StringComparer NameComparer => StringComparer.OrdinalIgnoreCase;
 
@@ -286,10 +342,11 @@ namespace Aitri.Mcp.Tests
             return _items.TryGetValue(p, out var item) ? item.Path : null;
         }
 
-        public string? FinalPath(string path) => Follow(path);
+        public string? FinalPath(string path) { Calls.Add(@"FinalPath: " + path); return Follow(path); }
 
         public FileEntry? Stat(string path)
         {
+            Calls.Add(@"Stat: " + path);
             string? p = Follow(path);
             if (p != null) return new FileEntry { Name = FsPath.Name(p), Kind = _items[p].IsDir ? EntryKind.Directory : EntryKind.File };
             string n = FsPath.Normalize(path);
@@ -297,7 +354,10 @@ namespace Aitri.Mcp.Tests
         }
 
         public string? ValidateName(string name)
-            => name.Length == 0 || name.Contains(':') || name.Split('.')[0].Equals("CON", StringComparison.OrdinalIgnoreCase) ? "ungültig" : null;
+        {
+            Calls.Add(@"ValidateName: " + name);
+            return name.Length == 0 || name.Contains(':') || name.Split('.')[0].Equals("CON", StringComparison.OrdinalIgnoreCase) ? "ungültig" : null;
+        }
 
         public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct) => throw new NotSupportedException();
         public void CreateDirectory(string path) => throw new NotSupportedException();
@@ -309,10 +369,10 @@ namespace Aitri.Mcp.Tests
         public Stream OpenRead(string path) => throw new NotSupportedException();
         public Stream Create(string path, bool overwrite) => throw new NotSupportedException();
         public void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes) => throw new NotSupportedException();
-        public long FreeSpace(string dir) => -1;
-        public bool IsInUse(string path) => false;
-        public bool SameVolume(string a, string b) => true;
-        public bool IsNetwork(string path) => false;
-        public IReadOnlyList<DriveEntry> Drives() => [];
+        public long FreeSpace(string dir) { Calls.Add(@"FreeSpace: " + dir); return -1; }
+        public bool IsInUse(string path) { Calls.Add(@"IsInUse: " + path); return false; }
+        public bool SameVolume(string a, string b) { Calls.Add(@"SameVolume: " + a); return true; }
+        public bool IsNetwork(string path) { Calls.Add(@"IsNetwork: " + path); return false; }
+        public IReadOnlyList<DriveEntry> Drives() { Calls.Add(@"Drives"); return []; }
     }
 }
