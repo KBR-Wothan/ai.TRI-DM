@@ -673,7 +673,7 @@ namespace Aitri.Tests
             Assert.Equal("file.copy", w.Keys.Lookup(KeyChord.Parse("Ctrl+Shift+C")));
 
             ContextMenu m = RightClickRow(w, rt, "eins.txt");
-            Assert.Equal(("Pfad kopieren", (string?)null), CommandMenu.HeaderOf(Item(m, "nav.copyPath")));
+            Assert.Equal(("Als Pfad kopieren", (string?)null), CommandMenu.HeaderOf(Item(m, "nav.copyPath")));
             Assert.Equal(("Kopieren", "F5"), CommandMenu.HeaderOf(Item(m, "file.copy")));
             CloseMenu(w);
 
