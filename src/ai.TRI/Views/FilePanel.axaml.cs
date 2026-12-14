@@ -22,6 +22,7 @@ namespace Aitri.Views
     {
         const string ActiveClass = "active";
         const string NewTabCommand = "tab.new";
+        const string FavoriteCommand = @"tab.favorite";
         const string GapsCommand = @"search.gaps";
 
         PanelSide? _side;
@@ -49,6 +50,7 @@ namespace Aitri.Views
             Header.Pressed += FocusList;
             Header.SortRequested += OnSortRequested;
             TabBar.TabClicked += OnTabClicked;
+            TabBar.TabFavoriteRequested += _ => CommandRequested?.Invoke(FavoriteCommand);   // der Tab ist durch den ersten Klick schon aktiv
             TabBar.TabCloseRequested += OnTabCloseRequested;
             TabBar.NewTabRequested += () =>
             {

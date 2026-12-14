@@ -397,8 +397,10 @@ namespace Aitri.Tests
             // Rechtsklick auf den ersten Tab: er wird aktiv, die Befehle wirken auf ihn
             ContextMenu m = RightClick(w, CenterOf(w, strip.Items[0]));
             Assert.Equal(0, side.ActiveIndex);
-            Assert.Equal(new[] { "tab.close", "tab.duplicate", "tab.closeOthers" }, Ids(m));
-            Assert.Equal(new[] { "Schließen", "Duplizieren", "Andere schließen" }, CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
+            Assert.Equal(new[] { "tab.close", "tab.duplicate", "tab.closeOthers", "tab.favorite" }, Ids(m));
+            Assert.Equal(new[] { "Schließen", "Duplizieren", "Andere schließen", "Favoritenreiter" },
+                CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
+            Assert.False(Item(m, "tab.favorite").IsChecked);
             Assert.Equal(KeyDisplay.First(w.Keys, "tab.close"), CommandMenu.HeaderOf(Item(m, "tab.close")).Key);
             Assert.Null(CommandMenu.HeaderOf(Item(m, "tab.duplicate")).Key);
 

@@ -3848,3 +3848,8 @@
 3964	registerkarte tab
 3965	„In neuem Tab öffnen“ gibt es für Ordner.
 3966	Diesen Dialog gibt es nur unter Windows.
+3967	Favoritenreiter
+3968	Favoritenreiter: öffnet bei jedem Start. Doppelklick hebt das auf.
+3969	Favoritenreiter an/aus
+3970	herz anheften merken immer öffnen start
+3971	Nur ein Tab mit einem Ordner kann Favoritenreiter sein.

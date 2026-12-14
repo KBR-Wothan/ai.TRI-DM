@@ -9,10 +9,14 @@ namespace Aitri
         public SortKey Sort;
         public bool Descending;
 
+        /// <summary>Favoritenreiter (<see cref="PanelTab.IsFavorite"/>).</summary>
+        public bool Favorite;
+
         /// <summary>
         /// Die Tabs einer Seite für die Sitzung: nur Ordner-Tabs (Listen werden nicht wiederhergestellt, Konzept 5.1). Hätte die Seite keinen,
         /// wird der Ordner ihres aktiven Listen-Tabs als Ordner-Tab gespeichert, sortiert nach Name. <paramref name="active"/> zeigt auf den
         /// gespeicherten Tab, der dem aktiven entspricht: er selbst, bei einer Liste der nächste Ordner-Tab davor (sonst der danach).
+        /// Geschlossene Favoritenreiter (<see cref="PanelSide.ClosedFavorites"/>) kommen hinter die offenen.
         /// </summary>
         public static List<TabState> FromSide(PanelSide side, out int active)
         {
@@ -22,10 +26,24 @@ namespace Aitri
             for (int i = 0; i < side.Tabs.Count; i++)
             {
                 PanelTab t = side.Tabs[i];
-                if (t.IsList) continue;
+                if (t.IsList)
+                {
+                    // ein Favoritenreiter, der gerade eine Liste zeigt, bleibt erhalten: mit dem Ordner, aus dem die Liste kommt
+                    if (t.IsFavorite) saved.Add(new TabState { Path = t.Path, Sort = SortKey.Name, Favorite = true });
+                    continue;
+                }
                 if (i == side.ActiveIndex) active = saved.Count;
                 else if (i < side.ActiveIndex) before = saved.Count;
-                saved.Add(new TabState { Path = t.Path, Sort = t.View.Sort, Descending = t.View.Descending });
+                saved.Add(new TabState { Path = t.Path, Sort = t.View.Sort, Descending = t.View.Descending, Favorite = t.IsFavorite });
+            }
+            // geschlossene Favoritenreiter: hinter die offenen, damit sie beim nächsten Start wieder links stehen
+            if (side.ClosedFavorites.Count > 0)
+            {
+                int at = 0;
+                while (at < saved.Count && saved[at].Favorite) at++;
+                saved.InsertRange(at, side.ClosedFavorites);
+                if (active >= at) active += side.ClosedFavorites.Count;
+                if (before >= at) before += side.ClosedFavorites.Count;
             }
             if (saved.Count == 0)
             {
