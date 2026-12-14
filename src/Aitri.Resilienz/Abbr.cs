@@ -127,6 +127,28 @@ namespace Aitri.Resilienz
             return Settings.Save();
         }
 
+        /// <summary>
+        /// Abkürzungen für das Kürzen in ai.TRI (U3, Entscheidung Knud 2026-12-14: eine Liste, Werksliste in Benennung): die Begriffe aus
+        /// Einstellungen → Benennung (<paramref name="own"/>) und dazu fest die Wörter zum Weglassen der Werksliste (dort ohne Kurzform nicht
+        /// eintragbar). Längste Langform zuerst.
+        /// </summary>
+        public static List<KeyValuePair<string, string>> ForShortening(IEnumerable<KeyValuePair<string, string>> own)
+        {
+            var list = new List<KeyValuePair<string, string>>();
+            foreach (var kv in own ?? Enumerable.Empty<KeyValuePair<string, string>>())
+                if (!string.IsNullOrWhiteSpace(kv.Key) && !list.Any(x => Same(x.Key, kv.Key.Trim()))) list.Add(new KeyValuePair<string, string>(kv.Key.Trim(), (kv.Value ?? "").Trim()));
+            foreach (AbbrEntry d in Defaults().Where(x => x.Omit))
+                if (!list.Any(x => Same(x.Key, d.Long))) list.Add(new KeyValuePair<string, string>(d.Long, d.Short));
+            return list.OrderByDescending(x => x.Key.Length).ToList();
+        }
+
+        /// <summary>Die Abkürzungen der Werksliste mit Kurzform – einmalig in die Begriffe von Benennung übernommen (eigene gehen vor).</summary>
+        public static List<KeyValuePair<string, string>> FactoryTerms()
+            => Defaults().Where(x => !x.Omit).Select(x => new KeyValuePair<string, string>(x.Long, x.Short)).ToList();
+
+        /// <summary>Schlüssel in resilienz.ini: Werksliste schon in Benennung übernommen.</summary>
+        public const string KeyFactoryMoved = "Pruefen.WerkslisteInBenennung";
+
         /// <summary>Eingeschaltete Einträge beider Arten für das Kürzen, längste Langform zuerst (weglassen = leerer Wert).</summary>
         public static List<KeyValuePair<string, string>> Active()
         {
