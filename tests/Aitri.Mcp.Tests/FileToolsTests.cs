@@ -423,6 +423,49 @@ namespace Aitri.Mcp.Tests
             Assert.Equal(whole, read.ToString());
         }
 
+        /// <summary>
+        /// Fix-Runde 1: Zeichen, die JSON als \uXXXX maskiert (private Zeichen, Emoji), kosten in der Antwortzeile ab 2025-06-18 bis zu 13 Bytes
+        /// je UTF-16-Einheit (structuredContent und doppelt maskiert in content[0].text). Über die Sitzung: jede Zeile höchstens 1 MB, nextOffset
+        /// gesetzt, Weiterlesen liefert den ganzen Text ohne Verlust und ohne Doppeltes.
+        /// </summary>
+        [Theory]
+        [InlineData("privat")]
+        [InlineData("emoji")]
+        public async Task ReadText_EscapedChars_LineWithin1MB_PagedWithoutLoss(string kind)
+        {
+            string path = _t.File("Archiv/Zeichen.txt", "x");
+            string whole = kind == "privat" ? new string('', 100_000) : string.Concat(Enumerable.Repeat("😀", 100_000));
+            _reader.Texts[_fs.FinalPath(path)!] = Text(whole);
+            using var host = new TestHost(Tools().ToArray()) { Settings = _settings };
+            using McpTestClient c = McpTestClient.ForSession(host);
+            await c.InitializeAsync(version: "2025-06-18", ct: Ct);
+
+            var read = new StringBuilder();
+            int offset = 0, calls = 0;
+            while (true)
+            {
+                int before = c.RawLines.Count;
+                JsonElement resp = await c.ToolAsync("read_text", new JsonObject { ["path"] = "Archiv/Zeichen.txt", ["offset"] = offset }, Ct);
+                string line = c.RawLines.Skip(before).Single(l => l.Contains("\"result\"", StringComparison.Ordinal));
+                Assert.True(Encoding.UTF8.GetByteCount(line) <= McpProtocol.MaxResultBytes, Encoding.UTF8.GetByteCount(line).ToString());
+                Assert.False(McpTestClient.IsToolError(resp), McpTestClient.ToolText(resp));
+                JsonElement r = McpTestClient.Structured(resp);
+                Assert.Equal(offset, r.GetProperty("offset").GetInt32());
+                string text = r.GetProperty("text").GetString()!;
+                Assert.NotEmpty(text);
+                Assert.True(text.Length <= FileTools.MaxChars);
+                Assert.False(char.IsHighSurrogate(text[^1]));
+                read.Append(text);
+                calls++;
+                if (!r.TryGetProperty("nextOffset", out JsonElement next)) break;
+                Assert.Equal(offset + text.Length, next.GetInt32());
+                offset = next.GetInt32();
+                Assert.True(calls < 50);
+            }
+            Assert.True(calls > 1, "nextOffset nie gesetzt");
+            Assert.Equal(whole, read.ToString());
+        }
+
         [Fact]
         public async Task ReadText_Scan_StateNoTextLayer()
         {
