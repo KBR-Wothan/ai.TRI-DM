@@ -83,8 +83,18 @@ namespace Aitri
         /// sich nicht lesen lässt, nennt <paramref name="badLines"/> (Zeilennummern ab 1). Pfade: "\" wird zu "/", ein führendes "./" fällt weg;
         /// sonst bleibt der Pfad, wie er dasteht (die Prüfung, wohin er führt, ist Sache des Prüfens).
         /// </summary>
-        public static IReadOnlyList<ChecksumLine> Parse(string text, out IReadOnlyList<int> badLines)
+        public static IReadOnlyList<ChecksumLine> Parse(string text, out IReadOnlyList<int> badLines) => Parse(text, out badLines, out _);
+
+        /// <summary>Höchstlänge einer Zeile; längere zählen als unlesbar, ohne kopiert zu werden.</summary>
+        public const int MaxLineLength = 32 * 1024;
+
+        /// <summary>So viele unlesbare Zeilen nennt <paramref name="badLines"/> einzeln; <paramref name="badTotal"/> zählt alle.</summary>
+        public const int MaxReportedBadLines = 100;
+
+        /// <summary>Wie <see cref="Parse(string, out IReadOnlyList{int})"/>; <paramref name="badLines"/> hat höchstens <see cref="MaxReportedBadLines"/> Nummern, <paramref name="badTotal"/> ist die genaue Zahl.</summary>
+        public static IReadOnlyList<ChecksumLine> Parse(string text, out IReadOnlyList<int> badLines, out int badTotal)
         {
+            badTotal = 0;
             var lines = new List<ChecksumLine>();
             var bad = new List<int>();
             if (text.Length > 0 && text[0] == '\uFEFF') text = text.Substring(1);
@@ -93,7 +103,7 @@ namespace Aitri
             {
                 int end = pos;
                 while (end < text.Length && text[end] != '\n' && text[end] != '\r') end++;
-                string line = text.Substring(pos, end - pos);
+                int start = pos, length = end - pos;
                 pos = end;
                 if (pos < text.Length)
                 {
@@ -101,13 +111,24 @@ namespace Aitri
                     pos++;
                 }
                 number++;
-                string t = line.TrimStart();
+                if (length > MaxLineLength)
+                {
+                    NoteBad(bad, ref badTotal, number);
+                    continue;
+                }
+                string t = text.Substring(start, length).TrimStart();
                 if (t.Length == 0 || t[0] == '#') continue;
                 if (TryParseLine(t, out ChecksumLine? parsed)) lines.Add(parsed);
-                else bad.Add(number);
+                else NoteBad(bad, ref badTotal, number);
             }
             badLines = bad;
             return lines;
+        }
+
+        static void NoteBad(List<int> bad, ref int total, int number)
+        {
+            total++;
+            if (bad.Count < MaxReportedBadLines) bad.Add(number);
         }
 
         static bool TryParseLine(string line, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ChecksumLine? parsed)
