@@ -131,6 +131,9 @@ $uncPatterns = @(
     [regex]'(?<![\\a-z0-9])\\\\[a-z0-9][a-z0-9_\-]{0,62}\\[a-z0-9 _.$\-]{2}',
     [regex]'(?<!(?:[\\a-z0-9])\x00)\\\x00\\\x00[a-z0-9]\x00(?:[a-z0-9_\-]\x00){0,62}\\\x00(?:[a-z0-9 _.$\-]\x00){2}'
 )
+# Beispiel-Freigaben aus der eingebauten Hilfe von rclone (tools\rclone.exe, "rclone mount"): keine echten Rechner, deshalb vor der
+# UNC-Pruefung herausgenommen - nur genau diese Texte, Benutzername, Rechnername und Build-Pfade werden weiter ueberall gesucht
+$uncExamples = @(foreach ($e in '\\server\share', '\\cloud\remote') { Get-Variants $e })
 $files = @(Get-ChildItem $out -Recurse -File)
 $hits = 0
 foreach ($file in $files) {
@@ -138,7 +141,9 @@ foreach ($file in $files) {
     $rel = $file.FullName.Substring($out.Length + 1)
     $found = @($needles | Where-Object { $hay.Contains($_.Text) } | ForEach-Object { $_.Label })
     if ($vPatterns | Where-Object { $_.IsMatch($hay) }) { $found += 'V:\' }
-    if ($uncPatterns | Where-Object { $_.IsMatch($hay) }) { $found += 'UNC-Pfad' }
+    $hayUnc = $hay
+    foreach ($e in $uncExamples) { $hayUnc = $hayUnc.Replace($e, '') }
+    if ($uncPatterns | Where-Object { $_.IsMatch($hayUnc) }) { $found += 'UNC-Pfad' }
     foreach ($label in ($found | Sort-Object -Unique)) { Write-Host "  FUND: $label in $rel"; $hits++ }
 }
 if ($hits -gt 0) { Stop-Release "$hits Fund(e) von Benutzername, Rechnername oder Build-Pfaden im Paket." }
