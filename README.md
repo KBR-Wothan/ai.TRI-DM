@@ -237,7 +237,8 @@ liegt der Einstellungsordner auf einem hängenden Netzlaufwerk, friert das Fenst
 - **ai.TRI als MCP-Server** (Vorgabe aus): KI-Programme wie Claude Desktop und Claude Code lesen in freigegebenen Ordnern und – nur wenn
   freigegeben – die Belegdaten einzelner Mandanten; ändern geht nur über **Pläne**, die man im Planfenster bestätigt (nie überschreiben,
   nie endgültig löschen, ein Strg+Z für den ganzen Plan); jeder Zugriff steht im **Verlauf** (ohne Inhalte).
-- **Nach Updates suchen** (Befehlspalette, Infofenster) öffnet die Seite der Veröffentlichungen im Browser.
+- **Nach Updates suchen** (Befehlspalette, Infofenster) prüft, lädt und installiert neue Versionen aus dem Programm – nur mit gültiger
+  Signatur des Herausgebers (siehe *Updates*).
 - **Feinschliff** aus Stand 4 und 4.1 (u. a. Texte, CSV-Export gegen Formeln geschützt, Rücknahme mit fremdem Inhalt in einem neu
   angelegten Ordner), Selbsttests `zip` und `overview`.
 
@@ -791,10 +792,38 @@ Hand steht in `docs/Pruefliste-Pruefen.md`.
   nicht, kommt nach höchstens 5 Sekunden „Das Windows-Menü antwortet nicht …“ bzw. „Das Eigenschaftenfenster antwortet nicht …“; ai.TRI
   bleibt die ganze Zeit bedienbar.
 
-## Nach Updates suchen
+## Updates
 
-Befehlspalette → **„Nach Updates suchen“** (auch als Knopf im Infofenster) öffnet die Seite der Veröffentlichungen des Repositorys im
-Browser. ai.TRI selbst fragt nichts im Netz ab und lädt nichts herunter; ob eine neuere Version da ist, sieht man auf der Seite.
+Befehlspalette → **„Nach Updates suchen“** (auch als Knopf im Infofenster) öffnet das Updatefenster. ai.TRI fragt die Veröffentlichungen
+dieses Repositorys auf GitHub ab und bietet eine neuere Version nur an, wenn ihr **Manifest gültig signiert** ist. Ein Klick auf
+**„Installieren und neu starten“** lädt das Paket, prüft es, beendet ai.TRI samt Infobereich und tauscht die Programmdateien aus; danach
+startet die neue Version. Startet sie nicht binnen zwei Minuten, kommt der vorige Stand zurück. Beim Start fragt ai.TRI höchstens einmal
+am Tag selbst nach und meldet eine neue Version in der Meldungszeile – installiert wird nie ohne Klick (Schalter im Updatefenster:
+„Beim Start täglich prüfen“).
+
+**Warum man dem Update trauen kann:**
+
+- Jedes Release hat neben dem Zip ein **Manifest** (`ai.TRI-<Version>-win-x64.manifest.json`: Version, Dateiname, Größe, SHA-256 des
+  Zips) und dessen **Signatur** (`….manifest.json.sig`, ECDSA P-256). Der öffentliche Schlüssel ist ins Programm eingebaut
+  (`src/Aitri.Core/Updates/release-keys.txt`), den privaten hat nur der Herausgeber, nicht exportierbar und mit Kennwort im
+  Windows-Schlüsselspeicher. Wer das GitHub-Konto oder ein Release übernimmt, kann deshalb kein Update unterschieben – die `.sha256` allein
+  würde das nicht leisten, sie liegt auf demselben Server.
+- Geprüft wird zweimal: im Programm vor dem Angebot und vor dem Download, und noch einmal im Hilfsprozess `aitri-updater.exe` aus dem
+  installierten Programmordner, bevor er etwas anfasst – mit den Schlüsseln aus seinem eigenen, schon installierten Stand. Er hält das
+  Paket dabei offen, sodass es niemand zwischen Prüfen und Entpacken tauschen kann.
+- Nur eine **höhere Version** als die installierte, und nur, wenn die Version im signierten Manifest zum Release passt (kein Rückfall auf
+  eine ältere, ebenfalls signierte Fassung). Nur HTTPS, nur dieses Repository, Weiterleitungen nur zu GitHub.
+- Das Paket darf nur Dateien im Ordner `ai.TRI/` enthalten (keine Pfade nach außen) und muss `ai.TRI.exe`, `ai.TRI.dll` und
+  `aitri-updater.exe` mitbringen.
+
+**Was beim Austausch passiert:** Der Hilfsprozess wartet, bis ai.TRI und der Infobereich beendet sind (eine laufende MCP-Brücke für
+Claude Desktop darf weiterlaufen), verschiebt den bisherigen Stand nach `<Programmordner>\.update-alt`, legt den neuen an seine Stelle
+und startet ai.TRI. Der Ordner **`Einstellungen` und `portable.txt` bleiben unberührt**. Der vorige Stand wird beim nächsten Start
+gelöscht. Protokoll des Hilfsprozesses: `%LOCALAPPDATA%\ai.TRI\Update\<Version>\updater.log`.
+
+**Grenzen:** Liegt das Programm in einem schreibgeschützten Ordner (z. B. `C:\Program Files`), geht das Update nur von Hand – ein
+Austausch dort bräuchte Administratorrechte, und ein erhöhter Prozess, der Dateien aus dem Benutzerprofil übernimmt, wäre ein Einfallstor.
+Die erste Version mit Updater muss einmal von Hand installiert werden. Laufen noch Aufträge im Fenster, wartet man sie ab.
 
 ## KI
 
@@ -1631,7 +1660,7 @@ Umschalt+F5 / Umschalt+F6, Favoriten Strg+Umschalt+D, Ansehen Alt+V, Bearbeiten 
 | Übersichten öffnen | – |
 | KI-Programme (MCP) / MCP-Verlauf | – |
 | Aufträge anzeigen | Strg+J |
-| Nach Updates suchen (öffnet die Seite der Veröffentlichungen im Browser; auch im Infofenster) | – |
+| Nach Updates suchen (Updatefenster: prüfen, laden, installieren; auch im Infofenster) | – |
 | Alle Aufträge anhalten / fortsetzen / abbrechen | – |
 | Befehlspalette | Strg+P |
 | Einstellungen | Strg+, |
@@ -1671,9 +1700,13 @@ build.cmd release
 baut das Release-Paket – nur aus dem eingecheckten Stand (sonst Abbruch): ohne Debug-Dateien, deterministisch, mit neutralen
 Quellpfaden und mit Lizenzen, Tesseract (`tools\tesseract`) und dieser Anleitung im Ordner (Links auf Dateien, die nur im Repository
 liegen, zeigen dort auf GitHub). Jede ausgelieferte Datei muss eine eigene sein (auch der Leseprozess `aitri-docreader.exe` und der
-PDF-Hilfsprozess `aitri-pdftool.exe`) oder mit vollem relativem Pfad in `THIRD-PARTY-NOTICES.md` stehen, und jede Datei wird auf den
+PDF-Hilfsprozess `aitri-pdftool.exe` und der Hilfsprozess der Updates `aitri-updater.exe`) oder mit vollem relativem Pfad in `THIRD-PARTY-NOTICES.md` stehen, und jede Datei wird auf den
 Windows-Benutzernamen, den Rechnernamen, Build-Pfade und UNC-Pfade durchsucht; sonst bricht der Bau ab. Ergebnis:
-`publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als `.sha256`-Datei).
+`publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als `.sha256`-Datei), dazu das **signierte Manifest** für Updates aus
+dem Programm (`.manifest.json` und `.manifest.json.sig`; Windows fragt dabei nach dem Kennwort des Schlüssels). Zum Release gehören alle vier
+Dateien. Den Signaturschlüssel legt einmalig `tools\release-key.ps1` an (nicht exportierbar, mit Kennwort, im Schlüsselspeicher des
+angemeldeten Benutzers); es trägt den öffentlichen Teil in `src/Aitri.Core/Updates/release-keys.txt` ein, der dann eingecheckt wird. Fehlt
+der Schlüssel oder steht er dort nicht, bricht `build.cmd release` ab.
 
 **PDFsharp bleibt auf genau Version 6.2.4** (`[6.2.4]` in `src/Aitri.Pdf/Aitri.Pdf.csproj`, MIT-Lizenz): Ab Version 6.5 steht PDFsharp
 unter der AGPL-3.0 (oder einer kaufbaren Lizenz) – es darf deshalb nicht aktualisiert werden, auch nicht bei einem allgemeinen Update

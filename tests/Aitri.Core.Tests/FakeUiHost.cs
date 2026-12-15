@@ -51,7 +51,7 @@ namespace Aitri.Core.Tests
         public Task ShowMcpSettingsAsync() => Done(nameof(ShowMcpSettingsAsync));
         public Task ShowMcpHistoryAsync() => Done(nameof(ShowMcpHistoryAsync));
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
-        public Task OpenReleasePageAsync() => Done(nameof(OpenReleasePageAsync));
+        public Task CheckUpdatesAsync() => Done(nameof(CheckUpdatesAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
         public Task ShowColumnsAsync() => Done(nameof(ShowColumnsAsync));

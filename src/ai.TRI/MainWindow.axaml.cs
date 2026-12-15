@@ -244,8 +244,13 @@ namespace Aitri
             ArchiveHint = _ui!.ArchiveHintAsync();
             _ = ArchiveHint.ContinueWith(t => Trace.TraceError(@"MainWindow: archive hint " + t.Exception?.GetBaseException()), CancellationToken.None,
                 TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            // Updates: Reste früherer Updates wegräumen, tägliche Prüfung (nur im echten Programmstart; Fehler bleiben still)
+            UpdateWork = _ui!.StartupUpdateWorkAsync();
             FirstFrameRendered?.Invoke();
         }
+
+        /// <summary>Aufräumen und tägliche Prüfung der Updates (für Tests).</summary>
+        internal Task? UpdateWork { get; private set; }
 
         /// <summary>Die Start-Hooks der Jobs (<see cref="StartupJobs"/>), sobald sie laufen (für Tests).</summary>
         internal Task? StartJobs { get; private set; }
