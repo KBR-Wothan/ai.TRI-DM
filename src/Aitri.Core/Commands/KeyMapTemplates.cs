@@ -7,7 +7,7 @@ namespace Aitri
     /// <summary>
     /// Die mitgelieferten Tastenbelegungen. "commander": Standard unter Windows (F-Tasten, Strg). "explorer": wie der Windows Explorer
     /// (F2, F3/Strg+F, F4/Alt+D, F5, Entf, Strg+Umschalt+N, Rücktaste, Alt+↑, Strg+X/C/V). "mac": Cmd-Kürzel, keine F-Tasten.
-    /// Strg+1 … Strg+6 und Cmd+1 … Cmd+6 gehören den Bereichsknöpfen. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar (Ausnahme cmdline.run: Enter in der
+    /// Strg+1 … Strg+6 und Cmd+1 … Cmd+6 gehören den Bereichsmenüs der Menüleiste. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar (Ausnahme cmdline.run: Enter in der
     /// Befehlszeile, von der Oberfläche ausgelöst).
     /// <para>
     /// Die Mac-Kürzel aus dem Konzept 5.3 (Cmd+F Suchen, Cmd+Alt+Y Schnellansicht) sind vergeben.
