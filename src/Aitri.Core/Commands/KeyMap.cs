@@ -13,11 +13,11 @@ namespace Aitri
     /// </summary>
     public sealed class KeyMap
     {
-        /// <summary>Zahl der Bereichsknöpfe mit Taste (Strg+1 … Strg+6, Mac Cmd+1 … Cmd+6).</summary>
+        /// <summary>Zahl der Bereichsmenüs der Menüleiste mit Taste (Strg+1 … Strg+6, Mac Cmd+1 … Cmd+6).</summary>
         public const int AreaKeys = 6;
 
         /// <summary>
-        /// Für die Bereichsknöpfe reserviert (Konzept 5.2a; Strg+1 … Strg+6 in der Reihenfolge der Bereichsleiste); kein Befehl darf sie belegen.
+        /// Für die Bereichsmenüs reserviert (Konzept 5.2a; Strg+1 … Strg+6 in der Reihenfolge der Menüleiste); kein Befehl darf sie belegen.
         /// </summary>
         public static readonly KeyChord[] Reserved = Enumerable.Range(1, AreaKeys).Select(n => new KeyChord(Mods.Ctrl, "D" + n)).ToArray();
 
