@@ -18,7 +18,8 @@ namespace Aitri
         /// Ohne Angaben: das Programm. <c>--selftest …</c>: Selbsttest (siehe <see cref="SelfTest"/>) – <c>perf</c> ohne Fenster,
         /// <c>start</c> mit dem normalen Fenster. Ungültige Angaben dazu beenden mit Exit <see cref="SelfTest.ErrorExit"/> und einer
         /// Meldung auf stderr, ohne ein Fenster zu öffnen. <c>--job "&lt;Name&gt;"</c>: den Job einmal abarbeiten, ohne Fenster und bevor
-        /// Avalonia startet (<see cref="CommandLineJob"/>); Rückgabewert nach dem Ergebnis des Laufs. <c>--tray [--autostart]</c>: der
+        /// Avalonia startet (<see cref="CommandLineJob"/>); Rückgabewert nach dem Ergebnis des Laufs. <c>--cli job …</c>: Kommandozeile des ArchiveManagers
+        /// (<see cref="CommandLineCli"/>). <c>--tray [--autostart]</c>: der
         /// Infobereich-Prozess ohne Hauptfenster (<see cref="TrayMode"/>; läuft für den Einstellungsort schon einer, sofort Exit 0).
         /// <c>--inbox ["&lt;Job&gt;"]</c>: das Programm, danach den Belegeingang öffnen (<see cref="IUiHost.OpenInboxAsync"/>) – so öffnet der
         /// Klick auf eine Meldung des Infobereichs ai.TRI. <c>--tasks</c>: das Programm, danach das Aufgabenfenster
@@ -58,6 +59,7 @@ namespace Aitri
             return args[0] switch
             {
                 CommandLineJob.Option => @"Job",
+                CommandLineCli.Option => @"Job",
                 TrayMode.Option => @"Infobereich",
                 SelfTest.Option => null,
                 _ => @"Fenster",
@@ -86,6 +88,7 @@ namespace Aitri
         static int RunCore(string[] args)
         {
             if (args.Length > 0 && args[0] == CommandLineJob.Option) return CommandLineJob.RunFromArgs(args);
+            if (args.Length > 0 && args[0] == CommandLineCli.Option) return CommandLineCli.RunFromArgs(args);
             if (args.Length > 0 && args[0] == TrayMode.Option) return TrayMode.RunFromArgs(args);
             SelfTestRequest? selfTest = null;
             if (args.Length > 0 && args[0] == SelfTest.Option)

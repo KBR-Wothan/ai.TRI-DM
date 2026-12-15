@@ -3964,7 +3964,6 @@
 4833	Download files that OneDrive keeps online only (“on demand”) for mirroring; otherwise they are skipped.
 4834	Mirror once every time ai.TRI starts.
 4835	The selected account with the folder at the provider as target
-4836	No cloud account set up yet.
 4837	Choose source
 4838	The source “{0}” is already listed.
 4839	Please enter the time as hh:mm, e.g. 22:00.
@@ -4004,3 +4003,43 @@
 4875	Mirror: new job …
 4876	The job “{0}” is running – it can only be deleted after the run.
 4877	E_xclusions
+4878	Usage: ai.TRI.exe --cli job \"<name or id>\" [ziel=<target>] [full=1] [dryrun=1]
+4879	“{0}” is not a mirror job – use: ai.TRI.exe --job \"{0}\"
+4880	_Sign in
+4881	_Next
+4882	Set up cloud account
+4883	Sign in to “{0}” again
+4884	Client secret
+4885	Provi_der
+4886	The account’s name in the target selection, e.g. “Dropbox private”.
+4887	Own client ID (recommended, otherwise leave empty):
+4888	Client _ID
+4889	Client _secret
+4890	Answer
+4891	Please enter a name for the account.
+4892	An account “{0}” already exists.
+4893	An own client ID needs its client secret.
+4894	Connecting to rclone …
+4895	Signing in …
+4896	Please sign in in the browser and allow access. This window waits until the sign-in is complete.
+4897	Try a_gain
+4898	Cancelling …
+4899	Sign in _again
+4900	Sign _out …
+4901	Cloud accounts
+4902	Accounts at Dropbox, OneDrive and Google Drive for cloud targets. The sign-in is stored encrypted on this computer.
+4903	The account list cannot be read: {0}
+4904	No account set up yet.
+4905	“{0}” is signed in.
+4906	“{0}” is signed in again.
+4907	Sign out “{0}”? The sign-in is removed from this computer; the files at the provider remain.
+4908	Sign _out
+4909	“{0}” is signed out.
+4910	_Accounts …
+4911	Set up cloud accounts, sign in again or sign out
+4912	No cloud account set up yet – sign in via “Accounts …”.
+4913	_Full compare
+4914	Mirror now and compare source and target completely – also finds what was changed or deleted by hand at the target. Takes longer.
+4915	The next run is a full compare run.
+4916	The full compare could not be requested: {0}
+4917	rclone: {0}

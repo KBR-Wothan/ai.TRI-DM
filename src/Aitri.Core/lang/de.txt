@@ -4686,7 +4686,6 @@
 4833	Dateien, die OneDrive „bei Bedarf“ nur online hält, zum Spiegeln herunterladen; sonst werden sie übergangen.
 4834	Bei jedem Start von ai.TRI einmal spiegeln.
 4835	Das gewählte Konto mit dem Ordner beim Anbieter als Ziel
-4836	Noch kein Cloud-Konto eingerichtet.
 4837	Quelle wählen
 4838	Die Quelle „{0}“ ist schon eingetragen.
 4839	Bitte die Uhrzeit als hh:mm eingeben, z. B. 22:00.
@@ -4728,3 +4727,43 @@
 4875	Spiegeln: neuer Job …
 4876	Der Job „{0}“ läuft gerade – löschen geht erst nach dem Lauf.
 4877	Ausschl_üsse
+4878	Aufruf: ai.TRI.exe --cli job \"<Name oder Id>\" [ziel=<Ziel>] [full=1] [dryrun=1]
+4879	„{0}“ ist kein Job zum Spiegeln – dafür: ai.TRI.exe --job \"{0}\"
+4880	_Anmelden
+4881	_Weiter
+4882	Cloud-Konto einrichten
+4883	„{0}“ neu anmelden
+4884	Client-Geheimnis
+4885	Anbie_ter
+4886	So heißt das Konto in der Auswahl der Ziele, z. B. „Dropbox privat“.
+4887	Eigene Client-ID (empfohlen, sonst leer lassen):
+4888	Client-_ID
+4889	Client-_Geheimnis
+4890	Antwort
+4891	Bitte einen Namen für das Konto eingeben.
+4892	Ein Konto „{0}“ gibt es schon.
+4893	Zur eigenen Client-ID gehört das Client-Geheimnis.
+4894	Verbinde mit rclone …
+4895	Anmeldung läuft …
+4896	Bitte im Browser anmelden und den Zugriff erlauben. Das Fenster wartet, bis die Anmeldung fertig ist.
+4897	Noch ein_mal
+4898	Breche ab …
+4899	Neu _anmelden
+4900	Ab_melden …
+4901	Cloud-Konten
+4902	Konten bei Dropbox, OneDrive und Google Drive für Cloud-Ziele. Die Anmeldung liegt verschlüsselt auf diesem Rechner.
+4903	Die Kontenliste ist nicht lesbar: {0}
+4904	Noch kein Konto eingerichtet.
+4905	„{0}“ ist angemeldet.
+4906	„{0}“ ist neu angemeldet.
+4907	„{0}“ abmelden? Die Anmeldung wird von diesem Rechner entfernt; die Dateien beim Anbieter bleiben.
+4908	Ab_melden
+4909	„{0}“ ist abgemeldet.
+4910	_Konten …
+4911	Cloud-Konten einrichten, neu anmelden oder abmelden
+4912	Noch kein Cloud-Konto eingerichtet – über „Konten …“ anmelden.
+4913	_Abgleichlauf
+4914	Jetzt spiegeln und dabei Quelle und Ziel vollständig vergleichen – findet auch, was am Ziel von Hand geändert oder gelöscht wurde. Dauert länger.
+4915	Der nächste Lauf ist ein Abgleichlauf (vollständiger Vergleich).
+4916	Der Abgleich ließ sich nicht anfordern: {0}
+4917	rclone: {0}

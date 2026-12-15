@@ -92,6 +92,8 @@ namespace Aitri.Tests
                 // U4: Daten verteilen › Spiegeln
                 ("MirrorWindow", new MirrorWindow(Mirror)),
                 ("MirrorJobDialog", new MirrorJobDialog(null, Mirror)),
+                ("MirrorAccountDialog", new MirrorAccountDialog(Mirror, null, [])),
+                ("MirrorAccountsWindow", new MirrorAccountsWindow(Mirror)),
             };
             // alle Textpaare, mit denen das Programm Rückfragen stellt (Text aus dem Code, daher hier über L.T)
             (string, string)[] pairs =
@@ -102,7 +104,7 @@ namespace Aitri.Tests
                 ("MCP-Server _erlauben", "Abbrechen"), ("_Eintragen", "Abbrechen"), ("_Austragen", "Abbrechen"), ("Verlauf _leeren", "Abbrechen"),
                 ("_Korrigieren", "_Nein"),
                 // U4: Spiegel-Job löschen
-                ("_Löschen", "B_ehalten"),
+                ("_Löschen", "B_ehalten"), ("Ab_melden", "B_ehalten"),
             };
             foreach ((string yes, string no) in pairs)
             {
