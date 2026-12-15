@@ -55,7 +55,8 @@ namespace Aitri
             public Task<IReadOnlyList<KeyValuePair<string, string>>> TermsAsync() => ui.CheckTermsAsync();
             public KiService? Ki => ui._rt.Services.Ki;
             public bool KiAvailable(KiFeature f) => ui.Ki.IsAvailable(f);
-            public Task<KiResult?> SendKiAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null) => ui.Ki.SendAsync(r, ct, failed);
+            public Task<KiResult?> SendKiAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null, Window? owner = null)
+                => ui.Ki.SendAsync(r, ct, failed, confirm: owner == null ? null : (f, _, description, limit, canRemember) => ConfirmKiSendAsync(owner, f, description, limit, canRemember, ct));
             public UndoJournal? Undo => ui._rt.Services.Undo;
             public IFileSystem Fs => ui._rt.Platform.Fs;
             public void Changed(IReadOnlyList<PathChange> changes)

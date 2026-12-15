@@ -42,9 +42,10 @@ namespace Aitri.Views
         /// <summary>
         /// Sendet über die gemeinsame KI-Oberfläche (<see cref="KiUi.SendAsync"/>: Zustimmungsdialog, Wartehinweis, Meldungen). Null: nicht gesendet,
         /// abgebrochen oder gescheitert – eine Meldung ist dann schon gezeigt und geht auch an <paramref name="failed"/> (bei Abbruch und
-        /// abgelehnter Zustimmung keine). UI-Thread.
+        /// abgelehnter Zustimmung keine). <paramref name="owner"/>: die Rückfrage modal zu diesem Fenster (sonst zum Hauptfenster); fällt
+        /// <paramref name="ct"/>, schließt sie als Abbrechen. UI-Thread.
         /// </summary>
-        Task<KiResult?> SendKiAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null);
+        Task<KiResult?> SendKiAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null, Window? owner = null);
 
         /// <summary>Rückgängig-Journal; null = nichts aufzeichnen.</summary>
         UndoJournal? Undo { get; }

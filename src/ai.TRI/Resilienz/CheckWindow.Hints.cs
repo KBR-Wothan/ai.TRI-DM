@@ -22,7 +22,7 @@ namespace Aitri.Views
         bool _hintsPending;   // check.kiHints: die Hinweise holen, sobald die Auswahl eingelesen ist
 
         /// <summary>Ergebnis eines Hinweislaufs: die Hinweise (mit Auswahl und verworfenen Antworten) oder eine Meldung, dass nichts geändert wurde.</summary>
-        sealed record HintOutcome(IReadOnlyList<CleanupHint>? Hints, HintSelection? Selection, int Dropped, string? Message, bool Error);
+        sealed record HintOutcome(IReadOnlyList<CleanupHint>? Hints, HintSelection? Selection, int Dropped, string? Message, bool Error, int Unreadable = 0);
 
         /// <summary>
         /// <c>check.kiHints</c>: die Hinweise holen, sobald das Einlesen der (neuen) Auswahl fertig ist; ist schon ein Ergebnis da und das Fenster
@@ -58,7 +58,7 @@ namespace Aitri.Views
             HintOutcome? o = await HoldAsync<HintOutcome>("Sammle die Dateien für die KI …", async p =>
             {
                 if (await OptionsMapAsync(paths, p) is not { } options) return null;   // abgebrochen oder keine Antwort: Hinweis steht da
-                HintSelection sel = await Task.Run(() => Collect(paths, options, p));
+                (HintSelection sel, int unreadable) = await Task.Run(() => Collect(paths, options, p));
                 if (_closed) return null;
                 if (p.Cancel || !ReferenceEquals(paths, _paths)) return Cancelled();
                 if (sel.Files.Count == 0) return new HintOutcome(null, null, 0, L.T("Keine Dateien, die sich der KI vorlegen ließen – nichts gesendet, nichts geändert."), false);
@@ -67,7 +67,8 @@ namespace Aitri.Views
                 ShowStatus(p.Text, error: false);
                 string? failed = null;
                 using var cts = new CancellationTokenSource();
-                Task<KiResult?> send = _host.SendKiAsync(request, cts.Token, m => failed = m);
+                // die Rückfrage modal zu diesem Fenster: sie sperrt es sichtbar, Esc darin heißt Abbrechen; Esc hier (Cancel) schließt sie
+                Task<KiResult?> send = _host.SendKiAsync(request, cts.Token, m => failed = m, this);
                 // Esc, „Abbrechen“, neue Auswahl oder Schließen setzen Progress.Cancel: dann auch die Anfrage abbrechen
                 while (!send.IsCompleted)
                 {
@@ -87,7 +88,7 @@ namespace Aitri.Views
                 IReadOnlyList<CleanupHint>? hints = CleanupHints.Parse(json, sel, out string? problem, out int dropped);
                 return hints == null
                     ? new HintOutcome(null, null, 0, (problem ?? L.T("Die KI hat keine gültige Antwort im verlangten Format geliefert.")) + " " + L.T("Es wurde nichts geändert."), true)
-                    : new HintOutcome(hints, sel, dropped, null, false);
+                    : new HintOutcome(hints, sel, dropped, null, false, unreadable);
             });
             if (o == null || _closed) return;   // schon beschäftigt, geschlossen oder die Auswahl antwortet nicht (Hinweis steht da)
             if (o.Hints == null || o.Selection == null)
@@ -96,7 +97,7 @@ namespace Aitri.Views
                 return;
             }
             if (!ReferenceEquals(paths, _paths)) return;
-            ShowHints(o.Hints, o.Selection, o.Dropped);
+            ShowHints(o.Hints, o.Selection, o.Dropped, o.Unreadable);
         }
 
         static HintOutcome Cancelled() => new(null, null, 0, L.T("Abgebrochen – es wurde nichts geändert."), false);
@@ -106,24 +107,19 @@ namespace Aitri.Views
         /// Ergebnis-Objekt – eine noch laufende Neubewertung des alten (mit den alten Hinweisen) wird so verworfen. Danach zeigt der Filter die
         /// Hinweise.
         /// </summary>
-        void ShowHints(IReadOnlyList<CleanupHint> hints, HintSelection sel, int dropped)
+        void ShowHints(IReadOnlyList<CleanupHint> hints, HintSelection sel, int dropped, int unreadable)
         {
             CheckResult basis = _result ?? new CheckResult();
-            var next = new CheckResult
-            {
-                // alle Felder von CheckResult (kommt eines dazu, hier mitnehmen)
-                Recs = basis.Recs.Where(r => r.Cat != C.KiHint).Concat(hints.Select(CleanupHints.ToRec)).ToList(),
-                Files = basis.Files, Dirs = basis.Dirs, Bytes = basis.Bytes, Duration = basis.Duration, Problems = basis.Problems,
-                Cancelled = basis.Cancelled, Parts = basis.Parts, Sources = basis.Sources, CachedAt = basis.CachedAt, Heading = basis.Heading,
-                Dups = basis.Dups,
-            };
+            CheckResult next = basis.WithRecs(basis.Recs.Where(r => r.Cat != C.KiHint).Concat(hints.Select(CleanupHints.ToRec)).ToList());
             string line = L.F("{0} Hinweise aus {1} von {2} Dateien", N(hints.Count), N(sel.Files.Count), N(sel.Considered));
             if (dropped > 0) line += " · " + L.F("{0} Antworten verworfen", N(dropped));
+            // was sich nicht lesen ließ, fehlt in der Anfrage und in der Zahl: nicht still verschweigen
+            if (unreadable > 0) line += " · " + L.F("{0} gewählte Einträge oder Ordner nicht lesbar – nicht angesehen", N(unreadable));
             if (_result == null) next.Heading = line;   // ohne Ergebnis des Einlesens: nur die Hinweise
             else
             {
                 _lastAction = line;
-                _lastActionError = false;
+                _lastActionError = unreadable > 0;
             }
             ShowResult(next);
             int at = _cats.IndexOf(C.KiHint);
@@ -135,11 +131,13 @@ namespace Aitri.Views
         /// <summary>
         /// Alle Dateien der Auswahl (<see cref="CheckProof.Files"/>, im Hintergrund) mit Pfad relativ zu ihrem Prüfordner – dem gewählten Ordner,
         /// in dem sie liegen, bzw. bei einer einzeln gewählten Datei ihrem Ordner – und der vollen Änderungszeit (<see cref="ScanItem.WriteTime"/>;
-        /// <see cref="CleanupHints.StillValid"/> vergleicht sie später), dann die Auswahl der gesendeten.
+        /// <see cref="CleanupHints.StillValid"/> vergleicht sie später), dann die Auswahl der gesendeten; dazu, wie viele Einträge der Auswahl
+        /// sich nicht lesen ließen (Probleme von <see cref="CheckProof.Files"/>).
         /// </summary>
-        static HintSelection Collect(IReadOnlyList<string> paths, Func<string, Options> options, Progress p)
+        static (HintSelection Selection, int Unreadable) Collect(IReadOnlyList<string> paths, Func<string, Options> options, Progress p)
         {
-            List<ScanItem> items = CheckProof.Files(paths, options, p, new List<string>(), out _);
+            var problems = new List<string>();
+            List<ScanItem> items = CheckProof.Files(paths, options, p, problems, out _);
             // der längste gewählte Pfad, unter dem eine Datei liegt, ist ihr Prüfordner
             List<string> tops = paths.Select(x => x.TrimEnd('\\')).Where(x => x.Length > 0).OrderByDescending(x => x.Length).ToList();
             var files = new List<HintFile>(items.Count);
@@ -151,7 +149,7 @@ namespace Aitri.Views
                 string rel = i.Path.Substring(root.Length + 1);
                 files.Add(new HintFile(root.EndsWith(':') ? root + "\\" : root, rel, i.Size, Utc(i.WriteTime)));
             }
-            return CleanupHints.Select(files, DateTime.UtcNow);
+            return (CleanupHints.Select(files, DateTime.UtcNow), problems.Count);
         }
 
         static readonly long MaxFileTime = DateTime.MaxValue.ToFileTimeUtc();

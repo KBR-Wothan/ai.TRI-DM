@@ -23,10 +23,13 @@ namespace Aitri.Resilienz
     /// </summary>
     public sealed record HintSelection(IReadOnlyList<HintFile> Files, int Total)
     {
-        /// <summary>In Frage gekommene Dateien (vor der Grenze von <see cref="CleanupHints.MaxFiles"/>); mindestens so viele wie gesendet.</summary>
-        public int Considered { get => Math.Max(_considered, Files.Count); init => _considered = value; }
+        /// <summary>
+        /// In Frage gekommene Dateien (vor der Grenze von <see cref="CleanupHints.MaxFiles"/>); mindestens so viele wie gesendet. Nicht gesetzt
+        /// (von Hand gebaute Auswahl): <see cref="Total"/>.
+        /// </summary>
+        public int Considered { get => Math.Max(_considered ?? Total, Files.Count); init => _considered = value; }
 
-        readonly int _considered;
+        readonly int? _considered;
     }
 
     /// <summary>Ein geprüfter Hinweis der KI zu genau einer gesendeten Datei, mit bereinigter Begründung.</summary>
@@ -156,7 +159,7 @@ If ""filesTotal"" is larger than ""filesSent"", only a selection of the files wa
         /// <summary>
         /// Die Anfrage (<see cref="KiFeature.CleanupHints"/>, <see cref="KiData.Names"/> | <see cref="KiData.FileList"/>): je Datei <c>id</c>
         /// (Index in <see cref="HintSelection.Files"/>), Pfad mit dem Namen des Prüfordners als erstem Segment und „/“ als Trenner, Größe in Bytes,
-        /// Änderungsdatum <c>yyyy-MM-dd</c> und Endung; dazu <c>filesSent</c> und <c>filesTotal</c>. Antwortsprache der Begründungen:
+        /// Änderungsdatum <c>yyyy-MM-dd</c> und Endung; dazu <c>filesSent</c> und <c>filesTotal</c> (<see cref="HintSelection.Considered"/>). Antwortsprache der Begründungen:
         /// <paramref name="language"/> (wie <c>ContentNamer.Language()</c>).
         /// </summary>
         public static KiRequest BuildRequest(HintSelection s, string language)
@@ -180,7 +183,7 @@ If ""filesTotal"" is larger than ""filesSent"", only a selection of the files wa
             var data = new JsonObject
             {
                 [@"filesSent"] = s.Files.Count,
-                [@"filesTotal"] = Math.Max(s.Total, s.Files.Count),
+                [@"filesTotal"] = s.Considered,   // nur in Frage gekommene: Datenmüll zählt nicht als „gekürzt“
                 [@"files"] = list,
             };
             string lang = string.IsNullOrWhiteSpace(language) ? @"English" : language;
