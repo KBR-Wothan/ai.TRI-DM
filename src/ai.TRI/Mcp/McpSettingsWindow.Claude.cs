@@ -98,6 +98,9 @@ namespace Aitri
             await WriteClaudeAsync(target, text => text == null ? null : ClaudeDesktopConfig.WithoutEntry(text), L.T("Aus Claude Desktop ausgetragen – Claude Desktop neu starten, damit es gilt."));
         }
 
+        /// <summary>Nur für Tests: Schreiben mit einer eigenen Änderung (z. B. einer, die unerwartet scheitert) an die gefundene Datei.</summary>
+        internal Task WriteClaudeForTestAsync(Func<string?, string?> edit) => WriteClaudeAsync(_target!, edit, L.T("In Claude Desktop eingetragen – Claude Desktop neu starten, damit der Eintrag gilt."));
+
         /// <summary>Liest die Datei frisch, ändert sie mit <paramref name="edit"/> (null: nicht streng lesbar – nichts schreiben) und schreibt im Hintergrund.</summary>
         async Task WriteClaudeAsync(ClaudeTarget target, Func<string?, string?> edit, string done)
         {
@@ -124,7 +127,16 @@ namespace Aitri
             {
                 r = (false, null, e.Message);
             }
-            _busy = false;
+            catch (Exception e)
+            {
+                // bewusst jede weitere Ausnahme: sonst blieben die Knöpfe gesperrt (_busy) und nichts sagte, was geschah
+                System.Diagnostics.Trace.TraceError(@"McpSettingsWindow: write " + e.GetType().Name);
+                r = (false, null, e.Message);
+            }
+            finally
+            {
+                _busy = false;
+            }
             if (IsClosed) return;
             if (r.Error != null) Status(L.F("Die Konfiguration von Claude Desktop ließ sich nicht schreiben: {0}", r.Error), error: true);
             else if (!r.Written) Status(L.T("Die Konfiguration ist kein streng gültiges JSON – nichts geschrieben. Den Text zum Einfügen von Hand eintragen."), error: true);

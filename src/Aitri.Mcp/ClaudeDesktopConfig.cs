@@ -159,10 +159,30 @@ namespace Aitri
             if (!TryParse(json, out JsonObject? root, out _)) return ClaudeEntryState.Unreadable;
             if (root?[KServers] is not JsonObject servers || !servers.TryGetPropertyValue(EntryName, out JsonNode? node)) return ClaudeEntryState.Missing;
             JsonObject entry = (JsonObject)node!;   // TryParse prüft: der eigene Eintrag ist ein Objekt
-            bool sameExe = entry[KCommand] is JsonValue v && v.TryGetValue(out string? cmd)
-                && string.Equals(cmd.Trim(), exePath.Trim(), StringComparison.OrdinalIgnoreCase);
+            bool sameExe = entry[KCommand] is JsonValue v && v.TryGetValue(out string? cmd) && SameExe(cmd, exePath);
             bool mcp = entry[KArgs] is JsonArray args && args.Any(a => a is JsonValue av && av.TryGetValue(out string? s) && s == McpArgument);
             return sameExe && mcp ? ClaudeEntryState.Current : ClaudeEntryState.Stale;
+        }
+
+        /// <summary>
+        /// Derselbe Pfad, auch anders geschrieben: von Hand eingetragen oft mit „/“ (in JSON üblich) oder mit „.\“ bzw. „..\“. Beide vollständig:
+        /// über <see cref="Path.GetFullPath(string)"/> verglichen (Trenner vereinheitlicht, ohne Groß/Klein); lässt sich ein Pfad so nicht
+        /// lesen, oder ist einer nicht vollständig, nur als Text.
+        /// </summary>
+        static bool SameExe(string command, string exePath)
+        {
+            string a = command.Trim(), b = exePath.Trim();
+            if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return true;
+            if (!FsPath.IsFullyQualified(a) || !FsPath.IsFullyQualified(b)) return false;   // relativ: hängt vom Ordner ab, in dem Claude startet
+            try
+            {
+                return string.Equals(FsPath.Normalize(Path.GetFullPath(FsPath.UnifySeparators(a))), FsPath.Normalize(Path.GetFullPath(FsPath.UnifySeparators(b))),
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
+            {
+                return false;
+            }
         }
 
         /// <summary>

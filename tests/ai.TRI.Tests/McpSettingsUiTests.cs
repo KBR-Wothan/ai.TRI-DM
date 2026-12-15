@@ -362,6 +362,24 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>Ein unerwarteter Fehler beim Schreiben: Fehlermeldung, die Knöpfe gehen wieder (nicht dauerhaft gesperrt), nichts geschrieben.</summary>
+        [AvaloniaFact]
+        public void WriteClaude_UnexpectedError_ButtonsFreeAgain()
+        {
+            WriteClaude("{}");
+            var (w, _) = Open();
+            McpSettingsWindow m = OpenMcp(w);
+            Assert.True(m.RegisterButton.IsEffectivelyEnabled);
+            Task t = m.WriteClaudeForTestAsync(_ => throw new InvalidOperationException("kaputt"));
+            Pump.Until(() => t.IsCompleted);
+            Pump.Until(() => m.ClaudeLoading.IsCompleted);
+            Assert.True(m.RegisterButton.IsEffectivelyEnabled);
+            Assert.Contains("kaputt", m.StatusText, StringComparison.Ordinal);
+            Assert.Equal("{}", File.ReadAllText(ClaudeFile));
+            Assert.Empty(Backups());
+            w.Close();
+        }
+
         /// <summary>Austragen: Rückfrage nennt die Datei; nur der eigene Eintrag geht, mit Sicherungskopie.</summary>
         [AvaloniaFact]
         public void Unregister_RemovesOnlyOwn()

@@ -290,6 +290,16 @@ namespace Aitri.Mcp.Tests
         [InlineData(@"\\server")]
         [InlineData(@"\\server\other\x")]
         [InlineData(@"1:\Daten\Archiv")]
+        // gemischte Trenner: fremder Rechner, fremde Freigabe, Namensraumform – ebenso ohne Dateisystemaufruf abgewiesen
+        [InlineData(@"\\other/x\y")]
+        [InlineData(@"/\other\x\y")]
+        [InlineData(@"\/other/x\y")]
+        [InlineData(@"\\server/other\x")]
+        [InlineData(@"//server\other/x")]
+        [InlineData(@"\\?/UNC\other\x\y")]
+        [InlineData(@"\\?\UNC/server\share/Archiv\a.pdf")]
+        [InlineData(@"//?/C:/Daten/Archiv/2025/Rechnung.pdf")]
+        [InlineData(@"\\./pipe\x")]
         public void Resolve_ForeignHostOrDevice_NoFileSystemCall_NotFound(string request)
         {
             LinkedFs fs = Archive().File(@"\\server\share\Archiv\a.pdf");
@@ -323,6 +333,63 @@ namespace Aitri.Mcp.Tests
             Assert.Equal("Archiv/a.pdf", nsGuard.Display(@"\\?\C:\Daten\Archiv\a.pdf"));
             ns.Calls.Clear();
             Assert.Null(nsGuard.Display(@"\\?\C:\Daten\Privat\x.pdf"));
+            Assert.Empty(ns.Calls);
+        }
+
+        /// <summary>
+        /// Gemischte Trenner in einem vollständigen Pfad innerhalb einer Freigabe: geprüft und geöffnet wird dieselbe Schreibweise – das
+        /// Dateisystem sieht nur noch den Trenner der Plattform (sonst prüfte der Text „/“ als Trenner, Windows aber nähme in \\?\-Pfaden „/“
+        /// als Teil des Namens).
+        /// </summary>
+        [Theory]
+        [InlineData(@"\\server/share\Archiv/2025\a.pdf")]
+        [InlineData(@"//server/share/Archiv/2025/a.pdf")]
+        [InlineData(@"/\server\share\Archiv\2025\a.pdf")]
+        [InlineData(@"\\SERVER\Share/Archiv/2025/a.pdf")]
+        public void Resolve_UncShare_MixedSeparators_CheckedTextIsOpenedText(string request)
+        {
+            LinkedFs fs = new LinkedFs().File(@"\\server\share\Archiv\2025\a.pdf").File(@"\\server\share\Privat\b.pdf");
+            var g = new ShareGuard(fs, [Share(@"\\server\share\Archiv")]);
+            fs.Calls.Clear();
+
+            ResolvedPath r = Assert.IsType<ResolvedPath>(g.Resolve(request, true, McpAccess.Read));
+            Assert.Equal(@"\\server\share\Archiv\2025\a.pdf", r.FullPath);
+            Assert.Equal("Archiv/2025/a.pdf", r.Display);
+            Assert.Equal("Archiv/2025/a.pdf", g.Display(request));
+            Assert.NotEmpty(fs.Calls);
+            Assert.All(fs.Calls, c => Assert.DoesNotContain('/', c));
+            Assert.Null(g.Resolve(@"\\server/share\Privat/b.pdf", true, McpAccess.Read));   // gleicher Rechner, außerhalb: nicht gefunden
+        }
+
+        [Theory]
+        [InlineData(@"C:/Daten/Archiv/2025/Rechnung.pdf")]
+        [InlineData(@"C:\Daten/Archiv\2025/Rechnung.pdf")]
+        public void Resolve_DrivePath_MixedSeparators_CheckedTextIsOpenedText(string request)
+        {
+            LinkedFs fs = Archive();
+            var g = new ShareGuard(fs, [Share(@"C:\Daten\Archiv")]);
+            fs.Calls.Clear();
+
+            ResolvedPath r = Assert.IsType<ResolvedPath>(g.Resolve(request, true, McpAccess.Read));
+            Assert.Equal(@"C:\Daten\Archiv\2025\Rechnung.pdf", r.FullPath);
+            Assert.Equal("Archiv/2025/Rechnung.pdf", r.Display);
+            Assert.All(fs.Calls, c => Assert.DoesNotContain('/', c));
+            Assert.Null(g.Resolve(@"C:/Daten/Privat/geheim.txt", true, McpAccess.Read));
+            Assert.Null(g.Resolve(@"C:/Daten/Archiv/../Privat/geheim.txt", true, McpAccess.Read));
+        }
+
+        /// <summary>In Namensraumform eingetragen: auch mit gemischten Trennern nur innerhalb, und das Dateisystem sieht nur „\“.</summary>
+        [Fact]
+        public void Resolve_NamespaceShare_MixedSeparators_CheckedTextIsOpenedText()
+        {
+            LinkedFs ns = new LinkedFs().File(@"C:\Daten\Archiv\a.pdf").File(@"C:\Daten\Privat\x.pdf").Link(@"\\?\C:\", @"C:\");
+            var g = new ShareGuard(ns, [Share(@"\\?\C:\Daten\Archiv")]);
+            ns.Calls.Clear();
+            Assert.Equal("Archiv/a.pdf", g.Display(@"\\?\C:\Daten\Archiv/a.pdf"));
+            Assert.Equal("Archiv/a.pdf", g.Display(@"//?/C:/Daten/Archiv/a.pdf"));
+            Assert.All(ns.Calls, c => Assert.DoesNotContain('/', c));
+            ns.Calls.Clear();
+            Assert.Null(g.Display(@"\\?\C:\Daten/Privat\x.pdf"));
             Assert.Empty(ns.Calls);
         }
     }

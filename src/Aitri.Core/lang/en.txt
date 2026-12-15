@@ -3921,3 +3921,5 @@
 4787	Unmark all findings
 4788	Unmark all shown findings
 4789	{0} entries not readable – not looked at
+4790	checked
+4791	not checked
