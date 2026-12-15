@@ -255,6 +255,8 @@ namespace Aitri.Core.Tests
                 // MCP (Stand 5): Einstellungen und Verlauf nur über die Palette
                 ["mcp.settings"] = "",
                 ["mcp.history"] = "",
+                // Programmprotokoll: nur Palette und „Über ai.TRI“
+                ["app.log"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 
