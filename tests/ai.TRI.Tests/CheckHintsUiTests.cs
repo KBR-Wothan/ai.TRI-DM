@@ -486,6 +486,51 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// <c>check.kiHints</c>, dann Esc, während die Auswahl noch eingelesen wird: das abgebrochene Einlesen zeigt sein (unvollständiges)
+        /// Ergebnis, die Hinweise starten aber nicht – keine Rückfrage, keine Anfrage (auch nicht mit gespeicherter Zustimmung).
+        /// </summary>
+        [AvaloniaFact]
+        public void Command_KiHints_EscDuringRead_NoRequest()
+        {
+            using var env = new TestEnv();
+            string root = Sample(env);
+            var fake = Hints(new FakeKiProvider(), ("Setup.exe", "installer", "Installer."));
+            var (w, rt) = Start(env, root, fake);
+            var gate = new System.Threading.ManualResetEventSlim();
+            int reads = 0;
+            Action? before = CheckWindow.ReadStarting;
+            CheckWindow.ReadStarting = () =>
+            {
+                System.Threading.Interlocked.Increment(ref reads);
+                gate.Wait(TimeSpan.FromSeconds(30));
+            };
+            try
+            {
+                _ = rt.Commands.ExecuteAsync("check.kiHints", w.NewContext());
+                CheckWindow? cw = null;
+                Pump.Until(() => (cw = w.Host.CheckWindow) != null, 20000);
+                Pump.Until(() => System.Threading.Volatile.Read(ref reads) == 1, 20000);
+                Assert.True(cw!.Busy);
+                Press(cw, Key.Escape, PhysicalKey.Escape);
+                gate.Set();
+                Pump.Until(() => cw.Result != null && !cw.Busy, 20000);
+                Settle();
+                Assert.True(cw.Result!.Cancelled);
+                Assert.Empty(fake.Calls);
+                Assert.DoesNotContain(cw.OwnedWindows.OfType<OverlayWindow>(), x => x.IsVisible);
+                Assert.DoesNotContain(cw.Result.Recs, r => r.Cat == C.KiHint);
+                Assert.True(cw.IsVisible);
+                cw.Close();
+                w.Close();
+            }
+            finally
+            {
+                gate.Set();
+                CheckWindow.ReadStarting = before;
+            }
+        }
+
         // ---- „KI beim Kürzen“ ----
 
         /// <summary>Das Häkchen „KI beim Kürzen“ ist ohne eingerichtete Funktion „Namen kürzen“ gesperrt und nennt den Grund.</summary>

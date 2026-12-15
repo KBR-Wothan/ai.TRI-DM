@@ -186,7 +186,7 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 
 **Version 0.6.0 – KI-Aufräum-Hinweise (Stand 6):** Das Prüffenster kann die KI um Aufräum-Hinweise bitten: Kopien, ältere Fassungen,
 Installations- und Download-Reste, temporäre und alte große Dateien. Zu finden unter „Weitere Prüfungen ▾“ → „KI-Aufräum-Hinweise …“ und
-in der Befehlspalette („KI-Aufräum-Hinweise …“); der Befehl steht in keinem Menü und hat keine Taste. Gesendet werden nur **Namen und
+in der Befehlspalette („KI-Aufräum-Hinweise …“); der Befehl steht in keinem Menü der Menüleiste und hat keine Taste. Gesendet werden nur **Namen und
 Merkmale**: relativer Pfad, Größe, Datum und Endung von höchstens 400 Dateien, Kandidaten zuerst – **kein Inhalt**. Vorher fragt der
 gemeinsame Zustimmungsdialog (er gehört zum Prüffenster, Esc darin heißt Abbrechen). Ohne eingerichteten KI-Anbieter ist die Funktion
 gesperrt, ebenso „KI beim Kürzen“. Einzelheiten unter *Prüfen (Archivtauglichkeit)*. Dazu zwei Verbesserungen am Prüffenster: Es ist ab
@@ -742,13 +742,15 @@ entpacken), ebenso wenig „Ordner prüfen“ in einem Suchergebnis.
 - **Namen reparieren …**, **Namen kürzen …**, **Pfade kürzen …** mit Vorschlagsfenster (jede Zeile abwählbar, „Neu“ von Hand änderbar);
   gekürzt wird mit den Begriffen aus Einstellungen → Benennung (beim ersten Mal kommen die Abkürzungen der ArchiveManager-Werksliste dazu),
   auf Wunsch mit der KI („KI beim Kürzen“, gesendet werden nur Namen und der Name des Ordners).
-- **KI-Aufräum-Hinweise …** (0.6.0; „Weitere Prüfungen ▾“ und Befehlspalette, in keinem Menü, ohne Taste): die KI nennt Kopien, ältere
+- **KI-Aufräum-Hinweise …** (0.6.0; „Weitere Prüfungen ▾“ und Befehlspalette, in keinem Menü der Menüleiste, ohne Taste): die KI nennt Kopien, ältere
   Fassungen, Installations- und Download-Reste, temporäre und alte große Dateien. Nach der Zustimmung (der Dialog gehört zum Prüffenster)
   gehen nur **relativer Pfad, Größe, Datum und Endung** an die KI, höchstens 400 Dateien, Kandidaten zuerst (auffällige Namen, gleich große,
   alte große Dateien, bestimmte Endungen), **kein Inhalt**. Die Hinweise erscheinen als Kategorie „KI-Hinweis“ mit Begründung; die
   Meldungszeile nennt „x Hinweise aus y von z Dateien“ (y = gesendet, z = ansehbar). **Bereinigen** nimmt Hinweise nur, wenn sie markiert
   sind (die Rückfrage sagt es), verschiebt sie in die Quarantäne, und Strg+Z macht es rückgängig. Eine Datei, die sich seit dem Hinweis
-  geändert hat, wird übersprungen, ebenso ein Hinweis auf die letzte Kopie einer Gruppe gleicher Dateien. **Endgültig löschen** nimmt
+  geändert hat, wird übersprungen, ebenso ein Hinweis auf die Datei, die beim selben Bereinigen als letzte Kopie einer Gruppe inhaltlich
+  gleicher Dateien stehen bleibt (nur wenn die Zeilen dieser Gruppe mit bereinigt werden; zwei markierte Hinweise allein gehen beide in die
+  Quarantäne). **Endgültig löschen** nimmt
   Hinweise nie. Die Hinweise bleiben nach erneutem Prüfen (F5), solange die Datei unverändert ist. Ohne eingerichteten KI-Anbieter ist der
   Eintrag gesperrt und nennt den Grund.
 - **Wartezustand:** ab dem Start jeder Aktion (auch während der Abfrage der Auswahl, etwa auf einem Netzlaufwerk) sind alle Knöpfe und
