@@ -123,6 +123,8 @@ namespace Aitri.Resilienz.Tests
             Assert.Single(both.Junk);
             Assert.Empty(both.Hints);
             Assert.Equal(3, both.HintsLeftOut);
+            Assert.Equal(1, CheckActions.Counts(new List<Rec> { CheckActions.Junk(r)[0], onJunk }, marked: true)[(int)CheckFix.Clean]);   // Knopf zählt die Datei einmal
+            Assert.Equal(1, CheckActions.Count(new List<Rec> { onJunk, CheckActions.Junk(r)[0] }, CheckFix.Clean, marked: true));
 
             string q = Path.Combine(_root, "q");
             List<Rec> res = Engine.ExecDelete(plan.Hints, q, false, new Progress());
@@ -151,6 +153,57 @@ namespace Aitri.Resilienz.Tests
             Assert.True(File.Exists(touched.FullPath));
             Assert.False(File.Exists(ok.FullPath));
             Assert.Single(CheckActions.Steps(res));
+        }
+
+        /// <summary>Ein markierter Hinweis auf die verbleibende Datei einer Gleich-Gruppe, aus der Bereinigen die andere entfernt: bleibt, mit Grund.</summary>
+        [Fact]
+        public void Clean_KiHintOnRemainingDuplicate_Kept()
+        {
+            Rec h1 = Hint("Foto.jpg", "gleich"), h2 = Hint("Foto (2).jpg", "gleich");
+            ScanItem Item(Rec h) => new ScanItem { Path = h.FullPath, Size = h.Size, WriteTime = h.WriteTime };
+            var g = new DupGroup { No = 1, Hash = new string('a', 64), Files = { Item(h1), Item(h2) } };
+            var r = new CheckResult { Dups = { g } };
+            r.Recs.AddRange(Engine.DupRecs(r.Dups));
+            r.Recs.Add(h1);
+            r.Recs.Add(h2);
+            Rec dup2 = r.Recs.Single(x => x.Cat == C.Dup && x.Name == "Foto (2).jpg");
+
+            // markiert: die Kopie „Foto (2).jpg“ als gleiche Datei und beide Hinweise – „Foto.jpg“ bleibt als letzte der Gruppe stehen
+            CleanPlan plan = CheckActions.PlanClean(r, new List<Rec> { dup2, h1, h2 }, marked: true, shown: r.Recs);
+            Assert.Equal(new[] { dup2 }, plan.Dups);
+            Assert.Empty(plan.Hints);                                              // h2 geht schon als Kopie, h1 bleibt
+            Assert.Equal(new[] { h1 }, plan.HintsKept);
+            Rec skipped = Engine.SkippedQuarantine(h1, CleanPlan.KeptReason);
+            Assert.Equal(C.ResSkip, skipped.Cat);
+            Assert.Contains(L.T(CleanPlan.KeptReason), skipped.Status, StringComparison.Ordinal);
+            Assert.Empty(CheckActions.Steps(new[] { skipped }));
+
+            // ohne gleiche Kopie im Wirkungsbereich geht der Hinweis allein (die andere Kopie bleibt ja)
+            CleanPlan only = CheckActions.PlanClean(r, new List<Rec> { h1 }, marked: true, shown: r.Recs);
+            Assert.Equal(new[] { h1 }, only.Hints);
+            Assert.Empty(only.HintsKept);
+        }
+
+        /// <summary>Hinweise überdauern neues Einlesen: übernommen wird, was noch da, unverändert und unter einem Prüfordner ist – einmal.</summary>
+        [Fact]
+        public void Keep_OnlyValidHintsUnderRoots()
+        {
+            Rec ok = Hint("bleibt.txt"), gone = Hint("weg.txt"), changed = Hint("anders.txt"), again = Hint("doppelt.txt");
+            File.Delete(gone.FullPath);
+            File.AppendAllText(changed.FullPath, "!");
+            Assert.True(CleanupHints.StillValid(ok));
+            Assert.False(CleanupHints.StillValid(gone));
+            Assert.False(CleanupHints.StillValid(changed));
+
+            var r = new CheckResult();
+            r.Recs.Add(again);
+            int n = CleanupHints.Keep(r, new[] { ok, gone, changed, again }, new[] { Path.Combine(_root, "a") });
+            Assert.Equal(1, n);
+            Assert.Equal(new[] { again, ok }, r.Recs);
+
+            var other = new CheckResult();
+            Assert.Equal(0, CleanupHints.Keep(other, new[] { ok }, new[] { Path.Combine(_root, "b") }));   // nicht unter dem Prüfordner
+            Assert.Equal(1, CleanupHints.Keep(other, new[] { ok }, new[] { Path.Combine(_root, "a") + "\\" }));
         }
     }
 

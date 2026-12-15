@@ -4617,3 +4617,6 @@
 4754	1 markierter KI-Hinweis
 4755	{0} markierte KI-Hinweise
 4756	Datei hat sich seit dem Hinweis geändert
+4757	KI-Hinweise lassen sich nur bereinigen (Quarantäne), nicht endgültig löschen.
+4758	{0} markierte KI-Hinweise bleiben: Von inhaltlich gleichen Dateien bleibt je Gruppe eine.
+4759	von inhaltlich gleichen Dateien bleibt je Gruppe eine

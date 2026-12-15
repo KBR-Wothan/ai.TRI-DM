@@ -51,6 +51,10 @@ namespace Aitri.Resilienz
 
         static string Skip(string why) { return L.T("Übersprungen") + ": " + L.T(why); }
 
+        /// <summary>Ergebniszeile „Quarantäne übersprungen“ mit Grund <paramref name="why"/> (deutscher Schlüssel) – für Einträge, die gar nicht erst verschoben werden.</summary>
+        public static Rec SkippedQuarantine(Rec r, string why)
+            => Result(C.ResSkip, "Quarantäne", r.Dir, r.Name, r.IsDir, r.Size, L.T(r.Problem), "", Skip(why));
+
         static Rec Result(string cat, string action, string dir, string name, bool isDir, long size, string detail, string newPath, string status)
         {
             var r = new Rec();
@@ -302,9 +306,6 @@ namespace Aitri.Resilienz
             return true;
         }
 
-        /// <summary>Spielraum beim Vergleich der Änderungszeit eines KI-Hinweises: 2 Sekunden (FAT und Netzlaufwerke runden), in FILETIME-Einheiten.</summary>
-        const long HintTimeSlack = 2 * 10_000_000L;
-
         /// <summary>Löscht endgültig oder verschiebt in den zentralen Quarantäne-Ordner qDir; der Ursprungspfad wird dort nachgebildet
         /// ("X:\A\B\x.tmp" -> qDir\X\A\B\x.tmp). Liefert genau ein Ergebnis je Eintrag, in derselben Reihenfolge. KI-Hinweise
         /// (<see cref="C.KiHint"/>), deren Datei sich seit dem Hinweis in Größe oder Änderungszeit geändert hat, werden übersprungen.</summary>
@@ -328,9 +329,9 @@ namespace Aitri.Resilienz
                     res.Add(Result(C.ResSkip, what, r.Dir, r.Name, r.IsDir, size, L.T(r.Problem), "", Skip("Datei ist inzwischen nicht mehr leer"))); continue;
                 }
                 // KI-Hinweise beruhen nur auf Name und Merkmalen: hat sich die Datei seither geändert, gilt der Hinweis nicht mehr
-                if (r.Cat == C.KiHint && (size != r.Size || r.WriteTime != 0 && Math.Abs(wt - r.WriteTime) > HintTimeSlack))
+                if (r.Cat == C.KiHint && CleanupHints.Changed(r, size, wt))
                 {
-                    res.Add(Result(C.ResSkip, what, r.Dir, r.Name, r.IsDir, size, L.T(r.Problem), "", Skip("Datei hat sich seit dem Hinweis geändert"))); continue;
+                    res.Add(Result(C.ResSkip, what, r.Dir, r.Name, r.IsDir, size, L.T(r.Problem), "", Skip(CleanupHints.ChangedReason))); continue;
                 }
                 if (permanent)
                 {

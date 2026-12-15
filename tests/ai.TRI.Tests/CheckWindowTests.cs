@@ -1061,6 +1061,93 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// Endgültig löschen nimmt nie KI-Hinweise: nur Hinweise markiert – Knopf und Menüpunkt gesperrt mit Grund; gemischt – nur der andere
+        /// Befund wird gelöscht, die Zahl zählt keine Hinweise.
+        /// </summary>
+        [AvaloniaFact]
+        public void Delete_KiHintsNeverPermanent()
+        {
+            const string Never = "KI-Hinweise lassen sich nur bereinigen (Quarantäne), nicht endgültig löschen.";
+            using var env = new TestEnv();
+            string root = Sample(env);
+            var (w, cw, _) = Open(env, root);
+            AddHints(cw, root, "Notiz - Kopie.txt", "Notiz (2).txt");
+            string[] hints = cw.Shown.Select(r => r.FullPath).ToArray();
+            ClickBox(cw, 0);
+            ClickBox(cw, 1);
+            Assert.Equal("_Endgültig löschen (0) …", cw.DeleteButton.Content);
+            Assert.False(cw.DeleteButton.IsEnabled);
+            Assert.Equal(Never, ToolTip.GetTip(cw.DeleteButton));
+            Press(cw, Key.F8, PhysicalKey.F8, RawInputModifiers.Shift);              // auch per Taste nicht
+            Assert.Empty(cw.OwnedWindows.OfType<OverlayWindow>());
+            Assert.Equal(Never, cw.Status);
+            Click(cw, 1, button: MouseButton.Right);
+            Assert.Equal(new[] { 0, 1 }, Selected(cw));
+            Pump.Until(() => cw.OpenMenu != null);
+            Assert.False(Item(cw.OpenMenu!, "check.deletePermanent").IsEnabled);
+            cw.OpenMenu!.Close();
+
+            // gemischt: ein Hinweis und ein Datenmüll – gelöscht wird nur der Datenmüll
+            Category(cw, "Alle Kategorien");
+            int hintRow = cw.Shown.ToList().FindIndex(r => r.FullPath == hints[0]);
+            int junkRow = cw.Shown.ToList().FindIndex(r => r.Cat == C.Junk);
+            string junk = cw.Shown[junkRow].FullPath;
+            ClickBox(cw, hintRow);
+            ClickBox(cw, junkRow);
+            Assert.Equal(2, Selected(cw).Length);
+            Assert.Equal("_Endgültig löschen (1) …", cw.DeleteButton.Content);
+            Assert.Contains(Never, ToolTip.GetTip(cw.DeleteButton) as string, StringComparison.Ordinal);
+            ClickButton(cw.DeleteButton);
+            DeleteDialog d = WaitForDelete(cw);
+            Assert.StartsWith("1 Element: desktop.ini", d.AffectedText);
+            ClickButton(d.DeleteButton);
+            Pump.Until(() => !File.Exists(junk), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null && cw.Result.Recs.Count(r => r.Cat == C.Junk) == 2, 20000);
+            Assert.All(hints, h => Assert.True(File.Exists(h), h));
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// Nach dem Bereinigen eines markierten Hinweises (und nach F5) bleiben die übrigen gültigen Hinweise in der Liste; ein zwischenzeitlich
+        /// geänderter fällt weg. Erst ein neuer Hinweislauf ersetzt die Hinweise.
+        /// </summary>
+        [AvaloniaFact]
+        public void Clean_KiHint_RemainingHintsKept()
+        {
+            using var env = new TestEnv();
+            string root = Sample(env);
+            var (w, cw, _) = Open(env, root);
+            AddHints(cw, root, "Plan - Kopie.txt", "Plan (2).txt", "Plan alt.txt", "Plan v2.txt");
+            string[] hints = cw.Shown.Select(r => r.FullPath).ToArray();
+            string gone = hints[0], changed = hints[3];
+            File.AppendAllText(changed, " geändert");
+            ClickBox(cw, 0);
+            ClickButton(cw.CleanButton);
+            ConfirmDialog d = WaitForConfirm(cw);
+            Assert.Contains("1 markierter KI-Hinweis", d.Message, StringComparison.Ordinal);
+            d.Close(true);
+            Pump.Until(() => !File.Exists(gone), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null && cw.Status.Contains("Bereinigen (Quarantäne)", StringComparison.Ordinal), 20000);
+            string[] Left() => cw.Result!.Recs.Where(r => r.Cat == C.KiHint).Select(r => r.FullPath).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            string[] expected = new[] { hints[1], hints[2] }.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            Assert.Equal(expected, Left());
+            Category(cw, "KI-Hinweis");
+            Assert.Equal(2, cw.Shown.Count);
+            Assert.True(File.Exists(changed));                                     // nichts geändert, nur nicht mehr als Hinweis
+
+            // F5: neu einlesen – die gültigen Hinweise bleiben
+            CheckResult before = cw.Result!;
+            System.Threading.Tasks.Task t = cw.CheckForTestAsync();
+            Pump.Until(() => t.IsCompleted, 20000);
+            Assert.Null(t.Exception);
+            Assert.NotSame(before, cw.Result);
+            Assert.Equal(expected, Left());
+            cw.Close();
+            w.Close();
+        }
+
         // ---- Bildlaufposition bleibt beim Neuaufbau ----
 
         /// <summary>Ordner mit 300 Unterordnern, je eine desktop.ini (300 Befunde Datenmüll).</summary>

@@ -466,7 +466,8 @@ namespace Aitri.Views
                 new(@"check.copyPath", L.T("Pfad kopieren"), KeyDisplay.First(keys, CopyPathCommand), null, Guarded(() => CopyPathsAsync(picked))),
                 null,
                 new(@"check.clean", L.T("Bereinigen …"), null, Fix(CheckFix.Clean), Guarded(() => CleanAsync(picked, true))),
-                new(@"check.deletePermanent", L.T("Endgültig löschen …"), KeyDisplay.First(keys, DeleteCommand), busy, Guarded(() => DeletePermanentAsync(picked))),
+                new(@"check.deletePermanent", L.T("Endgültig löschen …"), KeyDisplay.First(keys, DeleteCommand), busy ?? DeleteBlocked(picked, Deletable(picked).Count),
+                    Guarded(() => DeletePermanentAsync(picked))),
                 null,
                 new(@"check.repair", L.T("Namen reparieren …"), null, Fix(CheckFix.Repair), Guarded(() => RenameAsync(CheckFix.Repair, picked, true))),
                 new(@"check.shortNames", L.T("Namen kürzen …"), null, Fix(CheckFix.ShortNames), Guarded(() => RenameAsync(CheckFix.ShortNames, picked, true))),
@@ -499,6 +500,14 @@ namespace Aitri.Views
         static string NothingMarked => L.T("Erst Befunde markieren – endgültig gelöscht wird nur, was markiert ist.");
 
         static string HintsOnlyMarked => L.T("KI-Hinweise werden nur bereinigt, wenn sie markiert sind.");
+
+        static string HintsNeverPermanent => L.T("KI-Hinweise lassen sich nur bereinigen (Quarantäne), nicht endgültig löschen.");
+
+        /// <summary>Was „Endgültig löschen“ von den markierten Befunden nimmt: alle außer KI-Hinweisen.</summary>
+        static IReadOnlyList<Rec> Deletable(IReadOnlyList<Rec> picked) => picked.Any(x => x.Cat == C.KiHint) ? picked.Where(x => x.Cat != C.KiHint).ToList() : picked;
+
+        /// <summary>Warum „Endgültig löschen“ für die markierten Befunde nicht geht (null = geht).</summary>
+        static string? DeleteBlocked(IReadOnlyList<Rec> picked, int deletable) => picked.Count == 0 ? NothingMarked : deletable == 0 ? HintsNeverPermanent : null;
 
         static string BusyReason => L.T("Erst wenn der laufende Vorgang fertig ist.");
 
@@ -563,17 +572,33 @@ namespace Aitri.Views
         {
             if (_paths.Count == 0) return;
             IReadOnlyList<string> paths = _paths;
+            List<Rec> hints = HintsToKeep(paths);
             CheckResult? r = await HoldAsync("Lese ein …", async p =>
             {
                 _started = paths;
-                return await OptionsMapAsync(paths, p) is { } options ? await ReadAsync(paths, options, p) : null;
+                return await OptionsMapAsync(paths, p) is { } options ? await ReadAsync(paths, options, p, hints) : null;
             });
             if (r != null && !_closed && ReferenceEquals(paths, _paths)) ShowResult(r);   // sonst inzwischen neue Auswahl
         }
 
-        /// <summary>Liest die Auswahl mit den schon abgefragten Grenzwerten ein (im Hintergrund) und speichert die Befundliste.</summary>
-        static async Task<CheckResult?> ReadAsync(IReadOnlyList<string> paths, Func<string, Options> options, Progress p)
-            => await Task.Run(() => CheckRun.Run(paths, options, p, cache: true));
+        /// <summary>
+        /// Liest die Auswahl mit den schon abgefragten Grenzwerten ein (im Hintergrund) und speichert die Befundliste. KI-Hinweise des vorigen
+        /// Ergebnisses (<paramref name="hints"/>), die noch gelten, kommen dazu (<see cref="CleanupHints.Keep"/>; nicht in die Befundliste).
+        /// </summary>
+        static async Task<CheckResult?> ReadAsync(IReadOnlyList<string> paths, Func<string, Options> options, Progress p, IReadOnlyList<Rec>? hints = null)
+            => await Task.Run(() =>
+            {
+                CheckResult r = CheckRun.Run(paths, options, p, cache: true);
+                if (hints is { Count: > 0 }) CleanupHints.Keep(r, hints, paths);
+                return r;
+            });
+
+        /// <summary>
+        /// Die KI-Hinweise des angezeigten Ergebnisses (auf dem UI-Thread gelesen), wenn es zur Auswahl <paramref name="paths"/> gehört: ein neues
+        /// Einlesen, eine weitere Prüfung oder neue Grenzwerte ersetzen sie nicht – das tut erst ein neuer Hinweislauf.
+        /// </summary>
+        List<Rec> HintsToKeep(IReadOnlyList<string> paths)
+            => _result != null && ReferenceEquals(paths, _paths) ? _result.Recs.Where(x => x.Cat == C.KiHint).ToList() : [];
 
         /// <summary>Zeitgrenze, bis zu der die Auswahl sagen muss, was Ordner ist (Tests verkürzen sie).</summary>
         internal static TimeSpan DirProbeLimit = TimeSpan.FromSeconds(10);
@@ -660,7 +685,14 @@ namespace Aitri.Views
             if (_closed || _result is not { } r || !Idle || r.Sources.Count == 0) return;
             var map = new Dictionary<string, Options>(StringComparer.OrdinalIgnoreCase);
             foreach (CheckSource src in r.Sources) map[src.Root] = OptionsFor(src.Root);
-            CheckResult? n = await Task.Run(() => CheckRun.Reevaluate(r, root => map[root]));
+            IReadOnlyList<string> paths = _paths;
+            List<Rec> hints = HintsToKeep(paths);
+            CheckResult? n = await Task.Run(() =>
+            {
+                CheckResult? res = CheckRun.Reevaluate(r, root => map[root]);
+                if (res != null && hints.Count > 0) CleanupHints.Keep(res, hints, paths);
+                return res;
+            });
             if (_closed || n == null || !ReferenceEquals(r, _result) || !Idle) return;
             _lastAction = L.T("Mit den geänderten Grenzwerten neu bewertet, ohne neu einzulesen.");
             _lastActionError = false;
@@ -943,9 +975,12 @@ namespace Aitri.Views
             bool isPicked = picked.Count > 0;
             IReadOnlyList<Rec> scope = isPicked ? picked : _shown;
             string on = L.F("Wirkt auf {0}.", ScopeText(scope.Count, isPicked));
-            _deleteButton.Content = L.F("_Endgültig löschen ({0}) …", picked.Count);
-            _deleteButton.IsEnabled = idle && isPicked;
-            ToolTip.SetTip(_deleteButton, isPicked ? L.F("Wirkt auf {0}.", ScopeText(picked.Count, true)) : NothingMarked);
+            int deletable = Deletable(picked).Count;   // KI-Hinweise nie endgültig
+            _deleteButton.Content = L.F("_Endgültig löschen ({0}) …", deletable);
+            _deleteButton.IsEnabled = idle && deletable > 0;
+            string? deleteTip = DeleteBlocked(picked, deletable) ?? L.F("Wirkt auf {0}.", ScopeText(deletable, true));
+            if (deletable > 0 && deletable < picked.Count) deleteTip += " " + HintsNeverPermanent;
+            ToolTip.SetTip(_deleteButton, deleteTip);
             int[] counts = CheckActions.Counts(scope, marked: isPicked);
             bool ready = idle && _result != null;
             // angezeigte KI-Hinweise ohne Markierung: Bereinigen lässt sie aus und sagt es (die markierten gehören zu den angezeigten)
@@ -1014,6 +1049,9 @@ namespace Aitri.Views
             if (_closed || !Idle) return;
             // nie implizit alle angezeigten: endgültig gelöscht wird nur, was markiert ist (wie im Hauptfenster)
             if (recs.Count == 0) { ShowStatus(NothingMarked, error: true); return; }
+            // KI-Hinweise nie endgültig: ein Pfad geht nur, wenn er auch als anderer Befund markiert ist
+            recs = Deletable(recs);
+            if (recs.Count == 0) { ShowStatus(HintsNeverPermanent, error: true); return; }
             string? what = recs.Count == 1 ? null : ScopeText(recs.Count, picked: true);
             string[] full = recs.Select(r => r.FullPath).ToArray();
             IFileSystem fs = _host.Fs;
@@ -1078,12 +1116,13 @@ namespace Aitri.Views
         {
             if (_closed || _result is not { } r || !Idle) return;
             CleanPlan plan = CheckActions.PlanClean(r, scope, picked, _shown);
-            List<Rec> junk = plan.Junk, empty = plan.Empty, dups = plan.Dups, hints = plan.Hints;
+            List<Rec> junk = plan.Junk, empty = plan.Empty, dups = plan.Dups, hints = plan.Hints, kept = plan.HintsKept;
             string? leftOut = plan.HintsLeftOut > 0 ? HintsOnlyMarked : null;
             if (plan.Count == 0)
             {
+                // nur Hinweise ohne Markierung: allein der Satz dazu; sonst bleibt von gleichen Dateien je Gruppe eine
                 string nothing = L.T("Nichts zu bereinigen – von inhaltlich gleichen Dateien bleibt je Gruppe immer eine.");
-                ShowStatus(leftOut == null ? nothing : nothing + " " + leftOut, error: false);
+                ShowStatus(leftOut != null && kept.Count == 0 ? leftOut : leftOut == null ? nothing : nothing + " " + leftOut, error: false);
                 return;
             }
             string q = ResilienzPaths.Quarantine;
@@ -1094,6 +1133,7 @@ namespace Aitri.Views
             if (hints.Count > 0) what.Add(hints.Count == 1 ? L.T("1 markierter KI-Hinweis") : L.F("{0} markierte KI-Hinweise", hints.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
             string msg = L.F("Betrifft {0}.", ScopeText(scope.Count, picked)) + "\n" + L.F("In den Quarantäne-Ordner verschoben werden: {0}", string.Join(L.T(" und "), what))
                 + (leftOut == null ? "" : "\n" + leftOut)
+                + (kept.Count == 0 ? "" : "\n" + L.F("{0} markierte KI-Hinweise bleiben: Von inhaltlich gleichen Dateien bleibt je Gruppe eine.", kept.Count.ToString(@"N0", CultureInfo.CurrentCulture)))
                 + "\n" + q + "\n\n" + L.T("Von dort lassen sie sich über Rückgängig wiederherstellen.");
             if (!await ConfirmDialog.AskAsync(this, msg, L.T("_Verschieben"), L.T("Abbrechen"), yesIsDefault: false) || _closed) return;
             string run = Path.Combine(q, DateTime.Now.ToString(@"yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture));
@@ -1102,6 +1142,7 @@ namespace Aitri.Views
             List<Rec>? res = await BusyAsync("Verschiebe in Quarantäne …", p =>
             {
                 List<Rec> done = Engine.ExecDelete(junk.Concat(dups).Concat(hints).ToList(), run, false, p);
+                done.AddRange(kept.Select(x => Engine.SkippedQuarantine(x, CleanPlan.KeptReason)));
                 foreach (var group in empty.GroupBy(x => roots.Where(k => x.FullPath.StartsWith(k.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
                     .OrderByDescending(k => k.Length).FirstOrDefault() ?? x.Dir))
                 {
@@ -1214,6 +1255,7 @@ namespace Aitri.Views
         {
             IReadOnlyList<string> paths = _paths;
             if (paths.Count == 0) return;
+            List<Rec> hints = HintsToKeep(paths);
             bool started = false;   // false: schon beschäftigt, keine Datei gewählt oder die Auswahl antwortet nicht (Hinweis steht schon da)
             CheckResult? r = await HoldAsync(pick == null ? text : null, async p =>
             {
@@ -1226,7 +1268,12 @@ namespace Aitri.Views
                 }
                 if (await OptionsMapAsync(paths, p) is not { } options) return null;   // abgebrochen oder keine Antwort: Hinweis steht da
                 started = true;
-                CheckResult res = await Task.Run(() => work(paths, options, file, p));
+                CheckResult res = await Task.Run(() =>
+                {
+                    CheckResult x = work(paths, options, file, p);
+                    if (hints.Count > 0) CleanupHints.Keep(x, hints, paths);
+                    return x;
+                });
                 return p.Cancel ? null : res;
             });
             if (_closed || !started) return;

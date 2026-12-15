@@ -3896,3 +3896,6 @@
 4754	1 marked AI hint
 4755	{0} marked AI hints
 4756	File has changed since the hint
+4757	AI hints can only be cleaned up (quarantine), not deleted permanently.
+4758	{0} marked AI hints stay: of identical files, one per group always remains.
+4759	of identical files, one per group remains
