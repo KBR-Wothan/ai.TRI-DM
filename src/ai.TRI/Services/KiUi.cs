@@ -64,6 +64,7 @@ namespace Aitri
             KiFeature.Organize => L.T("Ordner aufräumen"),
             KiFeature.ExplainError => L.T("Fehler erklären"),
             KiFeature.ShortenNames => L.T("Namen kürzen"),
+            KiFeature.CleanupHints => L.T("KI-Aufräum-Hinweise"),
             _ => f.ToString(),
         };
 

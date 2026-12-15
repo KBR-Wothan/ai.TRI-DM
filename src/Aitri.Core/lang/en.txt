@@ -3882,3 +3882,10 @@
 4736	Add (create index) or remove search locations, exclusions, Everything for name search, index location and size, delete index, clear recent searches
 4737	Create index for the open folder (_1)
 4738	Adds the active panel's folder as a search location; the index is built in the background (progress in the status bar). Afterwards ai.TRI searches the content there via the index instead of reading every file again.
+4739	AI clean-up hints
+4740	AI hint
+4741	Copy
+4742	Older version
+4743	Installer or download leftover
+4744	Temporary or backup file
+4745	Old large file

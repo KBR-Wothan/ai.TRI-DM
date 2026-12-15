@@ -4603,3 +4603,10 @@
 4736	Suchort hinzufügen (Index anlegen) oder entfernen, Ausschlüsse, Everything für die Namenssuche, Ort und Größe des Index, Index löschen, zuletzt benutzte Suchen löschen
 4737	Index für den ge_öffneten Ordner anlegen
 4738	Nimmt den Ordner des aktiven Panels als Suchort auf, der Index entsteht im Hintergrund (Stand in der Statuszeile). Danach durchsucht ai.TRI den Inhalt dort über den Index statt jede Datei neu zu lesen.
+4739	KI-Aufräum-Hinweise
+4740	KI-Hinweis
+4741	Kopie
+4742	Ältere Fassung
+4743	Installations- oder Download-Rest
+4744	Temporäre oder Sicherungsdatei
+4745	Alte große Datei
