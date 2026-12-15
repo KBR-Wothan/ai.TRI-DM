@@ -4643,3 +4643,5 @@
 4787	Markierung aller Befunde aufheben
 4788	Markierung aller angezeigten Befunde aufheben
 4789	{0} Einträge nicht lesbar – nicht angesehen
+4790	angehakt
+4791	nicht angehakt

@@ -146,6 +146,23 @@ namespace Aitri.Mcp.Tests
                 ClaudeDesktopConfig.Inspect("{ \"mcpServers\": { \"ai.TRI\": { \"command\": " + JsonSerializer.Serialize(Exe) + " } } }", Exe));
         }
 
+        /// <summary>
+        /// Von Hand geschrieben (in JSON üblich mit „/“) oder mit „.\“: derselbe Pfad zählt als aktuell, sonst fragte der Start jedes Mal nach.
+        /// Ein relativer Pfad ist nie derselbe.
+        /// </summary>
+        [Theory]
+        [InlineData("C:/Programme/ai.TRI/ai.TRI.exe", ClaudeEntryState.Current)]
+        [InlineData(@"C:\Programme\.\ai.TRI\ai.TRI.exe", ClaudeEntryState.Current)]
+        [InlineData(@"C:\Programme\x\..\ai.TRI\ai.TRI.exe", ClaudeEntryState.Current)]
+        [InlineData(@"c:/programme\AI.TRI/ai.tri.exe", ClaudeEntryState.Current)]
+        [InlineData("ai.TRI.exe", ClaudeEntryState.Stale)]
+        [InlineData(@"D:\Programme\ai.TRI\ai.TRI.exe", ClaudeEntryState.Stale)]
+        public void ClaudeConfig_Inspect_SamePathOtherSpelling(string command, ClaudeEntryState expected)
+        {
+            string json = "{ \"mcpServers\": { \"ai.TRI\": { \"command\": " + JsonSerializer.Serialize(command) + ", \"args\": [\"--mcp\"] } } }";
+            Assert.Equal(expected, ClaudeDesktopConfig.Inspect(json, Exe));
+        }
+
         [Fact]
         public void ClaudeConfig_Remove_OnlyOwnEntry()
         {

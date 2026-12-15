@@ -653,6 +653,101 @@ namespace Aitri.Tests
             Pump.Until(() => !w.IsVisible);
         }
 
+        // ---------- Kleinpunkte 0.6.1 ----------
+
+        /// <summary>Der Bildschirmleser hört je Zeile, ob die Aktion angehakt ist – und nach der Leertaste den neuen Stand.</summary>
+        [AvaloniaFact]
+        public void Window_RowName_SaysCheckedState()
+        {
+            _e.Propose("Claude Desktop", Copy("a.txt", "a.txt"), Copy("b.txt", "b.txt"));
+            PlanWindow w = _e.Open();
+            Ready(w);
+            Assert.All(w.RowNames, n => Assert.StartsWith("angehakt, ", n, StringComparison.Ordinal));
+            w.ActionList.Focus();
+            Press(w, Key.Space, PhysicalKey.Space);                     // Zeile 0 ab
+            Assert.Equal([false, true], w.Checks);
+            Assert.StartsWith("nicht angehakt, ", w.RowNames[0], StringComparison.Ordinal);
+            Assert.StartsWith("angehakt, ", w.RowNames[1], StringComparison.Ordinal);
+            Press(w, Key.Space, PhysicalKey.Space);                     // wieder an
+            Assert.StartsWith("angehakt, ", w.RowNames[0], StringComparison.Ordinal);
+        }
+
+        /// <summary>Ein unerwarteter Fehler beim Ausführen: Fehlermeldung statt „wird ausgeführt …“, die Knöpfe gehen wieder, der Plan wartet.</summary>
+        [AvaloniaFact]
+        public void Window_ExecuteUnexpectedError_StatusAndButtonsBack()
+        {
+            Plan plan = _e.Propose("Claude Desktop", Copy("a.txt", "a.txt"));
+            PlanWindow w = _e.Open();
+            Ready(w);
+            w.ExecuteCall = (_, _, _) => Task.FromException(new NotSupportedException("unerwartet"));
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => !w.Running && w.Status == "unerwartet", 10000);
+            Pump.Until(() => w.Idle && w.ExecuteButton.IsEnabled && w.RejectButton.IsEnabled, 10000);
+            Assert.Equal(PlanState.Waiting, _e.Store.Get(plan.Id)!.State);
+            Assert.False(File.Exists(Path.Combine(_e.Ablage, "a.txt")));
+        }
+
+        /// <summary>Solange „Ablehnen“ läuft, entscheidet weder Enter noch „Ausführen“ noch ein zweites „Ablehnen“.</summary>
+        [AvaloniaFact]
+        public void Window_RejectRunning_NoSecondDecision()
+        {
+            Plan plan = _e.Propose("Claude Desktop", Copy("a.txt", "a.txt"));
+            PlanWindow w = _e.Open();
+            Ready(w);
+            using var gate = new ManualResetEventSlim(false);
+            int executes = 0, rejects = 0;
+            w.RejectCall = id =>
+            {
+                Interlocked.Increment(ref rejects);
+                gate.Wait(TimeSpan.FromSeconds(30));
+                _e.Runner.Reject(id);
+            };
+            w.ExecuteCall = (id, selected, fingerprint) =>
+            {
+                Interlocked.Increment(ref executes);
+                return _e.Runner.ExecuteAsync(id, selected, CancellationToken.None, fingerprint);
+            };
+
+            Click(w.RejectButton);
+            Pump.Until(() => Volatile.Read(ref rejects) == 1);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Click(w.ExecuteButton);
+            Click(w.RejectButton);
+            Pump.Until(() => true);
+            Assert.Equal(0, Volatile.Read(ref executes));
+            Assert.Equal(1, Volatile.Read(ref rejects));
+            Assert.False(w.ExecuteButton.IsEnabled);
+            Assert.False(w.RejectButton.IsEnabled);
+
+            gate.Set();
+            Pump.Until(() => w.Idle && w.ShownPlanId == null && w.PlanLines.Count == 0);
+            Assert.Equal(PlanState.Rejected, _e.Store.Get(plan.Id)!.State);
+            Assert.False(File.Exists(Path.Combine(_e.Ablage, "a.txt")));
+            Assert.Equal(1, Volatile.Read(ref rejects));
+        }
+
+        /// <summary>Ändern sich die Zeilen der Planliste (neuer Plan, Neulesen alle 30 s), bleibt der Tastaturfokus in der Liste.</summary>
+        [AvaloniaFact]
+        public void Window_PlanListFocusKept_WhenLinesChange()
+        {
+            Plan first = _e.Propose("Claude Desktop", Copy("a.txt", "a.txt"));
+            _e.Clock.UtcNow = _e.Clock.UtcNow.AddMinutes(1);
+            _e.Propose("Testclient", Copy("b.txt", "b.txt"));
+            PlanWindow w = _e.Open();
+            Pump.Until(() => w.FocusManager?.GetFocusedElement() == w.ActionList);
+            Press(w, Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
+            bool InPlanList() => w.FocusManager?.GetFocusedElement() is Control c && (c == w.PlanList || c.FindAncestorOfType<ListBox>() == w.PlanList);
+            Pump.Until(InPlanList);
+
+            _e.Clock.UtcNow = _e.Clock.UtcNow.AddMinutes(1);
+            _e.Propose("Dritter", Copy("alt.txt", "alt.txt"));
+            w.Reload(null);
+            Pump.Until(() => w.Idle && w.PlanLines.Count == 3);
+            Pump.Until(() => true);
+            Assert.True(InPlanList(), "Fokus nicht mehr in der Planliste");
+            Assert.Equal(first.Id, w.ShownPlanId);
+        }
+
         // ---------- Rückgängig im Hauptfenster ----------
 
         [AvaloniaFact]
