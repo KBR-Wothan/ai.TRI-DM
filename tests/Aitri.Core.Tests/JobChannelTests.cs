@@ -125,6 +125,14 @@ namespace Aitri.Core.Tests
                 "{\"cmd\":\"run\",\"job\":\"Belege\",\"reason\":\"Manual\",\"wait\":\"ja\"}",
                 "{\"cmd\":\"run\",\"job\":\"\",\"reason\":\"Manual\",\"wait\":true}",
                 "",
+                "{\"cmd\":\"runWith\",\"job\":\"Belege\",\"reason\":\"Manual\",\"wait\":true}",
+                "{\"cmd\":\"runWith\",\"job\":\"Belege\",\"reason\":\"Manual\",\"wait\":true,\"options\":5}",
+                "{\"cmd\":\"runWith\",\"job\":\"Belege\",\"reason\":\"Manual\",\"wait\":true,\"options\":{\"dryRun\":\"ja\",\"full\":false,\"target\":null}}",
+                "{\"cmd\":\"runWith\",\"job\":\"Belege\",\"reason\":\"Manual\",\"wait\":true,\"options\":{\"dryRun\":true,\"full\":false,\"target\":5}}",
+                "{\"cmd\":\"runWith\",\"job\":\"Belege\",\"reason\":\"Manual\",\"wait\":true,\"options\":{\"dryRun\":true,\"full\":true,\"target\":null}}",
+                "{\"cmd\":\"runWith\",\"job\":\"\",\"reason\":\"Manual\",\"wait\":true,\"options\":{\"dryRun\":true,\"full\":false,\"target\":null}}",
+                "{\"cmd\":\"cancel\"}",
+                "{\"cmd\":\"cancel\",\"job\":7}",
             ];
             foreach (string line in bad)
             {
@@ -250,6 +258,189 @@ namespace Aitri.Core.Tests
             await FakeJobRunner.Until(() => stolen.Count >= 10);
             Assert.DoesNotContain(true, stolen);
             Assert.True(await JobChannelClient.TryPingAsync(pipe, Ct));
+        }
+
+        /// <summary>
+        /// „runWith“: Optionen kommen beim Lauf im Server an, die Ergebnisse je Ziel zurück (ohne geplante Löschungen und Fingerabdruck – die
+        /// gehen nie über den Kanal). Auch die Vorgabe geht über „runWith“; ungültige Optionen lehnt der Server ab (null, kein Lauf).
+        /// </summary>
+        [Fact]
+        public async Task Channel_RunWith_OptionsAndTargetsRoundTrip()
+        {
+            var store = new JobStore(new SettingsPlace(_t.Dir("Einstellungen"), false, true, null));
+            store.Save(new InboxJob { Name = "Belege", InputDir = _t.Dir("Belege/Eingang"), ArchiveRoot = _t.Dir("Belege/Archiv") }, null);
+            var runner = new FakeOptionsJobRunner();
+            var host = new JobHost(store, [runner]);
+            string log = Path.Combine(_t.Root, "Protokolle mit Ä", "20261215-120000.csv");
+            TargetResult[] targets =
+            [
+                new("t1", "NAS „Keller“", TargetOutcome.Warnings, 3, 2, 1, 4, 1234567890123, "2 Dateien übersprungen\nzweite Zeile", log,
+                    PlannedDeletes: ["a.txt", "b/c.txt"], Fingerprint: "abc"),
+                new("t2", "Cloud", TargetOutcome.Unreachable, 0, 0, 0, 0, 0, "nicht erreichbar", null),
+            ];
+            runner.Result = (_, _, _) => new RunResult(RunOutcome.DoneWithErrors, 0, 0, 0, 1, 0, 0, 0, null, "Zusammenfassung", log, Targets: targets);
+            string pipe = TestPipe();
+            using var server = new JobChannelServer(pipe, host);
+            server.Start();
+
+            var dry = new JobRunOptions(DryRun: true, TargetId: "t1");
+            RunResult? r = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, dry, wait: true, Ct);
+            Assert.NotNull(r);
+            Assert.Equal(("Belege", RunReason.Manual, dry), runner.Calls.Single());
+            Assert.Equal(RunOutcome.DoneWithErrors, r!.Outcome);
+            Assert.Equal("Zusammenfassung", r.Summary);
+            Assert.Equal(log, r.LogPath);
+            Assert.Equal(targets.Select(t => t with { PlannedDeletes = null, Fingerprint = null }), r.Targets!);
+
+            // Abgleichlauf ohne Ziel, und die Vorgabe: auch über runWith
+            runner.Result = null;
+            var full = new JobRunOptions(Full: true);
+            RunResult? f = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Schedule, full, wait: true, Ct);
+            Assert.Equal(("Belege", RunReason.Schedule, full), runner.Calls[1]);
+            Assert.Equal(new TargetResult("t1", "Ziel", TargetOutcome.Ok, 1, 0, 0, 0, 10, "", null), Assert.Single(f!.Targets!));
+            RunResult? d = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.CommandLine, JobRunOptions.Default, wait: true, Ct);
+            Assert.Equal(RunOutcome.Done, d!.Outcome);
+            Assert.Equal(JobRunOptions.Default, runner.Calls[2].Options);
+
+            // ohne Warten: übergeben, der Lauf geschieht im Server mit den Optionen
+            runner.Hold = true;
+            RunResult? handed = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, new JobRunOptions(DryRun: true), wait: false, Ct);
+            Assert.Equal(RunOutcome.Done, handed!.Outcome);
+            await runner.WaitForCallsAsync(4);
+            Assert.Equal(new JobRunOptions(DryRun: true), runner.Calls[3].Options);
+            runner.Release();
+            await FakeJobRunner.Until(() => !host.IsBusy("Belege"));
+
+            // ungültige Optionen: der Server lehnt ab, kein Lauf; der Aufrufer bekommt null (führt selbst aus und bekommt dort „ungültig“)
+            Assert.Null(await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, new JobRunOptions(DryRun: true, Full: true), wait: true, Ct));
+            Assert.Equal(4, runner.Calls.Count);
+        }
+
+        /// <summary>Ein älterer Infobereich kennt „runWith“ und „cancel“ nicht („Unbekannter Befehl.“): der Aufrufer bekommt null.</summary>
+        [Fact]
+        public async Task Channel_OldServer_RunWithUnknown_ClientGetsNull()
+        {
+            string pipe = TestPipe();
+            string unknown = "{\"ok\":false,\"error\":\"Unbekannter Befehl.\"}";
+            Task<string[]> served = ServeAsync(pipe, [unknown, unknown, unknown]);
+
+            Assert.Null(await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, new JobRunOptions(DryRun: true), wait: true, Ct));
+            Assert.Null(await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, JobRunOptions.Default, wait: false, Ct));
+            Assert.Null(await JobChannelClient.TryCancelAsync(pipe, "Belege", Ct));
+
+            string[] requests = await served.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            Assert.Contains("\"cmd\":\"runWith\"", requests[0]);
+            Assert.Contains("\"dryRun\":true", requests[0]);
+            Assert.Contains("\"cmd\":\"runWith\"", requests[1]);
+            Assert.Contains("\"cmd\":\"cancel\"", requests[2]);
+        }
+
+        /// <summary>„cancel“ bricht den Lauf im Server ab (wer über den Kanal wartet, bekommt „abgebrochen“); danach gibt es nichts mehr abzubrechen.</summary>
+        [Fact]
+        public async Task Channel_Cancel_CancelsRunInServer()
+        {
+            var store = new JobStore(new SettingsPlace(_t.Dir("Einstellungen"), false, true, null));
+            store.Save(new InboxJob { Name = "Belege", InputDir = _t.Dir("Belege/Eingang"), ArchiveRoot = _t.Dir("Belege/Archiv") }, null);
+            var runner = new FakeOptionsJobRunner { Hold = true };
+            var host = new JobHost(store, [runner]);
+            string pipe = TestPipe();
+            using var server = new JobChannelServer(pipe, host);
+            server.Start();
+
+            Task<RunResult?> waiting = JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, new JobRunOptions(DryRun: true), wait: true, Ct);
+            await runner.WaitForCallsAsync(1);
+            Assert.True(await JobChannelClient.TryCancelAsync(pipe, "belege", Ct));
+
+            RunResult? r = await waiting.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            Assert.Equal(RunOutcome.Failed, r!.Outcome);
+            await FakeJobRunner.Until(() => !host.IsBusy("Belege"));
+            Assert.False(await JobChannelClient.TryCancelAsync(pipe, "Belege", Ct));
+            Assert.Single(runner.Calls);
+
+            // kein Infobereich: null
+            Assert.Null(await JobChannelClient.TryCancelAsync(TestPipe(), "Belege", Ct));
+        }
+
+        /// <summary>Eine Antwort ohne „targets“ (älterer Infobereich, oder eine Ausführung ohne Ziele) bleibt lesbar: Targets = null.</summary>
+        [Fact]
+        public async Task Channel_ResultWithoutTargets_StillReadable()
+        {
+            string pipe = TestPipe();
+            string old = "{\"ok\":true,\"result\":{\"outcome\":\"Done\",\"toTransfer\":1,\"proposed\":2,\"autoFiled\":0,\"errors\":0,\"waiting\":0,"
+                + "\"inputTokens\":10,\"outputTokens\":20,\"costUsd\":null,\"summary\":\"fertig\",\"logPath\":null}}";
+            Task<string[]> served = ServeAsync(pipe, [old]);
+            RunResult? r = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, JobRunOptions.Default, wait: true, Ct);
+            Assert.Equal(new RunResult(RunOutcome.Done, 1, 2, 0, 0, 0, 10, 20, null, "fertig", null), r);
+            Assert.Null(r!.Targets);
+            await served.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+
+            // ein echter Server mit einer Ausführung ohne Ziele (Belegeingang), über runWith
+            (JobHost host, FakeJobRunner runner) = Host("Belege");
+            string pipe2 = TestPipe();
+            using var server = new JobChannelServer(pipe2, host);
+            server.Start();
+            RunResult? b = await JobChannelClient.TryRunAsync(pipe2, "Belege", RunReason.Manual, JobRunOptions.Default, wait: true, Ct);
+            Assert.Equal(RunOutcome.Done, b!.Outcome);
+            Assert.Null(b.Targets);
+            Assert.Single(runner.Calls);
+        }
+
+        /// <summary>Ein fehlerhafter Eintrag in „targets“ macht das ganze Ergebnis ungültig (Failed, „Verbindung brach ab“), nicht nur den Eintrag.</summary>
+        [Fact]
+        public async Task Channel_BrokenTargetEntry_ResultInvalid()
+        {
+            const string head = "{\"ok\":true,\"result\":{\"outcome\":\"Done\",\"toTransfer\":0,\"proposed\":0,\"autoFiled\":0,\"errors\":0,\"waiting\":0,"
+                + "\"inputTokens\":0,\"outputTokens\":0,\"costUsd\":null,\"summary\":\"fertig\",\"logPath\":null,\"targets\":";
+            const string good = "{\"id\":\"t1\",\"name\":\"NAS\",\"outcome\":\"Ok\",\"new\":1,\"changed\":0,\"deleted\":0,\"corrected\":0,\"bytes\":5,"
+                + "\"detail\":\"\",\"logPath\":null}";
+            string[] answers =
+            [
+                head + "[" + good + "]}}",   // zur Kontrolle: gültig
+                head + "[" + good + "," + good.Replace("\"Ok\"", "\"Irgendwas\"") + "]}}",
+                head + "[" + good.Replace(",\"bytes\":5", "") + "]}}",
+                head + "[" + good.Replace("\"new\":1", "\"new\":\"eins\"") + "]}}",
+                head + "[" + good.Replace("\"logPath\":null", "\"logPath\":5") + "]}}",
+                head + "[" + good.Replace("\"id\":\"t1\"", "\"id\":null") + "]}}",
+                head + "[5]}}",
+                head + "{}}}",
+            ];
+            string pipe = TestPipe();
+            Task<string[]> served = ServeAsync(pipe, answers);
+
+            RunResult? ok = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, JobRunOptions.Default, wait: true, Ct);
+            Assert.Equal(RunOutcome.Done, ok!.Outcome);
+            Assert.Equal(new TargetResult("t1", "NAS", TargetOutcome.Ok, 1, 0, 0, 0, 5, "", null), Assert.Single(ok.Targets!));
+            for (int i = 1; i < answers.Length; i++)
+            {
+                RunResult? r = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, JobRunOptions.Default, wait: true, Ct);
+                Assert.True(r != null && r.Outcome == RunOutcome.Failed && r.Targets == null, answers[i]);
+            }
+            await served.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        }
+
+        /// <summary>
+        /// Ein nachgestellter Infobereich: beantwortet nacheinander je eine Verbindung mit der nächsten Zeile aus <paramref name="answers"/> und
+        /// liefert die Anfragen. Die nächste Instanz der Pipe steht schon, bevor die bisherige geschlossen wird.
+        /// </summary>
+        static async Task<string[]> ServeAsync(string pipe, string[] answers)
+        {
+            static NamedPipeServerStream Create(string name) => new(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+                PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            var requests = new string[answers.Length];
+            NamedPipeServerStream? next = Create(pipe);
+            for (int i = 0; i < answers.Length; i++)
+            {
+                using NamedPipeServerStream current = next!;
+                await current.WaitForConnectionAsync(Ct);
+                next = i + 1 < answers.Length ? Create(pipe) : null;
+                using var reader = new StreamReader(current, new UTF8Encoding(false), false, 1024, leaveOpen: true);
+                requests[i] = await reader.ReadLineAsync(Ct) ?? "";
+                byte[] bytes = Encoding.UTF8.GetBytes(answers[i] + "\n");
+                await current.WriteAsync(bytes, Ct);
+                await current.FlushAsync(Ct);
+                if (OperatingSystem.IsWindows()) current.WaitForPipeDrain();
+            }
+            return requests;
         }
 
         [Fact]

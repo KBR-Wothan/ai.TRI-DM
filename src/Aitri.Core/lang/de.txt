@@ -4845,3 +4845,15 @@
 4995	Bestätigen und _spiegeln
 4996	{0} – bestätigt
 4997	Das Ziel „{0}“ ist ein Spiegel aus jobs.json und lässt sich nicht bestätigen – nur ein Probelauf (dryrun=1) ist möglich. Zum Spiegeln einen Spiegel-Job in ai.TRI anlegen.
+4998	Für „{0}“ gibt es keinen Probelauf, Abgleichlauf oder Lauf eines einzelnen Ziels.
+4999	Anfrage ohne gültige Laufoptionen.
+5000	{0}: Probelauf
+5001	{0}: Probelauf ({1})
+5002	{0}: Abgleichlauf
+5003	{0}: Abgleichlauf ({1})
+5004	{0}: Lauf ({1})
+5005	wartet auf anderen Lauf
+5006	Ziel {0}/{1}: {2} – {3}
+5007	Probelauf und Abgleichlauf gehen nicht zusammen.
+5008	Die Kennung des Ziels ist zu lang (höchstens {0} Zeichen).
+5009	Die Kennung des Ziels enthält Steuerzeichen.
