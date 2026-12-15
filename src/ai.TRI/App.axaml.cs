@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -17,6 +18,9 @@ namespace Aitri
 
         /// <summary><c>--tasks</c>: nach dem ersten Bild das Aufgabenfenster öffnen (<see cref="IUiHost.OpenTasksAsync"/>).</summary>
         internal bool OpenTasks { get; init; }
+
+        /// <summary><c>--update-ok</c>: nach dem ersten Bild diese Datei anlegen (Zeichen an den Hilfsprozess des Updates); null = normaler Start.</summary>
+        internal string? UpdateOk { get; init; }
 
         /// <summary><c>--tray</c>: der Infobereich-Prozess – kein Hauptfenster, nur <see cref="TrayHost"/>; null = normaler Start.</summary>
         internal TrayStart? Tray { get; init; }
@@ -43,10 +47,29 @@ namespace Aitri
                     w.FirstFrameRendered += () => main.TryShutdown(Aitri.SelfTest.ReportStart(st, rt.StartupTime));
                 if (Inbox is { } inbox) w.FirstFrameRendered += () => _ = w.NewContext().Ui.OpenInboxAsync(inbox.Job);
                 if (OpenTasks) w.FirstFrameRendered += () => _ = w.NewContext().Ui.OpenTasksAsync();
+                if (UpdateOk is { } ok) w.FirstFrameRendered += () => SignalUpdateStarted(ok);
                 main.MainWindow = w;
             }
             else L.Init(L.Detect());   // ohne Fenster (Tests): Sprache wie beim ersten Start
             base.OnFrameworkInitializationCompleted();
+        }
+
+        /// <summary>Legt die Datei an, auf die der Hilfsprozess des Updates wartet (nur im Arbeitsordner der Updates).</summary>
+        static void SignalUpdateStarted(string path)
+        {
+            try
+            {
+                string work = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), SettingsLocation.AppFolder,
+                    Updates.UpdateNames.WorkFolder);
+                string full = Path.GetFullPath(path);
+                if (!full.StartsWith(work + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !full.EndsWith(@".ok", StringComparison.Ordinal)) return;
+                File.WriteAllText(full, AppInfo.Version);
+                AppLog.Info(@"Update: neue Fassung " + AppInfo.Version + @" läuft");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                AppLog.Warn(@"Update: Startzeichen nicht geschrieben: " + e.Message);
+            }
         }
 
         /// <summary>

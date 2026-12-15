@@ -4003,43 +4003,92 @@
 4875	Mirror: new job …
 4876	The job “{0}” is running – it can only be deleted after the run.
 4877	E_xclusions
-4878	Usage: ai.TRI.exe --cli job \"<name or id>\" [ziel=<target>] [full=1] [dryrun=1]
-4879	“{0}” is not a mirror job – use: ai.TRI.exe --job \"{0}\"
-4880	_Sign in
-4881	_Next
-4882	Set up cloud account
-4883	Sign in to “{0}” again
-4884	Client secret
-4885	Provi_der
-4886	The account’s name in the target selection, e.g. “Dropbox private”.
-4887	Own client ID (recommended, otherwise leave empty):
-4888	Client _ID
-4889	Client _secret
-4890	Answer
-4891	Please enter a name for the account.
-4892	An account “{0}” already exists.
-4893	An own client ID needs its client secret.
-4894	Connecting to rclone …
-4895	Signing in …
-4896	Please sign in in the browser and allow access. This window waits until the sign-in is complete.
-4897	Try a_gain
-4898	Cancelling …
-4899	Sign in _again
-4900	Sign _out …
-4901	Cloud accounts
-4902	Accounts at Dropbox, OneDrive and Google Drive for cloud targets. The sign-in is stored encrypted on this computer.
-4903	The account list cannot be read: {0}
-4904	No account set up yet.
-4905	“{0}” is signed in.
-4906	“{0}” is signed in again.
-4907	Sign out “{0}”? The sign-in is removed from this computer; the files at the provider remain.
-4908	Sign _out
-4909	“{0}” is signed out.
-4910	_Accounts …
-4911	Set up cloud accounts, sign in again or sign out
-4912	No cloud account set up yet – sign in via “Accounts …”.
-4913	_Full compare
-4914	Mirror now and compare source and target completely – also finds what was changed or deleted by hand at the target. Takes longer.
-4915	The next run is a full compare run.
-4916	The full compare could not be requested: {0}
-4917	rclone: {0}
+4878	Updates
+4879	Checking for updates …
+4880	ai.TRI {0} is up to date.
+4881	Version {0} is available (installed: {1}). The publisher's signature has been verified.
+4882	Installing closes ai.TRI together with the notification area; jobs running there are cancelled. The new version starts afterwards. If it does not start, the previous version is restored.
+4883	Downloading version {0} …
+4884	Installing the update. ai.TRI will restart shortly.
+4885	ai.TRI {0} is available. Install it via “Check for updates” (command palette or info window).
+4886	The update helper is missing from the program folder. Please update manually.
+4887	The program folder is read-only ({0}). Updates from within the program only work in a writable folder; please update manually via the release page.
+4888	Operations are still running. Please wait until they have finished, then install again.
+4889	The notification area cannot be closed. Please exit it via its menu and install again.
+4890	The update helper does not start: {0}
+4891	Exiting via the channel is not possible here.
+4892	This version cannot update itself (no verification key built in).
+4893	Version {0} has been released, but without a signed manifest. It can only be installed manually.
+4894	The signature of version {0} is invalid. The update is not offered.
+4895	Release and signed manifest do not match. The update is not offered.
+4896	The downloaded package does not have the expected size.
+4897	GitHub does not respond in time.
+4898	The response from GitHub is unexpectedly large.
+4899	Updates are only downloaded via HTTPS.
+4900	GitHub cannot be reached: {0}
+4901	The download was redirected to an unexpected address.
+4902	GitHub responds with error {0}.
+4903	The latest release has no valid version number.
+4904	The latest release is not a final version.
+4905	The response from GitHub cannot be read.
+4906	The signature of the update is invalid.
+4907	Version {0} is not newer than the installed one ({1}).
+4908	The package does not match the manifest.
+4909	The update was not installed: {0}
+4910	The update was not installed, the previous version is back: {0}
+4911	Version {0} could not be started. The previous version has been restored.
+4912	{0} The files are in {1}.
+4913	Manifest or signature missing or too large.
+4914	The update manifest has an invalid size.
+4915	The update manifest is invalid.
+4916	The checksum of the downloaded package does not match the signed manifest.
+4917	{0} is missing from the package.
+4918	The package contains invalid entries.
+4919	The folder for unpacking the update is not empty.
+4920	The new program is missing.
+4921	The previous version could not be fully restored: {0}
+4922	The update is not possible while ai.TRI is still running (for example another window or a job): {0}
+4923	ai.TRI – Update
+4924	Check _daily at startup (notice only, installation only on click)
+4925	_Release page
+4926	_Install and restart
+4927	Usage: ai.TRI.exe --cli job \"<name or id>\" [ziel=<target>] [full=1] [dryrun=1]
+4928	“{0}” is not a mirror job – use: ai.TRI.exe --job \"{0}\"
+4929	_Sign in
+4930	_Next
+4931	Set up cloud account
+4932	Sign in to “{0}” again
+4933	Client secret
+4934	Provi_der
+4935	The account’s name in the target selection, e.g. “Dropbox private”.
+4936	Own client ID (recommended, otherwise leave empty):
+4937	Client _ID
+4938	Client _secret
+4939	Answer
+4940	Please enter a name for the account.
+4941	An account “{0}” already exists.
+4942	An own client ID needs its client secret.
+4943	Connecting to rclone …
+4944	Signing in …
+4945	Please sign in in the browser and allow access. This window waits until the sign-in is complete.
+4946	Try a_gain
+4947	Cancelling …
+4948	Sign in _again
+4949	Sign _out …
+4950	Cloud accounts
+4951	Accounts at Dropbox, OneDrive and Google Drive for cloud targets. The sign-in is stored encrypted on this computer.
+4952	The account list cannot be read: {0}
+4953	No account set up yet.
+4954	“{0}” is signed in.
+4955	“{0}” is signed in again.
+4956	Sign out “{0}”? The sign-in is removed from this computer; the files at the provider remain.
+4957	Sign _out
+4958	“{0}” is signed out.
+4959	_Accounts …
+4960	Set up cloud accounts, sign in again or sign out
+4961	No cloud account set up yet – sign in via “Accounts …”.
+4962	_Full compare
+4963	Mirror now and compare source and target completely – also finds what was changed or deleted by hand at the target. Takes longer.
+4964	The next run is a full compare run.
+4965	The full compare could not be requested: {0}
+4966	rclone: {0}

@@ -102,6 +102,11 @@ namespace Aitri
         /// (<see cref="AutostartPolicy"/>). Vorgabe aus – ohne ausdrückliche Wahl kein Eintrag außerhalb des Einstellungsortes.
         /// </summary>
         public bool TrayAtLogon;
+        /// <summary>
+        /// Beim Start höchstens einmal am Tag auf GitHub nach einer neueren Version fragen (nur der Hinweis; installiert wird nur auf Klick).
+        /// Fehlt in einer alten settings.json: an.
+        /// </summary>
+        public bool UpdateCheckDaily = true;
         /// <summary>Suche, Index und flache Ansicht (Stand 4; fehlt in einer alten settings.json: Vorgaben).</summary>
         public SearchSettings Search = new();
         /// <summary>Ordnervergleich (Stand 4; fehlt in einer alten settings.json: Vorgaben).</summary>

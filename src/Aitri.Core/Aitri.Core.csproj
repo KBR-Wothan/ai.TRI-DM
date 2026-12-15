@@ -4,6 +4,8 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="lang\*.txt" LogicalName="lang.%(Filename).txt" />
+    <!-- Updates aus dem Programm: die vertrauten öffentlichen Schlüssel (tools\release-key.ps1) -->
+    <EmbeddedResource Include="Updates\release-keys.txt" LogicalName="update.release-keys.txt" />
   </ItemGroup>
   <ItemGroup>
     <!-- Belegdaten (Stufe A): lokale Datenbank im Einstellungsort, nichts wird in Dokumente geschrieben -->

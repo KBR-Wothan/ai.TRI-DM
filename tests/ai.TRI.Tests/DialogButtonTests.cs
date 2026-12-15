@@ -76,6 +76,7 @@ namespace Aitri.Tests
                 ("KiProviderDialog", new KiProviderDialog()),
                 ("KeyMapWindow", new KeyMapWindow()),
                 ("InfoDialog", new InfoDialog()),
+                ("UpdateDialog", new UpdateDialog()),
                 // Stand 4: Suche
                 ("SearchDialog", new SearchDialog()),
                 ("GapListDialog", new GapListDialog()),

@@ -36,6 +36,24 @@ namespace Aitri.Core.Tests
             return (new JobHost(store, [runner]), runner);
         }
 
+        /// <summary>„quit“ (vor einem Update): mit Empfänger zugesagt und danach ausgeführt; ohne abgelehnt; ohne Infobereich gilt es als erledigt.</summary>
+        [Fact]
+        public async Task Channel_Quit()
+        {
+            (JobHost host, _) = Host();
+            string pipe = TestPipe();
+            using (var server = new JobChannelServer(pipe, host))
+            {
+                server.Start();
+                Assert.False(await JobChannelClient.TryQuitAsync(pipe, Ct));   // ohne Empfänger: abgelehnt
+                var quit = new TaskCompletionSource();
+                server.QuitRequested = () => quit.TrySetResult();
+                Assert.True(await JobChannelClient.TryQuitAsync(pipe, Ct));
+                await quit.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            }
+            Assert.True(await JobChannelClient.TryQuitAsync(TestPipe(), Ct));   // niemand da
+        }
+
         [Fact]
         public async Task Channel_RunWait_ReturnsResult()
         {
