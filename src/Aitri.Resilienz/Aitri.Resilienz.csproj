@@ -17,5 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
+    <!-- Bezeichnung (Mandatory Label) der Kennwort-Pipe: P/Invoke nur in Aitri.Platform.Windows (R9) -->
+    <ProjectReference Include="..\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj" />
   </ItemGroup>
 </Project>

@@ -354,7 +354,12 @@ namespace Aitri.Resilienz
 
         /// <summary>Beantwortet die letzte Frage. Die Antwort geht über die Umgebungsvariable RCLONE_RESULT an rclone,
         /// nie als Argument (kann ein Geheimnis sein: Client-Secret, Token). Bei der Anmeldefrage startet rclone den
-        /// Browser und blockiert bis zum Ende der Anmeldung; p.Cancel beendet den Prozess (Failed, Error leer).</summary>
+        /// Browser und blockiert bis zum Ende der Anmeldung; p.Cancel beendet den Prozess (Failed, Error leer).
+        /// RCLONE_RESULT steht nur in der Umgebung des rclone-Prozesses genau dieses Schritts (jeder Schritt ist ein eigener
+        /// Prozess, fremde RCLONE_* entfernt Rclone). Den Browser startet rclone nur im Schritt, der config_is_local mit "true"
+        /// beantwortet – dessen RCLONE_RESULT ist "true", kein Geheimnis. Ein Geheimnis (client_secret, Token) und der Browser
+        /// liegen so nie im selben Prozess. rclone 1.76.0 nimmt --result nur als Argument (sichtbar in der Prozessliste) oder
+        /// über die Umgebung, nicht über einen Befehl oder eine Datei wie --password-command.</summary>
         public static ConfigStep Continue(string remote, ConfigStep last, string result, Progress p)
         {
             return Step(new List<string> { "config", "update", remote, "--non-interactive", "--continue", "--state", last.State ?? "" }, p, result ?? "");
@@ -378,7 +383,9 @@ namespace Aitri.Resilienz
             // Kennwort der Konfiguration nur über --password-command, nie in der Umgebung: rclone startet hier den Browser.
             var rc = Rclone.ForUserLogin();
             if (result != null) rc.ExtraEnv["RCLONE_RESULT"] = result;
-            var r = rc.Run(args, p);
+            RcloneResult r;
+            try { r = rc.Run(args, p); }
+            finally { rc.ExtraEnv.Remove("RCLONE_RESULT"); }   // die Antwort nur für diesen einen Prozess
             LastStepCalls = rc.CallLog;
             if (r.ExitCode == -1) return ConfigStep.Fail("");
             if (r.ExitCode != 0)
