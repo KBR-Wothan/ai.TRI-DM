@@ -78,13 +78,62 @@ namespace Aitri.Resilienz
         {
             ArgumentNullException.ThrowIfNull(job);
             if (job is not MirrorJob m) return Task.FromResult(NotRun(RunOutcome.InvalidJob, L.F("„{0}“ ist kein Job zum Spiegeln.", job.Name)));
-            return Task.Run(() => Run(m, reason, ct), CancellationToken.None);
+            return Task.Run(() => Run(m, reason, new MirrorRunRequest(), ct, null), CancellationToken.None);
         }
 
-        RunResult Run(MirrorJob j, RunReason reason, CancellationToken ct)
+        /// <summary>
+        /// Lauf mit Wahl (Kommandozeile <c>--cli job</c>): nur ein Ziel (Id oder Name), Abgleich, Probelauf. Ein Probelauf ändert nichts am Ziel
+        /// und nicht den Zustand des Jobs (Zeitplan). <paramref name="reports"/>: je gelaufenem Ziel Bericht und ausführliches Protokoll.
+        /// Läuft im aufrufenden Thread.
+        /// </summary>
+        public RunResult Run(MirrorJob job, RunReason reason, MirrorRunRequest request, List<MirrorTargetReport> reports, CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            ArgumentNullException.ThrowIfNull(request);
+            ArgumentNullException.ThrowIfNull(reports);
+            return Run(job, reason, request, ct, reports);
+        }
+
+        /// <summary>Die Ziele, die <paramref name="target"/> meint (Id oder Name, ohne Groß-/Kleinschreibung); leer/null = alle.</summary>
+        public static List<MirrorTarget> Pick(MirrorJob job, string? target)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            if (string.IsNullOrWhiteSpace(target)) return [.. job.Targets];
+            string t = target.Trim();
+            return job.Targets.Where(x => string.Equals(x.Id, t, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(x.Name, t, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        /// <summary>
+        /// Abgleichlauf anfordern: Der nächste Lauf jedes Ziels vergleicht Quelle und Ziel vollständig, statt dem lokalen Stand zu vertrauen
+        /// (findet am Ziel von Hand Geändertes oder Gelöschtes). Merkt sich das in der Datei, die auch ein abgebrochener Abgleich hinterlässt;
+        /// der Abgleich selbst entfernt sie, wenn er fertig ist. Schreibt in den Datenordner der Sicherung.
+        /// </summary>
+        public static void RequestFull(MirrorJob job)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            string id = job.Id.ToString(@"N");
+            foreach (MirrorTarget t in job.Targets)
+            {
+                string mark = Path.Combine(BackupPaths.TargetState(id, t.Id), BackupRunner.FullMark);
+                if (!File.Exists(mark)) File.WriteAllText(mark, @"angefordert");
+            }
+        }
+
+        /// <summary>Wartet für mindestens ein Ziel ein Abgleich (angefordert oder abgebrochen)?</summary>
+        public static bool FullPending(MirrorJob job)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            string id = job.Id.ToString(@"N");
+            return job.Targets.Any(t => File.Exists(Path.Combine(BackupPaths.DataDir, @"stand", id, t.Id, BackupRunner.FullMark)));
+        }
+
+        RunResult Run(MirrorJob j, RunReason reason, MirrorRunRequest request, CancellationToken ct, List<MirrorTargetReport>? sink)
         {
             string? problem = j.Problem();
             if (problem != null) return NotRun(RunOutcome.InvalidJob, problem);
+            var only = new HashSet<string>(Pick(j, request.Target).Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
+            if (only.Count == 0) return NotRun(RunOutcome.InvalidJob, L.F("Ziel nicht gefunden: {0}", request.Target ?? ""));
 
             string jobDir = _store.DirOf(j.Name);
             IDisposable? runLock;
@@ -109,20 +158,24 @@ namespace Aitri.Resilienz
             using (runLock)
             using (log)
             {
-                log.Add("", Step, L.T("gestartet"), reason.Text());
+                string kind = request.DryRun ? L.T("Probelauf") : request.Full ? L.T("Abgleichlauf") : "";
+                log.Add("", Step, L.T("gestartet"), kind.Length == 0 ? reason.Text() : reason.Text() + @" – " + kind);
                 BackupJob job = ToBackupJob(j);
                 var reports = new List<(BackupTarget Target, RunReport Report)>();
                 foreach (BackupTarget t in job.Targets)
                 {
+                    if (!only.Contains(t.Id)) continue;
                     ct.ThrowIfCancellationRequested();
                     var p = new Progress();
                     RunReport rep;
                     using (ct.Register(() => p.Cancel = true))
-                        rep = BackupRunner.Run(job, t, new RunOptions(), p);
+                        rep = BackupRunner.Run(job, t, new RunOptions { Full = request.Full, DryRun = request.DryRun }, p);
                     string? detail = null;
                     try { detail = BackupLog.WriteLocal(rep); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.Add(t.Name, Step, L.T("Protokoll nicht geschrieben"), e.Message); }
-                    try { RunHistory.Append(job.Id, t.Id, RunKind.Regular, rep, detail); }
+                    sink?.Add(new MirrorTargetReport(t, rep, detail));
+                    RunKind rk = request.DryRun ? RunKind.DryRun : rep.Full ? RunKind.Full : RunKind.Regular;
+                    try { RunHistory.Append(job.Id, t.Id, rk, rep, detail); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.Add(t.Name, Step, L.T("Verlauf nicht geschrieben"), e.Message); }
                     log.Add(t.Name, Step, BackupLog.ResultText(rep.Result), Reason(rep), target: detail ?? "");
                     if (rep.Cancelled && ct.IsCancellationRequested)
@@ -135,7 +188,7 @@ namespace Aitri.Resilienz
 
                 RunResult result = Result(reports, log.Path);
                 log.Add("", Step, L.T("beendet"), result.Outcome.ToString());
-                SaveStatus(jobDir, start, result, Notice(reports), log);
+                if (!request.DryRun) SaveStatus(jobDir, start, result, Notice(reports), log);
                 return result;
             }
         }
@@ -210,4 +263,15 @@ namespace Aitri.Resilienz
 
         static RunResult NotRun(RunOutcome o, string summary) => new(o, 0, 0, 0, 0, 0, 0, 0, null, summary, null);
     }
+
+    /// <summary>Wahl für einen Lauf: Abgleich (vollständiger Vergleich), Probelauf (nichts ändern), nur ein Ziel (Id oder Name).</summary>
+    public sealed class MirrorRunRequest
+    {
+        public bool Full { get; init; }
+        public bool DryRun { get; init; }
+        public string? Target { get; init; }
+    }
+
+    /// <summary>Bericht eines Ziels nach einem Lauf mit Wahl, mit dem ausführlichen Protokoll (null = nicht geschrieben).</summary>
+    public sealed record MirrorTargetReport(BackupTarget Target, RunReport Report, string? LogPath);
 }

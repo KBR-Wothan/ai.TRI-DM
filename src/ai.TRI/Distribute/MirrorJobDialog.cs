@@ -91,7 +91,14 @@ namespace Aitri.Views
             AutomationProperties.SetName(_cloudPath, L.T("Ordner beim Anbieter"));
             ToolTip.SetTip(_cloudPath, L.T("Ordner beim Anbieter, mit „/“ getrennt; leer = oberste Ebene des Kontos"));
             p.Children.Add(Buttons(addFolder, removeTarget));
-            p.Children.Add(Buttons(_account, _cloudPath, _addCloud));
+            var accounts = new Button { Content = L.T("_Konten …") };
+            ToolTip.SetTip(accounts, L.T("Cloud-Konten einrichten, neu anmelden oder abmelden"));
+            accounts.Click += async (_, _) =>
+            {
+                await new MirrorAccountsWindow(_host).ShowDialog(this);
+                await LoadAccountsAsync();
+            };
+            p.Children.Add(Buttons(_account, _cloudPath, _addCloud, accounts));
 
             // Optionen
             p.Children.Add(Group(L.T("Optionen")));
@@ -187,13 +194,18 @@ namespace Aitri.Views
 
         async Task LoadAccountsAsync()
         {
+            string? before = _account.SelectedIndex >= 0 && _account.SelectedIndex < _accounts.Count ? _accounts[_account.SelectedIndex].Remote : null;
+            var old = _accounts.Select(a => a.Remote).ToHashSet(StringComparer.OrdinalIgnoreCase);
             try { _accounts = await Task.Run(_host.Accounts); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { _accounts = []; }
+            // ein eben eingerichtetes Konto vorwählen, sonst das bisher gewählte
+            int keep = _accounts.ToList().FindIndex(a => !old.Contains(a.Remote));
+            if (keep < 0 && before != null) keep = _accounts.ToList().FindIndex(a => string.Equals(a.Remote, before, StringComparison.OrdinalIgnoreCase));
             _account.ItemsSource = _accounts.Select(a => L.F("{0} ({1})", a.Name, KindText(a.Kind))).ToList();
-            if (_accounts.Count > 0) _account.SelectedIndex = 0;
+            if (_accounts.Count > 0) _account.SelectedIndex = keep >= 0 ? keep : 0;
             bool any = _accounts.Count > 0;
             _account.IsEnabled = _cloudPath.IsEnabled = _addCloud.IsEnabled = any;
-            ToolTip.SetTip(_addCloud, any ? L.T("Das gewählte Konto mit dem Ordner beim Anbieter als Ziel") : L.T("Noch kein Cloud-Konto eingerichtet."));
+            ToolTip.SetTip(_addCloud, any ? L.T("Das gewählte Konto mit dem Ordner beim Anbieter als Ziel") : L.T("Noch kein Cloud-Konto eingerichtet – über „Konten …“ anmelden."));
         }
 
         async Task AddSourceAsync()

@@ -54,6 +54,47 @@ namespace Aitri.Resilienz.Tests
             new MirrorJobRunner(store).RunAsync(j, RunReason.Manual, ct).GetAwaiter().GetResult();
 
         [Fact]
+        public void RequestFull_NextRunFull_MarkGoneAfterwards()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel);
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);
+            Assert.False(MirrorJobRunner.FullPending(j));
+            // am Ziel von Hand gelöscht: der reguläre Lauf vertraut dem lokalen Stand, erst der Abgleich stellt es wieder her
+            File.Delete(Path.Combine(ziel, "Docs", "a.txt"));
+            MirrorJobRunner.RequestFull(j);
+            Assert.True(MirrorJobRunner.FullPending(j));
+            var reports = new List<MirrorTargetReport>();
+            RunResult r = new MirrorJobRunner(store).Run(j, RunReason.Manual, new MirrorRunRequest(), reports, default);
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            Assert.True(Assert.Single(reports).Report.Full);
+            Assert.Equal("eins", File.ReadAllText(Path.Combine(ziel, "Docs", "a.txt")));
+            Assert.False(MirrorJobRunner.FullPending(j));
+        }
+
+        [Fact]
+        public void DryRun_ChangesNothing_NoStatus()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel);
+            var reports = new List<MirrorTargetReport>();
+            RunResult r = new MirrorJobRunner(store).Run(j, RunReason.CommandLine, new MirrorRunRequest { DryRun = true, Target = "ziel" }, reports, default);
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            Assert.Single(reports);
+            Assert.False(File.Exists(Path.Combine(ziel, "Docs", "a.txt")));
+            Assert.Null(JobStatus.Load(store.DirOf("Spiegel")).LastRunUtc);
+        }
+
+        [Fact]
+        public void Run_UnknownTarget_InvalidJob()
+        {
+            MirrorJob j = Job("Spiegel", ziel);
+            RunResult r = new MirrorJobRunner(store).Run(j, RunReason.CommandLine, new MirrorRunRequest { Target = "fehlt" }, [], default);
+            Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
+            Assert.Contains("fehlt", r.Summary);
+        }
+
+        [Fact]
         public void Run_MirrorsAndDeletes_StatusAndLog()
         {
             dir.Make("quelle/Docs/a.txt", "eins");
@@ -200,6 +241,50 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(RunOutcome.Failed, r.Outcome);
             Assert.False(r.InputUnreachable);
             Assert.Equal(3, r.Errors);
+        }
+    }
+
+    /// <summary>Zielwahl und Abgleich-Anforderung (ohne rclone, auch unter Linux).</summary>
+    [Collection("BackupPaths")]
+    public sealed class MirrorJobRunnerRequestTests : IDisposable
+    {
+        readonly TestDir dir = new TestDir();
+
+        public MirrorJobRunnerRequestTests() => BackupPaths.DataDirOverride = Path.Combine(dir.Path, "daten");
+
+        public void Dispose()
+        {
+            BackupPaths.DataDirOverride = TestData.Default;
+            dir.Dispose();
+        }
+
+        static MirrorJob Job() => new()
+        {
+            Name = "J",
+            Targets = [new MirrorTarget { Id = "aaaa1111", Name = "Platte" }, new MirrorTarget { Id = "bbbb2222", Name = "NAS" }],
+        };
+
+        [Fact]
+        public void Pick_ByIdOrName_AllWhenEmpty()
+        {
+            MirrorJob j = Job();
+            Assert.Equal(2, MirrorJobRunner.Pick(j, null).Count);
+            Assert.Equal(2, MirrorJobRunner.Pick(j, " ").Count);
+            Assert.Equal("NAS", Assert.Single(MirrorJobRunner.Pick(j, "nas")).Name);
+            Assert.Equal("Platte", Assert.Single(MirrorJobRunner.Pick(j, "AAAA1111")).Name);
+            Assert.Empty(MirrorJobRunner.Pick(j, "fehlt"));
+        }
+
+        [Fact]
+        public void RequestFull_MarksEveryTarget()
+        {
+            MirrorJob j = Job();
+            Assert.False(MirrorJobRunner.FullPending(j));
+            MirrorJobRunner.RequestFull(j);
+            Assert.True(MirrorJobRunner.FullPending(j));
+            foreach (MirrorTarget t in j.Targets)
+                Assert.True(File.Exists(Path.Combine(BackupPaths.DataDir, "stand", j.Id.ToString("N"), t.Id, "abgleich.txt")));
+            MirrorJobRunner.RequestFull(j);   // zweimal schadet nicht
         }
     }
 }
