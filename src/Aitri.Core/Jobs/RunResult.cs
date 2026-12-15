@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Aitri
 {
     /// <summary>
@@ -8,7 +10,27 @@ namespace Aitri
     /// Modell kein Preis bekannt ist). <see cref="Summary"/>: übersetzte Zusammenfassung für Meldung und Kommandozeile; <see cref="LogPath"/>:
     /// das Protokoll des Laufs (null, wenn der Lauf gar nicht begonnen hat). <see cref="InputUnreachable"/>: der Eingang war nicht erreichbar
     /// (Netzlaufwerk noch nicht verbunden, Ordner fehlt) – der Lauf zählt nicht als Termin; der Zeitplaner versucht es bald erneut.
+    /// <see cref="Targets"/>: Ergebnis je Ziel (Läufe mit Zielen, z. B. Spiegeln); null bei Ausführungen ohne Ziele und bei Antworten eines
+    /// älteren Infobereichs, leer, wenn der Lauf vor dem ersten Ziel endete.
     /// </summary>
     public sealed record RunResult(RunOutcome Outcome, int ToTransfer, int Proposed, int AutoFiled, int Errors, int Waiting,
-        long InputTokens, long OutputTokens, decimal? CostUsd, string Summary, string? LogPath, bool InputUnreachable = false);
+        long InputTokens, long OutputTokens, decimal? CostUsd, string Summary, string? LogPath, bool InputUnreachable = false,
+        IReadOnlyList<TargetResult>? Targets = null);
+
+    /// <summary>
+    /// Ergebnis eines Ziels (Spec 4.1): <see cref="Ok"/>, <see cref="Warnings"/> (gelaufen, mit Hinweisen), <see cref="Failed"/> (gescheitert,
+    /// auch: Ziel in einer Quelle oder ineinander mit einem anderen Ziel), <see cref="Unreachable"/>, <see cref="AuthExpired"/>,
+    /// <see cref="AuthMissing"/>, <see cref="QuotaFull"/>, <see cref="Blocked"/>, <see cref="AlreadyRunning"/>, <see cref="NotConfirmed"/>
+    /// (ohne Bestätigung nicht gespiegelt), <see cref="Cancelled"/>.
+    /// </summary>
+    public enum TargetOutcome { Ok, Warnings, Failed, Unreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning, NotConfirmed, Cancelled }
+
+    /// <summary>
+    /// Ergebnis eines Laufs für ein Ziel: Id und Name des Ziels, Ergebnis, Zahl der neuen, geänderten, gelöschten und korrigierten Dateien,
+    /// übertragene Bytes, Einzelheiten (übersetzt), Protokoll des Ziels (null = keins).
+    /// <see cref="PlannedDeletes"/>: nur im Probelauf, was gelöscht würde (höchstens 20 Einträge). <see cref="Fingerprint"/>: der Stand von Job
+    /// und Ziel, den der Lauf las (für die Bestätigung nach einem Probelauf). Beide gehen nie über den Kanal.
+    /// </summary>
+    public sealed record TargetResult(string TargetId, string TargetName, TargetOutcome Outcome, int New, int Changed, int Deleted,
+        int Corrected, long Bytes, string Detail, string? LogPath, IReadOnlyList<string>? PlannedDeletes = null, string? Fingerprint = null);
 }

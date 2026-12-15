@@ -14,16 +14,18 @@ namespace Aitri
     /// <summary>
     /// Führt die Läufe eines Prozesses aus (Konzept 5.1 „Laufsperre“): nacheinander, in der Reihenfolge der Anfragen, je Lauf mit der passenden
     /// Ausführung (<see cref="IJobRunner.Kind"/> = Art des Jobs). Wird ein Job angefragt, der hier schon läuft oder wartet, gibt es keinen zweiten
-    /// Lauf: die Anfrage bekommt dasselbe Ergebnis (Namen ohne Groß-/Kleinschreibung). Über Prozesse schützt die Laufsperre der Ausführung
+    /// Lauf: die Anfrage bekommt dasselbe Ergebnis (Namen ohne Groß-/Kleinschreibung) – aber nur bei gleichen Laufoptionen
+    /// (<see cref="JobRunOptions"/>, E22); eine Anfrage mit anderen Optionen wird hinten angestellt, ein Probelauf bekommt nie das Ergebnis eines
+    /// echten Laufs. Den Fortschritt bekommt die Anfrage, die den Lauf angestellt hat. Über Prozesse schützt die Laufsperre der Ausführung
     /// (<see cref="RunLock"/>): läuft der Job in einem anderen Prozess, ist das Ergebnis <see cref="RunOutcome.Busy"/> – das hinterlässt weder
     /// Protokoll noch Zustand und wird nur über das Ergebnis sichtbar (<see cref="Finished"/>, Rückgabewert der Kommandozeile).
     /// <para>Der Job wird erst gelesen, wenn sein Lauf beginnt (<see cref="JobStore.Get"/>): gibt es ihn nicht, ist das Ergebnis
     /// <see cref="RunOutcome.InvalidJob"/>, ohne Ausführung für seine Art ebenso; sind die Jobs nicht lesbar, <see cref="RunOutcome.Failed"/>. Ein
     /// Fehler der Ausführung wird zu <see cref="RunOutcome.Failed"/> – der Host arbeitet weiter.</para>
     /// <para>Abbruch: Wessen <c>ct</c> abbricht, der hört auf zu warten (<see cref="OperationCanceledException"/>); abgebrochen wird der Lauf erst,
-    /// wenn niemand mehr auf ihn wartet; <see cref="CancelAll"/> bricht alle Läufe ab (Prozess endet). <see cref="Started"/> und
-    /// <see cref="Finished"/> kommen paarweise auf einem Thread des Pools (die
-    /// Oberfläche wechselt selbst auf ihren Thread); bei Abbruch meldet <see cref="Finished"/> ein Ergebnis „abgebrochen“
+    /// wenn niemand mehr auf ihn wartet; <see cref="Cancel"/> bricht die Läufe eines Jobs ab, <see cref="CancelAll"/> alle (Prozess endet).
+    /// <see cref="Started"/> und <see cref="Finished"/> kommen paarweise auf einem Thread des Pools (die Oberfläche wechselt selbst auf ihren
+    /// Thread); bei Abbruch meldet <see cref="Finished"/> ein Ergebnis „abgebrochen“
     /// (<see cref="RunOutcome.Failed"/>). Läufe und Dateizugriffe nie auf dem aufrufenden Thread.</para>
     /// </summary>
     public sealed class JobHost
@@ -31,19 +33,28 @@ namespace Aitri
         readonly JobStore _store;
         readonly IJobRunner[] _runners;
         readonly object _sync = new();
-        readonly Dictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Die angefragten Läufe, die noch laufen oder warten (nur unter _sync); Schlüssel: Name ohne Groß-/Kleinschreibung und Optionen.</summary>
+        readonly List<Entry> _entries = new();
         readonly Queue<Entry> _queue = new();
         bool _working;
 
-        /// <summary>Ein angefragter Lauf: wartet in der Reihe oder läuft.</summary>
-        sealed class Entry(string name, RunReason reason)
+        /// <summary>Ein angefragter Lauf: wartet in der Reihe oder läuft. <see cref="Progress"/>: von der Anfrage, die ihn angestellt hat.</summary>
+        sealed class Entry(string name, RunReason reason, JobRunOptions options, IProgress<JobRunProgress>? progress)
         {
             public readonly string Name = name;
             public readonly RunReason Reason = reason;
+            public readonly JobRunOptions Options = options;
+            public readonly IProgress<JobRunProgress>? Progress = progress;
             public readonly TaskCompletionSource<RunResult> Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
             public readonly CancellationTokenSource Cts = new();
             /// <summary>Wie viele Anfragen auf das Ergebnis warten (nur unter _sync).</summary>
             public int Waiters;
+
+            /// <summary>Ein Lauf dieses Jobs (Name ohne Groß-/Kleinschreibung), mit beliebigen Optionen.</summary>
+            public bool Is(string jobName) => string.Equals(Name, jobName, StringComparison.OrdinalIgnoreCase);
+
+            /// <summary>Ein Lauf dieses Jobs mit genau diesen Optionen (E22).</summary>
+            public bool Is(string jobName, JobRunOptions runOptions) => Is(jobName) && Options == runOptions;
         }
 
         /// <param name="store">Die Jobs des Einstellungsorts.</param>
@@ -71,35 +82,67 @@ namespace Aitri
             List<Entry> all;
             lock (_sync)
             {
-                all = _entries.Values.ToList();
+                all = _entries.ToList();
                 _entries.Clear();
             }
             foreach (Entry e in all) e.Cts.Cancel();
         }
 
-        /// <summary>Läuft oder wartet der Job in diesem Prozess? (Läufe anderer Prozesse sieht nur die Laufsperre.)</summary>
+        /// <summary>
+        /// Bricht die Läufe eines Jobs ab – den laufenden und die wartenden, mit allen Optionen, gleich wer auf sie wartet (Name ohne
+        /// Groß-/Kleinschreibung). Wer wartet, bekommt <see cref="OperationCanceledException"/>; der laufende meldet <see cref="Finished"/>
+        /// „abgebrochen“. True, wenn es einen solchen Lauf gab.
+        /// </summary>
+        public bool Cancel(string jobName)
+        {
+            ArgumentNullException.ThrowIfNull(jobName);
+            List<Entry> hit;
+            lock (_sync)
+            {
+                hit = _entries.Where(e => e.Is(jobName)).ToList();
+                _entries.RemoveAll(e => e.Is(jobName));
+            }
+            foreach (Entry e in hit) e.Cts.Cancel();
+            return hit.Count > 0;
+        }
+
+        /// <summary>Läuft oder wartet der Job in diesem Prozess (mit beliebigen Optionen)? (Läufe anderer Prozesse sieht nur die Laufsperre.)</summary>
         public bool IsBusy(string jobName)
         {
             ArgumentNullException.ThrowIfNull(jobName);
-            lock (_sync) return _entries.ContainsKey(jobName);
+            lock (_sync) return _entries.Exists(e => e.Is(jobName));
         }
 
         /// <summary>
-        /// Stellt einen Lauf des Jobs an (siehe Klasse) und liefert sein Ergebnis. Läuft oder wartet der Job schon, kommt kein zweiter Lauf dazu:
-        /// das Ergebnis ist dasselbe (es gilt der Auslöser der ersten Anfrage). <paramref name="ct"/> beendet nur das Warten dieser Anfrage.
+        /// Stellt einen echten Lauf aller Ziele an (<see cref="JobRunOptions.Default"/>, ohne Fortschritt) und liefert sein Ergebnis; siehe
+        /// <see cref="RunAsync(string, RunReason, JobRunOptions, IProgress{JobRunProgress}?, CancellationToken)"/>.
         /// </summary>
         public Task<RunResult> RunAsync(string jobName, RunReason reason, CancellationToken ct)
+            => RunAsync(jobName, reason, JobRunOptions.Default, null, ct);
+
+        /// <summary>
+        /// Stellt einen Lauf des Jobs mit <paramref name="options"/> an (siehe Klasse) und liefert sein Ergebnis. Läuft oder wartet der Job schon
+        /// mit denselben Optionen, kommt kein zweiter Lauf dazu: das Ergebnis ist dasselbe (es gelten Auslöser und Fortschritt der ersten Anfrage).
+        /// Ungültige Optionen (<see cref="JobRunOptions.Problem"/>) → <see cref="RunOutcome.InvalidJob"/> ohne Lauf. <paramref name="progress"/>
+        /// wird auf dem Thread des Laufs gemeldet. <paramref name="ct"/> beendet nur das Warten dieser Anfrage.
+        /// </summary>
+        public Task<RunResult> RunAsync(string jobName, RunReason reason, JobRunOptions options, IProgress<JobRunProgress>? progress,
+            CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(jobName);
+            ArgumentNullException.ThrowIfNull(options);
             if (ct.IsCancellationRequested) return Task.FromCanceled<RunResult>(ct);
-            Entry e;
+            if (options.Problem() is { } problem) return Task.FromResult(NotRun(RunOutcome.InvalidJob, problem));
+            options = options.Normalized();
+            Entry? e;
             bool start = false;
             lock (_sync)
             {
-                if (!_entries.TryGetValue(jobName, out e!))
+                e = _entries.Find(x => x.Is(jobName, options));
+                if (e == null)
                 {
-                    e = new Entry(jobName, reason);
-                    _entries[jobName] = e;
+                    e = new Entry(jobName, reason, options, progress);
+                    _entries.Add(e);
                     _queue.Enqueue(e);
                     if (!_working) _working = start = true;
                 }
@@ -138,7 +181,7 @@ namespace Aitri
             lock (_sync)
             {
                 cancel = --e.Waiters == 0 && !e.Done.Task.IsCompleted;
-                if (cancel && _entries.TryGetValue(e.Name, out Entry? current) && current == e) _entries.Remove(e.Name);
+                if (cancel) _entries.Remove(e);
             }
             if (cancel) e.Cts.Cancel();
         }
@@ -164,13 +207,13 @@ namespace Aitri
                     continue;
                 }
                 Raise(() => Started?.Invoke(e.Name));
-                AppLog.Info(@"Job „" + e.Name + @"“ beginnt (" + e.Reason + @")");
+                AppLog.Info(@"Job „" + e.Name + @"“ beginnt (" + e.Reason + (e.Options.IsDefault ? "" : @", " + e.Options) + @")");
                 var watch = Stopwatch.StartNew();
                 RunResult? result = await RunOneAsync(e).ConfigureAwait(false);
                 LogEnd(e.Name, result, watch.Elapsed);
                 lock (_sync)
                 {
-                    if (_entries.TryGetValue(e.Name, out Entry? current) && current == e) _entries.Remove(e.Name);
+                    _entries.Remove(e);
                 }
                 Raise(() => Finished?.Invoke(e.Name, result ?? NotRun(RunOutcome.Failed, L.T("Lauf abgebrochen."))));
                 if (result != null) e.Done.TrySetResult(result);
@@ -213,7 +256,7 @@ namespace Aitri
                 if (job == null) return NotRun(RunOutcome.InvalidJob, L.F("Den Job „{0}“ gibt es nicht.", e.Name));
                 IJobRunner? runner = RunnerFor(job);
                 if (runner == null) return NotRun(RunOutcome.InvalidJob, L.F("Für den Job „{0}“ gibt es hier keine Ausführung.", job.Name));
-                return await runner.RunAsync(job, e.Reason, ct).ConfigureAwait(false);
+                return await runner.RunAsync(job, e.Reason, e.Options, e.Progress, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -241,7 +284,8 @@ namespace Aitri
             .GetCustomAttributes<JsonDerivedTypeAttribute>(false)
             .FirstOrDefault(a => a.DerivedType == type)?.TypeDiscriminator as string);
 
-        static RunResult NotRun(RunOutcome o, string summary) => new(o, 0, 0, 0, 0, 0, 0, 0, 0m, summary, null);
+        /// <summary>Ein Ergebnis ohne Lauf: keine Zahlen, kein Protokoll, keine Ziele (leer).</summary>
+        static RunResult NotRun(RunOutcome o, string summary) => new(o, 0, 0, 0, 0, 0, 0, 0, 0m, summary, null, Targets: []);
 
         /// <summary>Ereignisse: ein Fehler eines Empfängers hält die Reihe nicht an.</summary>
         static void Raise(Action a)

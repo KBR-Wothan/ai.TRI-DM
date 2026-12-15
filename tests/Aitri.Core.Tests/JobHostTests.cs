@@ -298,6 +298,163 @@ namespace Aitri.Core.Tests
             Assert.NotEqual(RunOutcome.Busy, again.Outcome);
         }
 
+        [Fact]
+        public void Options_Problem_DryRunAndFull()
+        {
+            Assert.NotNull(new JobRunOptions(DryRun: true, Full: true).Problem());
+            Assert.NotNull(new JobRunOptions(DryRun: true, Full: true, TargetId: "t1").Problem());
+            Assert.Null(new JobRunOptions(DryRun: true).Problem());
+            Assert.Null(new JobRunOptions(Full: true, TargetId: "abc12345").Problem());
+            Assert.Null(JobRunOptions.Default.Problem());
+            // Ziel-Id: höchstens 200 Zeichen, keine Steuerzeichen
+            Assert.Null(new JobRunOptions(TargetId: new string('a', 200)).Problem());
+            Assert.NotNull(new JobRunOptions(TargetId: new string('a', 201)).Problem());
+            Assert.NotNull(new JobRunOptions(TargetId: "ab\u0001c").Problem());
+            Assert.NotNull(new JobRunOptions(TargetId: "ab\nc").Problem());
+        }
+
+        [Fact]
+        public void Options_IsDefault()
+        {
+            Assert.True(JobRunOptions.Default.IsDefault);
+            Assert.True(new JobRunOptions().IsDefault);
+            Assert.True(new JobRunOptions(TargetId: "").IsDefault);
+            Assert.False(new JobRunOptions(DryRun: true).IsDefault);
+            Assert.False(new JobRunOptions(Full: true).IsDefault);
+            Assert.False(new JobRunOptions(TargetId: "t1").IsDefault);
+            Assert.Equal(JobRunOptions.Default, new JobRunOptions());
+        }
+
+        /// <summary>Eine Ausführung ohne die Form mit Optionen (Vorgabe von <see cref="IJobRunner"/>) lehnt jede Option ab, ohne zu laufen.</summary>
+        [Fact]
+        public async Task Host_DefaultRunner_RejectsOptions_Invalid()
+        {
+            var runner = new FakeJobRunner();
+            var host = new JobHost(WithJobs("Belege"), [runner]);
+
+            foreach (JobRunOptions o in new[] { new JobRunOptions(DryRun: true), new JobRunOptions(Full: true), new JobRunOptions(TargetId: "t1") })
+            {
+                RunResult r = await host.RunAsync("Belege", RunReason.Manual, o, null, Ct);
+                Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
+                Assert.Contains("Belege", r.Summary);
+            }
+            Assert.Empty(runner.Calls);
+
+            // ungültige Optionen: ohne Lauf, auch bei einer Ausführung mit Optionen
+            var options = new FakeOptionsJobRunner();
+            var other = new JobHost(Store(), [options]);
+            RunResult bad = await other.RunAsync("Belege", RunReason.Manual, new JobRunOptions(DryRun: true, Full: true), null, Ct);
+            Assert.Equal(RunOutcome.InvalidJob, bad.Outcome);
+            Assert.Empty(options.Calls);
+            Assert.False(other.IsBusy("Belege"));
+
+            // die Vorgabe läuft wie bisher
+            Assert.Equal(RunOutcome.Done, (await host.RunAsync("Belege", RunReason.Manual, JobRunOptions.Default, null, Ct)).Outcome);
+            Assert.Single(runner.Calls);
+        }
+
+        [Fact]
+        public async Task Host_SameJobSameOptions_OneRun()
+        {
+            var runner = new FakeOptionsJobRunner { Hold = true };
+            var host = new JobHost(WithJobs("Belege"), [runner]);
+            var dry = new JobRunOptions(DryRun: true, TargetId: "t1");
+
+            Task<RunResult> a = host.RunAsync("Belege", RunReason.Manual, dry, null, Ct);
+            await runner.WaitForCallsAsync(1);
+            Task<RunResult> b = host.RunAsync("BELEGE", RunReason.Schedule, new JobRunOptions(DryRun: true, TargetId: "t1"), null, Ct);
+            Assert.True(host.IsBusy("belege"));
+            runner.Release();
+
+            Assert.Same(await a, await b);
+            Assert.Equal(("Belege", RunReason.Manual, dry), runner.Calls.Single());
+        }
+
+        /// <summary>Andere Optionen: ein eigener Lauf, hinten angestellt – ein Probelauf bekommt nie das Ergebnis des echten Laufs.</summary>
+        [Fact]
+        public async Task Host_SameJobOtherOptions_TwoRunsInOrder()
+        {
+            var runner = new FakeOptionsJobRunner { Hold = true };
+            runner.Result = (j, _, o) => new RunResult(RunOutcome.Done, 0, 0, 0, 0, 0, 0, 0, null, o.DryRun ? "Probe" : "Echt", null, Targets: []);
+            var host = new JobHost(WithJobs("Belege"), [runner]);
+            var dry = new JobRunOptions(DryRun: true);
+
+            Task<RunResult> real = host.RunAsync("Belege", RunReason.Manual, JobRunOptions.Default, null, Ct);
+            await runner.WaitForCallsAsync(1);
+            Task<RunResult> probe = host.RunAsync("Belege", RunReason.Manual, dry, null, Ct);
+            Task<RunResult> realAgain = host.RunAsync("belege", RunReason.Schedule, Ct);   // alte Form = Vorgabe: derselbe Lauf
+            Assert.Single(runner.Calls);
+            runner.Release(2);
+
+            RunResult r1 = await real, r2 = await realAgain, p = await probe;
+            Assert.Same(r1, r2);
+            Assert.Equal("Echt", r1.Summary);
+            Assert.Equal("Probe", p.Summary);
+            Assert.Equal(new[] { JobRunOptions.Default, dry }, runner.Calls.Select(c => c.Options));
+            Assert.False(host.IsBusy("Belege"));
+        }
+
+        /// <summary>Abbrechen über den Namen: der laufende und die wartenden Läufe dieses Jobs (alle Optionen) enden; andere Jobs laufen weiter.</summary>
+        [Fact]
+        public async Task Host_Cancel_ByName_CancelsRunningAndWaiting()
+        {
+            var runner = new FakeOptionsJobRunner { Hold = true };
+            var host = new JobHost(WithJobs("A", "B"), [runner]);
+            var started = new List<string>();
+            var finished = new List<(string, RunOutcome)>();
+            host.Started += n => { lock (started) started.Add(n); };
+            host.Finished += (n, r) => { lock (finished) finished.Add((n, r.Outcome)); };
+
+            Task<RunResult> a = host.RunAsync("A", RunReason.Manual, JobRunOptions.Default, null, CancellationToken.None);
+            await runner.WaitForCallsAsync(1);
+            Task<RunResult> aDry = host.RunAsync("a", RunReason.Manual, new JobRunOptions(DryRun: true), null, CancellationToken.None);
+            Task<RunResult> b = host.RunAsync("B", RunReason.Manual, CancellationToken.None);
+
+            Assert.True(host.Cancel("A"));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => aDry.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+            Assert.False(host.IsBusy("A"));
+            Assert.False(host.Cancel("A"));
+            Assert.False(host.Cancel("Gibt es nicht"));
+
+            runner.Release();
+            Assert.Equal(RunOutcome.Done, (await b.WaitAsync(TimeSpan.FromSeconds(10), Ct)).Outcome);
+            Assert.Equal(new[] { "A", "B" }, runner.Calls.Select(c => c.Job));   // der wartende Probelauf von A hat nie begonnen
+            await FakeJobRunner.Until(() => { lock (finished) return finished.Count == 2; });
+            lock (finished) Assert.Equal(new[] { ("A", RunOutcome.Failed), ("B", RunOutcome.Done) }, finished);
+        }
+
+        /// <summary>Den Fortschritt bekommt die Anfrage, die den Lauf angestellt hat; wer sich anhängt, bekommt nur das Ergebnis.</summary>
+        [Fact]
+        public async Task Host_ProgressReachesFirstRequester()
+        {
+            var runner = new FakeOptionsJobRunner { Hold = true };
+            runner.OnRun = (_, _, p) => p?.Report(new JobRunProgress("NAS", 1, 2, "kopiert", 5, 10, null, false));
+            var host = new JobHost(WithJobs("Belege"), [runner]);
+            var first = new ListProgress();
+            var second = new ListProgress();
+
+            Task<RunResult> a = host.RunAsync("Belege", RunReason.Manual, JobRunOptions.Default, first, Ct);
+            await runner.WaitForCallsAsync(1);
+            Task<RunResult> b = host.RunAsync("Belege", RunReason.Manual, JobRunOptions.Default, second, Ct);
+            runner.Release();
+            Assert.Same(await a, await b);
+
+            Assert.Equal(new JobRunProgress("NAS", 1, 2, "kopiert", 5, 10, null, false), Assert.Single(first.Items));
+            Assert.Empty(second.Items);
+        }
+
+        /// <summary>Fortschritt ohne Umweg über einen Synchronisationskontext (sofort, auf dem Thread des Laufs).</summary>
+        sealed class ListProgress : IProgress<JobRunProgress>
+        {
+            readonly List<JobRunProgress> _items = new();
+
+            public IReadOnlyList<JobRunProgress> Items { get { lock (_items) return _items.ToArray(); } }
+
+            public void Report(JobRunProgress value) { lock (_items) _items.Add(value); }
+        }
+
         sealed class NoReader : IDocumentReader
         {
             public Task<DocumentContent> ReadAsync(string path, int maxPages, int maxChars, bool imagesIfNoText, CancellationToken ct)
