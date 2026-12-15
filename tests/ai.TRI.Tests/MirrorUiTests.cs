@@ -61,12 +61,97 @@ namespace Aitri.Tests
         public void Open(string path) => Calls.Add("open:" + path);
         public void Notify(string text, bool error) => Calls.Add("notify:" + text);
 
+        public bool Pending;
+        public readonly Queue<FakeLogin> Logins = new();
+        public string? SignOutReason;
+
+        public void RequestFull(MirrorJob job)
+        {
+            Calls.Add("full:" + job.Name);
+            Pending = true;
+        }
+
+        public bool FullPending(MirrorJob job) => Pending;
+
+        public IMirrorLogin NewLogin(MirrorTargetKind kind, string name, string? clientId, string? clientSecret)
+        {
+            Calls.Add($"login:{kind}:{name}:{clientId}:{clientSecret}");
+            FakeLogin l = Logins.Dequeue();
+            l.Account = new MirrorAccount(name, kind, "remote-neu");
+            return l;
+        }
+
+        public IMirrorLogin Relogin(MirrorAccount account)
+        {
+            Calls.Add("relogin:" + account.Name);
+            FakeLogin l = Logins.Dequeue();
+            l.Account = account;
+            return l;
+        }
+
+        public string? SignOut(MirrorAccount account)
+        {
+            Calls.Add("signout:" + account.Name);
+            return SignOutReason;
+        }
+
+        public string LoginHint(MirrorTargetKind kind) => "Hinweis " + kind;
+
         public MirrorJob Save(string name, params string[] targets)
         {
             var j = new MirrorJob { Name = name, Sources = [new MirrorSource { Path = Path.Combine(Root, "Quelle"), Name = "Quelle" }] };
             foreach (string t in targets) j.Targets.Add(new MirrorTarget { Name = Path.GetFileName(t), Path = t });
             Jobs.Save(j, null);
             return j;
+        }
+    }
+
+    /// <summary>Anmeldung nach Drehbuch: jeder Start/Send geht zum nächsten Schritt (Phase, Auswahl); merkt Antworten, Abbruch, Aufräumen.</summary>
+    sealed class FakeLogin : IMirrorLogin
+    {
+        public readonly Queue<(MirrorLoginPhase Phase, string[] Choices, bool Browser)> Script = new();
+        public readonly List<string?> Answers = [];
+        public bool Cancelled, CleanedUp;
+        public ManualResetEventSlim? Gate;
+
+        public MirrorAccount Account { get; set; } = new("", MirrorTargetKind.Dropbox, "");
+        public MirrorLoginPhase Phase { get; private set; } = MirrorLoginPhase.Auto;
+        public string Error { get; set; } = "Anmeldung abgelehnt";
+        public string Question => "Frage?";
+        public IReadOnlyList<KeyValuePair<string, string>> Choices { get; private set; } = [];
+        public string? Default => Choices.Count > 0 ? Choices[^1].Key : null;
+        public bool Secret => false;
+        public bool OpensBrowser { get; private set; }
+
+        public void Start() => Next();
+
+        public void Send(string? answer)
+        {
+            Answers.Add(answer);
+            Gate?.Wait(TimeSpan.FromSeconds(10));
+            if (Cancelled)
+            {
+                Phase = MirrorLoginPhase.Cancelled;
+                return;
+            }
+            Next();
+        }
+
+        public void Cancel()
+        {
+            Cancelled = true;
+            Gate?.Set();
+            if (Phase is MirrorLoginPhase.Ask or MirrorLoginPhase.Auto) Phase = MirrorLoginPhase.Cancelled;
+        }
+
+        public void CleanUp() => CleanedUp = true;
+
+        void Next()
+        {
+            var (phase, choices, browser) = Script.Dequeue();
+            Phase = phase;
+            Choices = choices.Select(c => new KeyValuePair<string, string>(c, c.ToUpperInvariant())).ToList();
+            OpensBrowser = browser;
         }
     }
 
@@ -224,6 +309,158 @@ namespace Aitri.Tests
             Assert.Equal(("NAS neu", j.Id, id), (saved.Name, saved.Id, saved.Targets[0].Id));
             Assert.Equal(2, saved.Targets.Count);
             Assert.Equal("NAS", j.Name);   // das Original bleibt unberührt
+        }
+
+        [AvaloniaFact]
+        public void FullRun_RequestsAndRuns_ShowsPending()
+        {
+            _host.Save("NAS", Path.Combine(_host.Root, "nas"));
+            MirrorWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Full.IsEnabled);
+            Assert.DoesNotContain("Abgleichlauf", w.Parts.Detail.Text);
+            Click(w.Parts.Full);
+            Pump.Until(() => _host.Calls.Contains("run:NAS"));
+            Assert.Equal(["full:NAS", "run:NAS"], _host.Calls);
+            Pump.Until(() => (w.Parts.Detail.Text ?? "").Contains("nächste Lauf ist ein Abgleichlauf"));
+            w.Close();
+        }
+
+        static FakeLogin Login(params (MirrorLoginPhase, string[], bool)[] steps)
+        {
+            var l = new FakeLogin();
+            foreach (var s in steps) l.Script.Enqueue(s);
+            return l;
+        }
+
+        [AvaloniaFact]
+        public void AccountDialog_NewDropbox_AutoBrowserThenQuestion_Done()
+        {
+            FakeLogin l = Login((MirrorLoginPhase.Auto, [], true), (MirrorLoginPhase.Ask, ["a", "b"], false), (MirrorLoginPhase.Done, [], false));
+            _host.Logins.Enqueue(l);
+            _host.AccountList.Add(new MirrorAccount("Dropbox", MirrorTargetKind.Dropbox, "dropbox-1"));
+            var owner = new Window();
+            owner.Show();
+            var d = new MirrorAccountDialog(_host, null, _host.AccountList);
+            Task<MirrorAccount?> result = d.ShowDialog<MirrorAccount?>(owner);
+            Pump.Until(() => d.IsVisible);
+            Assert.Equal("Dropbox 2", d.Parts.Name.Text);   // freier Name
+            Click(d.Parts.Login);
+            Pump.Until(() => d.Parts.Next.IsVisible);
+            Assert.Equal(["A", "B"], d.Parts.Choice.ItemsSource!.Cast<string>());
+            Assert.Equal(1, d.Parts.Choice.SelectedIndex);   // Vorgabe
+            d.Parts.Choice.SelectedIndex = 0;
+            Click(d.Parts.Next);
+            Pump.Until(() => result.IsCompleted);
+            Assert.Equal(new MirrorAccount("Dropbox 2", MirrorTargetKind.Dropbox, "remote-neu"), result.Result);
+            Assert.Equal([null, "a"], l.Answers);
+            Assert.Contains("login:Dropbox:Dropbox 2::", _host.Calls);
+            Assert.False(l.CleanedUp);
+            owner.Close();
+        }
+
+        [AvaloniaFact]
+        public void AccountDialog_Google_PassesOwnClientId()
+        {
+            _host.Logins.Enqueue(Login((MirrorLoginPhase.Done, [], false)));
+            var owner = new Window();
+            owner.Show();
+            var d = new MirrorAccountDialog(_host, null, []);
+            Task<MirrorAccount?> result = d.ShowDialog<MirrorAccount?>(owner);
+            Pump.Until(() => d.IsVisible);
+            d.Parts.Kind.SelectedIndex = 2;
+            Assert.Equal("Google Drive", d.Parts.Name.Text);
+            TextBox[] boxes = d.GetLogicalDescendants().OfType<TextBox>().Where(t => t.IsEffectivelyVisible && t != d.Parts.Name).ToArray();
+            boxes[0].Text = "id-1";
+            Click(d.Parts.Login);
+            Assert.Contains("Client-Geheimnis", d.Parts.Error.Text);   // ohne Geheimnis nicht
+            Assert.False(result.IsCompleted);
+            boxes[1].Text = "geheim";
+            Click(d.Parts.Login);
+            Pump.Until(() => result.IsCompleted);
+            Assert.Contains("login:GoogleDrive:Google Drive:id-1:geheim", _host.Calls);
+            owner.Close();
+        }
+
+        [AvaloniaFact]
+        public void AccountDialog_Failed_CleansUp_OffersRetry()
+        {
+            FakeLogin l = Login((MirrorLoginPhase.Failed, [], false));
+            _host.Logins.Enqueue(l);
+            var owner = new Window();
+            owner.Show();
+            var d = new MirrorAccountDialog(_host, null, []);
+            Task<MirrorAccount?> result = d.ShowDialog<MirrorAccount?>(owner);
+            Pump.Until(() => d.IsVisible);
+            Click(d.Parts.Login);
+            Pump.Until(() => l.CleanedUp && d.Parts.Login.IsVisible);
+            Assert.Contains("Anmeldung abgelehnt", d.Parts.Error.Text);
+            Assert.Equal(L.T("Noch ein_mal"), d.Parts.Login.Content);
+            Assert.False(result.IsCompleted);
+            Click(d.Parts.Cancel);
+            Pump.Until(() => result.IsCompleted);
+            Assert.Null(result.Result);
+            owner.Close();
+        }
+
+        [AvaloniaFact]
+        public void AccountDialog_CancelWhileWaitingForBrowser_CleansUp()
+        {
+            FakeLogin l = Login((MirrorLoginPhase.Auto, [], true), (MirrorLoginPhase.Done, [], false));
+            l.Gate = new ManualResetEventSlim(false);
+            _host.Logins.Enqueue(l);
+            var owner = new Window();
+            owner.Show();
+            var d = new MirrorAccountDialog(_host, null, []);
+            Task<MirrorAccount?> result = d.ShowDialog<MirrorAccount?>(owner);
+            Pump.Until(() => d.IsVisible);
+            Click(d.Parts.Login);
+            Pump.Until(() => (d.Parts.Status.Text ?? "").Contains("Browser") && d.Busy != null);
+            Click(d.Parts.Cancel);
+            Pump.Until(() => result.IsCompleted);
+            Assert.Null(result.Result);
+            Assert.True(l.Cancelled);
+            Assert.True(l.CleanedUp);
+            owner.Close();
+        }
+
+        [AvaloniaFact]
+        public void AccountDialog_Relogin_StartsAtOnce()
+        {
+            var acc = new MirrorAccount("OneDrive privat", MirrorTargetKind.OneDrive, "onedrive-1");
+            _host.Logins.Enqueue(Login((MirrorLoginPhase.Done, [], false)));
+            var owner = new Window();
+            owner.Show();
+            var d = new MirrorAccountDialog(_host, acc, [acc]);
+            Task<MirrorAccount?> result = d.ShowDialog<MirrorAccount?>(owner);
+            Pump.Until(() => result.IsCompleted);
+            Assert.Equal(acc, result.Result);
+            Assert.Contains("relogin:OneDrive privat", _host.Calls);
+            owner.Close();
+        }
+
+        [AvaloniaFact]
+        public void AccountsWindow_ListsAccounts()
+        {
+            var owner = new Window();
+            owner.Show();
+            var w = new MirrorAccountsWindow(_host);
+            _ = w.ShowDialog(owner);
+            Pump.Until(() => w.IsVisible);
+            Assert.False(w.Parts.Relogin.IsEnabled);
+            _host.AccountList.Add(new MirrorAccount("Dropbox", MirrorTargetKind.Dropbox, "dropbox-1"));
+            _ = w.LoadAsync("dropbox-1");
+            Pump.Until(() => w.Accounts.Count == 1);
+            Assert.Equal(0, w.Parts.List.SelectedIndex);
+            Assert.True(w.Parts.Relogin.IsEnabled && w.Parts.SignOut.IsEnabled);
+            w.Close();
+            owner.Close();
+        }
+
+        [Fact]
+        public void FreeName_Numbers()
+        {
+            Assert.Equal("Dropbox", MirrorAccountDialog.FreeName("Dropbox", ["OneDrive"]));
+            Assert.Equal("Dropbox 3", MirrorAccountDialog.FreeName("Dropbox", ["dropbox", "Dropbox 2"]));
         }
 
         static Button Find(Control root, string text) =>

@@ -58,5 +58,62 @@ namespace Aitri.Views
         void Open(string path);
 
         void Notify(string text, bool error);
+
+        /// <summary>Abgleichlauf anfordern: Der nächste Lauf jedes Ziels vergleicht Quelle und Ziel vollständig. Schreibt Dateien: nicht auf dem UI-Thread.</summary>
+        void RequestFull(MirrorJob job);
+
+        /// <summary>Wartet für ein Ziel ein Abgleich (angefordert oder abgebrochen)? Liest Dateien: nicht auf dem UI-Thread.</summary>
+        bool FullPending(MirrorJob job);
+
+        /// <summary>Anmeldung eines neuen Cloud-Kontos (eigene Client-ID nur bei Google, sonst null).</summary>
+        IMirrorLogin NewLogin(MirrorTargetKind kind, string name, string? clientId, string? clientSecret);
+
+        /// <summary>„Neu anmelden“ eines vorhandenen Kontos (abgelaufene Anmeldung).</summary>
+        IMirrorLogin Relogin(MirrorAccount account);
+
+        /// <summary>Abmelden: Anmeldung und Konto entfernen. Rückgabe: warum es nicht geht (Ziele nutzen das Konto) oder null. Nicht auf dem UI-Thread.</summary>
+        string? SignOut(MirrorAccount account);
+
+        /// <summary>Hinweis vor der Anmeldung bei einem Anbieter (bei Google mit der Anleitung zur eigenen Client-ID).</summary>
+        string LoginHint(MirrorTargetKind kind);
+    }
+
+    /// <summary>Wo eine Anmeldung steht: Frage an den Nutzer, Programm antwortet selbst, fertig, gescheitert, abgebrochen.</summary>
+    public enum MirrorLoginPhase { Ask, Auto, Done, Failed, Cancelled }
+
+    /// <summary>
+    /// Ablauf einer Cloud-Anmeldung über rclone (ohne Oberfläche). <see cref="Start"/>, <see cref="Send"/> und <see cref="CleanUp"/> rufen rclone
+    /// auf und gehören in einen Hintergrund-Thread – <see cref="Send"/> wartet bei der Browser-Anmeldung, bis sie fertig ist; <see cref="Cancel"/>
+    /// geht aus jedem Thread und beendet einen laufenden Aufruf.
+    /// </summary>
+    public interface IMirrorLogin
+    {
+        MirrorAccount Account { get; }
+        MirrorLoginPhase Phase { get; }
+
+        /// <summary>Bei Failed: was schiefging.</summary>
+        string Error { get; }
+
+        /// <summary>Bei Ask: die Frage (übersetzte Erklärung, dazu ggf. rclones Einwand).</summary>
+        string Question { get; }
+
+        /// <summary>Bei Ask: Auswahl (Wert, Anzeigetext); leer = freie Eingabe.</summary>
+        IReadOnlyList<KeyValuePair<string, string>> Choices { get; }
+
+        /// <summary>Bei Ask: Vorgabe für die Antwort.</summary>
+        string? Default { get; }
+
+        /// <summary>Bei Ask: verdeckte Eingabe.</summary>
+        bool Secret { get; }
+
+        /// <summary>Bei Auto: Startet die nächste Antwort des Programms die Anmeldung im Browser?</summary>
+        bool OpensBrowser { get; }
+
+        void Start();
+        void Send(string? answer);
+        void Cancel();
+
+        /// <summary>Nach Abbruch oder Fehler: ein dabei neu angelegtes Konto in rclone wieder entfernen.</summary>
+        void CleanUp();
     }
 }

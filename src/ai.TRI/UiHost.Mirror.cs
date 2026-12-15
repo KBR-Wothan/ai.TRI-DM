@@ -162,6 +162,87 @@ namespace Aitri
             }
 
             public void Notify(string text, bool error) => _ui.Notify(text, error);
+
+            public void RequestFull(MirrorJob job) => MirrorJobRunner.RequestFull(job);
+
+            public bool FullPending(MirrorJob job) => MirrorJobRunner.FullPending(job);
+
+            public IMirrorLogin NewLogin(MirrorTargetKind kind, string name, string? clientId, string? clientSecret) =>
+                new MirrorLogin(CloudLogin.New((TargetKind)(int)kind, name, clientId, clientSecret));
+
+            public IMirrorLogin Relogin(MirrorAccount account) =>
+                new MirrorLogin(new CloudLogin(new Account { Remote = account.Remote, Name = account.Name, Kind = (TargetKind)(int)account.Kind }, true, null, null));
+
+            public string? SignOut(MirrorAccount account)
+            {
+                Account? a = AccountStore.Load().FirstOrDefault(x => string.Equals(x.Remote, account.Remote, StringComparison.OrdinalIgnoreCase));
+                if (a == null) return null;
+                try
+                {
+                    TargetSetup.SignOut(a, BackupJobStore.LoadForConflicts());
+                    return null;
+                }
+                catch (InvalidOperationException e) { return e.Message; }
+            }
+
+            public string LoginHint(MirrorTargetKind kind) =>
+                kind == MirrorTargetKind.GoogleDrive ? TargetSetup.GoogleGuide() : TargetSetup.RcloneHint((TargetKind)(int)kind);
+        }
+
+        /// <summary>Die Anmeldung des Sicherungskerns (<see cref="CloudLogin"/>) für das Kontofenster; fängt auch einen fehlenden rclone ab.</summary>
+        [SupportedOSPlatform("windows")]
+        sealed class MirrorLogin(CloudLogin login) : IMirrorLogin
+        {
+            string? _error;
+
+            public MirrorAccount Account { get; } = new(login.Account.Name, (MirrorTargetKind)(int)login.Account.Kind, login.Account.Remote);
+
+            public MirrorLoginPhase Phase => _error != null ? MirrorLoginPhase.Failed : login.Phase switch
+            {
+                LoginPhase.Ask => MirrorLoginPhase.Ask,
+                LoginPhase.Auto => MirrorLoginPhase.Auto,
+                LoginPhase.Done => MirrorLoginPhase.Done,
+                LoginPhase.Cancelled => MirrorLoginPhase.Cancelled,
+                _ => MirrorLoginPhase.Failed,
+            };
+
+            public string Error => _error ?? login.Error;
+
+            public string Question
+            {
+                get
+                {
+                    string q = CloudLogin.Hint(login.Step);
+                    string? said = login.Step?.Error;
+                    return string.IsNullOrWhiteSpace(said) ? q : q + Environment.NewLine + Environment.NewLine + L.F("rclone: {0}", said.Trim());
+                }
+            }
+
+            public IReadOnlyList<KeyValuePair<string, string>> Choices => CloudLogin.Choices(login.Step);
+
+            public string? Default => login.Step?.Default;
+
+            public bool Secret => TargetSetup.IsSecret(login.Step);
+
+            public bool OpensBrowser => login.OpensBrowser;
+
+            public void Start() => Guard(login.Start);
+
+            public void Send(string? answer) => Guard(() => login.Send(answer));
+
+            public void Cancel() => login.Cancel();
+
+            public void CleanUp() => login.CleanUp();
+
+            // rclone fehlt, lässt sich nicht starten …: als gescheiterte Anmeldung zeigen statt den Ablauf abzubrechen
+            void Guard(Action a)
+            {
+                try { a(); }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    _error = e.Message;
+                }
+            }
         }
     }
 }
