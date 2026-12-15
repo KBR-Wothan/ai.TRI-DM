@@ -30,6 +30,8 @@ namespace Aitri.Tests
             public System.Threading.Tasks.Task<IReadOnlyList<KeyValuePair<string, string>>> TermsAsync()
                 => System.Threading.Tasks.Task.FromResult<IReadOnlyList<KeyValuePair<string, string>>>([]);
             public KiService? Ki => null;
+            public bool KiAvailable(KiFeature f) => false;
+            public System.Threading.Tasks.Task<KiResult?> SendKiAsync(KiRequest r, System.Threading.CancellationToken ct, System.Action<string>? failed = null, Avalonia.Controls.Window? owner = null) => System.Threading.Tasks.Task.FromResult<KiResult?>(null);
             public UndoJournal? Undo => null;
             readonly FakePlatform _platform = new();
             public IFileSystem Fs => _platform.Fs;
@@ -104,6 +106,55 @@ namespace Aitri.Tests
                     R(C.Junk, Rules.JunkReason(".DS_Store", false), root + (de ? @"\Fotos" : @"\Photos"), ".DS_Store", false, 6_148, ""),
                     R(C.Struct, P.Big, root + (de ? @"\Fotos" : @"\Photos"), de ? "Urlaub 2024 Rohmaterial.mov" : "Holiday 2024 raw footage.mov", false, 291_000_000_000, L.F("{0} (Grenze {1})", "271 GB", "250 GB")),
                 },
+            };
+            var w = new CheckWindow(new[] { root }, new ShotCheckHost(), autoCheck: false) { Width = 1180, Height = 720 };
+            w.Show();
+            w.ShowResultForTest(result);
+            Shoot(w, lang, file);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_CheckHints() => Variants("check-hints", 20_000, RenderCheckHints);
+
+        /// <summary>
+        /// Das Prüffenster mit KI-Hinweisen (Stand 6): neutrale Beispieldaten, die Hinweise wie nach einer Antwort der KI (ohne echte Anfrage)
+        /// über <see cref="CleanupHints.ToRec"/> zu Befunden gemacht, daneben ein gewöhnlicher Befund.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderCheckHints(string lang, ThemeMode theme, string? file)
+        {
+            L.Init(lang);
+            App.ApplyTheme(theme);
+            bool de = lang == "de";
+            string root = de ? @"D:\Archiv" : @"D:\Archive";
+            System.DateTime when = new(2024, 3, 14, 9, 0, 0, System.DateTimeKind.Utc);
+            CleanupHint H(string rel, long size, HintKind kind, string reason) => new(new HintFile(root, rel, size, when), kind, reason);
+            var hints = de
+                ? new List<CleanupHint>
+                {
+                    H(@"Verträge\Mietvertrag - Kopie.pdf", 880_000, HintKind.Copy, "Name mit „Kopie“, gleiche Größe wie Mietvertrag.pdf"),
+                    H(@"Berichte\Quartal 3 alt.docx", 412_000, HintKind.Version, "Ältere Fassung neben Quartal 3.docx"),
+                    H(@"Downloads\setup-beispiel-2.1.exe", 148_000_000, HintKind.Installer, "Installationsdatei, nach der Einrichtung entbehrlich"),
+                    H(@"Entwürfe\~Skizze.tmp", 3_072, HintKind.Temp, "Temporäre Datei"),
+                    H(@"Fotos\Rohmaterial 2019.mov", 8_400_000_000, HintKind.OldLarge, "Groß und seit über drei Jahren unverändert"),
+                }
+                : new List<CleanupHint>
+                {
+                    H(@"Contracts\Rental agreement - copy.pdf", 880_000, HintKind.Copy, "Name contains “copy”, same size as Rental agreement.pdf"),
+                    H(@"Reports\Quarter 3 old.docx", 412_000, HintKind.Version, "Older version next to Quarter 3.docx"),
+                    H(@"Downloads\setup-sample-2.1.exe", 148_000_000, HintKind.Installer, "Installer, not needed after setup"),
+                    H(@"Drafts\~Sketch.tmp", 3_072, HintKind.Temp, "Temporary file"),
+                    H(@"Photos\Raw footage 2019.mov", 8_400_000_000, HintKind.OldLarge, "Large and unchanged for over three years"),
+                };
+            var recs = new List<Rec>();
+            foreach (CleanupHint h in hints) recs.Add(CleanupHints.ToRec(h));
+            recs.Add(new Rec { Cat = C.Junk, Problem = Rules.JunkReason("Thumbs.db", false), Dir = root + @"\Scans", Name = "Thumbs.db", Size = 24_576 });
+            var result = new CheckResult
+            {
+                Files = 1_284, Dirs = 96, Bytes = 3_412_000_000, Recs = recs,
+                Heading = L.F("{0} Hinweise aus {1} von {2} Dateien", 5, 400, 1_284),
             };
             var w = new CheckWindow(new[] { root }, new ShotCheckHost(), autoCheck: false) { Width = 1180, Height = 720 };
             w.Show();

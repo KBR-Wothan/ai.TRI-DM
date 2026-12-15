@@ -2784,7 +2784,6 @@
 2854	Spiegeln (kommt noch)
 2855	Resilienz
 2857	Daten sichern (kommt noch)
-2858	Funktionsbereiche
 2859	Abkuerzungen
 2860	AbkuerzungenAus
 2861	AbkuerzungenIdeen
@@ -4606,9 +4605,45 @@
 4740	Alle Befunde markieren
 4741	Alle angezeigten Befunde markieren bzw. keinen
 4742	Befund markieren: {0}
-4743	Start und Ende, Warnungen, Fehler und Abbrüche, Suchindex, KI-Aufrufe und Job-Läufe – ohne Dateiinhalte und Schlüssel. Höchstens fünf Dateien zu je 1 MB. Öffnen: Befehlspalette, „Programmprotokoll öffnen“.
-4744	Es wird kein Programmprotokoll geschrieben: Der Einstellungsordner ist nicht beschreibbar.
-4745	Programmprotokoll öffnen
-4746	protokoll log logdatei fehler absturz diagnose
-4747	_Programmprotokoll
-4748	Programmprotokoll
+4743	Da_teien
+4744	_Belege
+4745	_Wissen
+4746	_Ziele & Aufgaben
+4747	Daten vertei_len
+4748	_Resilienz
+4749	_Ansicht
+4751	Hilfe
+4752	_Hilfe
+4753	Menüleiste
+4760	KI-Aufräum-Hinweise
+4761	KI-Hinweis
+4762	Kopie
+4763	Ältere Fassung
+4764	Installations- oder Download-Rest
+4765	Temporäre oder Sicherungsdatei
+4766	Alte große Datei
+4767	KI-Hinweise werden nur bereinigt, wenn sie markiert sind.
+4768	1 markierter KI-Hinweis
+4769	{0} markierte KI-Hinweise
+4770	Datei hat sich seit dem Hinweis geändert
+4771	KI-Hinweise lassen sich nur bereinigen (Quarantäne), nicht endgültig löschen.
+4772	{0} markierte KI-Hinweise bleiben: Von inhaltlich gleichen Dateien bleibt je Gruppe eine.
+4773	von inhaltlich gleichen Dateien bleibt je Gruppe eine
+4774	KI-_Aufräum-Hinweise …
+4775	Die KI schaut sich Namen, Größe, Datum und Endung von bis zu 400 Dateien der Auswahl an (keine Inhalte, keine vollständigen Pfade) und nennt Kopien, ältere Fassungen, Installer, temporäre und alte große Dateien. Die Hinweise erscheinen als Befunde „KI-Hinweis“; „Bereinigen“ nimmt sie nur, wenn sie markiert sind.
+4776	Sammle die Dateien für die KI …
+4777	Keine Dateien, die sich der KI vorlegen ließen – nichts gesendet, nichts geändert.
+4778	Es wurde nichts geändert.
+4779	Nichts an die KI gesendet – es wurde nichts geändert.
+4780	{0} Hinweise aus {1} von {2} Dateien
+4781	{0} Antworten verworfen
+4782	ki aufräumen hinweise kopie duplikat version alt groß installer download temp speicherplatz
+4783	check.kiHints
+4784	KI-Aufräum-Hinweise …
+4785	{0} gewählte Einträge oder Ordner nicht lesbar – nicht angesehen
+4786	Start und Ende, Warnungen, Fehler und Abbrüche, Suchindex, KI-Aufrufe und Job-Läufe – ohne Dateiinhalte und Schlüssel. Höchstens fünf Dateien zu je 1 MB. Öffnen: Befehlspalette, „Programmprotokoll öffnen“.
+4787	Es wird kein Programmprotokoll geschrieben: Der Einstellungsordner ist nicht beschreibbar.
+4788	Programmprotokoll öffnen
+4789	protokoll log logdatei fehler absturz diagnose
+4790	_Programmprotokoll
+4791	Programmprotokoll

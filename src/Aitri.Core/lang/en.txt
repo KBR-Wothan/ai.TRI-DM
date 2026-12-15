@@ -2435,7 +2435,6 @@
 2854	Mirror (coming soon)
 2855	Resilience
 2857	Back up data (coming soon)
-2858	Feature areas
 2865	The long form must not start with #.
 2866	Long and short form must not contain any of these characters: \\ / : * ? \" < > | =
 2867	The short form must be shorter than the long form.
@@ -3885,9 +3884,44 @@
 4740	Mark all findings
 4741	Mark all shown findings, or none
 4742	Mark finding: {0}
-4743	Start and end, warnings, errors and cancellations, search index, AI calls and job runs – without file contents or keys. At most five files of 1 MB each. To open: command palette, “Open program log”.
-4744	No program log is written: the settings folder is not writable.
-4745	Open program log
-4746	log logfile protocol error crash diagnostics
-4747	Program _log
-4748	Program log
+4743	_Files
+4744	D_ocuments
+4745	_Knowledge
+4746	_Goals & tasks
+4747	D_istribute data
+4748	_Resilience
+4749	Vie_w
+4751	Help
+4752	_Help
+4753	Menu bar
+4760	AI clean-up hints
+4761	AI hint
+4762	Copy
+4763	Older version
+4764	Installer or download leftover
+4765	Temporary or backup file
+4766	Old large file
+4767	AI hints are only cleaned up when they are marked.
+4768	1 marked AI hint
+4769	{0} marked AI hints
+4770	File has changed since the hint
+4771	AI hints can only be cleaned up (quarantine), not deleted permanently.
+4772	{0} marked AI hints stay: of identical files, one per group always remains.
+4773	of identical files, one per group remains
+4774	AI _clean-up hints …
+4775	The AI looks at the name, size, date and extension of up to 400 files of the selection (no contents, no full paths) and points out copies, older versions, installers, temporary and old large files. The hints appear as findings “AI hint”; “Clean up” only takes them when they are marked.
+4776	Collecting the files for the AI …
+4777	No files that could be shown to the AI – nothing sent, nothing changed.
+4778	Nothing was changed.
+4779	Nothing sent to the AI – nothing was changed.
+4780	{0} hints from {1} of {2} files
+4781	{0} answers discarded
+4782	ai clean up tidy hints copy duplicate version old large installer download temp disk space
+4784	AI clean-up hints …
+4785	{0} selected entries or folders not readable – not looked at
+4786	Start and end, warnings, errors and cancellations, search index, AI calls and job runs – without file contents or keys. At most five files of 1 MB each. To open: command palette, “Open program log”.
+4787	No program log is written: the settings folder is not writable.
+4788	Open program log
+4789	log logfile protocol error crash diagnostics
+4790	Program _log
+4791	Program log

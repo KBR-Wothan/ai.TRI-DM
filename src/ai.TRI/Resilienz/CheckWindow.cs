@@ -33,8 +33,19 @@ namespace Aitri.Views
         /// <summary>Die Begriffe aus Einstellungen → Benennung (Langform, Kurzform); beim ersten Aufruf ergänzt um die Werksliste.</summary>
         Task<IReadOnlyList<KeyValuePair<string, string>>> TermsAsync();
 
-        /// <summary>Der Weg zur KI (Zustimmung, Limit); null = ohne.</summary>
+        /// <summary>Der Weg zur KI (Zustimmung, Limit); null = ohne. Für „KI beim Kürzen“ (Hintergrund, ohne Dialog).</summary>
         KiService? Ki { get; }
+
+        /// <summary>Ist die KI-Funktion eingerichtet? Aus dem Zwischenspeicher der Oberfläche (<see cref="KiUi.IsAvailable"/>), ohne Dateizugriff; UI-Thread.</summary>
+        bool KiAvailable(KiFeature f);
+
+        /// <summary>
+        /// Sendet über die gemeinsame KI-Oberfläche (<see cref="KiUi.SendAsync"/>: Zustimmungsdialog, Wartehinweis, Meldungen). Null: nicht gesendet,
+        /// abgebrochen oder gescheitert – eine Meldung ist dann schon gezeigt und geht auch an <paramref name="failed"/> (bei Abbruch und
+        /// abgelehnter Zustimmung keine). <paramref name="owner"/>: die Rückfrage modal zu diesem Fenster (sonst zum Hauptfenster); fällt
+        /// <paramref name="ct"/>, schließt sie als Abbrechen. UI-Thread.
+        /// </summary>
+        Task<KiResult?> SendKiAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null, Window? owner = null);
 
         /// <summary>Rückgängig-Journal; null = nichts aufzeichnen.</summary>
         UndoJournal? Undo { get; }
@@ -64,7 +75,7 @@ namespace Aitri.Views
     /// Grenzwerte merkt sich resilienz.ini.
     /// </summary>
     [SupportedOSPlatform("windows")]
-    public sealed class CheckWindow : Window
+    public sealed partial class CheckWindow : Window
     {
         const string Widths = @"30,150,220,*,320";   // Kästchen, Kategorie, Problem, Pfad, Detail
         const string KeyTargets = "Pruefen.Ziele", KeyLimits = "Pruefen.Grenzen", KeyPrefix = "Pruefen.Ablage", KeyKi = "Pruefen.KI";
@@ -91,6 +102,7 @@ namespace Aitri.Views
         readonly Button _pathsButton = new();   // Beschriftung mit Zahl: UpdateButtons
         readonly CheckBox _kiBox = new() { Content = L.T("K_I beim Kürzen") };
         readonly Button _moreButton = new() { Content = L.T("_Weitere Prüfungen ▾") };
+        readonly MenuItem _hintsItem = new();   // „KI-Aufräum-Hinweise …“ unter „Weitere Prüfungen“; verfügbar nach UpdateKi
         readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
         readonly DispatcherTimer _reeval = new() { Interval = TimeSpan.FromMilliseconds(500) };
         IReadOnlyList<string> _paths = [];
@@ -103,6 +115,8 @@ namespace Aitri.Views
         ContextMenu? _menu;
         bool _closed;
         Job? _job;   // Endgültig löschen läuft in der Warteschlange des Hauptfensters
+        bool _reopen;   // neue Auswahl kam, während das Fenster beschäftigt war: danach von selbst prüfen
+        IReadOnlyList<string>? _started;   // die Auswahl, für die zuletzt ein Einlesen begonnen hat
 
         const string ContextMenuCommand = @"app.contextMenu", DeleteCommand = @"file.deletePermanent", CopyPathCommand = @"nav.copyPath";
 
@@ -161,6 +175,12 @@ namespace Aitri.Views
                 L.T("Nachweis, dass das Archiv vollständig und unverändert ist: speichert für jede Datei die SHA-256-Prüfsumme (Format „Prüfsumme *Pfad“, lesbar auch mit 7-Zip und sha256sum).")));
             more.Items.Add(MoreItem(L.T("Mit Prüfsummenliste vergleichen …"), VerifyAsync,
                 L.T("Vergleicht die Auswahl mit einer früher erstellten Prüfsummenliste – etwa die Kopie am Archivziel: fehlende, veränderte und neu hinzugekommene Dateien. Ändert nichts.")));
+            more.Items.Add(new Separator());
+            _hintsItem.Header = L.T("KI-_Aufräum-Hinweise …");
+            _hintsItem.Click += (_, _) => Run(HintsAsync);
+            ToolTip.SetShowOnDisabled(_hintsItem, true);
+            more.Items.Add(_hintsItem);
+            more.Opening += (_, _) => UpdateKi();   // eingerichtet oder nicht: kann sich geändert haben, seit das Fenster offen ist
             _moreButton.Flyout = more;
             _runButton.Click += (_, _) => Run(CheckAsync);
             _cancelButton.Click += (_, _) => { if (_progress != null) _progress.Cancel = true; };
@@ -198,7 +218,7 @@ namespace Aitri.Views
             }
             _deleteButton.Classes.Add(@"danger");
             _kiBox.VerticalAlignment = VerticalAlignment.Center;
-            ToolTip.SetTip(_kiBox, L.T("Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade."));
+            ToolTip.SetShowOnDisabled(_kiBox, true);
             bottom.Children.Add(_kiBox);
             _cleanButton.Click += (_, _) => { var s = Scope; Run(() => CleanAsync(s.Recs, s.Picked)); };
             _deleteButton.Click += (_, _) => Run(() => DeletePermanentAsync(Picked));
@@ -257,7 +277,7 @@ namespace Aitri.Views
             root.Children.Add(_list);
             Content = root;
 
-            _timer.Tick += (_, _) => { if (_progress != null) _status.Text = _progress.Text; };
+            _timer.Tick += (_, _) => { if (_progress is { Text.Length: > 0 } p) _status.Text = p.Text; };   // leer: noch kein Fortschritt (z. B. Dateiauswahl offen)
             _reeval.Tick += (_, _) => { _reeval.Stop(); Run(ReevaluateAsync); };
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
             Opened += (_, _) => _runButton.Focus(NavigationMethod.Tab);
@@ -290,6 +310,12 @@ namespace Aitri.Views
         internal Button RepairButton => _repairButton;
         internal Button NamesButton => _namesButton;
         internal Button PathsButton => _pathsButton;
+        internal Button MoreButton => _moreButton;
+        internal Button ShowButton => _showButton;
+        internal CheckBox KiBox => _kiBox;
+        internal MenuItem HintsItem => _hintsItem;
+        /// <summary>Die Punkte von „Weitere Prüfungen“ (ohne Trennlinien).</summary>
+        internal IReadOnlyList<MenuItem> MoreItems => ((MenuFlyout)_moreButton.Flyout!).Items.OfType<MenuItem>().ToList();
         /// <summary>Das Rechtsklickmenü der Befunde, solange es offen ist.</summary>
         internal ContextMenu? OpenMenu => _menu is { IsOpen: true } m ? m : null;
 
@@ -448,7 +474,7 @@ namespace Aitri.Views
             Rec? cur = CurrentOf(picked);
             KeyMap keys = _host.Keys;
             string? busy = Idle ? null : BusyReason;
-            int[] counts = CheckActions.Counts(picked);
+            int[] counts = CheckActions.Counts(picked, marked: true);
             string? Fix(CheckFix fix) => busy ?? (counts[(int)fix] > 0 ? null : NothingFor(fix));
             Action Guarded(Func<Task> action) => () =>
             {
@@ -461,7 +487,8 @@ namespace Aitri.Views
                 new(@"check.copyPath", L.T("Pfad kopieren"), KeyDisplay.First(keys, CopyPathCommand), null, Guarded(() => CopyPathsAsync(picked))),
                 null,
                 new(@"check.clean", L.T("Bereinigen …"), null, Fix(CheckFix.Clean), Guarded(() => CleanAsync(picked, true))),
-                new(@"check.deletePermanent", L.T("Endgültig löschen …"), KeyDisplay.First(keys, DeleteCommand), busy, Guarded(() => DeletePermanentAsync(picked))),
+                new(@"check.deletePermanent", L.T("Endgültig löschen …"), KeyDisplay.First(keys, DeleteCommand), busy ?? DeleteBlocked(picked, Deletable(picked).Count),
+                    Guarded(() => DeletePermanentAsync(picked))),
                 null,
                 new(@"check.repair", L.T("Namen reparieren …"), null, Fix(CheckFix.Repair), Guarded(() => RenameAsync(CheckFix.Repair, picked, true))),
                 new(@"check.shortNames", L.T("Namen kürzen …"), null, Fix(CheckFix.ShortNames), Guarded(() => RenameAsync(CheckFix.ShortNames, picked, true))),
@@ -493,6 +520,16 @@ namespace Aitri.Views
 
         static string NothingMarked => L.T("Erst Befunde markieren – endgültig gelöscht wird nur, was markiert ist.");
 
+        static string HintsOnlyMarked => L.T("KI-Hinweise werden nur bereinigt, wenn sie markiert sind.");
+
+        static string HintsNeverPermanent => L.T("KI-Hinweise lassen sich nur bereinigen (Quarantäne), nicht endgültig löschen.");
+
+        /// <summary>Was „Endgültig löschen“ von den markierten Befunden nimmt: alle außer KI-Hinweisen.</summary>
+        static IReadOnlyList<Rec> Deletable(IReadOnlyList<Rec> picked) => picked.Any(x => x.Cat == C.KiHint) ? picked.Where(x => x.Cat != C.KiHint).ToList() : picked;
+
+        /// <summary>Warum „Endgültig löschen“ für die markierten Befunde nicht geht (null = geht).</summary>
+        static string? DeleteBlocked(IReadOnlyList<Rec> picked, int deletable) => picked.Count == 0 ? NothingMarked : deletable == 0 ? HintsNeverPermanent : null;
+
         static string BusyReason => L.T("Erst wenn der laufende Vorgang fertig ist.");
 
         static string NothingFor(CheckFix fix) => L.F("Unter den angezeigten bzw. gewählten Befunden ist nichts für „{0}“.", fix switch
@@ -516,29 +553,79 @@ namespace Aitri.Views
             }
         }
 
-        async Task CheckAsync()
+        /// <summary>
+        /// Hält das Fenster beschäftigt, solange <paramref name="work"/> läuft – ab dem Start der Aktion, auch während sie noch auf die Auswahl
+        /// wartet (Netzlaufwerk): <see cref="Idle"/> ist falsch, alle Knöpfe und Menüpunkte sind gesperrt, „Abbrechen“ und Esc setzen
+        /// <see cref="Progress.Cancel"/>. <paramref name="text"/> (null: Statuszeile bleibt) steht in der Statuszeile, bis die Arbeit eigenen
+        /// Fortschritt meldet. Null: schon beschäftigt, sonst das Ergebnis von <paramref name="work"/>.
+        /// </summary>
+        async Task<T?> HoldAsync<T>(string? text, Func<Progress, Task<T?>> work) where T : class
         {
-            if (_closed || _progress != null || _job != null || _paths.Count == 0) return;
+            if (_closed || !Idle) return null;
             var p = new Progress();
+            if (text != null)
+            {
+                p.Text = L.T(text);
+                ShowStatus(p.Text, error: false);
+            }
             _progress = p;
-            IReadOnlyList<string> paths = _paths;
-            ShowStatus(L.T("Lese ein …"), error: false);
             UpdateButtons();
             _timer.Start();
             try
             {
-                if (await OptionsMapAsync(paths) is not { } options) return;
-                CheckResult r = await Task.Run(() => CheckRun.Run(paths, options, p, cache: true));
-                if (!ReferenceEquals(paths, _paths)) return;   // inzwischen neue Auswahl
-                ShowResult(r);
+                return await work(p);
             }
             finally
             {
                 _timer.Stop();
                 _progress = null;
                 UpdateButtons();
+                // eine neue Auswahl, die währenddessen kam und noch nicht eingelesen wird, jetzt prüfen
+                if (_reopen && !_closed)
+                {
+                    _reopen = false;
+                    Dispatcher.UIThread.Post(() => { if (!ReferenceEquals(_started, _paths)) Run(OpenAsync); }, DispatcherPriority.Background);
+                }
+                // check.kiHints: die Hinweise, sobald die Auswahl eingelesen ist (eine neue Auswahl wird vorher noch eingelesen)
+                if (_hintsPending && !_closed) Dispatcher.UIThread.Post(StartPendingHints, DispatcherPriority.Background);
             }
         }
+
+        async Task CheckAsync()
+        {
+            if (_paths.Count == 0) return;
+            IReadOnlyList<string> paths = _paths;
+            List<Rec> hints = HintsToKeep(paths);
+            CheckResult? r = await HoldAsync("Lese ein …", async p =>
+            {
+                _started = paths;
+                return await OptionsMapAsync(paths, p) is { } options ? await ReadAsync(paths, options, p, hints) : null;
+            });
+            if (r != null && !_closed && ReferenceEquals(paths, _paths)) ShowResult(r);   // sonst inzwischen neue Auswahl
+        }
+
+        /// <summary>
+        /// Liest die Auswahl mit den schon abgefragten Grenzwerten ein (im Hintergrund) und speichert die Befundliste. KI-Hinweise des vorigen
+        /// Ergebnisses (<paramref name="hints"/>), die noch gelten, kommen dazu (<see cref="CleanupHints.Keep"/>; nicht in die Befundliste).
+        /// </summary>
+        static async Task<CheckResult?> ReadAsync(IReadOnlyList<string> paths, Func<string, Options> options, Progress p, IReadOnlyList<Rec>? hints = null)
+            => await Task.Run(() =>
+            {
+                ReadStarting?.Invoke();
+                CheckResult r = CheckRun.Run(paths, options, p, cache: true);
+                if (hints is { Count: > 0 }) CleanupHints.Keep(r, hints, paths);
+                return r;
+            });
+
+        /// <summary>Nur für Tests: läuft im Hintergrund unmittelbar vor jedem Einlesen (z. B. um dort Esc zu drücken).</summary>
+        internal static Action? ReadStarting;
+
+        /// <summary>
+        /// Die KI-Hinweise des angezeigten Ergebnisses (auf dem UI-Thread gelesen), wenn es zur Auswahl <paramref name="paths"/> gehört: ein neues
+        /// Einlesen, eine weitere Prüfung oder neue Grenzwerte ersetzen sie nicht – das tut erst ein neuer Hinweislauf.
+        /// </summary>
+        List<Rec> HintsToKeep(IReadOnlyList<string> paths)
+            => _result != null && ReferenceEquals(paths, _paths) ? _result.Recs.Where(x => x.Cat == C.KiHint).ToList() : [];
 
         /// <summary>Zeitgrenze, bis zu der die Auswahl sagen muss, was Ordner ist (Tests verkürzen sie).</summary>
         internal static TimeSpan DirProbeLimit = TimeSpan.FromSeconds(10);
@@ -546,23 +633,29 @@ namespace Aitri.Views
         /// <summary>
         /// <see cref="OptionsMap"/> für die Auswahl: welche Pfade Ordner sind, fragt das Dateisystem im Hintergrund (ein Netzlaufwerk kann hängen –
         /// nie auf dem UI-Thread, Anti-Freeze), mit Zeitgrenze; danach liest der UI-Thread die Grenzwerte aus den Bedienelementen. Null: die
-        /// Auswahl antwortet nicht (Hinweis in der Statuszeile), dann wird nicht geprüft.
+        /// Auswahl antwortet nicht (Hinweis in der Statuszeile), dann wird nicht geprüft. Abbrechen (<see cref="Progress.Cancel"/> von
+        /// <paramref name="progress"/>: Esc, „Abbrechen“, neue Auswahl) beendet das Warten sofort, ebenfalls mit null („Abgebrochen.“).
         /// </summary>
-        async Task<Func<string, Options>?> OptionsMapAsync(IReadOnlyList<string> paths)
+        async Task<Func<string, Options>?> OptionsMapAsync(IReadOnlyList<string> paths, Progress progress)
         {
             Task<HashSet<string>> probe = Task.Run(() => paths.Where(p => DirExists(p)).ToHashSet(StringComparer.OrdinalIgnoreCase));
-            HashSet<string> dirs;
-            try
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            // in kurzen Schritten warten, damit Abbrechen nicht bis zur Zeitgrenze hängt
+            while (!probe.IsCompleted && !progress.Cancel && waited.Elapsed < DirProbeLimit)
+                await Task.WhenAny(probe, Task.Delay(50));
+            if (!probe.IsCompleted) _ = probe.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);   // läuft weiter, das Ergebnis wird verworfen
+            if (_closed) return null;
+            if (progress.Cancel)
             {
-                dirs = await probe.WaitAsync(DirProbeLimit);
-            }
-            catch (TimeoutException)
-            {
-                _ = probe.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);   // läuft weiter, das Ergebnis wird verworfen
-                if (!_closed) ShowStatus(L.T("Die Auswahl antwortet nicht – nichts geprüft. Später erneut versuchen (F5)."), error: true);
+                ShowStatus(L.T("Abgebrochen."), error: true);
                 return null;
             }
-            return _closed ? null : OptionsMap(paths, dirs);
+            if (!probe.IsCompleted)
+            {
+                ShowStatus(L.T("Die Auswahl antwortet nicht – nichts geprüft. Später erneut versuchen (F5)."), error: true);
+                return null;
+            }
+            return OptionsMap(paths, await probe);
         }
 
         /// <summary>Grenzwerte je möglichem Prüfordner der Auswahl, auf dem UI-Thread gelesen – für die Arbeit im Hintergrund. <paramref name="dirs"/>: die Pfade der Auswahl, die Ordner sind.</summary>
@@ -588,17 +681,22 @@ namespace Aitri.Views
             MaxSize = o.MaxSize, Deep = o.Deep, ICloud = o.ICloud, ByteNames = o.ByteNames, Exclude = o.Exclude,
         };
 
-        /// <summary>Beim Öffnen: liegt für alle gewählten Ordner eine gespeicherte Befundliste vor, gleich diese zeigen (mit Stand); sonst einlesen.</summary>
+        /// <summary>
+        /// Beim Öffnen: liegt für alle gewählten Ordner eine gespeicherte Befundliste vor, gleich diese zeigen (mit Stand); sonst einlesen – mit
+        /// denselben Grenzwerten, die Auswahl wird nur einmal abgefragt. Beschäftigt ab dem Start, ohne Lücke zwischen Abfrage und Einlesen.
+        /// </summary>
         async Task OpenAsync()
         {
-            if (_closed || !Idle || _paths.Count == 0) return;
+            if (_paths.Count == 0) return;
+            if (!Idle) { _reopen = true; return; }   // läuft noch etwas (z. B. die Abfrage der vorigen Auswahl): danach von selbst
             IReadOnlyList<string> paths = _paths;
-            if (await OptionsMapAsync(paths) is not { } options) return;
-            if (_closed || !ReferenceEquals(paths, _paths) || !Idle) return;
-            CheckResult? cached = await Task.Run(() => CheckRun.FromCache(paths, options));
-            if (_closed || !ReferenceEquals(paths, _paths) || !Idle) return;
-            if (cached != null) ShowResult(cached);
-            else await CheckAsync();
+            CheckResult? r = await HoldAsync("Lese ein …", async p =>
+            {
+                _started = paths;
+                if (await OptionsMapAsync(paths, p) is not { } options || _closed || !ReferenceEquals(paths, _paths)) return null;
+                return await Task.Run(() => CheckRun.FromCache(paths, options)) ?? await ReadAsync(paths, options, p);
+            });
+            if (r != null && !_closed && ReferenceEquals(paths, _paths)) ShowResult(r);
         }
 
         void ScheduleReevaluate()
@@ -614,7 +712,14 @@ namespace Aitri.Views
             if (_closed || _result is not { } r || !Idle || r.Sources.Count == 0) return;
             var map = new Dictionary<string, Options>(StringComparer.OrdinalIgnoreCase);
             foreach (CheckSource src in r.Sources) map[src.Root] = OptionsFor(src.Root);
-            CheckResult? n = await Task.Run(() => CheckRun.Reevaluate(r, root => map[root]));
+            IReadOnlyList<string> paths = _paths;
+            List<Rec> hints = HintsToKeep(paths);
+            CheckResult? n = await Task.Run(() =>
+            {
+                CheckResult? res = CheckRun.Reevaluate(r, root => map[root]);
+                if (res != null && hints.Count > 0) CleanupHints.Keep(res, hints, paths);
+                return res;
+            });
             if (_closed || n == null || !ReferenceEquals(r, _result) || !Idle) return;
             _lastAction = L.T("Mit den geänderten Grenzwerten neu bewertet, ohne neu einzulesen.");
             _lastActionError = false;
@@ -897,24 +1002,52 @@ namespace Aitri.Views
             bool isPicked = picked.Count > 0;
             IReadOnlyList<Rec> scope = isPicked ? picked : _shown;
             string on = L.F("Wirkt auf {0}.", ScopeText(scope.Count, isPicked));
-            _deleteButton.Content = L.F("_Endgültig löschen ({0}) …", picked.Count);
-            _deleteButton.IsEnabled = idle && isPicked;
-            ToolTip.SetTip(_deleteButton, isPicked ? L.F("Wirkt auf {0}.", ScopeText(picked.Count, true)) : NothingMarked);
-            int[] counts = CheckActions.Counts(scope);
+            int deletable = Deletable(picked).Count;   // KI-Hinweise nie endgültig
+            _deleteButton.Content = L.F("_Endgültig löschen ({0}) …", deletable);
+            _deleteButton.IsEnabled = idle && deletable > 0;
+            string? deleteTip = DeleteBlocked(picked, deletable) ?? L.F("Wirkt auf {0}.", ScopeText(deletable, true));
+            if (deletable > 0 && deletable < picked.Count) deleteTip += " " + HintsNeverPermanent;
+            ToolTip.SetTip(_deleteButton, deleteTip);
+            int[] counts = CheckActions.Counts(scope, marked: isPicked);
             bool ready = idle && _result != null;
+            // angezeigte KI-Hinweise ohne Markierung: Bereinigen lässt sie aus und sagt es (die markierten gehören zu den angezeigten)
+            int hintsLeftOut = _shown.Count(x => x.Cat == C.KiHint) - (isPicked ? picked.Count(x => x.Cat == C.KiHint) : 0);
             void Fix(Button b, CheckFix fix, string label)
             {
                 int n = counts[(int)fix];
                 b.Content = L.F(label, n);
                 b.IsEnabled = ready && n > 0;
-                ToolTip.SetTip(b, !ready ? null : n > 0 ? on : NothingFor(fix));
+                string? tip = !ready ? null : n > 0 ? on : NothingFor(fix);
+                if (tip != null && fix == CheckFix.Clean && hintsLeftOut > 0) tip += " " + HintsOnlyMarked;
+                ToolTip.SetTip(b, tip);
             }
             Fix(_cleanButton, CheckFix.Clean, "_Bereinigen ({0}) …");
             Fix(_repairButton, CheckFix.Repair, "Namen _reparieren ({0}) …");
             Fix(_namesButton, CheckFix.ShortNames, "_Namen kürzen ({0}) …");
             Fix(_pathsButton, CheckFix.ShortPaths, "P_fade kürzen ({0}) …");
-            _kiBox.IsEnabled = _host.Ki != null;
             _moreButton.IsEnabled = idle && _paths.Count > 0;
+            UpdateKi();
+        }
+
+        /// <summary>Grund, wenn eine KI-Funktion nicht eingerichtet ist (wie bei den KI-Befehlen).</summary>
+        static string NotConfigured => new KiBlockedException(KiGateResult.NotConfigured).Message;
+
+        /// <summary>
+        /// „KI beim Kürzen“ und „KI-Aufräum-Hinweise …“ nach der Verfügbarkeit ihrer Funktion (Zwischenspeicher, ohne Dateizugriff); nicht
+        /// eingerichtet: gesperrt, der Grund als Hinweis.
+        /// </summary>
+        void UpdateKi()
+        {
+            bool shorten = _host.KiAvailable(KiFeature.ShortenNames);
+            _kiBox.IsEnabled = shorten;
+            ToolTip.SetTip(_kiBox, shorten
+                ? L.T("Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade.")
+                : NotConfigured);
+            bool hints = _host.KiAvailable(KiFeature.CleanupHints);
+            _hintsItem.IsEnabled = hints;
+            ToolTip.SetTip(_hintsItem, hints
+                ? L.T("Die KI schaut sich Namen, Größe, Datum und Endung von bis zu 400 Dateien der Auswahl an (keine Inhalte, keine vollständigen Pfade) und nennt Kopien, ältere Fassungen, Installer, temporäre und alte große Dateien. Die Hinweise erscheinen als Befunde „KI-Hinweis“; „Bereinigen“ nimmt sie nur, wenn sie markiert sind.")
+                : NotConfigured);
         }
 
         /// <summary>
@@ -964,6 +1097,9 @@ namespace Aitri.Views
             if (_closed || !Idle) return;
             // nie implizit alle angezeigten: endgültig gelöscht wird nur, was markiert ist (wie im Hauptfenster)
             if (recs.Count == 0) { ShowStatus(NothingMarked, error: true); return; }
+            // KI-Hinweise nie endgültig: ein Pfad geht nur, wenn er auch als anderer Befund markiert ist
+            recs = Deletable(recs);
+            if (recs.Count == 0) { ShowStatus(HintsNeverPermanent, error: true); return; }
             string? what = recs.Count == 1 ? null : ScopeText(recs.Count, picked: true);
             string[] full = recs.Select(r => r.FullPath).ToArray();
             IFileSystem fs = _host.Fs;
@@ -1005,26 +1141,11 @@ namespace Aitri.Views
         }
 
         /// <summary>Arbeit im Hintergrund mit Fortschritt in der Statuszeile und „Abbrechen“; null = abgebrochen oder schon beschäftigt.</summary>
-        async Task<T?> BusyAsync<T>(string text, Func<Progress, T> work) where T : class
+        Task<T?> BusyAsync<T>(string text, Func<Progress, T> work) where T : class => HoldAsync<T>(text, async p =>
         {
-            if (!Idle) return null;
-            var p = new Progress();
-            _progress = p;
-            ShowStatus(L.T(text), error: false);
-            UpdateButtons();
-            _timer.Start();
-            try
-            {
-                T result = await Task.Run(() => work(p));
-                return p.Cancel ? null : result;
-            }
-            finally
-            {
-                _timer.Stop();
-                _progress = null;
-                UpdateButtons();
-            }
-        }
+            T result = await Task.Run(() => work(p));
+            return p.Cancel ? null : result;
+        });
 
         /// <summary>Grenzwerte je Prüfordner, wie sie jetzt im Fenster stehen (auf dem UI-Thread gelesen).</summary>
         Func<string, Options> OptionsSnapshot(CheckResult r)
@@ -1034,20 +1155,33 @@ namespace Aitri.Views
             return root => map[root];
         }
 
-        /// <summary>„Bereinigen“: Datenmüll, leere Ordner und überzählige gleiche Kopien nach Rückfrage in die Quarantäne (ein Unterordner je Lauf, darunter der Ursprungspfad).</summary>
+        /// <summary>
+        /// „Bereinigen“: Datenmüll, leere Ordner, überzählige gleiche Kopien und markierte KI-Hinweise nach Rückfrage in die Quarantäne (ein
+        /// Unterordner je Lauf, darunter der Ursprungspfad). KI-Hinweise gehen nur mit, wenn <paramref name="picked"/> (die markierten Befunde);
+        /// angezeigte ohne Markierung nennt die Rückfrage.
+        /// </summary>
         async Task CleanAsync(IReadOnlyList<Rec> scope, bool picked)
         {
             if (_closed || _result is not { } r || !Idle) return;
-            List<Rec> junk = scope.Where(x => x.Cat == C.Junk).ToList();
-            List<Rec> empty = scope.Where(x => x.Problem == P.EmptyDir).ToList();
-            List<Rec> dups = CheckActions.DupsToRemove(r, scope);
-            if (junk.Count + empty.Count + dups.Count == 0) { ShowStatus(L.T("Nichts zu bereinigen – von inhaltlich gleichen Dateien bleibt je Gruppe immer eine."), error: false); return; }
+            CleanPlan plan = CheckActions.PlanClean(r, scope, picked, _shown);
+            List<Rec> junk = plan.Junk, empty = plan.Empty, dups = plan.Dups, hints = plan.Hints, kept = plan.HintsKept;
+            string? leftOut = plan.HintsLeftOut > 0 ? HintsOnlyMarked : null;
+            if (plan.Count == 0)
+            {
+                // nur Hinweise ohne Markierung: allein der Satz dazu; sonst bleibt von gleichen Dateien je Gruppe eine
+                string nothing = L.T("Nichts zu bereinigen – von inhaltlich gleichen Dateien bleibt je Gruppe immer eine.");
+                ShowStatus(leftOut != null && kept.Count == 0 ? leftOut : leftOut == null ? nothing : nothing + " " + leftOut, error: false);
+                return;
+            }
             string q = ResilienzPaths.Quarantine;
             var what = new List<string>();
             if (junk.Count > 0) what.Add(L.F("{0} Elemente Datenmüll", junk.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
             if (dups.Count > 0) what.Add(L.F("{0} inhaltlich gleiche Dateien (je Gruppe bleibt eine; ohne Auswahl die mit dem kürzesten Pfad)", dups.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
             if (empty.Count > 0) what.Add(L.F("{0} leere Ordner (wird ein Ordner darüber dadurch leer, auch dieser)", empty.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
+            if (hints.Count > 0) what.Add(hints.Count == 1 ? L.T("1 markierter KI-Hinweis") : L.F("{0} markierte KI-Hinweise", hints.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
             string msg = L.F("Betrifft {0}.", ScopeText(scope.Count, picked)) + "\n" + L.F("In den Quarantäne-Ordner verschoben werden: {0}", string.Join(L.T(" und "), what))
+                + (leftOut == null ? "" : "\n" + leftOut)
+                + (kept.Count == 0 ? "" : "\n" + L.F("{0} markierte KI-Hinweise bleiben: Von inhaltlich gleichen Dateien bleibt je Gruppe eine.", kept.Count.ToString(@"N0", CultureInfo.CurrentCulture)))
                 + "\n" + q + "\n\n" + L.T("Von dort lassen sie sich über Rückgängig wiederherstellen.");
             if (!await ConfirmDialog.AskAsync(this, msg, L.T("_Verschieben"), L.T("Abbrechen"), yesIsDefault: false) || _closed) return;
             string run = Path.Combine(q, DateTime.Now.ToString(@"yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture));
@@ -1055,7 +1189,8 @@ namespace Aitri.Views
             var roots = r.Parts.Select(x => x.Key).ToList();
             List<Rec>? res = await BusyAsync("Verschiebe in Quarantäne …", p =>
             {
-                List<Rec> done = Engine.ExecDelete(junk.Concat(dups).ToList(), run, false, p);
+                List<Rec> done = Engine.ExecDelete(junk.Concat(dups).Concat(hints).ToList(), run, false, p);
+                done.AddRange(kept.Select(x => Engine.SkippedQuarantine(x, CleanPlan.KeptReason)));
                 foreach (var group in empty.GroupBy(x => roots.Where(k => x.FullPath.StartsWith(k.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
                     .OrderByDescending(k => k.Length).FirstOrDefault() ?? x.Dir))
                 {
@@ -1079,7 +1214,8 @@ namespace Aitri.Views
             };
             List<KeyValuePair<string, string>> abbr = fix == CheckFix.Repair ? new() : Abbr.ForShortening(await _host.TermsAsync());
             KiService? ki = _host.Ki;
-            AiNames? ai = fix != CheckFix.Repair && _kiBox.IsChecked == true && ki != null ? new AiNames() : null;
+            // nur mit eingerichteter Funktion (ein früher gesetztes Häkchen bleibt gespeichert, gilt dann aber nicht)
+            AiNames? ai = fix != CheckFix.Repair && _kiBox.IsChecked == true && ki != null && _host.KiAvailable(KiFeature.ShortenNames) ? new AiNames() : null;
             Func<string, Options> options = OptionsSnapshot(r);
             List<RenameProposal>? props = await BusyAsync("Erzeuge Vorschläge …", p => CheckActions.Plan(r, fix, scope, options, abbr, p, ai));
             if (props == null) { ShowStatus(L.T("Abgebrochen – es wurde nichts geändert."), error: false); return; }
@@ -1157,32 +1293,50 @@ namespace Aitri.Views
         }
 
         /// <summary>Weitere Prüfung im Hintergrund; ihr Ergebnis ersetzt die Liste (F5 zeigt wieder das Audit).</summary>
-        async Task OtherAsync(string text, Func<IReadOnlyList<string>, Func<string, Options>, Progress, CheckResult> work)
+        Task OtherAsync(string text, Func<IReadOnlyList<string>, Func<string, Options>, Progress, CheckResult> work)
+            => OtherAsync(text, null, (paths, options, _, p) => work(paths, options, p));
+
+        /// <summary>
+        /// Wie oben, vorher wird auf Wunsch eine Datei gewählt (<paramref name="pick"/>; null = abgebrochen, nichts geschieht). Das Fenster ist ab
+        /// dem Start beschäftigt – auch während der Dateiauswahl und der Abfrage der Auswahl –, eine zweite Aktion startet in dieser Zeit nicht.
+        /// </summary>
+        async Task OtherAsync(string text, Func<Task<string?>>? pick, Func<IReadOnlyList<string>, Func<string, Options>, string?, Progress, CheckResult> work)
         {
             IReadOnlyList<string> paths = _paths;
             if (paths.Count == 0) return;
-            if (await OptionsMapAsync(paths) is not { } options) return;
-            CheckResult? r = await BusyAsync(text, p => work(paths, options, p));
-            if (_closed) return;
+            List<Rec> hints = HintsToKeep(paths);
+            bool started = false;   // false: schon beschäftigt, keine Datei gewählt oder die Auswahl antwortet nicht (Hinweis steht schon da)
+            CheckResult? r = await HoldAsync(pick == null ? text : null, async p =>
+            {
+                string? file = null;
+                if (pick != null)
+                {
+                    if ((file = await pick()) == null || _closed) return null;
+                    p.Text = L.T(text);
+                    ShowStatus(p.Text, error: false);
+                }
+                if (await OptionsMapAsync(paths, p) is not { } options) return null;   // abgebrochen oder keine Antwort: Hinweis steht da
+                started = true;
+                CheckResult res = await Task.Run(() =>
+                {
+                    CheckResult x = work(paths, options, file, p);
+                    if (hints.Count > 0) CleanupHints.Keep(x, hints, paths);
+                    return x;
+                });
+                return p.Cancel ? null : res;
+            });
+            if (_closed || !started) return;
             if (r == null) { ShowStatus(L.T("Abgebrochen."), error: true); return; }
             if (ReferenceEquals(paths, _paths)) ShowResult(r);
         }
 
         Task ContentAsync() => OtherAsync("Prüfe Dateiinhalte …", CheckProof.Content);
 
-        async Task ManifestAsync()
-        {
-            string? file = PickManifestSave != null ? await PickManifestSave() : await PickManifestSaveAsync();
-            if (file == null) return;
-            await OtherAsync("Berechne Prüfsummen …", (paths, options, p) => CheckProof.Manifest(paths, options, file, p));
-        }
+        Task ManifestAsync() => OtherAsync("Berechne Prüfsummen …", PickManifestSave ?? PickManifestSaveAsync,
+            (paths, options, file, p) => CheckProof.Manifest(paths, options, file!, p));
 
-        async Task VerifyAsync()
-        {
-            string? file = PickManifestOpen != null ? await PickManifestOpen() : await PickManifestOpenAsync();
-            if (file == null) return;
-            await OtherAsync("Prüfe gegen Prüfsummenliste …", (paths, options, p) => CheckProof.Verify(paths, options, file, p));
-        }
+        Task VerifyAsync() => OtherAsync("Prüfe gegen Prüfsummenliste …", PickManifestOpen ?? PickManifestOpenAsync,
+            (paths, options, file, p) => CheckProof.Verify(paths, options, file!, p));
 
         static FilePickerFileType Sha256Type => new(L.T("Prüfsummenliste (SHA-256)")) { Patterns = [@"*.sha256", @"*.txt"] };
 

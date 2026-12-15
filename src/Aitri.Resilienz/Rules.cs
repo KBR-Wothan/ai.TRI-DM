@@ -18,6 +18,7 @@ namespace Aitri.Resilienz
         public const string Dup = "Duplikat";
         public const string Ref = "Verweis";
         public const string Sum = "Prüfsumme";
+        public const string KiHint = "KI-Hinweis";
         public const string ResOk = "Ergebnis: OK";
         public const string ResErr = "Ergebnis: Fehler";
         public const string ResSkip = "Ergebnis: Übersprungen";
@@ -54,6 +55,13 @@ namespace Aitri.Resilienz
         public const string SumMissing = "Fehlt";
         public const string SumChanged = "Inhalt abweichend";
         public const string SumExtra = "Nicht in der Prüfsummenliste";
+        // KI-Aufräum-Hinweise (Stand 6): Art des Hinweises
+        public const string HintCopy = "Kopie";
+        public const string HintVersion = "Ältere Fassung";
+        public const string HintInstaller = "Installations- oder Download-Rest";
+        public const string HintTemp = "Temporäre oder Sicherungsdatei";
+        public const string HintOldLarge = "Alte große Datei";
+        public const string HintOther = "Sonstiges";
     }
 
     public static class Rules

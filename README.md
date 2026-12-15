@@ -6,13 +6,13 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 5 (Version 0.5.0, aktuell 0.5.2) liegt vor: zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
+**Stand 6 (Version 0.6.0) liegt vor: KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0*). Davor kam **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
 Übersichten** beschreibt man aus Bausteinen; ai.TRI rechnet sie bei jedem Öffnen aus den Belegdaten neu. Als **MCP-Server** lässt ai.TRI
 ein KI-Programm wie Claude Desktop oder Claude Code in freigegebenen Ordnern lesen und Belegdaten freigegebener Mandanten abfragen; ändern
 kann es nur über Pläne, die man in ai.TRI bestätigt (Einzelheiten unter *zip-Archive*, *Ordnergrößen*, *Prüfsummen*, *Terminal,
-Eigenschaften, Windows-Kontextmenü*, *Eigene Übersichten* und *ai.TRI als MCP-Server*). Version 0.5.0 enthält auch alles aus den Zwischenversionen von Stand 4: 0.4.1 ergänzte die Bereichsleiste unter der Titelleiste;
+Eigenschaften, Windows-Kontextmenü*, *Eigene Übersichten* und *ai.TRI als MCP-Server*). Version 0.5.0 enthält auch alles aus den Zwischenversionen von Stand 4: 0.4.1 ergänzte die Bereichsleiste unter der Titelleiste (seit 0.5.3 eine klassische Menüleiste);
 0.4.2 brachte Rechtsklickmenüs, Zwischenablage (Strg+X/C/V) und Suchfeld wie im Explorer, Strg+1–6 für die Bereiche, Favoritenreiter sowie die
 ersten Resilienz-Funktionen (Prüfen, Bereinigen); 0.4.3 verbesserte den Dialog „Prüfen“ (Mehrfachauswahl, Rechtsklickmenü, Endgültig löschen).
 Erstmals veröffentlicht werden mit 0.5.0 außerdem die übrigen Teile von „Prüfen“ (gespeicherte Befundliste und Neubewertung, Nachweis per
@@ -172,7 +172,8 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 **Versionen 0.4.1 bis 0.4.3 – Bereichsleiste, Bedienung wie im Explorer, erste Resilienz-Funktionen:**
 
 - **Bereichsleiste** unter der Titelleiste (0.4.1): je Funktionsbereich (Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen,
-  Resilienz) ein Knopf mit Menü; **Strg+1 bis Strg+6** (Mac Cmd+1 bis Cmd+6) öffnen die Menüs (0.4.2).
+  Resilienz) ein Knopf mit Menü; **Strg+1 bis Strg+6** (Mac Cmd+1 bis Cmd+6) öffnen die Menüs (0.4.2). Seit 0.5.3 ist daraus die
+  **Menüleiste** geworden (siehe *Version 0.5.3*).
 - **Rechtsklickmenüs wie im Explorer** (0.4.2): auf einer Zeile und auf der freien Fläche, mit den gewohnten Einträgen wie „Öffnen mit …“,
   „In neuem Tab öffnen“, „Eigenschaften des Ordners“ und Sortieren (auch „Aufsteigend“/„Absteigend“).
 - **Zwischenablage** Strg+X / Strg+C / Strg+V (0.4.2): Dateien und Ordner, mit dem Explorer austauschbar; Einfügen läuft ohne Dialog als
@@ -182,6 +183,30 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 - **Favoritenreiter** (0.4.2): Doppelklick auf einen Ordner-Reiter (oder „Favoritenreiter an/aus“) heftet ihn an – er steht links, öffnet
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
+
+**Version 0.6.0 – KI-Aufräum-Hinweise (Stand 6):** Das Prüffenster kann die KI um Aufräum-Hinweise bitten: Kopien, ältere Fassungen,
+Installations- und Download-Reste, temporäre und alte große Dateien. Zu finden unter „Weitere Prüfungen ▾“ → „KI-Aufräum-Hinweise …“ und
+in der Befehlspalette („KI-Aufräum-Hinweise …“); der Befehl steht in keinem Menü der Menüleiste und hat keine Taste. Gesendet werden nur **Namen und
+Merkmale**: relativer Pfad, Größe, Datum und Endung von höchstens 400 Dateien, Kandidaten zuerst – **kein Inhalt**. Vorher fragt der
+gemeinsame Zustimmungsdialog (er gehört zum Prüffenster, Esc darin heißt Abbrechen). Ohne eingerichteten KI-Anbieter ist die Funktion
+gesperrt, ebenso „KI beim Kürzen“. Einzelheiten unter *Prüfen (Archivtauglichkeit)*. Dazu zwei Verbesserungen am Prüffenster: Es ist ab
+dem Start jeder Aktion beschäftigt (auch während der Abfrage der Auswahl; Esc bricht eine hängende Abfrage ab), beim Öffnen wird nur
+noch einmal abgefragt, und eine neue Auswahl wird selbsttätig geprüft.
+
+**Version 0.5.3 – Menüleiste:** Die Bereichsleiste unter der Titelleiste ist jetzt eine klassische **Menüleiste**, so niedrig wie unter
+Windows üblich. Die Menütitel sind die Funktionsbereiche – **Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen, Resilienz** – mit
+denselben Einträgen wie bisher, dahinter **Ansicht** (Neu laden, Versteckte Dateien, Flache Ansicht, Schnellansicht, Spalten wählen,
+Sortieren nach Name, Endung, Datum, Größe, Seiten tauschen) und **Hilfe** (Befehlspalette, Tastenbelegung, Letzten Fehler erklären (KI),
+Nach Updates suchen, Über ai.TRI). Rechts neben jedem Eintrag steht seine Taste aus der geltenden Tastenbelegung. Was gerade nicht geht,
+erscheint blass und nennt den Grund als Hinweis (Auswählen zeigt ihn in der Meldungszeile); Geplantes („kommt noch“) bleibt ausgegraut. Bedienung per Tastatur wie unter Windows: **Alt** allein oder **F10** holt die Leiste in den Fokus (Pfeiltasten, Eingabe,
+Esc gibt den Fokus dorthin zurück, wo er vorher war; F10 noch einmal schließt die Leiste), **Alt+unterstrichener Buchstabe** öffnet ein Menü direkt – Da**t**eien Alt+T, **B**elege Alt+B, **W**issen Alt+W, **Z**iele & Aufgaben
+Alt+Z, Daten vertei**l**en Alt+L, **R**esilienz Alt+R, **A**nsicht Alt+A, **H**ilfe Alt+H (englisch: Files Alt+F, Documents Alt+O,
+Knowledge Alt+K, Goals & tasks Alt+G, Distribute data Alt+I, Resilience Alt+R, View Alt+W, Help Alt+H). Die Buchstaben sind so gewählt,
+dass keine Tastenvorlage sie mit Alt belegt (die Vorlage „Windows Explorer“ hat Alt+D, Alt+E, Alt+N, Alt+P, Alt+V); wer selbst eine
+Alt+Buchstabe-Taste vergibt, behält seinen Befehl, solange die Dateiliste den Fokus hat (im Suchfeld oben rechts gilt die
+Zugriffstaste). AltGr, Strg+Alt und Umschalt+Alt öffnen die Leiste nicht. Liegt F10 auf einem eigenen Befehl, gilt der Befehl. **Strg+1 bis Strg+6** (Mac
+Cmd+1 bis Cmd+6) öffnen weiter die Menüs der Bereiche; die Ziffern, die bisher bei gehaltener Strg-Taste in den Knöpfen erschienen, gibt es
+nicht mehr – der Tooltip des Menütitels nennt die Taste.
 
 **Version 0.5.2:** In der Befundliste von „Prüfen“ hat jede Zeile ein Kontrollkästchen, die Kopfzeile eines für alle bzw. keinen
 (teilweise markiert: unbestimmt). Angekreuzt heißt markiert – ein Klick aufs Kästchen oder die Leertaste ändert nur diese Zeile.
@@ -224,7 +249,7 @@ Noch **nicht** enthalten: ein bestehendes zip ändern, Passwörter für verschl�
 ## Start
 
 1. `ai.TRI-<Version>-win-x64.zip` herunterladen. Wer mag, vergleicht die Prüfsumme mit der auf der Release-Seite
-   (PowerShell: `Get-FileHash ai.TRI-0.5.2-win-x64.zip -Algorithm SHA256`).
+   (PowerShell: `Get-FileHash ai.TRI-0.6.0-win-x64.zip -Algorithm SHA256`).
 2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry
    (einzige Ausnahme: der Autostart des Infobereichs, wenn man ihn einschaltet – siehe *Infobereich und Autostart*).
 3. `ai.TRI.exe` im Ordner `ai.TRI` starten.
@@ -698,7 +723,7 @@ benennen bzw. verschieben (bei verschobenen Dateien und umbenannten Ordnern – 
 
 Prüft Ordner und Dateien, ob sie sich so in ein Archiv- oder Cloud-Ziel übernehmen lassen (übernommen aus dem CSS ArchiveManager, bisher
 nur unter Windows). Erreichbar im Rechtsklickmenü – „Prüfen (Archivtauglichkeit) …“ für die markierten Einträge bzw. die Zeile,
-„Ordner prüfen (Archivtauglichkeit) …“ auf der freien Fläche für den Ordner des Tabs –, über den Bereichsknopf „Resilienz“ (Strg+6) und
+„Ordner prüfen (Archivtauglichkeit) …“ auf der freien Fläche für den Ordner des Tabs –, über das Menü „Resilienz“ der Menüleiste (Strg+6, Alt+R) und
 die Befehlspalette („prüfen“, „archiv“). Ein schon offenes Prüffenster übernimmt eine neue Auswahl. Im zip geht Prüfen nicht (erst
 entpacken), ebenso wenig „Ordner prüfen“ in einem Suchergebnis.
 
@@ -718,6 +743,19 @@ entpacken), ebenso wenig „Ordner prüfen“ in einem Suchergebnis.
 - **Namen reparieren …**, **Namen kürzen …**, **Pfade kürzen …** mit Vorschlagsfenster (jede Zeile abwählbar, „Neu“ von Hand änderbar);
   gekürzt wird mit den Begriffen aus Einstellungen → Benennung (beim ersten Mal kommen die Abkürzungen der ArchiveManager-Werksliste dazu),
   auf Wunsch mit der KI („KI beim Kürzen“, gesendet werden nur Namen und der Name des Ordners).
+- **KI-Aufräum-Hinweise …** (0.6.0; „Weitere Prüfungen ▾“ und Befehlspalette, in keinem Menü der Menüleiste, ohne Taste): die KI nennt Kopien, ältere
+  Fassungen, Installations- und Download-Reste, temporäre und alte große Dateien. Nach der Zustimmung (der Dialog gehört zum Prüffenster)
+  gehen nur **relativer Pfad, Größe, Datum und Endung** an die KI, höchstens 400 Dateien, Kandidaten zuerst (auffällige Namen, gleich große,
+  alte große Dateien, bestimmte Endungen), **kein Inhalt**. Die Hinweise erscheinen als Kategorie „KI-Hinweis“ mit Begründung; die
+  Meldungszeile nennt „x Hinweise aus y von z Dateien“ (y = gesendet, z = ansehbar). **Bereinigen** nimmt Hinweise nur, wenn sie markiert
+  sind (die Rückfrage sagt es), verschiebt sie in die Quarantäne, und Strg+Z macht es rückgängig. Eine Datei, die sich seit dem Hinweis
+  geändert hat, wird übersprungen, ebenso ein Hinweis auf die Datei, die beim selben Bereinigen als letzte Kopie einer Gruppe inhaltlich
+  gleicher Dateien stehen bleibt (nur wenn die Zeilen dieser Gruppe mit bereinigt werden; zwei markierte Hinweise allein gehen beide in die
+  Quarantäne). **Endgültig löschen** nimmt
+  Hinweise nie. Die Hinweise bleiben nach erneutem Prüfen (F5), solange die Datei unverändert ist. Ohne eingerichteten KI-Anbieter ist der
+  Eintrag gesperrt und nennt den Grund.
+- **Wartezustand:** ab dem Start jeder Aktion (auch während der Abfrage der Auswahl, etwa auf einem Netzlaufwerk) sind alle Knöpfe und
+  Menüpunkte des Prüffensters gesperrt; Esc bzw. „Abbrechen“ bricht eine hängende Abfrage ab. Eine neue Auswahl wird selbsttätig geprüft.
 - **Endgültig löschen …** (Umschalt+F8, Umschalt+Entf) für markierte Befunde, mit Rückfrage.
 - **Weitere Prüfungen ▾:** geschützte oder beschädigte Dateien finden (Kennwort, falsche Endung), inhaltlich gleiche Dateien finden
   (Gruppen, unabhängig von Name, Datum und Ordner), Verweise auf Dateien auflisten (ins Leere oder aus dem Ordner hinaus; ändert nichts).
@@ -1473,12 +1511,13 @@ Feldwerte). Eine Datei je Monat im Ordner `MCP-Verlauf`, zwölf Monate lang. Das
 
 ## Tastenübersicht (Vorlage „Commander“)
 
-Befehle ohne Taste erreicht man über die Befehlspalette (Strg+P). Strg+1 bis Strg+6 gehören den Bereichsknöpfen unter der Titelleiste
-(sie öffnen deren Menüs) und lassen sich nicht anders belegen.
+Befehle ohne Taste erreicht man über die Befehlspalette (Strg+P). Strg+1 bis Strg+6 gehören den Menüs der Bereiche in der Menüleiste
+unter der Titelleiste (sie öffnen sie) und lassen sich nicht anders belegen. Alt allein oder F10 holt die Menüleiste in den Fokus,
+Alt+unterstrichener Buchstabe öffnet ein Menü (siehe *Version 0.5.3*).
 
 Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 
-- Zwischenablage Cmd+X / Cmd+C / Cmd+V, Suchfeld Cmd+Alt+F, Bereichsknöpfe Cmd+1 bis Cmd+6 (öffnen deren Menüs).
+- Zwischenablage Cmd+X / Cmd+C / Cmd+V, Suchfeld Cmd+Alt+F, Menüs der Bereiche Cmd+1 bis Cmd+6.
 - Stand 5: Als Archiv öffnen Cmd+Alt+↓, Packen Cmd+Alt+P, Entpacken Cmd+Alt+X, Markieren und Ordnergröße Leertaste (Markieren allein
   Cmd+Umschalt+Leertaste), Alle Ordnergrößen Cmd+Alt+S, Eigenschaften Cmd+I (wie „Informationen“ im Finder), In Terminal öffnen Cmd+Alt+T;
   „Weitere Optionen (Windows)“ gibt es auf dem Mac nicht. Im Übersichtsfenster Cmd+N, Cmd+E, Cmd+D, Cmd+R, Cmd+Rücktaste, Cmd+Z, im
@@ -1514,7 +1553,9 @@ Umschalt+F5 / Umschalt+F6, Favoriten Strg+Umschalt+D, Ansehen Alt+V, Bearbeiten 
 | Pfad eingeben | Strg+L |
 | Pfad kopieren | Strg+Umschalt+C |
 | Im Ordner suchen (Suchfeld) | Strg+F, Strg+E |
-| Menü eines Bereichsknopfs (Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen, Resilienz) | Strg+1 … Strg+6 |
+| Menü eines Bereichs in der Menüleiste (Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen, Resilienz) | Strg+1 … Strg+6 |
+| Menüleiste in den Fokus | Alt, F10 |
+| Menü der Menüleiste direkt | Alt+unterstrichener Buchstabe (Alt+T, B, W, Z, L, R, A, H) |
 | Gehe zu Ordner des Eintrags (Listen-Tabs) | Umschalt+Eingabe |
 | Als Archiv öffnen | Strg+Bild↓ |
 | Zuletzt besuchte Ordner | – |
