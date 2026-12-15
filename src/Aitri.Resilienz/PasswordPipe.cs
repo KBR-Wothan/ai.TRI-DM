@@ -37,7 +37,7 @@ namespace Aitri.Resilienz
         /// <summary>Höchstzahl gleichzeitiger Instanzen (hörende und verbundene); muss für alle Instanzen gleich sein.</summary>
         const int MaxInstances = 16;
 
-        readonly string name = "aitri-" + Guid.NewGuid().ToString("N");
+        readonly string name = @"aitri-" + Guid.NewGuid().ToString("N");
         readonly byte[] data;
         readonly CancellationTokenSource stop = new CancellationTokenSource();
         readonly PipeSecurity sec = new PipeSecurity();
@@ -59,7 +59,7 @@ namespace Aitri.Resilienz
                 // Integritätsstufe (z. B. ein Browser-Prozess mit Low-Token) bekommt das Kennwort nicht.
                 string sid;
                 using (var me = WindowsIdentity.GetCurrent()) sid = me.User.Value;
-                sec.SetSecurityDescriptorSddlForm("O:" + sid + "D:P(A;;FA;;;" + sid + ")");
+                sec.SetSecurityDescriptorSddlForm(@"O:" + sid + @"D:P(A;;FA;;;" + sid + ")");
                 // die Bezeichnung setzt Listen über das Handle der ersten Instanz (WinIntegrityLabel): PipeSecurity kann sie nicht tragen
                 // Mehrere Instanzen hören schon zu, bevor rclone startet: "cmd /c type" öffnet die Pipe zuerst zur Prüfung
                 // (diese Verbindung bekommt nichts) und dann zum Lesen; ein Leser, der keine hörende Instanz findet, scheitert
@@ -182,7 +182,7 @@ namespace Aitri.Resilienz
             {
                 string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
                 if (cmd.IndexOf(' ') >= 0) cmd = "\"" + cmd + "\"";
-                return cmd + " /d /c type \\\\.\\pipe\\" + name;
+                return cmd + @" /d /c type \\.\pipe\" + name;
             }
         }
 

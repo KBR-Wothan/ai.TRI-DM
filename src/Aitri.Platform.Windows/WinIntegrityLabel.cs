@@ -14,7 +14,7 @@ namespace Aitri.Platform.Windows
     public static class WinIntegrityLabel
     {
         /// <summary>Mittlere Integrität; Prozesse darunter dürfen weder lesen noch schreiben noch ausführen.</summary>
-        public const string MediumNoReadUp = "S:(ML;;NWNRNX;;;ME)";
+        public const string MediumNoReadUp = @"S:(ML;;NWNRNX;;;ME)";
 
         const int SeKernelObject = 6;
         const int LabelSecurityInformation = 0x10;
