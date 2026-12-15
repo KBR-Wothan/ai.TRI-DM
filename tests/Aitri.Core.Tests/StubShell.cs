@@ -20,6 +20,9 @@ namespace Aitri.Core.Tests
         public Func<IReadOnlyList<string>, IReadOnlyList<RecycleFailure>>? RecycleFunc { get; set; }
 
         public List<(string? Command, string WorkingDir)> Terminals { get; } = new();
+        /// <summary>Die Optionen je Aufruf in <see cref="Terminals"/> (über die Fassung ohne Optionen: <see cref="TerminalOptions.Default"/>).</summary>
+        public List<TerminalOptions> TerminalOptionsSeen { get; } = new();
+        public bool CanRunAsAdmin => true;
         public Exception? TerminalThrows { get; set; }
 
         /// <summary>Alle Aufrufe von <see cref="Recycle"/> mit ihren Pfaden.</summary>
@@ -86,10 +89,13 @@ namespace Aitri.Core.Tests
             lock (_lock) OpenWithCalls.Add((program, arguments, path, workingDir));
         }
 
-        public void RunInTerminal(string? command, string workingDir)
+        public void RunInTerminal(string? command, string workingDir) => RunInTerminal(command, workingDir, TerminalOptions.Default);
+
+        public void RunInTerminal(string? command, string workingDir, TerminalOptions options)
         {
             if (TerminalThrows != null) throw TerminalThrows;
             Terminals.Add((command, workingDir));
+            TerminalOptionsSeen.Add(options);
         }
 
         /// <summary>Ersatz für die Frage nach gefährlichen Typen; Standard: an die echte Shell durchreichen (Liste des Kerns und des Systems).</summary>

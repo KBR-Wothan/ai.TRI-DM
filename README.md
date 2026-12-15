@@ -778,7 +778,15 @@ Hand steht in `docs/Pruefliste-Pruefen.md`.
 
 - **In Terminal öffnen** (Strg+Umschalt+T; Mac-tauglich Cmd+Alt+T; auch im Menü der freien Fläche) öffnet Windows Terminal im Ordner des aktiven Panels, ohne Windows Terminal
   PowerShell. Im Suchergebnis und in der flachen Ansicht gilt der Ordner der Cursorzeile, im zip der Ordner, in dem das zip liegt. (Ein
-  Befehl aus der Befehlszeile, Strg+K, läuft wie bisher mit `cmd /k`.)
+  Befehl aus der Befehlszeile, Strg+K, läuft bei „Automatisch“ mit `cmd /k`, sonst in der gewählten Shell.)
+- Auf einem **Ordner** steht „In Terminal öffnen“ wie im Explorer auch im Rechtsklickmenü und öffnet diesen Ordner (Befehl „Ordner im
+  Terminal öffnen“, per Taste belegbar).
+- **Als Administrator**: eigene Einträge „In Terminal öffnen (Administrator)“ (freie Fläche und Ordner), nie als Vorgabe; Windows fragt per
+  Benutzerkontensteuerung. Auf Netzlaufwerken gilt dann der Netzwerkpfad (erhöht gibt es die Laufwerksbuchstaben nicht).
+- **Einstellungen › Terminal**: Shell (Automatisch, Windows PowerShell 5.1, PowerShell 7, Eingabeaufforderung, Git Bash – nur die
+  installierten), im Windows Terminal öffnen ja/nein, Profil des Windows Terminals (leer: Standardprofil; Darstellung bleibt Sache des
+  Profils), zusätzliche Parameter der Shell (etwa `-NoLogo -NoProfile`). In der Shell steht der Ordner des anderen Panels in der
+  Umgebungsvariablen `AITRI_OTHER` (nicht bei „Automatisch“ im Windows Terminal).
 - **Eigenschaften** (Alt+Eingabe; Mac-tauglich Cmd+I) öffnet das Eigenschaftenfenster von Windows für die Markierung bzw. die Cursorzeile –
   bei mehreren Einträgen das gemeinsame Fenster des Explorers. Im zip zeigt ai.TRI seine eigene Anzeige (siehe *zip-Archive*).
 - **Weitere Optionen (Windows)**: das echte Kontextmenü des Explorers mit „Öffnen mit“, „Senden an“ und den Einträgen anderer Programme

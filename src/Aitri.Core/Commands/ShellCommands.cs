@@ -37,8 +37,24 @@ namespace Aitri
                     : InZip(c) ? L.T("Im zip lässt sich eine Datei erst nach dem Entpacken mit einem anderen Programm öffnen.")
                     : Tab(c).View.Current is { IsParent: false, Entry.IsDir: true } ? L.T("„Öffnen mit“ gibt es für Dateien.") : CommandRegistry.NoEntry("Öffnen mit"));
             r.Add(new CommandDef("nav.terminal", "In Terminal öffnen", Nav,
-                    Keywords: "terminal konsole powershell eingabeaufforderung cmd kommandozeile shell terminal hier"),
-                _ => true, TerminalAsync);
+                    Keywords: "terminal konsole powershell pwsh eingabeaufforderung cmd bash kommandozeile shell terminal hier"),
+                _ => true, c => TerminalAsync(c, TerminalDir(c), admin: false));
+            // auf einem Ordner (Rechtsklickmenü wie im Explorer, auch per Taste belegbar): in diesem Ordner
+            r.Add(new CommandDef(@"nav.terminalFolder", "Ordner im Terminal öffnen", Nav,
+                    Keywords: "terminal konsole powershell pwsh eingabeaufforderung cmd bash kommandozeile shell ordner"),
+                c => !InZip(c) && CursorFolder(c) != null, c => CursorFolder(c) is { } dir ? TerminalAsync(c, dir, admin: false) : Task.CompletedTask,
+                TerminalFolderWhyNot);
+            // als Administrator nur auf ausdrücklichen Befehl (eigener Eintrag, nie als Vorgabe); Windows fragt per Benutzerkontensteuerung
+            if (shell.CanRunAsAdmin)
+            {
+                r.Add(new CommandDef(@"nav.terminalAdmin", "In Terminal öffnen (Administrator)", Nav,
+                        Keywords: "terminal konsole powershell pwsh cmd administrator admin uac erhöht als administrator ausführen"),
+                    _ => true, c => TerminalAsync(c, TerminalDir(c), admin: true));
+                r.Add(new CommandDef(@"nav.terminalFolderAdmin", "Ordner im Terminal öffnen (Administrator)", Nav,
+                        Keywords: "terminal konsole powershell pwsh cmd administrator admin uac erhöht ordner"),
+                    c => !InZip(c) && CursorFolder(c) != null, c => CursorFolder(c) is { } dir ? TerminalAsync(c, dir, admin: true) : Task.CompletedTask,
+                    TerminalFolderWhyNot);
+            }
             r.Add(new CommandDef("nav.openInNewTab", "In neuem Tab öffnen", Nav, Keywords: "registerkarte tab"),
                 c => !InZip(c) && CursorFolder(c) != null, OpenInNewTabAsync,
                 c => InZip(c) ? L.T("Ein Ordner im zip lässt sich nicht in einem neuen Tab öffnen.") : L.T("„In neuem Tab öffnen“ gibt es für Ordner."));
@@ -72,14 +88,25 @@ namespace Aitri
             return tab.FolderPath;
         }
 
+        static string TerminalFolderWhyNot(CommandContext c)
+            => InZip(c) ? L.T("Ein Ordner im zip lässt sich nicht im Terminal öffnen – „In Terminal öffnen“ nimmt den Ordner des zip.")
+                : L.T("„Ordner im Terminal öffnen“ gibt es für Ordner.");
+
+        /// <summary>
+        /// Wie das Terminal startet: die Wahl der Einstellungen, als Administrator nur mit <paramref name="admin"/>, dazu der Ordner des anderen
+        /// Panels (in der Shell <c>AITRI_OTHER</c>).
+        /// </summary>
+        internal static TerminalOptions TerminalOptionsOf(CommandContext c, bool admin)
+            => (c.Services.Settings.Terminal ?? new TerminalSettings()).Options(admin, c.Ws.Inactive.Active.FolderPath);
+
         /// <summary>Startet das Terminal (ohne Befehl) im Hintergrund – ein Programmstart gehört nicht auf den UI-Thread; ein Fehler wird zur Meldung.</summary>
-        static async Task TerminalAsync(CommandContext c)
+        static async Task TerminalAsync(CommandContext c, string dir, bool admin)
         {
-            string dir = TerminalDir(c);
             IShell shell = c.Platform.Shell;
+            TerminalOptions options = TerminalOptionsOf(c, admin);
             try
             {
-                await Task.Run(() => shell.RunInTerminal(null, dir));
+                await Task.Run(() => shell.RunInTerminal(null, dir, options));
             }
             catch (Exception e) when (JobErrors.Classify(e, dir) is { } fe)
             {

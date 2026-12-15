@@ -34,6 +34,11 @@ namespace Aitri
         /// <summary>Hat die Shell ein Windows-Menü (dann ist der Befehl registriert)?</summary>
         bool HasSystemMenu => _rt!.Commands.All.Any(d => d.Id == SystemMenuCommand);
 
+        /// <summary>Lässt sich das Terminal als Administrator öffnen (dann sind die Befehle registriert)?</summary>
+        bool HasTerminalAdmin => _rt!.Commands.All.Any(d => d.Id == TerminalAdminCommand);
+
+        const string TerminalAdminCommand = @"nav.terminalAdmin";
+
         /// <summary>Das zuletzt geöffnete Rechtsklickmenü, solange es offen ist (für Tests).</summary>
         internal ContextMenu? OpenMenu => _menu is { IsOpen: true } m ? m : null;
 
@@ -75,7 +80,7 @@ namespace Aitri
                     currentOnly = !item.Marked;
                     IReadOnlyList<FileItem> items = CommandSelection.Items(NewContext(currentOnly));
                     title = items.Count == 1 ? Format.Shorten(CommandSelection.DisplayName(tab, items[0])) : L.F("{0} markierte Elemente", items.Count);
-                    entries = RowEntries(items.Count > 1, tab.IsList, items.Count == 1 && items[0].Entry.IsDir, systemMenu);
+                    entries = RowEntries(items.Count > 1, tab.IsList, items.Count == 1 && items[0].Entry.IsDir, systemMenu, HasTerminalAdmin);
                     // festhalten, worauf das Menü wirkt: ändert sich die Liste bis zum Klick, trifft der Befehl sonst die Nachbarzeile (R13);
                     // über die vollen Pfade – in einer Liste können gleiche Namen aus verschiedenen Ordnern stehen
                     string cursor = tab.PathOf(item);
@@ -174,8 +179,9 @@ namespace Aitri
                 new CommandMenuEntry("check.auditFolder"),
                 Sep,
                 new CommandMenuEntry("nav.terminal"),
-                new CommandMenuEntry("nav.folderProperties", "Eigenschaften"),
             };
+            if (HasTerminalAdmin) entries.Add(new CommandMenuEntry(TerminalAdminCommand));
+            entries.Add(new CommandMenuEntry("nav.folderProperties", "Eigenschaften"));
             if (systemMenu) entries.AddRange([Sep, new CommandMenuEntry(SystemMenuCommand)]);
             return entries;
         }
@@ -183,11 +189,12 @@ namespace Aitri
         /// <summary>
         /// Auf einem Eintrag, aufgebaut wie im Explorer: Öffnen · Öffnen mit … (Datei) bzw. In neuem Tab öffnen (Ordner) · Ansehen · Bearbeiten |
         /// Ausschneiden · Kopieren (Zwischenablage) · In anderes Panel kopieren/verschieben · Umbenennen (bei mehreren: Mehrfach-Umbenennen) | In den Papierkorb · Endgültig löschen | Als Pfad kopieren ·
-        /// Prüfen (Archivtauglichkeit) · Prüfsummen erstellen · prüfen | in einer Liste „Gehe zu Ordner des Eintrags“ | Eigenschaften | zuletzt, mit
+        /// Prüfen (Archivtauglichkeit) · Prüfsummen erstellen · prüfen | bei einem Ordner In Terminal öffnen (mit <paramref name="terminalAdmin"/>
+        /// auch als Administrator) | in einer Liste „Gehe zu Ordner des Eintrags“ | Eigenschaften | zuletzt, mit
         /// <paramref name="systemMenu"/>, „Weitere Optionen (Windows)“. „Öffnen mit“ und „In neuem Tab öffnen“ stehen nur bei einem einzelnen
         /// Eintrag der passenden Art.
         /// </summary>
-        static IReadOnlyList<CommandMenuEntry> RowEntries(bool several, bool list, bool folder, bool systemMenu)
+        static IReadOnlyList<CommandMenuEntry> RowEntries(bool several, bool list, bool folder, bool systemMenu, bool terminalAdmin = false)
         {
             var entries = new List<CommandMenuEntry> { new("nav.open") };
             if (!several) entries.Add(folder ? new CommandMenuEntry("nav.openInNewTab") : new CommandMenuEntry("file.openWith"));
@@ -211,6 +218,13 @@ namespace Aitri
                 new CommandMenuEntry("checksum.verify"),
                 Sep,
             });
+            // wie im Explorer: auf einem Ordner „In Terminal öffnen“ (in diesem Ordner)
+            if (folder && !several)
+            {
+                entries.Add(new CommandMenuEntry(@"nav.terminalFolder", "In Terminal öffnen"));
+                if (terminalAdmin) entries.Add(new CommandMenuEntry(@"nav.terminalFolderAdmin", "In Terminal öffnen (Administrator)"));
+                entries.Add(Sep);
+            }
             if (list) entries.Add(new CommandMenuEntry(@"nav.gotoFolder"));
             entries.Add(Sep);
             entries.Add(new CommandMenuEntry("file.properties"));

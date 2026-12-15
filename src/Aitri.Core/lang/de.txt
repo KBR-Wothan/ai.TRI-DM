@@ -52,7 +52,6 @@
 52	Microsoft
 53	WindowsApps
 54	wt.exe
-55	 cmd /k 
 56	cmd.exe
 57	DirWatcher: Handler warf 
 58	Passt nicht in den Papierkorb – bitte endgültig löschen, wenn gewollt.
@@ -4326,7 +4325,6 @@
 4460	Im zip arbeitet die KI nicht – erst entpacken.
 4461	mcp claude desktop claude code ki-programm freigabe verlauf protokoll
 4463	Im zip lässt sich eine Datei erst nach dem Entpacken mit einem anderen Programm öffnen.
-4464	terminal konsole powershell eingabeaufforderung cmd kommandozeile shell terminal hier
 4465	Ein Ordner im zip lässt sich nicht in einem neuen Tab öffnen.
 4466	Weitere Optionen (Windows)
 4467	kontextmenü windows explorer erweiterungen senden an öffnen mit weitere optionen
@@ -4664,3 +4662,27 @@
 4810	Verlauf nicht geschrieben
 4811	beendet
 4812	{0} neu, {1} geändert, {2} gelöscht
+4813	Automatisch (Standardprofil des Windows Terminals)
+4814	Automatisch (Windows PowerShell)
+4815	{0} – nicht gefunden
+4816	Eingabeaufforderung (cmd)
+4817	Automatisch
+4818	In Terminal öffnen (Administrator)
+4819	terminal konsole powershell pwsh eingabeaufforderung cmd bash kommandozeile shell terminal hier
+4820	Ordner im Terminal öffnen
+4821	terminal konsole powershell pwsh eingabeaufforderung cmd bash kommandozeile shell ordner
+4822	terminal konsole powershell pwsh cmd administrator admin uac erhöht als administrator ausführen
+4823	Ordner im Terminal öffnen (Administrator)
+4824	terminal konsole powershell pwsh cmd administrator admin uac erhöht ordner
+4825	Ein Ordner im zip lässt sich nicht im Terminal öffnen – „In Terminal öffnen“ nimmt den Ordner des zip.
+4826	„Ordner im Terminal öffnen“ gibt es für Ordner.
+4827	PowerShell 7 (pwsh.exe) ist nicht installiert – in den Einstellungen unter „Terminal“ eine andere Shell wählen.
+4828	Git Bash ist nicht installiert – in den Einstellungen unter „Terminal“ eine andere Shell wählen.
+4829	Terminal
+4830	Shell (_2)
+4831	Im Windows Terminal öffnen (_3)
+4832	Aus: eigenes Konsolenfenster der Shell
+4833	Profil im Windows Terminal (_4)
+4834	Standardprofil
+4835	Zusätzliche Parameter (_5)
+4836	Gilt für „In Terminal öffnen“ und die Befehlszeile. Als Administrator: eigener Eintrag im Rechtsklickmenü, Windows fragt nach. In der Shell steht der Ordner des anderen Panels in AITRI_OTHER (nicht bei „Automatisch“ im Windows Terminal). PowerShell, pwsh, cmd, Git Bash.

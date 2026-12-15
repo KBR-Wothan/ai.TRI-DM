@@ -334,6 +334,106 @@ namespace Aitri.Platform.Windows.Tests
             Assert.Equal("-d \"C:\\Work\" cmd /k \"dir /b\"", WinShell.BuildTerminalStart("dir /b", @"C:\Work", @"C:\wt.exe").Arguments);
         }
 
+        static string Decoded(string args)
+        {
+            string b64 = args[(args.IndexOf("-EncodedCommand ", StringComparison.Ordinal) + "-EncodedCommand ".Length)..];
+            return System.Text.Encoding.Unicode.GetString(Convert.FromBase64String(b64));
+        }
+
+        /// <summary>Gewählte Shell ohne Windows Terminal: eigene Konsole; nur was nötig ist, steht im Aufruf.</summary>
+        [Fact]
+        public void TerminalStart_ChosenShell_OwnConsole()
+        {
+            var ps = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.WindowsPowerShell, false));
+            Assert.Equal("powershell.exe", ps.FileName);
+            Assert.Equal("-NoExit", ps.Arguments);
+            Assert.Equal(@"C:\Work", ps.WorkingDirectory);
+            Assert.Equal("", ps.Verb);
+
+            var pwsh = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.PowerShell, false) { ExtraArgs = " -NoLogo " },
+                @"C:\Program Files\PowerShell\7\pwsh.exe");
+            Assert.Equal(@"C:\Program Files\PowerShell\7\pwsh.exe", pwsh.FileName);
+            Assert.Equal("-NoLogo -NoExit", pwsh.Arguments);
+
+            var cmd = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.Cmd, false));
+            Assert.Equal("cmd.exe", cmd.FileName);
+            Assert.Equal("", cmd.Arguments);
+
+            var bash = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.GitBash, false), bashPath: @"C:\Program Files\Git\bin\bash.exe");
+            Assert.Equal(@"C:\Program Files\Git\bin\bash.exe", bash.FileName);
+            Assert.Equal("-c \"export CHERE_INVOKING=1; exec bash --login -i\"", bash.Arguments);
+        }
+
+        /// <summary>AITRI_OTHER: der Ordner des anderen Panels, je Shell richtig geschützt (Hochkomma, Leerzeichen).</summary>
+        [Fact]
+        public void TerminalStart_OtherDir_SetPerShell()
+        {
+            string other = @"D:\Ziel's Ordner";
+            var ps = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.WindowsPowerShell, false) { OtherDir = other });
+            Assert.StartsWith("-NoExit -EncodedCommand ", ps.Arguments);
+            Assert.Equal("$env:AITRI_OTHER = 'D:\\Ziel''s Ordner'", Decoded(ps.Arguments));
+
+            var cmd = WinShell.BuildTerminalStart("dir", @"C:\Work", null, new TerminalOptions(TerminalShell.Cmd, false) { OtherDir = other });
+            Assert.Equal("/k \"set \"AITRI_OTHER=D:\\Ziel's Ordner\" & dir\"", cmd.Arguments);
+
+            var bash = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.GitBash, false) { OtherDir = other }, bashPath: @"C:\bash.exe");
+            Assert.Contains("export AITRI_OTHER='D:\\Ziel'\\''s Ordner'", bash.Arguments);
+
+            // Automatisch im Windows Terminal: Standardprofil, nichts hineingeschrieben
+            Assert.Equal("-d \"C:\\Work\"", WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions() { OtherDir = other }).Arguments);
+        }
+
+        /// <summary>Als Administrator: „runas“, und den Ordner setzt die Shell selbst (der Arbeitsordner gilt dann nicht verlässlich).</summary>
+        [Fact]
+        public void TerminalStart_Admin_RunasAndOwnLocation()
+        {
+            var ps = WinShell.BuildTerminalStart(null, @"\\server\share\Akten", null, new TerminalOptions(TerminalShell.WindowsPowerShell, false, Admin: true));
+            Assert.Equal("runas", ps.Verb);
+            Assert.Equal("Set-Location -LiteralPath '\\\\server\\share\\Akten'", Decoded(ps.Arguments));
+
+            var cmd = WinShell.BuildTerminalStart(null, @"C:\Work Dir", null, new TerminalOptions(TerminalShell.Cmd, false, Admin: true));
+            Assert.Equal("runas", cmd.Verb);
+            Assert.Equal("/k \"pushd \"C:\\Work Dir\"\"", cmd.Arguments);
+
+            // Automatisch ohne Windows Terminal: Windows PowerShell mit eigenem Ordnerwechsel
+            var auto = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(Admin: true));
+            Assert.Equal("powershell.exe", auto.FileName);
+            Assert.Equal("Set-Location -LiteralPath 'C:\\Work'", Decoded(auto.Arguments));
+
+            var wt = WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions(Admin: true));
+            Assert.Equal(@"C:\wt.exe", wt.FileName);
+            Assert.Equal("runas", wt.Verb);
+        }
+
+        /// <summary>cmd kennt Netzwerkpfade nicht als Ordner: pushd (verbindet einen freien Buchstaben).</summary>
+        [Fact]
+        public void TerminalStart_Cmd_UncPushd()
+            => Assert.Equal("/k \"pushd \"\\\\server\\share\"\"",
+                WinShell.BuildTerminalStart(null, @"\\server\share", null, new TerminalOptions(TerminalShell.Cmd, false)).Arguments);
+
+        /// <summary>Im Windows Terminal: Profil (-p), Ordner (-d), dann die Shell; ';' geschützt (wt trennt dort Befehle).</summary>
+        [Fact]
+        public void TerminalStart_WindowsTerminal_ProfileAndShell()
+        {
+            var ps = WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions(TerminalShell.WindowsPowerShell) { Profile = " Mein Profil " });
+            Assert.Equal("-p \"Mein Profil\" -d \"C:\\Work\" powershell.exe -NoExit", ps.Arguments);
+
+            var pwsh = WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions(TerminalShell.PowerShell), @"C:\Program Files\PowerShell\7\pwsh.exe");
+            Assert.Equal("-d \"C:\\Work\" \"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoExit", pwsh.Arguments);
+
+            var cmd = WinShell.BuildTerminalStart("echo a; echo b", @"C:\Work", @"C:\wt.exe", new TerminalOptions(TerminalShell.Cmd));
+            Assert.Equal("-d \"C:\\Work\" cmd.exe /k \"echo a\\; echo b\"", cmd.Arguments);
+
+            // Automatisch mit Profil: nur Profil und Ordner
+            Assert.Equal("-p \"Dev\" -d \"C:\\Work\"", WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions { Profile = "Dev" }).Arguments);
+        }
+
+        [Theory]
+        [InlineData("7.5.4 SHA: 1234abcd", "7.5.4")]
+        [InlineData("7.6.0-preview.4+abc", "7.6.0-preview.4")]
+        public void TerminalVersion_Trimmed(string raw, string expected)
+            => Assert.Equal(expected, raw.Trim().Split(' ')[0].Split('+')[0]);
+
         [Fact]
         public void Shell_HasPropertiesAndSystemMenu()
         {

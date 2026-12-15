@@ -246,6 +246,43 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// Wie im Explorer: auf einem Ordner „In Terminal öffnen“ (in diesem Ordner), auf einer Datei nicht; als Administrator nur als eigener
+        /// Eintrag, wenn die Plattform es kann (auch auf der freien Fläche).
+        /// </summary>
+        [AvaloniaFact]
+        public void FolderRow_OpenInTerminal_AdminAsOwnEntry()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            string sub = env.Folder(Path.Combine("a", "sub"));
+            var platform = new FakePlatform { TerminalAdmin = true };
+            var (w, rt) = Open(env, a, a, platform);
+
+            ContextMenu m = RightClickRow(w, rt, "eins.txt");
+            Assert.DoesNotContain("nav.terminalFolder", Ids(m));
+            CloseMenu(w);
+
+            m = RightClickRow(w, rt, "sub");
+            Assert.Equal("In Terminal öffnen", CommandMenu.HeaderOf(Item(m, "nav.terminalFolder")).Name);
+            Assert.Equal("In Terminal öffnen (Administrator)", CommandMenu.HeaderOf(Item(m, "nav.terminalFolderAdmin")).Name);
+            CommandMenu.Click(m, "nav.terminalFolder");
+            Pump.Until(() => platform.TerminalRuns.Count == 1);
+            Assert.Equal(((string?)null, sub), platform.TerminalRuns.Single());
+            Assert.False(platform.TerminalOptionsSeen.Single().Admin);
+            CloseMenu(w);
+
+            FileListControl list = ListOf(w);
+            Point free = list.TranslatePoint(new Point(list.Bounds.Width / 2, list.Bounds.Height - 4), w)!.Value;
+            m = RightClick(w, free);
+            Assert.Contains("nav.terminalAdmin", Ids(m));
+            CommandMenu.Click(m, "nav.terminalAdmin");
+            Pump.Until(() => platform.TerminalRuns.Count == 2);
+            Assert.Equal(((string?)null, a), platform.TerminalRuns.Last());
+            Assert.True(platform.TerminalOptionsSeen.Last().Admin);
+            w.Close();
+        }
+
         // ---- freie Fläche, Spaltenkopf, Tab ----
 
         [AvaloniaFact]
