@@ -2784,7 +2784,6 @@
 2854	Spiegeln (kommt noch)
 2855	Resilienz
 2857	Daten sichern (kommt noch)
-2858	Funktionsbereiche
 2859	Abkuerzungen
 2860	AbkuerzungenAus
 2861	AbkuerzungenIdeen
@@ -4606,3 +4605,13 @@
 4740	Alle Befunde markieren
 4741	Alle angezeigten Befunde markieren bzw. keinen
 4742	Befund markieren: {0}
+4743	Da_teien
+4744	_Belege
+4745	_Wissen
+4746	_Ziele & Aufgaben
+4747	Daten vertei_len
+4748	_Resilienz
+4749	_Ansicht
+4751	Hilfe
+4752	_Hilfe
+4753	Menüleiste

@@ -41,7 +41,7 @@ namespace Aitri
             PaletteField.Click += () => router.Execute(PaletteCommand);
             SettingsButton.Click += () => router.Execute(SettingsCommand);
             InfoButton.Click += () => router.Execute(InfoCommand);
-            InitFeatureBar(router);
+            InitMenuBar(router);
             InitSearchBox();
             RefreshTitleBar();
         }
@@ -69,7 +69,7 @@ namespace Aitri
                 ToolTip.SetTip(c, tip);
                 AutomationProperties.SetName(c, tip);
             }
-            RefreshFeatureBar();
+            RefreshMenuBar();
         }
 
         string TipOf(string id)

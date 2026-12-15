@@ -68,8 +68,6 @@ namespace Aitri
             _router = new KeyRouter(runner, rt.Services.Keys) { IsBypassed = () => !PanelAreaHasKeyboard() };
             _router.Acted += SyncPanels;
             AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
-            AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
-            Deactivated += (_, _) => ShowAreaDigits(false);
             AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
             InitBars(rt, _router);
             InitTitleBar(_router);
@@ -301,11 +299,10 @@ namespace Aitri
 
         void OnPreviewKeyDown(object? sender, KeyEventArgs e)
         {
-            if (!e.Handled && HandleAreaKeys(e, down: true)) e.Handled = true;
+            if (!e.Handled && HandleAreaKeys(e)) e.Handled = true;
             if (!e.Handled && _router!.HandleKeyDown(e)) e.Handled = true;
         }
 
-        void OnPreviewKeyUp(object? sender, KeyEventArgs e) => HandleAreaKeys(e, down: false);
 
         void OnPreviewTextInput(object? sender, TextInputEventArgs e)
         {

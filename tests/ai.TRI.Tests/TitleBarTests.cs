@@ -332,93 +332,371 @@ namespace Aitri.Tests
             w.Close();
         }
 
-        // ---- Bereichsleiste: Funktionsbereiche mit Menüs unter der Titelleiste ----
+        // ---- Menüleiste: Funktionsbereiche, Ansicht und Hilfe als Menütitel unter der Titelleiste ----
+
+        static Menu Bar(Window w) => Find<Menu>(w, "MenuBar");
+
+        static MenuItem[] Tops(Window w) => Bar(w).Items.OfType<MenuItem>().ToArray();
+
+        static MenuItem[] Entries(MenuItem top) => top.Items.OfType<MenuItem>().ToArray();
+
+        static IInputElement? Focused(Window w) => w.FocusManager!.GetFocusedElement();
+
+        static bool FocusInMenuBar(Window w) => Focused(w) is Visual v && (ReferenceEquals(v, Bar(w)) || v.FindAncestorOfType<Menu>() == Bar(w));
+
+        static void Down(Window w, Key key, PhysicalKey physical, RawInputModifiers mods = RawInputModifiers.None, string? text = null)
+        {
+            w.KeyPress(key, mods, physical, text);
+            Pump.Until(() => true);
+        }
+
+        static void Up(Window w, Key key, PhysicalKey physical, RawInputModifiers mods = RawInputModifiers.None, string? text = null)
+        {
+            w.KeyRelease(key, mods, physical, text);
+            Pump.Until(() => true);
+        }
+
+        /// <summary>Alt allein drücken und loslassen.</summary>
+        static void TapAlt(Window w)
+        {
+            Down(w, Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Alt);
+            Up(w, Key.LeftAlt, PhysicalKey.AltLeft);
+        }
+
+        /// <summary>Alt+Buchstabe (Zugriffstaste).</summary>
+        static void AltLetter(Window w, char letter)
+        {
+            var key = (Key)((int)Key.A + (char.ToUpperInvariant(letter) - 'A'));
+            var physical = (PhysicalKey)((int)PhysicalKey.A + (char.ToUpperInvariant(letter) - 'A'));
+            Down(w, Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Alt);
+            string symbol = char.ToLowerInvariant(letter).ToString();
+            Down(w, key, physical, RawInputModifiers.Alt, symbol);
+            Up(w, key, physical, RawInputModifiers.Alt, symbol);
+            Up(w, Key.LeftAlt, PhysicalKey.AltLeft);
+        }
+
+        static void CloseMenus(Window w)
+        {
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => !Bar(w).IsOpen);
+        }
+
+        /// <summary>Der Buchstabe nach „_“ im Menütitel (groß).</summary>
+        static char AccessKeyOf(MenuItem top)
+        {
+            string h = (string)top.Header!;
+            int i = h.IndexOf('_');
+            Assert.True(i >= 0 && i + 1 < h.Length, h);
+            return char.ToUpperInvariant(h[i + 1]);
+        }
 
         [AvaloniaFact]
-        public void FeatureBar_AreasInOrder_MenusHoldRegisteredCommands_PlannedDisabled()
+        public void MenuBar_AreasInOrder_WithAnsichtAndHilfe()
         {
             using var env = new TestEnv();
             var (w, rt) = Open(env);
-            var bar = Find<StackPanel>(w, "FeatureBar");
-            Assert.True(bar.IsEffectivelyVisible);
-            var buttons = bar.Children.OfType<Button>().ToList();
-            Assert.Equal(new[] { "Dateien", "Belege", "Wissen", "Ziele & Aufgaben", "Daten verteilen", "Resilienz" },
-                buttons.Select(b => AutomationProperties.GetName(b)).ToArray());
-            for (int i = 0; i < buttons.Count; i++)
+            Assert.True(Bar(w).IsEffectivelyVisible);
+            Assert.True(Bar(w).Bounds.Height <= 28, $"Menüleiste {Bar(w).Bounds.Height} px hoch");   // kompakt wie eine klassische Menüleiste
+            MenuItem[] tops = Tops(w);
+            Assert.Equal(new[] { "Dateien", "Belege", "Wissen", "Ziele & Aufgaben", "Daten verteilen", "Resilienz", "Ansicht", "Hilfe" },
+                tops.Select(t => AutomationProperties.GetName(t)).ToArray());
+            Assert.Equal(new[] { "Da_teien", "_Belege", "_Wissen", "_Ziele & Aufgaben", "Daten vertei_len", "_Resilienz", "_Ansicht", "_Hilfe" },
+                tops.Select(t => (string)t.Header!).ToArray());
+            Assert.Equal(MainWindow.MenuBarMenus.Count, tops.Length);
+            for (int i = 0; i < tops.Length; i++)
             {
-                Button b = buttons[i];
-                MainWindow.FeatureArea area = MainWindow.FeatureAreas[i];
-                Assert.False(b.Focusable, area.Name);
-                Assert.True(b.Bounds.Width > 0, area.Name);
-                var items = ((MenuFlyout)b.Flyout!).Items.OfType<MenuItem>().ToList();
-                Assert.Equal(area.Items.Count, items.Count);   // kein Befehl fehlt in der Registrierung
-                for (int k = 0; k < items.Count; k++)
+                MainWindow.FeatureArea area = MainWindow.MenuBarMenus[i];
+                Assert.True(tops[i].Bounds.Width > 0, area.Name);
+                MenuItem[] items = Entries(tops[i]);
+                MainWindow.FeatureItem[] expected = area.Items.Where(x => !x.IsSeparator && (x.CommandId == null || rt.Commands.All.Any(d => d.Id == x.CommandId))).ToArray();
+                Assert.Equal(expected.Length, items.Length);
+                for (int k = 0; k < items.Length; k++)
                 {
-                    MainWindow.FeatureItem item = area.Items[k];
-                    if (item.CommandId is { } id)
+                    if (expected[k].CommandId is { } id)
                     {
-                        Assert.Contains(rt.Commands.All, d => d.Id == id);
                         Assert.Equal(id, items[k].Tag);
                         Assert.True(items[k].IsEnabled, id);
+                        Assert.Equal(L.T(rt.Commands.All.First(d => d.Id == id).Name), items[k].Header);
                     }
                     else
-                        Assert.False(items[k].IsEnabled, item.Planned);
+                        Assert.False(items[k].IsEnabled, expected[k].Planned);
                 }
             }
-            // Geplantes führt nichts aus und ist als solches benannt
-            MenuItem[] resilienz = ((MenuFlyout)buttons[5].Flyout!).Items.OfType<MenuItem>().ToArray();
-            Assert.Equal(new object?[] { "check.audit", "check.auditFolder", null }, resilienz.Select(m => m.Tag).ToArray());
-            Assert.Equal(new[] { "Daten sichern (kommt noch)" },
-                resilienz.Where(m => m.Tag == null).Select(m => (string)m.Header!).ToArray());
+            // die Bereiche wie bisher: kein Befehl fehlt in der Registrierung
+            foreach (MainWindow.FeatureArea area in MainWindow.FeatureAreas)
+                foreach (MainWindow.FeatureItem item in area.Items)
+                    if (item.CommandId is { } id) Assert.Contains(rt.Commands.All, d => d.Id == id);
+            // Ansicht und Hilfe: nur vorhandene Befehle
+            string?[] ansicht = Entries(tops[6]).Select(m => m.Tag as string).ToArray();
+            Assert.Equal(new[] { "nav.refresh", "view.hidden", "view.flat", "view.quick", "view.columns", "view.sortName", "view.sortExt",
+                "view.sortDate", "view.sortSize", "panel.swap" }, ansicht);
+            string?[] hilfe = Entries(tops[7]).Select(m => m.Tag as string).ToArray();
+            Assert.Equal(new[] { "app.palette", "app.keymap", "ki.explainError", "app.checkUpdates", "app.info" }, hilfe);
+            Assert.Equal(3, tops[6].Items.OfType<Separator>().Count());
+
+            // dasselbe Modell als NativeMenu (für die Menüleiste des Mac)
+            NativeMenu native = NativeMenu.GetMenu(w)!;
+            Assert.Equal(tops.Select(t => AutomationProperties.GetName(t)).ToArray(),
+                native.Items.OfType<NativeMenuItem>().Select(i => i.Header).ToArray());
+            for (int i = 0; i < tops.Length; i++)
+            {
+                NativeMenuItem[] sub = native.Items.OfType<NativeMenuItem>().ElementAt(i).Menu!.Items.OfType<NativeMenuItem>().Where(s => s is not NativeMenuItemSeparator).ToArray();
+                Assert.Equal(Entries(tops[i]).Select(m => (string)m.Header!).ToArray(), sub.Select(s => s.Header).ToArray());
+                Assert.Equal(Entries(tops[i]).Select(m => m.IsEnabled).ToArray(), sub.Select(s => s.IsEnabled).ToArray());
+            }
 
             // Englisch: Leiste neu aufgebaut
             L.Init("en");
             w.Retranslate();
-            Assert.Equal("Files", AutomationProperties.GetName(Find<StackPanel>(w, "FeatureBar").Children.OfType<Button>().First()));
+            Assert.Equal("Files", AutomationProperties.GetName(Tops(w)[0]));
+            Assert.Equal(new[] { "_Files", "D_ocuments", "_Knowledge", "_Goals & tasks", "D_istribute data", "_Resilience", "Vie_w", "_Help" },
+                Tops(w).Select(t => (string)t.Header!).ToArray());
             w.Close();
         }
 
         [AvaloniaFact]
-        public void FeatureBar_MenuItem_RunsCommand()
+        public void MenuBar_ItemsShowGestureFromKeyTemplate()
         {
             using var env = new TestEnv();
             var (w, _) = Open(env);
-            var dateien = Find<StackPanel>(w, "FeatureBar").Children.OfType<Button>().First();
-            var palette = ((MenuFlyout)dateien.Flyout!).Items.OfType<MenuItem>().First(m => (string?)m.Tag == "app.palette");
-            palette.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
-            var p = WaitForOverlay<CommandPalette>(w);
-            p.Cancel();
-            Pump.Until(() => Overlays(w).Current == null);
+            MenuItem palette = Entries(Tops(w)[0]).First(m => (string?)m.Tag == "app.palette");
+            Assert.Equal(new KeyGesture(Key.P, KeyModifiers.Control), palette.InputGesture);
+            Assert.Equal("Strg+P", MainWindow.GetGestureText(palette));
+            MenuItem compare = Entries(Tops(w)[0]).First(m => (string?)m.Tag == "compare.folders");
+            Assert.Equal(new KeyGesture(Key.F2, KeyModifiers.Shift), compare.InputGesture);
+            Assert.Equal("Umschalt+F2", MainWindow.GetGestureText(compare));
+            foreach (MenuItem top in Tops(w))
+                foreach (MenuItem m in Entries(top).Where(m => m.Tag is string))
+                {
+                    string id = (string)m.Tag!;
+                    Assert.Equal(KeyDisplay.First(w.Keys, id), MainWindow.GetGestureText(m));
+                    Assert.Equal(w.Keys.Effective(id).Count > 0, m.InputGesture != null);
+                }
+            // angezeigt wird der Tastentext in der Sprache des Programms (nicht „Ctrl+P“)
+            Assert.True(w.OpenArea(0));
+            Pump.Until(() => Tops(w)[0].IsSubMenuOpen);
+            palette = Entries(Tops(w)[0]).First(m => (string?)m.Tag == "app.palette");
+            Pump.Until(() => palette.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Name == "PART_InputGestureText"));
+            Assert.Equal("Strg+P", palette.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "PART_InputGestureText").Text);
+            CloseMenus(w);
+
+            // andere Vorlage: neu aufgebaut, mit deren Tasten
+            foreach (string template in new[] { KeyMapTemplates.Mac, KeyMapTemplates.Explorer })
+            {
+                w.SetKeys(KeyMap.FromTemplate(template));
+                foreach (MenuItem top in Tops(w))
+                    foreach (MenuItem m in Entries(top).Where(m => m.Tag is string))
+                    {
+                        string id = (string)m.Tag!;
+                        Assert.Equal(KeyDisplay.First(w.Keys, id), MainWindow.GetGestureText(m));
+                        Assert.Equal(w.Keys.Effective(id).Count > 0 ? MainWindow.ToGesture(w.Keys.Effective(id)[0]) : null, m.InputGesture);
+                    }
+            }
+            Assert.Equal(new KeyGesture(Key.F5, KeyModifiers.None),
+                Entries(Tops(w)[6]).First(m => (string?)m.Tag == "nav.refresh").InputGesture);   // Explorer: F5 lädt neu
             w.Close();
         }
 
         /// <summary>
-        /// Strg+1 … Strg+6 öffnen die Bereichsmenüs in der Reihenfolge der Leiste; der Tooltip nennt die Taste; solange Strg gedrückt ist,
-        /// zeigen die Knöpfe ihre Ziffer. Alt+Ziffer bleibt bei den Favoriten.
+        /// Jeder Menütitel hat eine eigene Zugriffstaste (Deutsch und Englisch), und keine liegt auf einer Alt-Taste einer Vorlage: Alt+Buchstabe
+        /// bzw. Alt+Umschalt+Buchstabe in Commander, Explorer und Mac. Alt+B öffnet „Belege“; Alt+D bleibt in der Explorer-Vorlage bei der
+        /// Adressleiste.
         /// </summary>
         [AvaloniaFact]
-        public void FeatureBar_CtrlDigit_OpensArea_TooltipAndDigits()
+        public void MenuBar_AccessKeysUnique_NoClashWithTemplateAltChords()
+        {
+            using var env = new TestEnv();
+            var (w, rt) = Open(env);
+            foreach (string lang in new[] { "de", "en" })
+            {
+                L.Init(lang);
+                w.Retranslate();
+                char[] keys = Tops(w).Select(AccessKeyOf).ToArray();
+                Assert.Equal(keys.Length, keys.Distinct().Count());
+                foreach (string template in KeyMapTemplates.Names)
+                {
+                    KeyMap map = KeyMap.FromTemplate(template);
+                    foreach (CommandDef d in rt.Commands.All)
+                        foreach (KeyChord k in map.Effective(d.Id))
+                        {
+                            if ((k.Mods & ~Mods.Shift) != Mods.Alt || k.Key.Length != 1 || !char.IsLetter(k.Key[0])) continue;
+                            Assert.DoesNotContain(char.ToUpperInvariant(k.Key[0]), keys);
+                        }
+                }
+            }
+            L.Init("de");
+            w.Retranslate();
+
+            AltLetter(w, 'B');
+            Pump.Until(() => Tops(w)[1].IsSubMenuOpen);
+            CloseMenus(w);
+
+            // Explorer: Alt+D gehört der Adressleiste (keine Zugriffstaste darauf)
+            w.SetKeys(KeyMap.FromTemplate(KeyMapTemplates.Explorer));
+            var list = Find<FilePanel>(w, "LeftPanel").FileList;
+            list.Focus();
+            Pump.Until(() => list.IsFocused);
+            AltLetter(w, 'D');
+            Pump.Until(() => Focused(w) is TextBox);
+            Assert.False(Bar(w).IsOpen);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Strg+1 … Strg+6 öffnen die Menüs der Bereiche in der Reihenfolge der Leiste (auch, wenn schon eins offen ist); der Tooltip nennt die
+        /// Taste. Mac-Vorlage: Cmd+1 … Cmd+6. Alt+Ziffer bleibt bei den Favoriten.
+        /// </summary>
+        [AvaloniaFact]
+        public void CtrlDigit_OpensAreaMenu()
         {
             using var env = new TestEnv();
             var (w, _) = Open(env);
-            var buttons = Find<StackPanel>(w, "FeatureBar").Children.OfType<Button>().ToList();
-            Assert.Equal("Belege (Strg+2)", ToolTip.GetTip(buttons[1]));
-            Assert.Equal("Resilienz (Strg+6)", ToolTip.GetTip(buttons[5]));
+            MenuItem[] tops = Tops(w);
+            Assert.Equal("Belege (Strg+2)", ToolTip.GetTip(tops[1]));
+            Assert.Equal("Resilienz (Strg+6)", ToolTip.GetTip(tops[5]));
+            Assert.Null(ToolTip.GetTip(tops[6]));
 
-            w.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
-            Pump.Until(() => w.AreaDigitsShown);
-            w.KeyPress(Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2, "2");
-            Pump.Until(() => buttons[1].Flyout!.IsOpen);
-            Assert.False(w.AreaDigitsShown);                                   // das Menü ist offen: Ziffern weg
-            w.KeyRelease(Key.D2, RawInputModifiers.Control, PhysicalKey.Digit2, "2");
-            w.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
-            buttons[1].Flyout!.Hide();
-            Pump.Until(() => !buttons[1].Flyout!.IsOpen);
+            Down(w, Key.LeftCtrl, PhysicalKey.ControlLeft, RawInputModifiers.Control);
+            Down(w, Key.D2, PhysicalKey.Digit2, RawInputModifiers.Control, "2");
+            Pump.Until(() => tops[1].IsSubMenuOpen && Bar(w).IsOpen);
+            Up(w, Key.D2, PhysicalKey.Digit2, RawInputModifiers.Control, "2");
+            Down(w, Key.D6, PhysicalKey.Digit6, RawInputModifiers.Control, "6");
+            Pump.Until(() => tops[5].IsSubMenuOpen && !tops[1].IsSubMenuOpen);
+            Up(w, Key.D6, PhysicalKey.Digit6, RawInputModifiers.Control, "6");
+            Up(w, Key.LeftCtrl, PhysicalKey.ControlLeft);
+            CloseMenus(w);
+            var list = Find<FilePanel>(w, "LeftPanel").FileList;
+            Pump.Until(() => list.IsFocused);
 
-            w.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
-            Pump.Until(() => w.AreaDigitsShown);
-            w.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
-            Pump.Until(() => !w.AreaDigitsShown);
+            // Mac-Vorlage: Cmd+3
+            w.SetKeys(KeyMap.FromTemplate(KeyMapTemplates.Mac));
+            tops = Tops(w);
+            Down(w, Key.LWin, PhysicalKey.MetaLeft, RawInputModifiers.Meta);
+            Down(w, Key.D3, PhysicalKey.Digit3, RawInputModifiers.Meta, "3");
+            Pump.Until(() => tops[2].IsSubMenuOpen);
+            Up(w, Key.D3, PhysicalKey.Digit3, RawInputModifiers.Meta, "3");
+            Up(w, Key.LWin, PhysicalKey.MetaLeft);
+            CloseMenus(w);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Alt allein und F10 holen die Menüleiste in den Fokus (der erste Menütitel ist gewählt), Esc gibt ihn der Dateiliste zurück. Nach
+        /// Alt+← (Zurück) bleibt die Leiste zu. Liegt F10 auf einem Befehl, gehört F10 ihm.
+        /// </summary>
+        [AvaloniaFact]
+        public void AltOrF10_FocusesMenuBar()
+        {
+            using var env = new TestEnv();
+            var (w, rt) = Open(env);
+            var list = Find<FilePanel>(w, "LeftPanel").FileList;
+            Pump.Until(() => list.IsFocused);
+
+            TapAlt(w);
+            Pump.Until(() => Bar(w).IsOpen && FocusInMenuBar(w));
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => !Bar(w).IsOpen && list.IsFocused);
+
+            Assert.Null(w.Keys.Lookup(new KeyChord(Mods.None, "F10")));   // keine Vorlage belegt F10 allein
+            Press(w, Key.F10, PhysicalKey.F10);
+            Pump.Until(() => Bar(w).IsOpen && FocusInMenuBar(w));
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => !Bar(w).IsOpen && list.IsFocused);
+
+            // Alt mit einer anderen Taste: kein Menü
+            Down(w, Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Alt);
+            Down(w, Key.Left, PhysicalKey.ArrowLeft, RawInputModifiers.Alt);
+            Up(w, Key.Left, PhysicalKey.ArrowLeft, RawInputModifiers.Alt);
+            Up(w, Key.LeftAlt, PhysicalKey.AltLeft);
+            Pump.Until(() => true);
+            Assert.False(Bar(w).IsOpen);
+
+            // ein Dialog im Fenster (hier die Befehlspalette): Alt und F10 gehören ihm, die Leiste ist gesperrt
+            Down(w, Key.P, PhysicalKey.P, RawInputModifiers.Control);
+            Up(w, Key.P, PhysicalKey.P, RawInputModifiers.Control);
+            var p = WaitForOverlay<CommandPalette>(w);
+            Pump.Until(() => p.IsKeyboardFocusWithin);
+            Assert.False(Bar(w).IsEffectivelyEnabled);
+            TapAlt(w);
+            Press(w, Key.F10, PhysicalKey.F10);
+            Assert.False(Bar(w).IsOpen);
+            Assert.True(p.IsKeyboardFocusWithin);
+            p.Cancel();
+            Pump.Until(() => Overlays(w).Current == null && list.IsFocused && Bar(w).IsEffectivelyEnabled);
+
+            // F10 auf einem Befehl: der Befehl, kein Menü
+            KeyMap keys = KeyMap.FromTemplate(KeyMapTemplates.Commander);
+            keys.Set("view.hidden", new[] { new KeyChord(Mods.None, "F10") });
+            w.SetKeys(keys);
+            bool hidden = rt.Services.Settings.ShowHidden;
+            list.Focus();
+            Pump.Until(() => list.IsFocused);
+            Press(w, Key.F10, PhysicalKey.F10);
+            Pump.Until(() => rt.Services.Settings.ShowHidden != hidden);
+            Assert.False(Bar(w).IsOpen);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void PlannedItems_Disabled()
+        {
+            using var env = new TestEnv();
+            var (w, _) = Open(env);
+            MenuItem[] verteilen = Entries(Tops(w)[4]);
+            Assert.Equal(new[] { "Spiegeln (kommt noch)" }, verteilen.Select(m => (string)m.Header!).ToArray());
+            Assert.All(verteilen, m => Assert.False(m.IsEnabled));
+            MenuItem[] resilienz = Entries(Tops(w)[5]);
+            Assert.Equal(new object?[] { "check.audit", "check.auditFolder", null }, resilienz.Select(m => m.Tag).ToArray());
+            Assert.Equal(new[] { "Daten sichern (kommt noch)" }, resilienz.Where(m => m.Tag == null).Select(m => (string)m.Header!).ToArray());
+            Assert.False(resilienz[2].IsEnabled);
+            Assert.True(resilienz[0].IsEnabled);
+            // Geplantes führt nichts aus: per Tastatur nicht anwählbar, Enter öffnet nichts
+            Assert.True(w.OpenArea(4));
+            Pump.Until(() => Tops(w)[4].IsSubMenuOpen);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Assert.Null(Overlays(w).Current);
+            CloseMenus(w);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Nur Tastatur: Alt, ↓ öffnet „Dateien“, zweimal ↓ zur Befehlspalette, Enter führt sie aus; Esc schließt sie und die Dateiliste hat den
+        /// Fokus. Alt+H öffnet „Hilfe“, → wechselt zum nächsten Menü (zurück zum ersten), Esc Esc schließt.
+        /// </summary>
+        [AvaloniaFact]
+        public void MenuBar_KeyboardOnly()
+        {
+            using var env = new TestEnv();
+            var (w, _) = Open(env);
+            var list = Find<FilePanel>(w, "LeftPanel").FileList;
+            Pump.Until(() => list.IsFocused);
+
+            TapAlt(w);
+            Pump.Until(() => Bar(w).IsOpen);
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Pump.Until(() => Tops(w)[0].IsSubMenuOpen);
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            var p = WaitForOverlay<CommandPalette>(w);
+            Assert.False(Bar(w).IsOpen);
+            p.Cancel();
+            Pump.Until(() => Overlays(w).Current == null && list.IsFocused);
+
+            AltLetter(w, 'H');
+            Pump.Until(() => Tops(w)[7].IsSubMenuOpen);
+            Press(w, Key.Right, PhysicalKey.ArrowRight);
+            Pump.Until(() => Tops(w)[0].IsSubMenuOpen && !Tops(w)[7].IsSubMenuOpen);
+            CloseMenus(w);
+            Pump.Until(() => list.IsFocused);
+
+            // ein Klick mit der Maus auf einen Eintrag führt den Befehl aus wie bisher
+            MenuItem palette = Entries(Tops(w)[7]).First(m => (string?)m.Tag == "app.palette");
+            palette.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            p = WaitForOverlay<CommandPalette>(w);
+            p.Cancel();
+            Pump.Until(() => Overlays(w).Current == null);
             w.Close();
         }
 

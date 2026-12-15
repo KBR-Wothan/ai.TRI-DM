@@ -13,7 +13,7 @@ tief verschachtelten Pfad (> 260 Zeichen), `Thumbs.db`, einer Datei mit `~$` am 
       Kopfzeile „Geprüft werden N Einträge: …“, Tooltip zeigt alle Pfade.
 - [ ] Rechtsklick auf **eine einzelne Datei**: nur deren Befunde (keine Befunde der Nachbardateien).
 - [ ] Rechtsklick auf freie Fläche: „Ordner prüfen (Archivtauglichkeit) …“ prüft den Ordner des Tabs.
-- [ ] Bereichsleiste „Resilienz ▾“: beide Prüfen-Einträge vorhanden, „Daten sichern“ ausgegraut (kommt noch).
+- [ ] Menüleiste, Menü „Resilienz“ (Strg+6 oder Alt+R): beide Prüfen-Einträge vorhanden, „Daten sichern“ ausgegraut (kommt noch).
 - [ ] Befehlspalette: „Prüfen“ bzw. „archiv“ findet beide Befehle.
 - [ ] Prüffenster offen lassen, im Dateimanager etwas anderes wählen und erneut „Prüfen …“: dasselbe Fenster übernimmt die neue Auswahl.
 

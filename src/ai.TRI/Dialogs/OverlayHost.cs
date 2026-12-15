@@ -50,6 +50,9 @@ namespace Aitri.Dialogs
         /// <summary>Die offene Überlagerung, sonst null.</summary>
         public Overlay? Current { get; private set; }
 
+        /// <summary>Eine Überlagerung ist aufgegangen (das Hauptfenster sperrt solange seine Menüleiste).</summary>
+        public event Action? Opened;
+
         /// <summary>Die Überlagerung ist zu und keine neue offen (das Hauptfenster gibt der Liste den Fokus zurück).</summary>
         public event Action? Closed;
 
@@ -61,6 +64,7 @@ namespace Aitri.Dialogs
         {
             Current?.Displace();
             Current = overlay;
+            Opened?.Invoke();
             overlay.Opacity = 0;
             overlay.Transitions = new Transitions { new DoubleTransition { Property = OpacityProperty, Duration = FadeIn } };
             Children.Add(overlay);
