@@ -47,6 +47,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aitri.Resilienz", "src\Aitr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aitri.Resilienz.Tests", "tests\Aitri.Resilienz.Tests\Aitri.Resilienz.Tests.csproj", "{122CB84F-303C-4812-9637-F7ECB207D22C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aitri.Updater", "src\Aitri.Updater\Aitri.Updater.csproj", "{5D22F495-5294-4951-A4F3-C80BB4EB76E4}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -297,6 +299,18 @@ Global
 		{122CB84F-303C-4812-9637-F7ECB207D22C}.Release|x64.Build.0 = Release|Any CPU
 		{122CB84F-303C-4812-9637-F7ECB207D22C}.Release|x86.ActiveCfg = Release|Any CPU
 		{122CB84F-303C-4812-9637-F7ECB207D22C}.Release|x86.Build.0 = Release|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Debug|x64.Build.0 = Debug|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Debug|x86.Build.0 = Debug|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Release|x64.ActiveCfg = Release|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Release|x64.Build.0 = Release|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Release|x86.ActiveCfg = Release|Any CPU
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -322,5 +336,6 @@ Global
 		{C4F2B7D3-6E58-4F3C-AD90-2B3E4F5A6B72} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{7B721EA9-E1CB-41E0-B320-D1C434E502B1} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{122CB84F-303C-4812-9637-F7ECB207D22C} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{5D22F495-5294-4951-A4F3-C80BB4EB76E4} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

@@ -4728,3 +4728,52 @@
 4875	Spiegeln: neuer Job …
 4876	Der Job „{0}“ läuft gerade – löschen geht erst nach dem Lauf.
 4877	Ausschl_üsse
+4878	Updates
+4879	Suche nach Updates …
+4880	ai.TRI {0} ist aktuell.
+4881	Version {0} ist verfügbar (installiert: {1}). Die Signatur des Herausgebers ist geprüft.
+4882	Beim Installieren beendet sich ai.TRI mit dem Infobereich; laufende Jobs dort werden abgebrochen. Danach startet die neue Fassung. Startet sie nicht, kommt der vorige Stand zurück.
+4883	Lade Version {0} …
+4884	Update wird installiert. ai.TRI startet gleich neu.
+4885	ai.TRI {0} ist verfügbar. Installieren über „Nach Updates suchen“ (Befehlspalette oder Infofenster).
+4886	Der Hilfsprozess für Updates fehlt im Programmordner. Bitte von Hand aktualisieren.
+4887	Der Programmordner ist schreibgeschützt ({0}). Updates aus dem Programm gehen nur in einem beschreibbaren Ordner; bitte von Hand über die Release-Seite aktualisieren.
+4888	Es laufen noch Aufträge. Bitte warten, bis sie fertig sind, dann erneut installieren.
+4889	Der Infobereich lässt sich nicht beenden. Bitte über sein Menü beenden und erneut installieren.
+4890	Der Hilfsprozess für Updates startet nicht: {0}
+4891	Beenden über den Kanal ist hier nicht möglich.
+4892	Diese Fassung kann sich nicht selbst aktualisieren (kein Prüfschlüssel eingebaut).
+4893	Version {0} ist erschienen, aber ohne signiertes Manifest. Sie lässt sich nur von Hand installieren.
+4894	Die Signatur von Version {0} ist ungültig. Das Update wird nicht angeboten.
+4895	Release und signiertes Manifest passen nicht zusammen. Das Update wird nicht angeboten.
+4896	Das heruntergeladene Paket hat nicht die erwartete Größe.
+4897	GitHub antwortet nicht rechtzeitig.
+4898	Die Antwort von GitHub ist unerwartet groß.
+4899	Updates werden nur über HTTPS geladen.
+4900	GitHub ist nicht erreichbar: {0}
+4901	Der Download wurde an eine unerwartete Adresse umgeleitet.
+4902	GitHub antwortet mit Fehler {0}.
+4903	Das jüngste Release hat keine gültige Versionsnummer.
+4904	Das jüngste Release ist keine fertige Version.
+4905	Die Antwort von GitHub ist unlesbar.
+4906	Die Signatur des Updates ist ungültig.
+4907	Version {0} ist nicht neuer als die installierte ({1}).
+4908	Das Paket passt nicht zum Manifest.
+4909	Das Update wurde nicht installiert: {0}
+4910	Das Update wurde nicht installiert, der vorige Stand ist wieder da: {0}
+4911	Version {0} ließ sich nicht starten. Der vorige Stand ist wiederhergestellt.
+4912	{0} Die Dateien liegen in {1}.
+4913	Manifest oder Signatur fehlen oder sind zu groß.
+4914	Das Manifest des Updates hat eine ungültige Größe.
+4915	Das Manifest des Updates ist ungültig.
+4916	Die Prüfsumme des heruntergeladenen Pakets stimmt nicht mit dem signierten Manifest überein.
+4917	Im Paket fehlt {0}.
+4918	Das Paket enthält ungültige Einträge.
+4919	Der Ordner zum Entpacken des Updates ist nicht leer.
+4920	Das neue Programm fehlt.
+4921	Der vorige Stand ließ sich nicht vollständig wiederherstellen: {0}
+4922	Das Update ist nicht möglich, solange ai.TRI noch läuft (zum Beispiel ein weiteres Fenster oder ein Job): {0}
+4923	ai.TRI – Update
+4924	Beim Start täglich _prüfen (nur Hinweis, installiert wird nur auf Klick)
+4925	_Release-Seite
+4926	_Installieren und neu starten

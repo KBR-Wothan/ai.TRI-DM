@@ -34,6 +34,8 @@
     <ProjectReference Include="..\Aitri.DocReader\Aitri.DocReader.csproj" />
     <!-- PDF-Hilfsprozess des Belegeingangs: aitri-pdftool.exe liegt ebenso im Programmordner neben ai.TRI.exe -->
     <ProjectReference Include="..\Aitri.PdfTool\Aitri.PdfTool.csproj" />
+    <!-- Hilfsprozess der Updates aus dem Programm: aitri-updater.exe liegt ebenso neben ai.TRI.exe -->
+    <ProjectReference Include="..\Aitri.Updater\Aitri.Updater.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Testhaken der Oberfläche (Zeichenzähler der Liste, Vorschläge der Pfadleiste) -->

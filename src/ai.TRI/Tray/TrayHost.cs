@@ -205,7 +205,11 @@ namespace Aitri
 
         void StartJobChannel()
         {
-            var server = new JobChannelServer(JobChannelClient.PipeName(_settingsDir), _host);
+            var server = new JobChannelServer(JobChannelClient.PipeName(_settingsDir), _host)
+            {
+                // vor einem Update aus dem Programm: wie „Beenden“ im Menü
+                QuitRequested = () => _ui.Post(Exit),
+            };
             try
             {
                 server.Start();
