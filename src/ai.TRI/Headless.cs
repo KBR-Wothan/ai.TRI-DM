@@ -72,7 +72,7 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Der <see cref="JobHost"/> mit dem Lauf des Belegeingangs – für Prozesse ohne Fenster und für das Hauptfenster gleich gebaut: PDFs über
+        /// Der <see cref="JobHost"/> mit den Läufen von Belegeingang und (unter Windows) Spiegeln – für Prozesse ohne Fenster und für das Hauptfenster gleich gebaut: PDFs über
         /// <paramref name="pdf"/> (<see cref="CreatePdf"/>), Dokumente über den abgeschotteten Leser. <paramref name="freshKiSettings"/>: vor jedem
         /// Lauf ki.json neu lesen (<see cref="FreshKiSettingsRunner"/>, für langlebige Prozesse ohne Fenster); das Hauptfenster hält die
         /// KI-Einstellungen seines Dienstes selbst aktuell (ein Neuladen nähme dort ungespeicherte Änderungen zurück).
@@ -84,7 +84,10 @@ namespace Aitri
             var inbox = new InboxRunner(b.Platform, pdf, b.Documents, b.Ki, b.Ki.Settings, undo, jobs, SystemClock.Instance);
             // der Prozess kann lange laufen (Infobereich): KI-Einstellungen vor jedem Lauf neu aus ki.json (Änderungen ab dem nächsten Lauf)
             IJobRunner runner = freshKiSettings ? new FreshKiSettingsRunner(inbox, b.Ki, b.Store) : inbox;
-            return new JobHost(jobs, [runner]);
+            // Spiegeln (Daten verteilen, U4): der übernommene Sicherungskern läuft nur unter Windows
+            if (!OperatingSystem.IsWindows()) return new JobHost(jobs, [runner]);
+            Resilienz.MirrorJobRunner.Register(jobs);
+            return new JobHost(jobs, [runner, new Resilienz.MirrorJobRunner(jobs)]);
         }
     }
 }

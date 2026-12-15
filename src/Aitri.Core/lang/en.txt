@@ -3931,3 +3931,14 @@
 4798	The name must not contain control characters.
 4800	(number like {0})
 4801	Select several findings: click the check boxes, Space, Ctrl+click, Shift+click, Ctrl+A; non-adjacent ones also by keyboard: Ctrl+arrow and Space; the check box in the header marks all or none. All actions act on the selected findings – if nothing is selected, on all shown (delete permanently only on selected ones); the number is on the button. Clean up moves to quarantine; changes can be undone via Undo in the main window, permanent deletion cannot. Enter: show in files · {0}: menu · F5: check again · Esc: close
+4802	The job needs at least one source.
+4803	The job needs at least one target.
+4804	A source has no folder.
+4805	The target “{0}” has no identifier.
+4806	The target “{0}” has no folder.
+4807	The target “{0}” has no account.
+4808	“{0}” is not a mirror job.
+4809	Log not written
+4810	History not written
+4811	finished
+4812	{0} new, {1} changed, {2} deleted

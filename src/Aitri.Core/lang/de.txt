@@ -4653,3 +4653,14 @@
 4798	Der Name darf keine Steuerzeichen enthalten.
 4800	(Zahl wie {0})
 4801	Mehrere Befunde wählen: Kästchen anklicken, Leertaste, Strg+Klick, Umschalt+Klick, Strg+A; nicht benachbarte auch mit der Tastatur: Strg+Pfeil und Leertaste; das Kästchen in der Kopfzeile markiert alle bzw. keinen. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen
+4802	Der Job braucht mindestens eine Quelle.
+4803	Der Job braucht mindestens ein Ziel.
+4804	Eine Quelle hat keinen Ordner.
+4805	Das Ziel „{0}“ hat keine Kennung.
+4806	Das Ziel „{0}“ hat keinen Ordner.
+4807	Das Ziel „{0}“ hat kein Konto.
+4808	„{0}“ ist kein Job zum Spiegeln.
+4809	Protokoll nicht geschrieben
+4810	Verlauf nicht geschrieben
+4811	beendet
+4812	{0} neu, {1} geändert, {2} gelöscht

@@ -147,6 +147,21 @@ namespace Aitri.Resilienz
 
         static string FilePath { get { return System.IO.Path.Combine(BackupPaths.DataDir, "jobs.json"); } }
 
+        /// <summary>Weitere Aufträge außerhalb von jobs.json, die ein Lauf beim Prüfen der Ziele mit ansieht (ai.TRI: die Spiegel-Jobs,
+        /// MirrorJobRunner.Register); null = keine. Nur gelesen, nie gespeichert.</summary>
+        public static Func<IEnumerable<BackupJob>> OtherJobs;
+
+        /// <summary>Alle Aufträge, deren Ziele ein Lauf auf Überschneidungen prüft: jobs.json und OtherJobs.</summary>
+        public static List<BackupJob> LoadForConflicts()
+        {
+            var all = Load();
+            var more = OtherJobs;
+            if (more != null)
+                foreach (var j in more() ?? Array.Empty<BackupJob>())
+                    if (j != null) all.Add(j);
+            return all;
+        }
+
         public static List<BackupJob> Load()
         {
             string f = FilePath;

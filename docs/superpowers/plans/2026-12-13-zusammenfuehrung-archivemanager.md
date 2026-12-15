@@ -98,7 +98,7 @@ kleiner und sicherer als der ursprüngliche Zuschnitt.
 - Tests: `tests/Aitri.Resilienz.Tests` (390 Testmethoden, xunit 2; `SplitTests` entfällt, WinForms). Nur unter Windows (`IsTestProject` sonst
   aus – der Kern ruft die Windows-API direkt auf). Wächtertest prüft jetzt die **ganze** Bibliothek auf Oberflächenfreiheit.
 - `tools/get-rclone.ps1` (aus dem ArchiveManager) lädt rclone 1.76.0 nach `tools\rclone.exe`; `get-tools.ps1` ruft es auf.
-  Ins Programmpaket kommt rclone erst mit U4.
+  Ins Programmpaket kommt rclone erst mit U4 (erledigt in U4 Teil 1).
 - Verschoben nach U1/U2: Umstellung auf `L` von ai.TRI (Sprachdateien zusammenführen), `Native` → `WinFileSystem`, Umbenennen
   gleichnamiger Typen (nötig erst, sobald ai.TRI-Code beide Namensräume nutzt).
 
@@ -203,6 +203,16 @@ Hier entsteht alles, was Spiegeln **und** später Sichern brauchen:
 - Kommandozeile: auf das vorhandene `--job` abbilden; `--cli job <Name|Id> [ziel=] [full=1] [dryrun=1] [data=] [lang=]` bleibt als
   Alias, **Rückgabewerte (u. a. 3, 4, 5, 13, 14, 15) unverändert** – Abnahme über die übernommenen `CliTests`.
 - Prüfliste `docs/Pruefliste-Verteilen.md` mit echten Konten (Dropbox, OneDrive, Google Drive, NAS).
+
+**Stand U4 Teil 1 (Kern, 2026-12-15):** Job-Art `spiegeln` (`MirrorJob` in Aitri.Core: Quellen, Ziele mit fester Id, Art lokal/Netz/
+Dropbox/OneDrive/Google Drive, Konto, Ausschlüsse, Ballast, Prüfsumme, Online-Dateien) und `MirrorJobRunner` in Aitri.Resilienz: je Ziel
+ein Lauf von `BackupRunner` in der Ablageart „Spiegel“ (Sperre je Benutzer, Zielbindung, erst löschen, dann kopieren), dazu wie jeder Job
+Laufsperre, CSV-Protokoll und Zustand im Job-Ordner; ausführliches Protokoll und Verlauf weiter im Datenordner `Sicherung`. Ergebnis über
+alle Ziele: alle gut → Done, Warnungen oder ein Teil gelungen → DoneWithErrors, keines → Failed (nur nicht erreichbare Ziele zählen nicht
+als Termin) bzw. Busy. Zielprüfung sieht die Ziele aller Spiegel-Jobs (`BackupJobStore.OtherJobs`). Eingebunden in `JobHost` (Fenster,
+Infobereich, `--job`, Zeitplan), nur unter Windows. rclone liegt jetzt im Paket (`tools\rclone.exe`, build.cmd, release.ps1,
+THIRD-PARTY-NOTICES). `BackupQueue` bleibt vorerst (UI-Teil). Noch offen: Oberfläche (Job-Fenster, Liste im Bereich, Probelauf,
+Abgleichlauf, Verlauf), Ziel-Assistent/Konten, `--cli job`-Alias, Prüfliste.
 
 ### U5 – „Resilienz › Sichern“ (M)
 - Sichern mit Zeitreise als weitere `JobDefinition`-Art (`sichern`) auf Basis von U4 (Ziele, Konten, Auftragsliste sind schon da).
