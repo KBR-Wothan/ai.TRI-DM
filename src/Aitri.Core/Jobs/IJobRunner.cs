@@ -6,6 +6,20 @@ namespace Aitri
     /// <summary>Wodurch ein Lauf ausgelöst wurde (Konzept 5.1 „Auslöser“): Knopf/Befehl, Zeitplan, Programmstart, Anmeldung, Kommandozeile.</summary>
     public enum RunReason { Manual, Schedule, AppStart, Logon, CommandLine }
 
+    /// <summary>Texte zu <see cref="RunReason"/>.</summary>
+    public static class RunReasons
+    {
+        /// <summary>Der Auslöser für Protokolle (übersetzt): „nach Zeitplan“, „von Hand“ …</summary>
+        public static string Text(this RunReason r) => r switch
+        {
+            RunReason.Schedule => L.T("nach Zeitplan"),
+            RunReason.AppStart => L.T("beim Programmstart"),
+            RunReason.Logon => L.T("bei der Anmeldung"),
+            RunReason.CommandLine => L.T("über die Kommandozeile"),
+            _ => L.T("von Hand"),
+        };
+    }
+
     /// <summary>
     /// Ergebnis eines Laufs. Rückgabewerte von <c>--job</c>: <see cref="Done"/> 0, <see cref="DoneWithErrors"/> 1, <see cref="KiSkipped"/> 4,
     /// <see cref="Busy"/> 3, <see cref="Failed"/> 1, <see cref="InvalidJob"/> 2.

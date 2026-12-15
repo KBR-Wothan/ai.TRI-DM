@@ -3925,3 +3925,14 @@
 4789	log logfile protocol error crash diagnostics
 4790	Program _log
 4791	Program log
+4792	The job needs at least one source.
+4793	The job needs at least one target.
+4794	A source has no folder.
+4795	The target “{0}” has no identifier.
+4796	The target “{0}” has no folder.
+4797	The target “{0}” has no account.
+4798	“{0}” is not a mirror job.
+4799	Log not written
+4800	History not written
+4801	finished
+4802	{0} new, {1} changed, {2} deleted

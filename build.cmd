@@ -11,7 +11,7 @@ setlocal
 cd /d "%~dp0"
 rem per goto: ein "exit /b" in einem Klammerblock gaebe unter "cmd /c" den Fehlercode nicht weiter
 if /i "%~1"=="release" goto release
-rem Tesseract (Werkzeug des Belegeingangs) aus der Werkzeug-Release laden bzw. pruefen: tools\get-tools.ps1 -> tools\tesseract
+rem rclone und Tesseract laden bzw. pruefen: tools\get-tools.ps1 -> tools\rclone.exe, tools\tesseract
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\get-tools.ps1
 if errorlevel 1 (echo WERKZEUGE FEHLGESCHLAGEN & exit /b 1)
 dotnet publish src\ai.TRI -c Release -r win-x64 --self-contained false -p:PublishReadyToRun=true -o publish\ai.TRI
@@ -19,6 +19,9 @@ if errorlevel 1 (echo BUILD FEHLGESCHLAGEN & exit /b 1)
 rem Tesseract neben das Programm (ToolPaths: <Programmordner>\tools\tesseract); /MIR, damit ein Wechsel der Version nichts Altes hinterlaesst
 robocopy tools\tesseract publish\ai.TRI\tools\tesseract /MIR /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (echo TESSERACT KOPIEREN FEHLGESCHLAGEN & exit /b 1)
+rem rclone neben das Programm (BackupPaths.Rclone: <Programmordner>\tools\rclone.exe) fuer Daten verteilen/Sichern
+copy /y tools\rclone.exe publish\ai.TRI\tools\rclone.exe >nul
+if errorlevel 1 (echo RCLONE KOPIEREN FEHLGESCHLAGEN & exit /b 1)
 echo OK: %~dp0publish\ai.TRI\ai.TRI.exe
 exit /b 0
 

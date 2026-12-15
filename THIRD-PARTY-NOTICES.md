@@ -124,6 +124,20 @@ The version file of the package is `tools/tesseract/VERSION.txt`. Its folder `to
 in the table, the Apache License 2.0 of Tesseract and of the language data among them. The copyright notices are those of the
 license files. The Tesseract package built for ai.TRI contains no code licensed under the GPL or LGPL.
 
+## rclone (tools/rclone.exe)
+
+The tool `tools/rclone.exe` of the program folder is used by the functions "Daten verteilen" (mirror jobs) and, later, "Sichern" to
+copy files to local, network and cloud targets. It is the unmodified `rclone.exe` of the official package
+`rclone-v1.76.0-windows-amd64.zip` (https://downloads.rclone.org/v1.76.0/), checked against the SHA-256 in `tools/get-rclone.ps1`.
+
+| Part (version) | Files in the program folder | License | Copyright | Source |
+|---|---|---|---|---|
+| rclone (1.76.0) | tools/rclone.exe | MIT, see `licenses/rclone-COPYING.txt` | Copyright (C) 2019 by Nick Craig-Wood https://www.craig-wood.com/nick/ | https://github.com/rclone/rclone |
+
+`rclone.exe` is a Go program and statically contains the Go modules it depends on, each under its own license (listed in `go.mod` of
+the rclone repository at the tag `v1.76.0`); among them are modules under BSD-2-Clause, BSD-3-Clause, MIT, Apache-2.0, ISC and
+MPL-2.0. The source of every module is available from the address given there.
+
 ## MIT License
 
 Applies to the packages marked "MIT" above, each with its own copyright line from the table.

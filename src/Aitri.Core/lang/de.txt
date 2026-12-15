@@ -4647,3 +4647,14 @@
 4789	protokoll log logdatei fehler absturz diagnose
 4790	_Programmprotokoll
 4791	Programmprotokoll
+4792	Der Job braucht mindestens eine Quelle.
+4793	Der Job braucht mindestens ein Ziel.
+4794	Eine Quelle hat keinen Ordner.
+4795	Das Ziel „{0}“ hat keine Kennung.
+4796	Das Ziel „{0}“ hat keinen Ordner.
+4797	Das Ziel „{0}“ hat kein Konto.
+4798	„{0}“ ist kein Job zum Spiegeln.
+4799	Protokoll nicht geschrieben
+4800	Verlauf nicht geschrieben
+4801	beendet
+4802	{0} neu, {1} geändert, {2} gelöscht
