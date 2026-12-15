@@ -267,8 +267,11 @@ namespace Aitri
         /// <summary>Kontoumsätze abgleichen (Konzept „Daten aus Belegen“, Stufe F) öffnen – oder, ist das Fenster schon offen, nach vorn holen.</summary>
         Task OpenPaymentsAsync();
 
-        /// <summary>„Resilienz › Prüfen“ für <paramref name="paths"/> (Ordner und Dateien) öffnen (Plan U3); ein schon offenes Prüffenster übernimmt die neue Auswahl.</summary>
-        Task OpenCheckAsync(IReadOnlyList<string> paths);
+        /// <summary>
+        /// „Resilienz › Prüfen“ für <paramref name="paths"/> (Ordner und Dateien) öffnen (Plan U3); ein schon offenes Prüffenster übernimmt die neue Auswahl.
+        /// <paramref name="startHints"/>: danach die KI-Aufräum-Hinweise holen (<c>check.kiHints</c>, Stand 6).
+        /// </summary>
+        Task OpenCheckAsync(IReadOnlyList<string> paths, bool startHints = false);
 
         /// <summary>Wahl eines Jobs, wenn es mehrere gibt (Befehle des Belegeingangs); liefert den gewählten Namen, null = abgebrochen.</summary>
         Task<string?> PickJobAsync(IReadOnlyList<string> jobNames);

@@ -30,6 +30,8 @@ namespace Aitri.Tests
             public System.Threading.Tasks.Task<IReadOnlyList<KeyValuePair<string, string>>> TermsAsync()
                 => System.Threading.Tasks.Task.FromResult<IReadOnlyList<KeyValuePair<string, string>>>([]);
             public KiService? Ki => null;
+            public bool KiAvailable(KiFeature f) => false;
+            public System.Threading.Tasks.Task<KiResult?> SendKiAsync(KiRequest r, System.Threading.CancellationToken ct, System.Action<string>? failed = null) => System.Threading.Tasks.Task.FromResult<KiResult?>(null);
             public UndoJournal? Undo => null;
             readonly FakePlatform _platform = new();
             public IFileSystem Fs => _platform.Fs;

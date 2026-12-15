@@ -1223,6 +1223,8 @@ namespace Aitri.Tests
             public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string, string>>> TermsAsync()
                 => System.Threading.Tasks.Task.FromResult<System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string, string>>>([]);
             public KiService? Ki => null;
+            public bool KiAvailable(KiFeature f) => false;
+            public System.Threading.Tasks.Task<KiResult?> SendKiAsync(KiRequest r, System.Threading.CancellationToken ct, Action<string>? failed = null) => System.Threading.Tasks.Task.FromResult<KiResult?>(null);
             public UndoJournal? Undo => null;
             public IFileSystem Fs { get { if (Dispatcher.UIThread.CheckAccess()) FsOnUi++; return _platform.Fs; } }
             public void Changed(System.Collections.Generic.IReadOnlyList<PathChange> changes) { }

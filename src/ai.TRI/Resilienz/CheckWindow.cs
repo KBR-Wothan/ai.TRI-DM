@@ -33,8 +33,18 @@ namespace Aitri.Views
         /// <summary>Die Begriffe aus Einstellungen → Benennung (Langform, Kurzform); beim ersten Aufruf ergänzt um die Werksliste.</summary>
         Task<IReadOnlyList<KeyValuePair<string, string>>> TermsAsync();
 
-        /// <summary>Der Weg zur KI (Zustimmung, Limit); null = ohne.</summary>
+        /// <summary>Der Weg zur KI (Zustimmung, Limit); null = ohne. Für „KI beim Kürzen“ (Hintergrund, ohne Dialog).</summary>
         KiService? Ki { get; }
+
+        /// <summary>Ist die KI-Funktion eingerichtet? Aus dem Zwischenspeicher der Oberfläche (<see cref="KiUi.IsAvailable"/>), ohne Dateizugriff; UI-Thread.</summary>
+        bool KiAvailable(KiFeature f);
+
+        /// <summary>
+        /// Sendet über die gemeinsame KI-Oberfläche (<see cref="KiUi.SendAsync"/>: Zustimmungsdialog, Wartehinweis, Meldungen). Null: nicht gesendet,
+        /// abgebrochen oder gescheitert – eine Meldung ist dann schon gezeigt und geht auch an <paramref name="failed"/> (bei Abbruch und
+        /// abgelehnter Zustimmung keine). UI-Thread.
+        /// </summary>
+        Task<KiResult?> SendKiAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null);
 
         /// <summary>Rückgängig-Journal; null = nichts aufzeichnen.</summary>
         UndoJournal? Undo { get; }
@@ -64,7 +74,7 @@ namespace Aitri.Views
     /// Grenzwerte merkt sich resilienz.ini.
     /// </summary>
     [SupportedOSPlatform("windows")]
-    public sealed class CheckWindow : Window
+    public sealed partial class CheckWindow : Window
     {
         const string Widths = @"30,150,220,*,320";   // Kästchen, Kategorie, Problem, Pfad, Detail
         const string KeyTargets = "Pruefen.Ziele", KeyLimits = "Pruefen.Grenzen", KeyPrefix = "Pruefen.Ablage", KeyKi = "Pruefen.KI";
@@ -91,6 +101,7 @@ namespace Aitri.Views
         readonly Button _pathsButton = new();   // Beschriftung mit Zahl: UpdateButtons
         readonly CheckBox _kiBox = new() { Content = L.T("K_I beim Kürzen") };
         readonly Button _moreButton = new() { Content = L.T("_Weitere Prüfungen ▾") };
+        readonly MenuItem _hintsItem = new();   // „KI-Aufräum-Hinweise …“ unter „Weitere Prüfungen“; verfügbar nach UpdateKi
         readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
         readonly DispatcherTimer _reeval = new() { Interval = TimeSpan.FromMilliseconds(500) };
         IReadOnlyList<string> _paths = [];
@@ -163,6 +174,12 @@ namespace Aitri.Views
                 L.T("Nachweis, dass das Archiv vollständig und unverändert ist: speichert für jede Datei die SHA-256-Prüfsumme (Format „Prüfsumme *Pfad“, lesbar auch mit 7-Zip und sha256sum).")));
             more.Items.Add(MoreItem(L.T("Mit Prüfsummenliste vergleichen …"), VerifyAsync,
                 L.T("Vergleicht die Auswahl mit einer früher erstellten Prüfsummenliste – etwa die Kopie am Archivziel: fehlende, veränderte und neu hinzugekommene Dateien. Ändert nichts.")));
+            more.Items.Add(new Separator());
+            _hintsItem.Header = L.T("KI-_Aufräum-Hinweise …");
+            _hintsItem.Click += (_, _) => Run(HintsAsync);
+            ToolTip.SetShowOnDisabled(_hintsItem, true);
+            more.Items.Add(_hintsItem);
+            more.Opening += (_, _) => UpdateKi();   // eingerichtet oder nicht: kann sich geändert haben, seit das Fenster offen ist
             _moreButton.Flyout = more;
             _runButton.Click += (_, _) => Run(CheckAsync);
             _cancelButton.Click += (_, _) => { if (_progress != null) _progress.Cancel = true; };
@@ -200,7 +217,7 @@ namespace Aitri.Views
             }
             _deleteButton.Classes.Add(@"danger");
             _kiBox.VerticalAlignment = VerticalAlignment.Center;
-            ToolTip.SetTip(_kiBox, L.T("Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade."));
+            ToolTip.SetShowOnDisabled(_kiBox, true);
             bottom.Children.Add(_kiBox);
             _cleanButton.Click += (_, _) => { var s = Scope; Run(() => CleanAsync(s.Recs, s.Picked)); };
             _deleteButton.Click += (_, _) => Run(() => DeletePermanentAsync(Picked));
@@ -293,6 +310,9 @@ namespace Aitri.Views
         internal Button NamesButton => _namesButton;
         internal Button PathsButton => _pathsButton;
         internal Button MoreButton => _moreButton;
+        internal Button ShowButton => _showButton;
+        internal CheckBox KiBox => _kiBox;
+        internal MenuItem HintsItem => _hintsItem;
         /// <summary>Die Punkte von „Weitere Prüfungen“ (ohne Trennlinien).</summary>
         internal IReadOnlyList<MenuItem> MoreItems => ((MenuFlyout)_moreButton.Flyout!).Items.OfType<MenuItem>().ToList();
         /// <summary>Das Rechtsklickmenü der Befunde, solange es offen ist.</summary>
@@ -565,6 +585,8 @@ namespace Aitri.Views
                     _reopen = false;
                     Dispatcher.UIThread.Post(() => { if (!ReferenceEquals(_started, _paths)) Run(OpenAsync); }, DispatcherPriority.Background);
                 }
+                // check.kiHints: die Hinweise, sobald die Auswahl eingelesen ist (eine neue Auswahl wird vorher noch eingelesen)
+                if (_hintsPending && !_closed) Dispatcher.UIThread.Post(StartPendingHints, DispatcherPriority.Background);
             }
         }
 
@@ -998,8 +1020,29 @@ namespace Aitri.Views
             Fix(_repairButton, CheckFix.Repair, "Namen _reparieren ({0}) …");
             Fix(_namesButton, CheckFix.ShortNames, "_Namen kürzen ({0}) …");
             Fix(_pathsButton, CheckFix.ShortPaths, "P_fade kürzen ({0}) …");
-            _kiBox.IsEnabled = _host.Ki != null;
             _moreButton.IsEnabled = idle && _paths.Count > 0;
+            UpdateKi();
+        }
+
+        /// <summary>Grund, wenn eine KI-Funktion nicht eingerichtet ist (wie bei den KI-Befehlen).</summary>
+        static string NotConfigured => new KiBlockedException(KiGateResult.NotConfigured).Message;
+
+        /// <summary>
+        /// „KI beim Kürzen“ und „KI-Aufräum-Hinweise …“ nach der Verfügbarkeit ihrer Funktion (Zwischenspeicher, ohne Dateizugriff); nicht
+        /// eingerichtet: gesperrt, der Grund als Hinweis.
+        /// </summary>
+        void UpdateKi()
+        {
+            bool shorten = _host.KiAvailable(KiFeature.ShortenNames);
+            _kiBox.IsEnabled = shorten;
+            ToolTip.SetTip(_kiBox, shorten
+                ? L.T("Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade.")
+                : NotConfigured);
+            bool hints = _host.KiAvailable(KiFeature.CleanupHints);
+            _hintsItem.IsEnabled = hints;
+            ToolTip.SetTip(_hintsItem, hints
+                ? L.T("Die KI schaut sich Namen, Größe, Datum und Endung von bis zu 400 Dateien der Auswahl an (keine Inhalte, keine vollständigen Pfade) und nennt Kopien, ältere Fassungen, Installer, temporäre und alte große Dateien. Die Hinweise erscheinen als Befunde „KI-Hinweis“; „Bereinigen“ nimmt sie nur, wenn sie markiert sind.")
+                : NotConfigured);
         }
 
         /// <summary>
@@ -1166,7 +1209,8 @@ namespace Aitri.Views
             };
             List<KeyValuePair<string, string>> abbr = fix == CheckFix.Repair ? new() : Abbr.ForShortening(await _host.TermsAsync());
             KiService? ki = _host.Ki;
-            AiNames? ai = fix != CheckFix.Repair && _kiBox.IsChecked == true && ki != null ? new AiNames() : null;
+            // nur mit eingerichteter Funktion (ein früher gesetztes Häkchen bleibt gespeichert, gilt dann aber nicht)
+            AiNames? ai = fix != CheckFix.Repair && _kiBox.IsChecked == true && ki != null && _host.KiAvailable(KiFeature.ShortenNames) ? new AiNames() : null;
             Func<string, Options> options = OptionsSnapshot(r);
             List<RenameProposal>? props = await BusyAsync("Erzeuge Vorschläge …", p => CheckActions.Plan(r, fix, scope, options, abbr, p, ai));
             if (props == null) { ShowStatus(L.T("Abgebrochen – es wurde nichts geändert."), error: false); return; }

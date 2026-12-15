@@ -314,9 +314,9 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
-        public Task OpenCheckAsync(IReadOnlyList<string> paths)
+        public Task OpenCheckAsync(IReadOnlyList<string> paths, bool startHints = false)
         {
-            Calls.Add(nameof(OpenCheckAsync) + ":" + string.Join("|", paths));
+            Calls.Add(nameof(OpenCheckAsync) + ":" + string.Join("|", paths) + (startHints ? " +hints" : ""));
             return Task.CompletedTask;
         }
 
