@@ -256,7 +256,8 @@ namespace Aitri.Tests
                 string[] before = Findings(cw);
                 ClickItem(cw.HintsItem);
                 OverlayWindow? dw = null;
-                Pump.Until(() => (dw = w.OwnedWindows.OfType<OverlayWindow>().FirstOrDefault(x => x.IsVisible && x.Overlay is KiConsentDialog)) != null);
+                Pump.Until(() => (dw = cw.OwnedWindows.OfType<OverlayWindow>().FirstOrDefault(x => x.IsVisible && x.Overlay is KiConsentDialog)) != null);
+                Assert.DoesNotContain(w.OwnedWindows.OfType<OverlayWindow>(), x => x.IsVisible);   // modal zum Prüffenster, nicht zum Hauptfenster
                 var consent = (KiConsentDialog)dw!.Overlay;
                 Pump.Until(() => consent.AcceptsInput);
                 Assert.True(cw.Busy);
@@ -380,6 +381,57 @@ namespace Aitri.Tests
                 w.Close();
             }
             finally { wait.TrySetResult(); }
+        }
+
+        /// <summary>
+        /// Esc im Prüffenster, während die Rückfrage vor dem Senden offen ist: die Rückfrage schließt als Abbrechen, nichts wird gesendet, das
+        /// Fenster ist danach wieder bedienbar (nie ein Warten auf eine verdeckte Rückfrage).
+        /// </summary>
+        [AvaloniaFact]
+        public void Hints_EscDuringConsent_NothingSent()
+        {
+            using var env = new TestEnv();
+            var fake = Hints(new FakeKiProvider(), ("Setup.exe", "installer", "Installer."));
+            var (w, cw, _) = Open(env, Sample(env), fake, consent: false);
+            string[] before = Findings(cw);
+            ClickItem(cw.HintsItem);
+            OverlayWindow? dw = null;
+            Pump.Until(() => (dw = cw.OwnedWindows.OfType<OverlayWindow>().FirstOrDefault(x => x.IsVisible && x.Overlay is KiConsentDialog)) != null);
+            Pump.Until(() => ((KiConsentDialog)dw!.Overlay).AcceptsInput);
+
+            Press(cw, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => !cw.Busy, 20000);
+            Settle();
+            Assert.False(dw!.IsVisible);
+            Assert.Empty(fake.Calls);
+            Assert.True(cw.IsVisible);
+            Assert.Equal(before, Findings(cw));
+            Assert.Contains("nichts geändert", cw.Status);
+            Assert.True(cw.MoreButton.IsEnabled);
+            Assert.True(cw.HintsItem.IsEnabled);
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Was sich in der Auswahl nicht lesen lässt, fällt nicht still weg: die Statuszeile nennt es.</summary>
+        [AvaloniaFact]
+        public void Hints_UnreadableEntries_Named()
+        {
+            using var env = new TestEnv();
+            string root = Sample(env);
+            string gone = Path.Combine(env.Data, "fehlt");
+            var fake = Hints(new FakeKiProvider(), ("Setup.exe", "installer", "Installer."));
+            var (w, _) = Start(env, root, fake);
+            _ = w.Host.OpenCheckAsync(new[] { root, gone });
+            CheckWindow? cw = null;
+            Pump.Until(() => (cw = w.Host.CheckWindow) != null, 20000);
+            Pump.Until(() => cw!.Result != null && !cw.Busy, 20000);
+            RunHints(cw!);
+            Assert.Single(fake.Calls);
+            Assert.Contains("1 Hinweise aus 4 von 4 Dateien", cw!.Status);
+            Assert.Contains("1 gewählte Einträge oder Ordner nicht lesbar", cw.Status);
+            cw.Close();
+            w.Close();
         }
 
         // ---- Datenschutz ----

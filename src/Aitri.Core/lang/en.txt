@@ -3918,3 +3918,4 @@
 4781	{0} answers discarded
 4782	ai clean up tidy hints copy duplicate version old large installer download temp disk space
 4784	AI clean-up hints …
+4785	{0} selected entries or folders not readable – not looked at

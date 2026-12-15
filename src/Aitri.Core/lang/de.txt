@@ -4640,3 +4640,4 @@
 4782	ki aufräumen hinweise kopie duplikat version alt groß installer download temp speicherplatz
 4783	check.kiHints
 4784	KI-Aufräum-Hinweise …
+4785	{0} gewählte Einträge oder Ordner nicht lesbar – nicht angesehen

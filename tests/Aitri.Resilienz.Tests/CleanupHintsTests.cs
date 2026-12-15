@@ -66,6 +66,28 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(new[] { "Bilder\\Foto.jpg" }, s.Files.Select(f => f.Relative));
             Assert.Equal(3, s.Total);
             Assert.Equal(1, s.Considered);   // betrachtet: ohne Datenmüll – nichts gekürzt, 1 von 1
+            // die Anfrage sagt nicht „gekürzt“, nur weil Datenmüll fehlt
+            string text = string.Concat(CleanupHints.BuildRequest(s, "German").Parts.OfType<KiText>().Select(t => t.Text));
+            Assert.Contains("\"filesSent\":1", text);
+            Assert.Contains("\"filesTotal\":1", text);
+        }
+
+        [Fact]
+        public void CheckResult_WithRecs_CopiesEverythingElse()
+        {
+            var r = new CheckResult
+            {
+                Recs = [new Rec { Cat = C.Junk, Name = "a" }], Files = 3, Dirs = 2, Bytes = 99, Duration = TimeSpan.FromSeconds(4), Cancelled = true,
+                CachedAt = Now, Heading = "Kopf",
+            };
+            r.Problems.Add("x: nicht gefunden");
+            var recs = new List<Rec> { new Rec { Cat = C.KiHint, Name = "b" } };
+            CheckResult n = r.WithRecs(recs);
+            Assert.NotSame(r, n);
+            Assert.Same(recs, n.Recs);
+            Assert.Equal("a", Assert.Single(r.Recs).Name);   // das alte bleibt unverändert
+            foreach (System.Reflection.FieldInfo f in typeof(CheckResult).GetFields())
+                if (f.Name != nameof(CheckResult.Recs)) Assert.Equal(f.GetValue(r), f.GetValue(n));
         }
 
         [Fact]

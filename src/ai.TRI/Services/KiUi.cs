@@ -9,6 +9,9 @@ using System.Threading.Tasks;
 
 namespace Aitri
 {
+    /// <summary>Rückfrage vor dem Senden wie <see cref="IUiHost.ConfirmKiSendAsync"/> (eigene Variante, z. B. modal zu einem anderen Fenster).</summary>
+    public delegate Task<KiConsentChoice> KiConfirm(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember);
+
     /// <summary>
     /// Die KI für die Oberfläche – für die KI-Funktionen (Palette, Muster, Umbenennen nach Beispiel, Namen aus dem Inhalt) die einzige Stelle, die
     /// sendet:
@@ -105,9 +108,10 @@ namespace Aitri
         /// ohne Meldung). <paramref name="failed"/> bekommt dieselbe Meldung (z. B. damit die Palette sie bei sich zeigt). Während gewartet
         /// wird, steht der Wartehinweis. Gehört die Anfrage zu einem Durchgang über mehrere Dateien (<paramref name="run"/>, Ruling R34), nennt
         /// die Rückfrage die Zahl der Dateien, und ein „Senden“ gilt für die weiteren Anfragen des Durchgangs, solange sie nichts Neues brauchen
-        /// (<see cref="KiSendRun"/>). Vom UI-Thread aufrufen.
+        /// (<see cref="KiSendRun"/>). <paramref name="confirm"/>: eigene Rückfrage statt <see cref="IUiHost.ConfirmKiSendAsync"/> (z. B. modal zu
+        /// einem anderen Fenster als dem Hauptfenster). Vom UI-Thread aufrufen.
         /// </summary>
-        public async Task<KiResult?> SendAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null, KiSendRun? run = null)
+        public async Task<KiResult?> SendAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null, KiSendRun? run = null, KiConfirm? confirm = null)
         {
             ArgumentNullException.ThrowIfNull(r);
             void Fail(string message)
@@ -154,7 +158,9 @@ namespace Aitri
                             string description = run is { Files: > 1 }
                                 ? check.Description + "\n" + L.F("Gilt für diesen Durchgang: {0} Dateien, je Datei eine Anfrage.", run.Files)
                                 : check.Description;
-                            KiConsentChoice choice = await _ui.ConfirmKiSendAsync(r.Feature, r.Sends, description, check.Limit, canRemember);
+                            KiConsentChoice choice = confirm != null
+                                ? await confirm(r.Feature, r.Sends, description, check.Limit, canRemember)
+                                : await _ui.ConfirmKiSendAsync(r.Feature, r.Sends, description, check.Limit, canRemember);
                             if (choice == KiConsentChoice.Cancel) return null;
                             ct.ThrowIfCancellationRequested();
                             Busy(true);

@@ -24,6 +24,14 @@ namespace Aitri.Resilienz
         public string Heading;
         /// <summary>Gruppen inhaltlich gleicher Dateien (nur nach „Inhaltlich gleiche Dateien finden“), sonst leer.</summary>
         public List<DupGroup> Dups = new List<DupGroup>();
+
+        /// <summary>Ein neues Ergebnis mit allen Angaben dieses, nur mit anderen Befunden (flache Kopie: Listen außer <see cref="Recs"/> geteilt).</summary>
+        public CheckResult WithRecs(List<Rec> recs)
+        {
+            var c = (CheckResult)MemberwiseClone();
+            c.Recs = recs ?? throw new ArgumentNullException(nameof(recs));
+            return c;
+        }
     }
 
     /// <summary>Ein eingelesener Prüfordner: alle Befunde, das Verzeichnis seiner Einträge und (bei einzeln gewählten Dateien) welche zählen.</summary>
