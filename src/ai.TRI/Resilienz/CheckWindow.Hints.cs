@@ -26,7 +26,8 @@ namespace Aitri.Views
 
         /// <summary>
         /// <c>check.kiHints</c>: die Hinweise holen, sobald das Einlesen der (neuen) Auswahl fertig ist; ist schon ein Ergebnis da und das Fenster
-        /// frei, gleich. Scheitert das Einlesen oder wird es abgebrochen, entfällt der Auftrag (die Meldung dazu steht schon da).
+        /// frei, gleich. Scheitert das Einlesen oder wird es abgebrochen (auch mit unvollständigem Ergebnis), entfällt der Auftrag (die Meldung
+        /// dazu steht schon da).
         /// </summary>
         public void StartHints()
         {
@@ -38,7 +39,8 @@ namespace Aitri.Views
         {
             if (!_hintsPending || _closed || !Idle) return;   // noch beschäftigt: das Ende dieser Arbeit startet erneut
             _hintsPending = false;
-            if (_result != null) Run(HintsAsync);
+            // nur nach vollständigem Einlesen: Esc beim Einlesen (Ergebnis „abgebrochen“) bricht auch die Hinweise ab, es wird nichts gesendet
+            if (_result is { Cancelled: false }) Run(HintsAsync);
         }
 
         /// <summary>

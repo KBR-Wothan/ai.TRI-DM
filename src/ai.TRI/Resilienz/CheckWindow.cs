@@ -611,10 +611,14 @@ namespace Aitri.Views
         static async Task<CheckResult?> ReadAsync(IReadOnlyList<string> paths, Func<string, Options> options, Progress p, IReadOnlyList<Rec>? hints = null)
             => await Task.Run(() =>
             {
+                ReadStarting?.Invoke();
                 CheckResult r = CheckRun.Run(paths, options, p, cache: true);
                 if (hints is { Count: > 0 }) CleanupHints.Keep(r, hints, paths);
                 return r;
             });
+
+        /// <summary>Nur für Tests: läuft im Hintergrund unmittelbar vor jedem Einlesen (z. B. um dort Esc zu drücken).</summary>
+        internal static Action? ReadStarting;
 
         /// <summary>
         /// Die KI-Hinweise des angezeigten Ergebnisses (auf dem UI-Thread gelesen), wenn es zur Auswahl <paramref name="paths"/> gehört: ein neues

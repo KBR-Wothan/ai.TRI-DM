@@ -49,7 +49,7 @@ Zusätzlich im Testordner: eine Datei `Angebot .pdf` (Leerzeichen vor dem Punkt)
       des ArchiveManagers als Begriffe (z. B. `Rechnung → Rg`); eigene Einträge unverändert. Erneutes Kürzen fügt nichts doppelt hinzu,
       auch nicht nach dem Löschen eines Werksbegriffs.
 - [ ] **Bereinigen …:** Rückfrage nennt die Anzahl; „Verschieben“ legt die Datenmüll-Dateien in
-      `<Einstellungsordner>\Pruefen\Quarantaene\<Datum_Uhrzeit>\…` ab, die Liste wird neu geprüft.
+      `<Einstellungsordner>\Quarantaene\<Datum_Uhrzeit>\…` ab, die Liste wird neu geprüft.
 - [ ] **Namen reparieren …:** Vorschlagsfenster zeigt `Angebot .pdf → Angebot.pdf` mit Grund; „Umbenennen“ führt aus.
 - [ ] **Namen kürzen … / Pfade kürzen …:** Vorschläge nutzen zuerst die Begriffe aus Benennung, dann Füllwörter (der, und …).
       Nicht kürzbare stehen ohne Haken mit „bitte manuell“.
@@ -104,14 +104,16 @@ etwas, wenn man sie markiert und „Bereinigen“ wählt – im Testordner prüf
 - [ ] **Anzeige:** Kategorie „KI-Hinweis“ erscheint im Filter mit Anzahl und ist angewählt; jede Zeile nennt die Art (Kopie, Ältere Fassung,
       Installations- oder Download-Rest, Temporäre oder Sicherungsdatei, Alte große Datei, Sonstiges) und eine Begründung. Meldungszeile:
       „x Hinweise aus y von z Dateien“. Die übrigen Befunde bleiben.
-- [ ] **Bereinigen ohne Markierung:** KI-Hinweise bleiben stehen, die Rückfrage sagt „KI-Hinweise werden nur bereinigt, wenn sie markiert sind.“
+- [ ] **Bereinigen ohne Markierung:** KI-Hinweise bleiben stehen, die Meldungszeile (bzw. Rückfrage, wenn auch anderer Datenmüll ansteht)
+      sagt „KI-Hinweise werden nur bereinigt, wenn sie markiert sind.“
 - [ ] **Bereinigen mit Markierung:** zwei Hinweise ankreuzen, „Bereinigen“: Rückfrage nennt „2 markierte KI-Hinweise“; nach „Verschieben“
-      liegen genau diese zwei in `<Einstellungsordner>\Pruefen\Quarantaene\<Datum_Uhrzeit>\…`, die anderen Dateien sind unberührt.
+      liegen genau diese zwei in `<Einstellungsordner>\Quarantaene\<Datum_Uhrzeit>\…`, die anderen Dateien sind unberührt.
 - [ ] **Strg+Z** im Hauptfenster holt beide zurück (eine Aktion).
 - [ ] **Datei geändert:** Hinweis markieren, die Datei im Explorer ändern (oder löschen), dann „Bereinigen“: übersprungen mit Grund, nichts überschrieben.
 - [ ] **Endgültig löschen** nimmt markierte KI-Hinweise nie (nur andere markierte Befunde).
-- [ ] **Letzte Kopie:** je zwei gleiche Dateien in einer Gruppe („Inhaltlich gleiche Dateien finden“) und beide als KI-Hinweis markiert:
-      eine bleibt trotzdem (die Rückfrage nennt es).
+- [ ] **Letzte Kopie:** nach den KI-Hinweisen „Inhaltlich gleiche Dateien finden“; beide Zeilen einer Gruppe und den KI-Hinweis auf die
+      Datei markieren, die stehen bleibt (kürzester Pfad), dann „Bereinigen“: diese Datei bleibt, die Rückfrage nennt den Hinweis. Nur die
+      zwei KI-Hinweise auf gleiche Dateien markiert (ohne die Gruppenzeilen): beide gehen in die Quarantäne, Strg+Z holt sie zurück.
 - [ ] **F5 / erneut prüfen:** unveränderte Hinweise bleiben stehen; wurde die Datei geändert, verschwindet der Hinweis.
 - [ ] **Ohne Anbieter** (KI-Schlüssel entfernen): „KI-Aufräum-Hinweise …“ ist gesperrt und nennt den Grund als Hinweistext; ebenso das
       Kästchen „KI beim Kürzen“.
