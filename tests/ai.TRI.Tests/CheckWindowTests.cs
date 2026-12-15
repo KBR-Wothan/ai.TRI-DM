@@ -14,6 +14,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Xunit;
 
 namespace Aitri.Tests
@@ -712,6 +713,338 @@ namespace Aitri.Tests
             Assert.True(File.Exists(all[1]));
             cw.Close();
             w.Close();
+        }
+
+        // ---- Kontrollkästchen ----
+
+        /// <summary>Das Kästchen der Zeile (in der sichtbaren, virtualisierten Zeile).</summary>
+        static CheckBox Box(CheckWindow cw, int row)
+        {
+            RowPoint(cw, row);
+            return cw.FindingList.ContainerFromIndex(row)!.GetVisualDescendants().OfType<CheckBox>().First();
+        }
+
+        static void ClickControl(CheckWindow cw, Control c, RawInputModifiers mods = RawInputModifiers.None)
+        {
+            Pump.Until(() => c is { IsArrangeValid: true, Bounds.Height: > 0 });
+            Point p = c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), cw)!.Value;
+            cw.MouseDown(p, MouseButton.Left, mods);
+            cw.MouseUp(p, MouseButton.Left, mods);
+            Pump.Until(() => true);
+        }
+
+        static void ClickBox(CheckWindow cw, int row) => ClickControl(cw, Box(cw, row));
+
+        /// <summary>Kästchen anklicken markiert die Zeile, nochmals anklicken hebt die Markierung auf; Markieren per Klick/Strg+Klick kreuzt an.</summary>
+        [AvaloniaFact]
+        public void Checkbox_TogglesMark_AndBack()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Sample(env));
+            Category(cw, "Datenmüll");
+            Assert.All(new[] { 0, 1, 2 }, i => Assert.False(Box(cw, i).IsChecked));
+
+            ClickBox(cw, 1);
+            Assert.Equal(new[] { 1 }, Selected(cw));
+            Assert.True(Box(cw, 1).IsChecked);
+            ClickBox(cw, 1);
+            Assert.Empty(Selected(cw));
+            Assert.False(Box(cw, 1).IsChecked);
+
+            // umgekehrt: markiert (Klick, Strg+Klick) heißt angekreuzt
+            Click(cw, 0);
+            Click(cw, 2, RawInputModifiers.Control);
+            Assert.True(Box(cw, 0).IsChecked);
+            Assert.False(Box(cw, 1).IsChecked);
+            Assert.True(Box(cw, 2).IsChecked);
+            Click(cw, 2, RawInputModifiers.Control);
+            Assert.False(Box(cw, 2).IsChecked);
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Kästchen in der Kopfzeile: alle bzw. keinen; teilweise markiert = unbestimmt; Strg+A kreuzt es an.</summary>
+        [AvaloniaFact]
+        public void HeaderCheckbox_AllNoneIndeterminate()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Sample(env));
+            Category(cw, "Datenmüll");
+            CheckBox head = cw.HeaderCheck;
+            Assert.False(head.IsChecked);
+
+            ClickBox(cw, 0);
+            Assert.Null(head.IsChecked);                                 // teilweise
+            ClickControl(cw, head);
+            Assert.Equal(new[] { 0, 1, 2 }, Selected(cw));               // unbestimmt → alle
+            Assert.True(head.IsChecked);
+            Assert.All(new[] { 0, 1, 2 }, i => Assert.True(Box(cw, i).IsChecked));
+            Assert.Equal("_Bereinigen (3) …", cw.CleanButton.Content);
+            ClickControl(cw, head);
+            Assert.Empty(Selected(cw));                                  // alle → keinen
+            Assert.False(head.IsChecked);
+            Assert.Equal("_Endgültig löschen (0) …", cw.DeleteButton.Content);
+
+            Click(cw, 0);                                                // Fokus in die Liste, dann Strg+A
+            Press(cw, Key.A, PhysicalKey.A, RawInputModifiers.Control);
+            Assert.True(head.IsChecked);
+            Click(cw, 1);
+            Assert.Null(head.IsChecked);
+
+            // Kategorie wechseln: nichts markiert, Kopfkästchen leer
+            Category(cw, "Alle Kategorien");
+            Assert.Empty(Selected(cw));
+            Assert.False(head.IsChecked);
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Leertaste kreuzt die Zeile mit dem Tastaturfokus an bzw. ab, ohne die übrigen Markierungen anzutasten.</summary>
+        [AvaloniaFact]
+        public void Space_TogglesFocusedRow()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Sample(env));
+            Category(cw, "Datenmüll");
+            Click(cw, 0);
+            Assert.Equal(new[] { 0 }, Selected(cw));
+            Press(cw, Key.Space, PhysicalKey.Space);
+            Assert.Empty(Selected(cw));
+            Assert.False(Box(cw, 0).IsChecked);
+            Press(cw, Key.Space, PhysicalKey.Space);
+            Assert.Equal(new[] { 0 }, Selected(cw));
+
+            Click(cw, 2, RawInputModifiers.Control);
+            Assert.Equal(new[] { 0, 2 }, Selected(cw));
+            Press(cw, Key.Space, PhysicalKey.Space);                    // Fokus auf Zeile 2
+            Assert.Equal(new[] { 0 }, Selected(cw));
+            Press(cw, Key.Space, PhysicalKey.Space);
+            Assert.Equal(new[] { 0, 2 }, Selected(cw));
+            Assert.True(Box(cw, 2).IsChecked);
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Ein Klick aufs Kästchen ändert nur diese Zeile; ein Klick auf die Zeile selbst wählt wie bisher nur sie.</summary>
+        [AvaloniaFact]
+        public void Checkbox_ClickKeepsOtherMarks()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Sample(env));
+            Category(cw, "Datenmüll");
+            Click(cw, 0);
+            Click(cw, 1, RawInputModifiers.Control);
+            Assert.Equal(new[] { 0, 1 }, Selected(cw));
+            ClickBox(cw, 2);
+            Assert.Equal(new[] { 0, 1, 2 }, Selected(cw));
+            ClickBox(cw, 0);
+            Assert.Equal(new[] { 1, 2 }, Selected(cw));
+            Click(cw, 2);
+            Assert.Equal(new[] { 2 }, Selected(cw));
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Mit Kästchen markiert: „Bereinigen“ nennt die Zahl auf dem Knopf und in der Rückfrage; das Menü wirkt ebenso.</summary>
+        [AvaloniaFact]
+        public void Clean_UsesCheckedRows_CountInButtonAndConfirmation()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Sample(env));
+            Category(cw, "Datenmüll");
+            ClickBox(cw, 0);
+            ClickBox(cw, 2);
+            Assert.Equal("_Bereinigen (2) …", cw.CleanButton.Content);
+            Assert.Equal("Wirkt auf 2 markierte Befunde.", ToolTip.GetTip(cw.CleanButton));
+            Assert.Equal("_Endgültig löschen (2) …", cw.DeleteButton.Content);
+
+            ClickButton(cw.CleanButton);
+            ConfirmDialog? d = null;
+            Pump.Until(() => (d = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
+            Assert.StartsWith("Betrifft 2 markierte Befunde.\nIn den Quarantäne-Ordner verschoben werden: 2 Elemente", d!.Message);
+            d.Close(false);
+            Pump.Until(() => !cw.OwnedWindows.Any());
+
+            Click(cw, 2, button: MouseButton.Right);
+            Pump.Until(() => cw.OpenMenu != null);
+            Assert.Equal("2 markierte Elemente", CommandMenu.TitleOf(cw.OpenMenu!));
+            Assert.Equal(new[] { 0, 2 }, Selected(cw));
+            cw.OpenMenu!.Close();
+            Assert.All(cw.Shown, r => Assert.True(File.Exists(r.FullPath)));
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Endgültig löschen wirkt nur auf die angekreuzten Befunde.</summary>
+        [AvaloniaFact]
+        public void DeletePermanent_OnlyChecked()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Sample(env));
+            Category(cw, "Datenmüll");
+            string[] all = cw.Shown.Select(r => r.FullPath).ToArray();
+            Assert.False(cw.DeleteButton.IsEnabled);
+            ClickBox(cw, 0);
+            ClickBox(cw, 2);
+            Assert.True(cw.DeleteButton.IsEnabled);
+            ClickButton(cw.DeleteButton);
+            DeleteDialog d = WaitForDelete(cw);
+            Assert.StartsWith("2 markierte Befunde\n", d.AffectedText);
+            ClickButton(d.DeleteButton);
+            Pump.Until(() => !File.Exists(all[0]) && !File.Exists(all[2]), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null && cw.Result.Recs.Count(r => r.Cat == C.Junk) == 1, 20000);
+            Assert.True(File.Exists(all[1]));
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Namen für Bildschirmleser: Kästchen je Zeile, Kopfkästchen (per Tastatur erreichbar, Leertaste), die Zeile selbst.</summary>
+        [AvaloniaFact]
+        public void Checkboxes_AccessibleNames()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Sample(env));
+            Category(cw, "Datenmüll");
+            Assert.Equal("Befund markieren: " + cw.Shown[0].FullPath, Avalonia.Automation.AutomationProperties.GetName(Box(cw, 0)));
+            Assert.NotEqual(Avalonia.Automation.AutomationProperties.GetName(Box(cw, 0)), Avalonia.Automation.AutomationProperties.GetName(Box(cw, 1)));   // gleiche Namen, verschiedene Ordner
+            Assert.False(Box(cw, 0).Focusable);                          // die Zeile behält den Fokus
+            Control row = cw.FindingList.ContainerFromIndex(0)!;
+            Assert.Contains(cw.Shown[0].FullPath, Avalonia.Automation.AutomationProperties.GetName(row), StringComparison.Ordinal);
+
+            CheckBox head = cw.HeaderCheck;
+            Assert.Equal("Alle Befunde markieren", Avalonia.Automation.AutomationProperties.GetName(head));
+            Assert.True(head.Focusable);
+            Assert.True(head.IsTabStop);
+            head.Focus(NavigationMethod.Tab);
+            Pump.Until(() => head.IsFocused);
+            Press(cw, Key.Space, PhysicalKey.Space);
+            Assert.Equal(new[] { 0, 1, 2 }, Selected(cw));
+            cw.Close();
+            w.Close();
+        }
+
+        // ---- Bildlaufposition bleibt beim Neuaufbau ----
+
+        /// <summary>Ordner mit 300 Unterordnern, je eine desktop.ini (300 Befunde Datenmüll).</summary>
+        static string Many(TestEnv env)
+        {
+            string root = env.Folder("viele");
+            for (int i = 0; i < 300; i++)
+                File.WriteAllText(Path.Combine(env.Folder(Path.Combine("viele", "d" + i.ToString("000", System.Globalization.CultureInfo.InvariantCulture))), "desktop.ini"), "[x]");
+            return root;
+        }
+
+        static int[] Realized(CheckWindow cw) => cw.FindingList.GetRealizedContainers().Select(c => cw.FindingList.IndexFromContainer(c)).Where(i => i >= 0).ToArray();
+
+        static bool Near250(CheckWindow cw) => Realized(cw).Any(i => i >= 240 && i <= 260) && cw.FindingList.ContainerFromIndex(0) == null;
+
+        /// <summary>Nach „Bereinigen“ einer markierten Zeile weit unten wird neu geprüft – die Liste bleibt an der Stelle, springt nicht nach oben.</summary>
+        [AvaloniaFact]
+        public void Clean_KeepsScrollPosition()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Many(env));
+            Category(cw, "Datenmüll");
+            Assert.Equal(300, cw.Shown.Count);
+            string gone = cw.Shown[250].FullPath;
+            ClickBox(cw, 250);
+            Assert.Equal(new[] { 250 }, Selected(cw));
+            Pump.Until(() => Near250(cw));
+
+            ClickButton(cw.CleanButton);
+            ConfirmDialog? d = null;
+            Pump.Until(() => (d = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
+            Assert.StartsWith("Betrifft 1 markierter Befund.", d!.Message);
+            d.Close(true);
+            Pump.Until(() => !File.Exists(gone), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null && cw.Result.Recs.Count(r => r.Cat == C.Junk) == 299, 20000);
+            Assert.Equal(299, cw.Shown.Count);
+            Pump.Until(() => Near250(cw));
+
+            // andere Kategorie: beginnt oben
+            Category(cw, "Alle Kategorien");
+            Assert.NotNull(cw.FindingList.ContainerFromIndex(0));
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Neu bewerten (geänderte Grenzwerte) baut die Liste neu auf, ohne an den Anfang zu springen.</summary>
+        [AvaloniaFact]
+        public void Reevaluate_KeepsScrollPosition()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Many(env));
+            Category(cw, "Datenmüll");
+            CheckResult before = cw.Result!;
+            RowPoint(cw, 250);
+            Pump.Until(() => Near250(cw));
+
+            System.Threading.Tasks.Task t = cw.ReevaluateForTestAsync();
+            Pump.Until(() => t.IsCompleted);
+            Assert.Null(t.Exception);
+            Assert.NotSame(before, cw.Result);                           // neu aufgebaut
+            Assert.Equal(300, cw.Shown.Count);
+            Pump.Until(() => Near250(cw));
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Wirt ohne Hauptfenster; zählt Zugriffe aufs Dateisystem vom UI-Thread.</summary>
+        sealed class ManyHost : ICheckHost
+        {
+            readonly FakePlatform _platform = new();
+            public int FsOnUi;
+            public System.Threading.Tasks.Task ShowInFilesAsync(string dir, string name) => System.Threading.Tasks.Task.CompletedTask;
+            public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string, string>>> TermsAsync()
+                => System.Threading.Tasks.Task.FromResult<System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string, string>>>([]);
+            public KiService? Ki => null;
+            public UndoJournal? Undo => null;
+            public IFileSystem Fs { get { if (Dispatcher.UIThread.CheckAccess()) FsOnUi++; return _platform.Fs; } }
+            public void Changed(System.Collections.Generic.IReadOnlyList<PathChange> changes) { }
+            public KeyMap Keys { get; } = KeyMap.FromTemplate(KeyMapTemplates.Commander);
+            public Job? DeletePermanent(System.Collections.Generic.IReadOnlyList<string> paths) => null;
+        }
+
+        /// <summary>5 000 Befunde: nur sichtbare Zeilen sind angelegt; Kopfkästchen an und aus geht schnell und ohne Dateizugriff auf dem UI-Thread.</summary>
+        [AvaloniaFact]
+        public void ManyFindings_StaysResponsive()
+        {
+            const int N = 5000;
+            var recs = new System.Collections.Generic.List<Rec>(N);
+            for (int i = 0; i < N; i++)
+                recs.Add(new Rec { Cat = C.Junk, Problem = "desktop.ini", Dir = @"D:\Archiv\Ordner " + i.ToString(System.Globalization.CultureInfo.InvariantCulture), Name = "desktop.ini", Size = 10 });
+            var host = new ManyHost();
+            int dirOnUi = 0;
+            Func<string, bool> before = CheckWindow.DirExists;
+            CheckWindow.DirExists = _ => { if (Dispatcher.UIThread.CheckAccess()) dirOnUi++; return false; };
+            try
+            {
+                var cw = new CheckWindow(new[] { @"D:\Archiv" }, host, autoCheck: false) { Width = 1180, Height = 720 };
+                cw.Show();
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                cw.ShowResultForTest(new CheckResult { Files = N, Recs = recs });
+                Pump.Until(() => cw.FindingList.ContainerFromIndex(0) != null);
+                long show = sw.ElapsedMilliseconds;
+                int realized = cw.FindingList.GetRealizedContainers().Count();
+                Assert.True(realized < 200, realized.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+                sw.Restart();
+                ClickControl(cw, cw.HeaderCheck);
+                Pump.Until(() => cw.FindingList.Selection.SelectedIndexes.Count == N);
+                long all = sw.ElapsedMilliseconds;
+                Assert.True(cw.HeaderCheck.IsChecked);
+                Assert.Equal("_Bereinigen (5000) …", cw.CleanButton.Content);
+                sw.Restart();
+                ClickControl(cw, cw.HeaderCheck);
+                Pump.Until(() => cw.FindingList.Selection.SelectedIndexes.Count == 0);
+                long none = sw.ElapsedMilliseconds;
+                Assert.False(cw.HeaderCheck.IsChecked);
+                Assert.True(show < 3000 && all < 1500 && none < 1500, $"{show} / {all} / {none} ms");
+                Assert.Equal(0, dirOnUi);
+                Assert.Equal(0, host.FsOnUi);
+                cw.Close();
+            }
+            finally { CheckWindow.DirExists = before; }
         }
     }
 }
