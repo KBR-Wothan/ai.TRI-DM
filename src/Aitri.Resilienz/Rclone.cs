@@ -126,7 +126,7 @@ namespace Aitri.Resilienz
             };
             bool viaPipe = PasswordViaPipe && configPass != null;
             // mit Pipe vermerkt CallLog nur die Option, nicht den Befehl mit dem Pipe-Namen
-            lock (logLock) CallLog.Add(string.Join(" ", args) + (viaPipe ? " --password-command" : ""));
+            lock (logLock) CallLog.Add(string.Join(" ", args) + (viaPipe ? @" --password-command" : ""));
             foreach (string a in args) psi.ArgumentList.Add(a);
             psi.ArgumentList.Add("--config"); psi.ArgumentList.Add(configFile);
             // nie nach einem Kennwort fragen (kein Warten auf Eingabe): fehlt es, scheitert der Aufruf

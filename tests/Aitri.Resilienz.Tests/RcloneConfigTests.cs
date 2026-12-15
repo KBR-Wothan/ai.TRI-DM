@@ -441,6 +441,53 @@ namespace Aitri.Resilienz.Tests
             finally { RcloneConfig.Delete("dropbox-test"); }
         }
 
+        // Reicht an die echte Übergabe weiter und zählt die Angebote
+        sealed class CountingHandOver : IPasswordHandOver
+        {
+            readonly IPasswordHandOver inner;
+            public int Offered;
+            public CountingHandOver(IPasswordHandOver inner) { this.inner = inner; }
+            public IPasswordOffer Offer(string password) { Offered++; return inner.Offer(password); }
+        }
+
+        // Die Kontoverwaltung von „Daten verteilen › Spiegeln“ (UiHost.Mirror: IMirrorLogin über NewLogin/Relogin) meldet über
+        // CloudLogin an. Jeder rclone-Schritt dieses Ablaufs (neu: Start und Antwort, neu anmelden: Start) bekommt das Kennwort
+        // der Konfiguration über die Pipe, keiner über die Umgebung.
+        [Fact]
+        public void CloudLogin_NewAndRelogin_EveryStepUsesPipe()
+        {
+            var saved = Rclone.HandOver;
+            var counting = new CountingHandOver(saved);
+            Rclone.HandOver = counting;
+            var login = CloudLogin.New(TargetKind.Dropbox, "Dropbox", null, null);
+            try
+            {
+                login.Start();
+                Assert.Equal(LoginPhase.Auto, login.Phase);
+                Assert.Equal(1, counting.Offered);
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.Contains("--password-command", c));
+                login.Send("false");                                    // ohne Browser: rclone fragt nach dem Token
+                Assert.Equal(LoginPhase.Ask, login.Phase);
+                Assert.Equal(2, counting.Offered);
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.Contains("--password-command", c));
+                login.Cancel();
+
+                var again = new CloudLogin(login.Account, true, null, null);
+                again.Start();
+                Assert.False(again.IsNew);
+                Assert.Equal("config_is_local", again.Step.Name);
+                Assert.Equal(3, counting.Offered);
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.Contains("--password-command", c));
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.DoesNotContain(RcloneConfig.Password(), c));
+                again.Cancel();
+            }
+            finally
+            {
+                Rclone.HandOver = saved;
+                RcloneConfig.Delete(login.Account.Remote);
+            }
+        }
+
         // Härtung 3: Ein Geheimnis als Antwort (client_secret) geht über RCLONE_RESULT nur an den rclone-Prozess genau dieses
         // Schritts. rclone 1.76.0 kennt für --result keinen Weg über einen Befehl oder eine Datei; der Browser startet nur im
         // Schritt, der config_is_local mit "true" beantwortet. Dieser Test hält fest, dass der Schritt mit dem Geheimnis mit
