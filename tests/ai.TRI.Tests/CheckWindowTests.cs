@@ -851,7 +851,7 @@ namespace Aitri.Tests
             var (w, cw, _) = Open(env, Sample(env));
             Category(cw, "Datenmüll");
             Assert.Contains(cw.GetVisualDescendants().OfType<TextBlock>(),
-                t => (t.Text ?? "").StartsWith("Mehrere Befunde wählen", StringComparison.Ordinal) && t.Text!.Contains("Strg+Pfeil und Leertaste", StringComparison.Ordinal));
+                t => (t.Text ?? "").StartsWith("Mehrere Befunde wählen", StringComparison.Ordinal) && t.Text!.Contains("nicht benachbarte auch mit der Tastatur: Strg+Pfeil und Leertaste", StringComparison.Ordinal));   // „auch“: Strg+Klick geht ebenso
 
             Click(cw, 0);                                                // Fokus in die Liste (markiert Zeile 0)
             Press(cw, Key.Space, PhysicalKey.Space);                    // Zeile 0 ab

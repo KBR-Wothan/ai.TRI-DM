@@ -726,6 +726,21 @@ namespace Aitri.Tests
             Assert.Equal(1, Volatile.Read(ref rejects));
         }
 
+        /// <summary>Ein unerwarteter Fehler beim Ablehnen: sofort eine Fehlermeldung, die Knöpfe gehen wieder (nicht erst nach dem Neulesen alle 30 s).</summary>
+        [AvaloniaFact]
+        public void Window_RejectUnexpectedError_StatusAndButtonsBack()
+        {
+            Plan plan = _e.Propose("Claude Desktop", Copy("a.txt", "a.txt"));
+            PlanWindow w = _e.Open();
+            Ready(w);
+            w.RejectCall = _ => throw new NotSupportedException("kaputt");
+            Click(w.RejectButton);
+            Pump.Until(() => w.Status == "kaputt", 5000);
+            Pump.Until(() => w.Idle && w.ExecuteButton.IsEnabled && w.RejectButton.IsEnabled, 5000);   // weit unter den 30 s des Neulesens
+            Assert.Equal(PlanState.Waiting, _e.Store.Get(plan.Id)!.State);
+            Assert.Equal(plan.Id, w.ShownPlanId);
+        }
+
         /// <summary>Ändern sich die Zeilen der Planliste (neuer Plan, Neulesen alle 30 s), bleibt der Tastaturfokus in der Liste.</summary>
         [AvaloniaFact]
         public void Window_PlanListFocusKept_WhenLinesChange()

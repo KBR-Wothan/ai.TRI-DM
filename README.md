@@ -1206,9 +1206,11 @@ KI-Programm mit einem bestätigten Plan (siehe *ai.TRI als MCP-Server*).
   Papierkorb), **Strg+Z** rückgängig (Vorlage „Mac-tauglich“: Cmd+N, Cmd+E, Cmd+D, Cmd+R, Cmd+Rücktaste, Cmd+Z). Das **Formular** zeigt
   alle Bausteine und daneben die **Vorschau** der Tabelle, die beim Ändern neu rechnet; Alt+unterstrichener Buchstabe springt zum Baustein,
   Strg+S speichert, Esc schließt (fragt bei Änderungen). Speichern ist gesperrt, solange etwas fehlt – der Grund steht daneben.
-- **Werte im Formular:** Datum als JJJJ-MM-TT (auch TT.MM.JJJJ), Zahlen mit Punkt wie in der Datei oder mit Komma als Dezimalzeichen
-  (40,5). Mit einer Ländereinstellung, die das Komma als Dezimalzeichen hat (etwa Deutsch), ist der Punkt in 1.234 bzw. 1.234,50 das
-  Tausendertrennzeichen: gelesen wird 1234 bzw. 1234,5. Ein Punkt mit weniger oder mehr als drei Ziffern danach (1.5) bleibt der Dezimalpunkt.
+- **Werte im Formular:** Datum als JJJJ-MM-TT (auch TT.MM.JJJJ). Zahlen zeigt das Formular in der Schreibweise der Ländereinstellung
+  (bei Deutsch mit Komma, ohne Tausenderpunkte); eingeben lassen sie sich mit Punkt wie in der Datei oder mit Komma als Dezimalzeichen (40,5).
+  Mit einer Ländereinstellung, die das Komma als Dezimalzeichen hat (etwa Deutsch), ist der Punkt in 1.234 bzw. 1.234,50 das
+  Tausendertrennzeichen: gelesen wird 1234 bzw. 1234,50. Ein Punkt mit weniger oder mehr als drei Ziffern danach (1.5) oder nach einer
+  führenden Null (0.500) bleibt der Dezimalpunkt. Was man nicht ändert, bleibt beim Speichern genau so, wie es in der Datei stand.
 - **Als Vorlage kopieren** lassen sich die Rechnungsübersichten („Rechnungen“ und „Rechnungen je Jahr nach Absender / Kostenstelle / Objekt /
   Kategorie“). Die Kopie rechnet für Belege in Euro mit Datum dieselben Zahlen wie das Original; was das Original mit Hinweis weglässt
   (andere Währungen, ohne Datum), zeigt sie zusätzlich getrennt bzw. unter „(ohne Angabe)“. Die anderen eingebauten bieten „Kopieren“ nicht an.
