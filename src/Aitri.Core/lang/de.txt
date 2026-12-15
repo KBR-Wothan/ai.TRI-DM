@@ -4613,3 +4613,7 @@
 4750	Installations- oder Download-Rest
 4751	Temporäre oder Sicherungsdatei
 4752	Alte große Datei
+4753	KI-Hinweise werden nur bereinigt, wenn sie markiert sind.
+4754	1 markierter KI-Hinweis
+4755	{0} markierte KI-Hinweise
+4756	Datei hat sich seit dem Hinweis geändert

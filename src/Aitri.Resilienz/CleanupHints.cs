@@ -262,8 +262,16 @@ If ""filesTotal"" is larger than ""filesSent"", only a selection of the files wa
                 Name = i < 0 ? rel : rel.Substring(i + 1),
                 Detail = h.Reason ?? "",
                 Size = h.File.Size,
+                WriteTime = FileTime(h.File.ModifiedUtc),
                 IsDir = false,
             };
+        }
+
+        /// <summary>FILETIME (UTC) einer Änderungszeit; 0 (= unbekannt), wenn sie vor 1601 liegt.</summary>
+        static long FileTime(DateTime utc)
+        {
+            if (utc.Kind == DateTimeKind.Local) utc = utc.ToUniversalTime();
+            return utc.Year < 1601 ? 0 : DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToFileTimeUtc();
         }
 
         static string KindText(HintKind k) => k switch

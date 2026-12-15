@@ -923,6 +923,144 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        // ---- KI-Hinweise (Stand 6): Bereinigen nur markiert ----
+
+        const string OnlyMarked = "KI-Hinweise werden nur bereinigt, wenn sie markiert sind.";
+
+        /// <summary>Legt Dateien im Prüfordner an und fügt dem Ergebnis KI-Hinweise darauf hinzu, wie es der Hinweislauf tut; zeigt die Kategorie KI-Hinweis.</summary>
+        static void AddHints(CheckWindow cw, string root, params string[] names)
+        {
+            foreach (string n in names)
+            {
+                string full = Path.Combine(root, n);
+                File.WriteAllText(full, "Inhalt");
+                var info = new FileInfo(full);
+                cw.Result!.Recs.Add(CleanupHints.ToRec(new CleanupHint(new HintFile(root, n, info.Length, info.LastWriteTimeUtc), HintKind.Copy, "sieht aus wie eine Kopie")));
+            }
+            cw.ShowResultForTest(cw.Result!);
+            Category(cw, "KI-Hinweis");
+            Assert.Equal(names.Length, cw.Shown.Count);
+        }
+
+        static ConfirmDialog WaitForConfirm(CheckWindow cw)
+        {
+            ConfirmDialog? d = null;
+            Pump.Until(() => (d = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
+            return d!;
+        }
+
+        /// <summary>Review Focus 3: ohne Markierung bleiben die Hinweise unberührt und die Rückfrage sagt es; zwei markiert – genau die zwei in die Quarantäne.</summary>
+        [AvaloniaFact]
+        public void Clean_KiHintsOnlyWhenMarked()
+        {
+            using var env = new TestEnv();
+            string root = Sample(env);
+            var (w, cw, _) = Open(env, root);
+            AddHints(cw, root, "Brief - Kopie.txt", "Brief (2).txt", "Brief alt.txt");
+            string[] hints = cw.Shown.Select(r => r.FullPath).ToArray();
+
+            // nichts markiert, nur Hinweise angezeigt: nichts zu bereinigen, der Grund steht im Hinweis des Knopfs
+            Assert.Equal("_Bereinigen (0) …", cw.CleanButton.Content);
+            Assert.False(cw.CleanButton.IsEnabled);
+            Assert.Contains(OnlyMarked, ToolTip.GetTip(cw.CleanButton) as string, StringComparison.Ordinal);
+
+            // alle Kategorien, nichts markiert: Datenmüll ja, Hinweise nein – die Rückfrage sagt es
+            Category(cw, "Alle Kategorien");
+            Assert.Equal("_Bereinigen (3) …", cw.CleanButton.Content);
+            Assert.Contains(OnlyMarked, ToolTip.GetTip(cw.CleanButton) as string, StringComparison.Ordinal);
+            ClickButton(cw.CleanButton);
+            ConfirmDialog d = WaitForConfirm(cw);
+            Assert.Contains("3 Elemente Datenmüll", d.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("markierte KI-Hinweise", d.Message, StringComparison.Ordinal);
+            Assert.Contains(OnlyMarked, d.Message, StringComparison.Ordinal);
+            d.Close(false);
+            Pump.Until(() => !cw.OwnedWindows.Any());
+
+            // zwei Hinweise markiert: genau die zwei; der dritte angezeigte bleibt, die Rückfrage nennt beides
+            Category(cw, "KI-Hinweis");
+            ClickBox(cw, 0);
+            ClickBox(cw, 2);
+            Assert.Equal("_Bereinigen (2) …", cw.CleanButton.Content);
+            ClickButton(cw.CleanButton);
+            d = WaitForConfirm(cw);
+            Assert.StartsWith("Betrifft 2 markierte Befunde.\nIn den Quarantäne-Ordner verschoben werden: 2 markierte KI-Hinweise", d.Message);
+            Assert.Contains(OnlyMarked, d.Message, StringComparison.Ordinal);
+            d.Close(true);
+            Pump.Until(() => !File.Exists(hints[0]) && !File.Exists(hints[2]), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null, 20000);
+            Assert.True(File.Exists(hints[1]));
+            string q = ResilienzPaths.Quarantine;
+            Assert.Equal(2, Directory.GetFiles(q, "Brief*", SearchOption.AllDirectories).Length);
+            Assert.Equal(3, Directory.GetFiles(root, "desktop.ini", SearchOption.AllDirectories).Length);   // Datenmüll unberührt
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Review Focus 5: eine Datei verschwindet zwischen Hinweis und Bereinigen – übersprungen mit Grund, die anderen verschoben, Rückgängig holt sie zurück.</summary>
+        [AvaloniaFact]
+        public void Clean_KiHintFileChangedMeanwhile_Skipped()
+        {
+            using var env = new TestEnv();
+            string root = Sample(env);
+            var (w, cw, rt) = Open(env, root);
+            AddHints(cw, root, "Angebot - Kopie.txt", "Angebot (2).txt", "Angebot alt.txt");
+            string[] hints = cw.Shown.Select(r => r.FullPath).ToArray();
+            ClickControl(cw, cw.HeaderCheck);                                      // alle markieren
+            Assert.Equal(new[] { 0, 1, 2 }, Selected(cw));
+            Assert.Equal("_Bereinigen (3) …", cw.CleanButton.Content);
+            ClickButton(cw.CleanButton);
+            ConfirmDialog d = WaitForConfirm(cw);
+            Assert.Contains("3 markierte KI-Hinweise", d.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(OnlyMarked, d.Message, StringComparison.Ordinal);
+            File.Delete(hints[1]);                                                 // nach dem Hinweis, vor dem Ausführen
+            d.Close(true);
+            Pump.Until(() => !File.Exists(hints[0]) && !File.Exists(hints[2]), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null && cw.Status.Contains("Bereinigen (Quarantäne)", StringComparison.Ordinal), 20000);
+            Assert.Contains("Bereinigen (Quarantäne): 2 erledigt, 1 übersprungen, 0 Fehler", cw.Status, StringComparison.Ordinal);
+            Assert.Contains(hints[1] + ": Übersprungen: nicht mehr vorhanden", cw.Status, StringComparison.Ordinal);
+
+            UndoAction act = rt.Services.Undo!.LatestOpen()!;
+            Assert.Equal("Bereinigen (Quarantäne)", act.Title);
+            Assert.Equal(2, act.Steps.Count);                                      // eine Aktion, nur die verschobenen
+            var job = new UndoJob(rt.Platform, rt.Services.Undo!, act);
+            rt.Services.Queue!.Enqueue(job);
+            Pump.Until(() => job.IsFinished, 20000);
+            Assert.True(File.Exists(hints[0]) && File.Exists(hints[2]));
+            Assert.False(File.Exists(hints[1]));                                   // nichts erfunden
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Ein markierter Hinweis geht in die Quarantäne und kommt mit einem Schritt Rückgängig unverändert zurück.</summary>
+        [AvaloniaFact]
+        public void Clean_KiHint_UndoRestores()
+        {
+            using var env = new TestEnv();
+            string root = Sample(env);
+            var (w, cw, rt) = Open(env, root);
+            AddHints(cw, root, "Liste - Kopie.txt");
+            string hint = cw.Shown[0].FullPath;
+            ClickBox(cw, 0);
+            ClickButton(cw.CleanButton);
+            ConfirmDialog d = WaitForConfirm(cw);
+            Assert.Contains("1 markierter KI-Hinweis", d.Message, StringComparison.Ordinal);
+            d.Close(true);
+            Pump.Until(() => !File.Exists(hint), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null && cw.Status.Contains("Bereinigen (Quarantäne)", StringComparison.Ordinal), 20000);
+            UndoAction act = rt.Services.Undo!.LatestOpen()!;
+            UndoStep step = Assert.Single(act.Steps);
+            Assert.Equal(UndoStepKind.Moved, step.Kind);
+            Assert.Equal(hint, step.From, StringComparer.OrdinalIgnoreCase);
+            Assert.StartsWith(ResilienzPaths.Quarantine, step.To, StringComparison.OrdinalIgnoreCase);
+            var job = new UndoJob(rt.Platform, rt.Services.Undo!, act);
+            rt.Services.Queue!.Enqueue(job);
+            Pump.Until(() => job.IsFinished, 20000);
+            Assert.Equal("Inhalt", File.ReadAllText(hint));
+            Assert.False(File.Exists(step.To));
+            cw.Close();
+            w.Close();
+        }
+
         // ---- Bildlaufposition bleibt beim Neuaufbau ----
 
         /// <summary>Ordner mit 300 Unterordnern, je eine desktop.ini (300 Befunde Datenmüll).</summary>

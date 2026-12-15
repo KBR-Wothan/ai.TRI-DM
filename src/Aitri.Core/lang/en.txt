@@ -3892,3 +3892,7 @@
 4750	Installer or download leftover
 4751	Temporary or backup file
 4752	Old large file
+4753	AI hints are only cleaned up when they are marked.
+4754	1 marked AI hint
+4755	{0} marked AI hints
+4756	File has changed since the hint

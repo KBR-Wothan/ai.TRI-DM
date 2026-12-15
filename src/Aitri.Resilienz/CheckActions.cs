@@ -7,6 +7,17 @@ namespace Aitri.Resilienz
     /// <summary>Was „Prüfen“ (U3) aus den Befunden ändern kann – Bereinigen, Namen reparieren, Namen bzw. Pfade kürzen.</summary>
     public enum CheckFix { Clean, Repair, ShortNames, ShortPaths }
 
+    /// <summary>Was „Bereinigen“ in die Quarantäne verschiebt (<see cref="CheckActions.PlanClean"/>).</summary>
+    public sealed class CleanPlan
+    {
+        public List<Rec> Junk = new List<Rec>(), Empty = new List<Rec>(), Dups = new List<Rec>();
+        /// <summary>Die markierten KI-Hinweise (ohne Markierung keine).</summary>
+        public List<Rec> Hints = new List<Rec>();
+        /// <summary>Angezeigte KI-Hinweise, die mangels Markierung außen vor bleiben (für den Satz in der Rückfrage).</summary>
+        public int HintsLeftOut;
+        public int Count => Junk.Count + Empty.Count + Dups.Count + Hints.Count;
+    }
+
     /// <summary>
     /// Planen der Änderungen aus den Befunden einer Prüfung (U3, Teil 2). Ausgeführt wird mit <see cref="Engine.ExecDelete"/> (Quarantäne) und
     /// <see cref="Engine.ExecRenames"/>; das Aufzeichnen fürs Rückgängigmachen übernimmt die Oberfläche (<see cref="Steps"/>).
@@ -16,8 +27,37 @@ namespace Aitri.Resilienz
         /// <summary>Datenmüll aus den Befunden (Thumbs.db, ~$-Dateien, .DS_Store …): das, was „Bereinigen“ in die Quarantäne verschiebt.</summary>
         public static List<Rec> Junk(CheckResult r) => r.Recs.Where(x => x.Cat == C.Junk).ToList();
 
-        /// <summary>Was „Bereinigen“ erfasst: Datenmüll, leere Ordner und inhaltlich gleiche Dateien (Teil 4; je Gruppe bleibt eine).</summary>
-        public static bool IsClean(Rec x) => x.Cat == C.Junk || x.Problem == P.EmptyDir || x.Cat == C.Dup && x.Problem == P.Same;
+        /// <summary>
+        /// Was „Bereinigen“ erfasst: Datenmüll, leere Ordner und inhaltlich gleiche Dateien (Teil 4; je Gruppe bleibt eine), dazu KI-Hinweise
+        /// (Stand 6) – diese nur, wenn <paramref name="marked"/>: der Befund gehört zu den markierten, nicht bloß zu den angezeigten.
+        /// </summary>
+        public static bool IsClean(Rec x, bool marked)
+            => x.Cat == C.Junk || x.Problem == P.EmptyDir || x.Cat == C.Dup && x.Problem == P.Same || marked && x.Cat == C.KiHint;
+
+        /// <summary>
+        /// Was „Bereinigen“ aus <paramref name="scope"/> verschiebt. <paramref name="marked"/>: <paramref name="scope"/> sind die markierten
+        /// Befunde (sonst alle angezeigten); nur dann gehen KI-Hinweise mit. <paramref name="shown"/> (null = <paramref name="scope"/>): die
+        /// angezeigten Befunde, aus denen <see cref="CleanPlan.HintsLeftOut"/> gezählt wird. Ein Hinweis auf eine Datei, die schon als Datenmüll
+        /// oder gleiche Kopie geht, wird nicht doppelt verschoben.
+        /// </summary>
+        public static CleanPlan PlanClean(CheckResult r, IReadOnlyCollection<Rec> scope, bool marked, IEnumerable<Rec> shown = null)
+        {
+            var plan = new CleanPlan
+            {
+                Junk = scope.Where(x => x.Cat == C.Junk).ToList(),
+                Empty = scope.Where(x => x.Problem == P.EmptyDir).ToList(),
+                Dups = DupsToRemove(r, scope),
+            };
+            if (marked)
+            {
+                var taken = new HashSet<string>(plan.Junk.Concat(plan.Dups).Select(x => x.FullPath), StringComparer.OrdinalIgnoreCase);
+                foreach (Rec x in scope)
+                    if (x.Cat == C.KiHint && taken.Add(x.FullPath)) plan.Hints.Add(x);
+            }
+            var picked = marked ? new HashSet<Rec>(scope, ReferenceEqualityComparer.Instance) : null;
+            plan.HintsLeftOut = (shown ?? scope).Count(x => x.Cat == C.KiHint && (picked == null || !picked.Contains(x)));
+            return plan;
+        }
 
         /// <summary>
         /// Welche der inhaltlich gleichen Dateien in <paramref name="scope"/> weg dürfen: je Gruppe bleibt immer mindestens eine. Liegt die
@@ -42,15 +82,18 @@ namespace Aitri.Resilienz
             return res;
         }
 
-        /// <summary>Wie viele Befunde eine Änderung betrifft (für Knöpfe und Rückfragen).</summary>
-        public static int Count(CheckResult r, CheckFix fix) => Count(r.Recs, fix);
+        /// <summary>Wie viele Befunde eine Änderung betrifft (für Knöpfe und Rückfragen); alle Befunde, also keine markierten (ohne KI-Hinweise).</summary>
+        public static int Count(CheckResult r, CheckFix fix) => Count(r.Recs, fix, marked: false);
 
-        /// <summary>Wie viele der Befunde <paramref name="recs"/> (etwa die angezeigten oder die gewählten) eine Änderung betrifft.</summary>
-        public static int Count(IEnumerable<Rec> recs, CheckFix fix)
+        /// <summary>
+        /// Wie viele der Befunde <paramref name="recs"/> (etwa die angezeigten oder die gewählten) eine Änderung betrifft.
+        /// <paramref name="marked"/>: <paramref name="recs"/> sind die markierten (siehe <see cref="IsClean"/>).
+        /// </summary>
+        public static int Count(IEnumerable<Rec> recs, CheckFix fix, bool marked)
         {
             switch (fix)
             {
-                case CheckFix.Clean: return recs.Count(IsClean);
+                case CheckFix.Clean: return recs.Count(x => IsClean(x, marked));
                 case CheckFix.Repair: return recs.Where(x => x.Cat == C.Name && x.Problem != P.Dup).Select(x => x.FullPath).Distinct(StringComparer.Ordinal).Count();
                 case CheckFix.ShortNames: return recs.Count(x => x.Problem == P.LongName);
                 default: return recs.Count(x => x.Problem == P.LongPath);
@@ -58,16 +101,16 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>
-        /// <see cref="Count(IEnumerable{Rec}, CheckFix)"/> für alle vier Änderungen in einem Durchgang (Knöpfe bei jeder Auswahländerung);
+        /// <see cref="Count(IEnumerable{Rec}, CheckFix, bool)"/> für alle vier Änderungen in einem Durchgang (Knöpfe bei jeder Auswahländerung);
         /// Index ist <see cref="CheckFix"/>.
         /// </summary>
-        public static int[] Counts(IEnumerable<Rec> recs)
+        public static int[] Counts(IEnumerable<Rec> recs, bool marked)
         {
             var res = new int[4];
             var repair = new HashSet<string>(StringComparer.Ordinal);
             foreach (Rec x in recs)
             {
-                if (IsClean(x)) res[(int)CheckFix.Clean]++;
+                if (IsClean(x, marked)) res[(int)CheckFix.Clean]++;
                 if (x.Cat == C.Name && x.Problem != P.Dup) repair.Add(x.FullPath);
                 if (x.Problem == P.LongName) res[(int)CheckFix.ShortNames]++;
                 else if (x.Problem == P.LongPath) res[(int)CheckFix.ShortPaths]++;
