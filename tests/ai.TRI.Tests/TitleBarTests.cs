@@ -756,18 +756,17 @@ namespace Aitri.Tests
         }
 
         /// <summary>
-        /// Alt ist mit etwas anderem kombiniert, also kein Menü beim Loslassen: Alt+Mausklick (Alt gedrückt, klicken, Alt los) und Alt+Tab
-        /// (Alt gedrückt, das Fenster verliert die Aktivierung, Alt los) holen die Menüleiste nicht in den Fokus. Alt allein danach schon.
+        /// Alt+Mausklick ist eine Kombination, also kein Menü beim Loslassen: Alt gedrückt, in die Dateiliste klicken, Alt los – die Menüleiste
+        /// bekommt den Fokus nicht. Alt allein danach schon.
         /// </summary>
         [AvaloniaFact]
-        public void AltClickAndAltTab_DoNotOpenMenuBar()
+        public void AltClick_DoesNotOpenMenuBar()
         {
             using var env = new TestEnv();
             var (w, _) = Open(env);
             var list = Find<FilePanel>(w, "LeftPanel").FileList;
             Pump.Until(() => list.IsFocused);
 
-            // Alt gedrückt, Mausklick in die Dateiliste, Alt los
             Down(w, Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Alt);
             Point at = BoundsIn(w, list).Center;
             w.MouseMove(at, RawInputModifiers.Alt);
@@ -779,17 +778,35 @@ namespace Aitri.Tests
             Assert.False(Bar(w).IsOpen);
             Assert.False(FocusInMenuBar(w));
 
-            // Alt gedrückt, das Fenster verliert die Aktivierung (Alt+Tab), Alt los
+            // Gegenprobe: Alt allein holt die Leiste
+            TapAlt(w);
+            Pump.Until(() => Bar(w).IsOpen && FocusInMenuBar(w));
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => !Bar(w).IsOpen);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Alt+Tab: Alt gedrückt, das Fenster verliert die Aktivierung (über den Testhaken des Hauptfensters – Headless kann nicht deaktivieren), Alt wird erst
+        /// losgelassen, als das Fenster wieder vorn ist – die Menüleiste bekommt den Fokus nicht. Alt allein danach schon.
+        /// </summary>
+        [AvaloniaFact]
+        public void AltTab_DoesNotOpenMenuBar()
+        {
+            using var env = new TestEnv();
+            var (w, _) = Open(env);
+            var list = Find<FilePanel>(w, "LeftPanel").FileList;
+            Pump.Until(() => list.IsFocused);
+
             Down(w, Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Alt);
-            typeof(WindowBase).GetMethod("HandleDeactivated", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!
-                .Invoke(w, null);
+            w.DeactivatedForTest();                                      // das Fenster verliert die Aktivierung (Testhaken, siehe dort)
             Pump.Until(() => true);
             Up(w, Key.LeftAlt, PhysicalKey.AltLeft);
             Pump.Until(() => true);
             Assert.False(Bar(w).IsOpen);
             Assert.False(FocusInMenuBar(w));
 
-            // Gegenprobe: Alt allein holt die Leiste
+            // Gegenprobe: wieder vorn, Alt allein holt die Leiste
             w.Activate();
             list.Focus();
             Pump.Until(() => list.IsFocused);

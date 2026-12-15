@@ -15,9 +15,10 @@ namespace Aitri.Reports
 {
     /// <summary>
     /// Die Bausteine des Formulars: Aufbau, Füllen aus einer Beschreibung (<see cref="Fill"/>) und Lesen in eine neue Beschreibung
-    /// (<see cref="Pull"/>, ohne Nebenwirkung). Werte stehen im Formular wie in der Datei (Datum JJJJ-MM-TT, Zahl mit Punkt); eingegeben
-    /// werden dürfen auch TT.MM.JJJJ und Zahlen mit Komma (in einer Kultur mit Dezimalkomma auch mit Tausenderpunkten: „1.234“ = 1234),
-    /// Auswahlwerte auch mit ihrem angezeigten Namen. Zahlenfelder zeigen als Platzhalter „zum Beispiel 1234,50“.
+    /// (<see cref="Pull"/>, ohne Nebenwirkung). Werte stehen im Formular wie in der Datei (Datum JJJJ-MM-TT), Zahlen in der Schreibweise der
+    /// Ländereinstellung ohne Tausendertrennzeichen („2,5“ bei Dezimalkomma); eingegeben werden dürfen auch TT.MM.JJJJ und Zahlen mit Punkt oder
+    /// Komma (bei Dezimalkomma auch mit Tausenderpunkten: „1.234“ = 1234, nicht „0.500“), Auswahlwerte auch mit ihrem angezeigten Namen.
+    /// Unveränderte Filterwerte gehen beim Speichern genau so zurück, wie sie in der Datei standen. Zahlenfelder zeigen „(Zahl wie 1234,50)“.
     /// </summary>
     public sealed partial class OverviewEditorWindow
     {
@@ -28,6 +29,11 @@ namespace Aitri.Reports
             public readonly TextBox Value = value, Value2 = value2;
             public readonly Button Remove = remove;
             public readonly Control Panel = panel;
+            /// <summary>
+            /// Was <see cref="ShowValues"/> aus der Datei gezeigt hat (Feld, Vergleich, die beiden Texte, die Werte der Datei): solange davon nichts
+            /// geändert ist, gibt <see cref="ValuesOf"/> die Werte der Datei unverändert zurück – Öffnen und Speichern ändert keinen Wert.
+            /// </summary>
+            public (string? Field, int Op, string Text, string Text2, List<string> Values)? Filled;
         }
 
         /// <summary>Eine Zeile mit einem Feld (Spalte der Liste) · Entfernen.</summary>
@@ -482,7 +488,8 @@ namespace Aitri.Reports
             OverviewField? f = OverviewFields.Get(KeyOf(row.Field) ?? "");
             row.Value.IsVisible = op is not (FilterOp.Empty or FilterOp.NotEmpty);
             row.Value2.IsVisible = op == FilterOp.Between;
-            string format = f?.Kind == DocFieldKind.Date ? L.T("JJJJ-MM-TT") : f?.Kind is DocFieldKind.Amount or DocFieldKind.Number ? L.T("zum Beispiel 1234,50") : "";
+            string format = f?.Kind == DocFieldKind.Date ? L.T("JJJJ-MM-TT") : f?.Kind is DocFieldKind.Amount or DocFieldKind.Number
+                ? L.F("(Zahl wie {0})", 1234.50m.ToString(@"0.00", CultureInfo.CurrentCulture)) : "";   // das Beispiel so, wie es gelesen wird
             row.Value.PlaceholderText = op == FilterOp.In || !Enum.IsDefined(op) ? L.T("Werte, durch ; getrennt") : op == FilterOp.Between ? L.T("von") + " " + format : L.T("Wert") + " " + format;
             row.Value2.PlaceholderText = L.T("bis") + " " + format;
             string? tip = f is { Kind: DocFieldKind.Choice, Choices: { } choices } ? L.F("Mögliche Werte: {0}", string.Join(", ", choices.Select(c => ChoiceText(f.Key, c)))) : null;
@@ -510,13 +517,26 @@ namespace Aitri.Reports
             _ => Overviews.Choice(key),
         };
 
-        /// <summary>Ein Wert aus der Datei, wie er im Formular steht (Auswahlwerte mit Namen, sonst unverändert).</summary>
+        /// <summary>
+        /// Ein Wert aus der Datei, wie er im Formular steht: Auswahlwerte mit Namen; Zahlen (in der Datei mit Punkt) in der Schreibweise der
+        /// Ländereinstellung ohne Tausendertrennzeichen („2.500“ → „2,500“ bei Dezimalkomma) – so liest <see cref="Raw"/> sie als denselben Wert
+        /// zurück und nicht als 2500. Sonst unverändert.
+        /// </summary>
         static string Display(OverviewField? f, string raw)
-            => f is { Kind: DocFieldKind.Choice, Choices: { } choices } && choices.FirstOrDefault(c => string.Equals(c, raw, StringComparison.OrdinalIgnoreCase)) is { } k
-                ? ChoiceText(f.Key, k) : raw;
+        {
+            if (f is { Kind: DocFieldKind.Choice, Choices: { } choices } && choices.FirstOrDefault(c => string.Equals(c, raw, StringComparison.OrdinalIgnoreCase)) is { } k)
+                return ChoiceText(f.Key, k);
+            if (f is { Kind: DocFieldKind.Amount or DocFieldKind.Number }
+                && decimal.TryParse(raw, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal v))
+                return v.ToString(CultureInfo.CurrentCulture);   // „G“: ohne Gruppentrenner, Nachkommastellen bleiben
+            return raw;
+        }
 
-        /// <summary>Zahl mit Tausenderpunkten und ggf. Dezimalkomma: 1.234 · 1.234,50 · -1.234.567 (genau drei Ziffern nach jedem Punkt).</summary>
-        static readonly Regex ThousandsWithComma = new(@"^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$", RegexOptions.CultureInvariant);
+        /// <summary>
+        /// Zahl mit Tausenderpunkten und ggf. Dezimalkomma: 1.234 · 1.234,50 · -1.234.567 (genau drei Ziffern nach jedem Punkt, die erste Gruppe
+        /// beginnt nie mit 0 – „0.500“ ist kein Tausender, sondern ein Dezimalpunkt).
+        /// </summary>
+        static readonly Regex ThousandsWithComma = new(@"^[+-]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$", RegexOptions.CultureInvariant);
 
         /// <summary>Nur für Tests: <see cref="Raw"/> für das Feld <paramref name="fieldKey"/> (z. B. <c>@betrag</c>) in der aktuellen Kultur.</summary>
         internal static string RawForTest(string fieldKey, string text) => Raw(OverviewFields.Get(fieldKey), text);
@@ -579,12 +599,17 @@ namespace Aitri.Reports
                 row.Value.Text = string.Join("; ", shown);
                 row.Value2.Text = "";
             }
+            row.Filled = (KeyOf(row.Field), IntOf(row.Op), row.Value.Text ?? "", row.Value2.Text ?? "", [.. values]);
         }
 
         static List<string> ValuesOf(FilterRow row)
         {
             OverviewField? f = OverviewFields.Get(KeyOf(row.Field) ?? "");
             var op = (FilterOp)IntOf(row.Op);
+            // unverändert seit dem Öffnen: die Werte der Datei, genau so (auch „.5“ oder „+12.500“ bleiben, wie sie sind)
+            if (op is not (FilterOp.Empty or FilterOp.NotEmpty) && row.Filled is { } m && m.Field == KeyOf(row.Field) && m.Op == IntOf(row.Op)
+                && m.Text == (row.Value.Text ?? "") && m.Text2 == (row.Value2.Text ?? ""))
+                return [.. m.Values];
             return op switch
             {
                 FilterOp.Empty or FilterOp.NotEmpty => [],

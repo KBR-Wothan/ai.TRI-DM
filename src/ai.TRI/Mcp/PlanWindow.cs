@@ -851,6 +851,12 @@ namespace Aitri
             {
                 error = e.Message;
             }
+            catch (Exception e)
+            {
+                // bewusst jede weitere Ausnahme, wie beim Ausführen: sonst blieben beide Knöpfe ohne Meldung gesperrt bis zum nächsten Neulesen
+                Trace.TraceError(@"PlanWindow: reject " + e.GetType().Name);
+                error = e.Message;
+            }
             finally
             {
                 _loads--;

@@ -206,11 +206,27 @@ namespace Aitri
             return OpenArea(area);
         }
 
+        /// <summary>
+        /// Das Fenster hat die Aktivierung verloren (Alt+Tab oder Wegklicken): ein Alt, das danach losgelassen wird, gehört zu dieser Kombination –
+        /// kein Menü beim späteren Loslassen.
+        /// </summary>
+        void AltReleasedElsewhere()
+        {
+            _altDown = false;
+            _altCombined = true;
+        }
+
+        /// <summary>
+        /// Nur für Tests: was beim Verlust der Aktivierung geschieht. Headless kann ein Fenster über öffentliche Schnittstellen nicht deaktivieren
+        /// (die Meldung der Plattform ist in Avalonia 12 nicht öffentlich).
+        /// </summary>
+        internal void DeactivatedForTest() => AltReleasedElsewhere();
+
         void InitMenuBar(KeyRouter router)
         {
             _menuRouter = router;
             MenuBar.CanOpen = MenuBarMayOpen;
-            Deactivated += (_, _) => { _altDown = false; _altCombined = true; };   // Alt+Tab oder Wegklicken: kein Menü beim späteren Loslassen
+            Deactivated += (_, _) => AltReleasedElsewhere();
             // Alt+Mausklick ist eine Kombination (kein Menü beim Loslassen von Alt)
             AddHandler(PointerPressedEvent, (_, _) =>
             {

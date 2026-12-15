@@ -106,7 +106,7 @@ namespace Aitri
                     dir = Path.Combine(root, (++_next).ToString(CultureInfo.InvariantCulture));
                     Directory.CreateDirectory(dir);
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException && e is not FsException)
+                catch (Exception e) when ((e is IOException or UnauthorizedAccessException or NotSupportedException) && e is not FsException)
                 {
                     // Temp voll, kein Zugriff, eine Datei trägt den Namen des Unterordners: die übliche Meldung; noch nichts gezählt (_active)
                     throw new FsException(FsError.Other, shown, L.F("{0} lässt sich nicht entpacken: {1}", node.Name, e.Message));

@@ -415,7 +415,7 @@ namespace Aitri.Core.Tests
             File.WriteAllText(Path.Combine(folder, "2"), "im Weg");   // der nächste Unterordner hieße „2“
 
             FsException ex = await Assert.ThrowsAsync<FsException>(() => temp.ExtractAsync(src, notiz, Ct));
-            Assert.Equal("Notiz.txt lässt sich nicht entpacken: ", ex.Message.Substring(0, "Notiz.txt lässt sich nicht entpacken: ".Length));
+            Assert.StartsWith("Notiz.txt lässt sich nicht entpacken: ", ex.Message, StringComparison.Ordinal);
             Assert.Equal(0, temp.ActiveForTest);
             string b = await temp.ExtractAsync(src, notiz, Ct);   // „3“
             Assert.Equal("Hallo", File.ReadAllText(b));
