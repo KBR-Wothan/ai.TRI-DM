@@ -6,7 +6,7 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 5 (Version 0.5.0, aktuell 0.5.3) liegt vor: zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
+**Stand 6 (Version 0.6.0) liegt vor: KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0*). Davor kam **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
 Übersichten** beschreibt man aus Bausteinen; ai.TRI rechnet sie bei jedem Öffnen aus den Belegdaten neu. Als **MCP-Server** lässt ai.TRI
@@ -184,6 +184,15 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
 
+**Version 0.6.0 – KI-Aufräum-Hinweise (Stand 6):** Das Prüffenster kann die KI um Aufräum-Hinweise bitten: Kopien, ältere Fassungen,
+Installations- und Download-Reste, temporäre und alte große Dateien. Zu finden unter „Weitere Prüfungen ▾“ → „KI-Aufräum-Hinweise …“ und
+in der Befehlspalette („KI-Aufräum-Hinweise …“); der Befehl steht in keinem Menü und hat keine Taste. Gesendet werden nur **Namen und
+Merkmale**: relativer Pfad, Größe, Datum und Endung von höchstens 400 Dateien, Kandidaten zuerst – **kein Inhalt**. Vorher fragt der
+gemeinsame Zustimmungsdialog (er gehört zum Prüffenster, Esc darin heißt Abbrechen). Ohne eingerichteten KI-Anbieter ist die Funktion
+gesperrt, ebenso „KI beim Kürzen“. Einzelheiten unter *Prüfen (Archivtauglichkeit)*. Dazu zwei Verbesserungen am Prüffenster: Es ist ab
+dem Start jeder Aktion beschäftigt (auch während der Abfrage der Auswahl; Esc bricht eine hängende Abfrage ab), beim Öffnen wird nur
+noch einmal abgefragt, und eine neue Auswahl wird selbsttätig geprüft.
+
 **Version 0.5.3 – Menüleiste:** Die Bereichsleiste unter der Titelleiste ist jetzt eine klassische **Menüleiste**, so niedrig wie unter
 Windows üblich. Die Menütitel sind die Funktionsbereiche – **Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen, Resilienz** – mit
 denselben Einträgen wie bisher, dahinter **Ansicht** (Neu laden, Versteckte Dateien, Flache Ansicht, Schnellansicht, Spalten wählen,
@@ -240,7 +249,7 @@ Noch **nicht** enthalten: ein bestehendes zip ändern, Passwörter für verschl�
 ## Start
 
 1. `ai.TRI-<Version>-win-x64.zip` herunterladen. Wer mag, vergleicht die Prüfsumme mit der auf der Release-Seite
-   (PowerShell: `Get-FileHash ai.TRI-0.5.3-win-x64.zip -Algorithm SHA256`).
+   (PowerShell: `Get-FileHash ai.TRI-0.6.0-win-x64.zip -Algorithm SHA256`).
 2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry
    (einzige Ausnahme: der Autostart des Infobereichs, wenn man ihn einschaltet – siehe *Infobereich und Autostart*).
 3. `ai.TRI.exe` im Ordner `ai.TRI` starten.
@@ -733,6 +742,17 @@ entpacken), ebenso wenig „Ordner prüfen“ in einem Suchergebnis.
 - **Namen reparieren …**, **Namen kürzen …**, **Pfade kürzen …** mit Vorschlagsfenster (jede Zeile abwählbar, „Neu“ von Hand änderbar);
   gekürzt wird mit den Begriffen aus Einstellungen → Benennung (beim ersten Mal kommen die Abkürzungen der ArchiveManager-Werksliste dazu),
   auf Wunsch mit der KI („KI beim Kürzen“, gesendet werden nur Namen und der Name des Ordners).
+- **KI-Aufräum-Hinweise …** (0.6.0; „Weitere Prüfungen ▾“ und Befehlspalette, in keinem Menü, ohne Taste): die KI nennt Kopien, ältere
+  Fassungen, Installations- und Download-Reste, temporäre und alte große Dateien. Nach der Zustimmung (der Dialog gehört zum Prüffenster)
+  gehen nur **relativer Pfad, Größe, Datum und Endung** an die KI, höchstens 400 Dateien, Kandidaten zuerst (auffällige Namen, gleich große,
+  alte große Dateien, bestimmte Endungen), **kein Inhalt**. Die Hinweise erscheinen als Kategorie „KI-Hinweis“ mit Begründung; die
+  Meldungszeile nennt „x Hinweise aus y von z Dateien“ (y = gesendet, z = ansehbar). **Bereinigen** nimmt Hinweise nur, wenn sie markiert
+  sind (die Rückfrage sagt es), verschiebt sie in die Quarantäne, und Strg+Z macht es rückgängig. Eine Datei, die sich seit dem Hinweis
+  geändert hat, wird übersprungen, ebenso ein Hinweis auf die letzte Kopie einer Gruppe gleicher Dateien. **Endgültig löschen** nimmt
+  Hinweise nie. Die Hinweise bleiben nach erneutem Prüfen (F5), solange die Datei unverändert ist. Ohne eingerichteten KI-Anbieter ist der
+  Eintrag gesperrt und nennt den Grund.
+- **Wartezustand:** ab dem Start jeder Aktion (auch während der Abfrage der Auswahl, etwa auf einem Netzlaufwerk) sind alle Knöpfe und
+  Menüpunkte des Prüffensters gesperrt; Esc bzw. „Abbrechen“ bricht eine hängende Abfrage ab. Eine neue Auswahl wird selbsttätig geprüft.
 - **Endgültig löschen …** (Umschalt+F8, Umschalt+Entf) für markierte Befunde, mit Rückfrage.
 - **Weitere Prüfungen ▾:** geschützte oder beschädigte Dateien finden (Kennwort, falsche Endung), inhaltlich gleiche Dateien finden
   (Gruppen, unabhängig von Name, Datum und Ordner), Verweise auf Dateien auflisten (ins Leere oder aus dem Ordner hinaus; ändert nichts).
