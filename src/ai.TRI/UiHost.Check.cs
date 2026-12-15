@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
 using Aitri.Resilienz;
@@ -14,9 +15,10 @@ namespace Aitri
 
         /// <summary>
         /// „Resilienz › Prüfen“ (Plan U3): eigenes Fenster für die gewählten Ordner und Dateien; ist es offen, übernimmt es die neue Auswahl
-        /// und kommt nach vorn. Nur unter Windows (der Prüfkern ruft Windows direkt auf).
+        /// und kommt nach vorn. <paramref name="startHints"/> (<c>check.kiHints</c>): danach die KI-Aufräum-Hinweise holen, sobald die Auswahl
+        /// eingelesen ist. Nur unter Windows (der Prüfkern ruft Windows direkt auf).
         /// </summary>
-        public Task OpenCheckAsync(IReadOnlyList<string> paths)
+        public Task OpenCheckAsync(IReadOnlyList<string> paths, bool startHints = false)
         {
             if (!OperatingSystem.IsWindows())
             {
@@ -27,6 +29,7 @@ namespace Aitri
             {
                 if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
                 open.SetPaths(paths);
+                if (startHints) open.StartHints();
                 open.Activate();
                 return Task.CompletedTask;
             }
@@ -36,6 +39,7 @@ namespace Aitri
                 if (ReferenceEquals(_check, w)) _check = null;
             };
             _check = w;
+            if (startHints) w.StartHints();
             w.Show();
             return Task.CompletedTask;
         }
@@ -50,6 +54,9 @@ namespace Aitri
             public Task ShowInFilesAsync(string dir, string name) => ui.ShowInFilesAsync(dir, name);
             public Task<IReadOnlyList<KeyValuePair<string, string>>> TermsAsync() => ui.CheckTermsAsync();
             public KiService? Ki => ui._rt.Services.Ki;
+            public bool KiAvailable(KiFeature f) => ui.Ki.IsAvailable(f);
+            public Task<KiResult?> SendKiAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null, Window? owner = null)
+                => ui.Ki.SendAsync(r, ct, failed, confirm: owner == null ? null : (f, _, description, limit, canRemember) => ConfirmKiSendAsync(owner, f, description, limit, canRemember, ct));
             public UndoJournal? Undo => ui._rt.Services.Undo;
             public IFileSystem Fs => ui._rt.Platform.Fs;
             public void Changed(IReadOnlyList<PathChange> changes)

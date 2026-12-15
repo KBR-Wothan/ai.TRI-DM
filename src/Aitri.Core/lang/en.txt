@@ -3894,3 +3894,28 @@
 4751	Help
 4752	_Help
 4753	Menu bar
+4760	AI clean-up hints
+4761	AI hint
+4762	Copy
+4763	Older version
+4764	Installer or download leftover
+4765	Temporary or backup file
+4766	Old large file
+4767	AI hints are only cleaned up when they are marked.
+4768	1 marked AI hint
+4769	{0} marked AI hints
+4770	File has changed since the hint
+4771	AI hints can only be cleaned up (quarantine), not deleted permanently.
+4772	{0} marked AI hints stay: of identical files, one per group always remains.
+4773	of identical files, one per group remains
+4774	AI _clean-up hints …
+4775	The AI looks at the name, size, date and extension of up to 400 files of the selection (no contents, no full paths) and points out copies, older versions, installers, temporary and old large files. The hints appear as findings “AI hint”; “Clean up” only takes them when they are marked.
+4776	Collecting the files for the AI …
+4777	No files that could be shown to the AI – nothing sent, nothing changed.
+4778	Nothing was changed.
+4779	Nothing sent to the AI – nothing was changed.
+4780	{0} hints from {1} of {2} files
+4781	{0} answers discarded
+4782	ai clean up tidy hints copy duplicate version old large installer download temp disk space
+4784	AI clean-up hints …
+4785	{0} selected entries or folders not readable – not looked at
