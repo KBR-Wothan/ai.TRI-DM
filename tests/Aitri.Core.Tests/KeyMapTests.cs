@@ -229,6 +229,7 @@ namespace Aitri.Core.Tests
                 // Suchindex: nur über die Palette (Anhalten auch per Klick in der Statuszeile)
                 ["index.update"] = "",
                 ["index.pause"] = "",
+                ["index.create"] = "",   // Index für diesen Ordner anlegen: Palette, Kopfzeile „ohne Index“, Einstellungen
                 // Suche: Alt+F7 (Mac Cmd+F); die Lückenliste über die Palette (und Klick auf die Lückenzeile)
                 ["search.open"] = "Alt+F7",
                 ["search.box"] = "Ctrl+F, Ctrl+E",   // Suchfeld oben rechts wie im Explorer
