@@ -28,6 +28,11 @@ namespace Aitri.Tests
 
         // ---- Hilfen ----
 
+        /// <summary>Erwarteter Hinweis nach Esc in einer Liste – wie <c>PanelStatus.CancelledText</c>, mit der Taste, die das Fenster für „Neu laden“ nennt.</summary>
+        internal static string CancelledText(PanelStatus status) => status.RefreshKey?.Invoke() is { Length: > 0 } key
+            ? L.F("Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig, {0} startet neu", key)
+            : L.T("Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig");
+
         /// <param name="width">Breite des Hauptfensters (breit genug, dass die Spalten der Liste nicht wegfallen).</param>
         static (MainWindow, AppRuntime) Open(TestEnv env, string left, string right, double width = 2000)
         {
@@ -258,7 +263,7 @@ namespace Aitri.Tests
             Assert.True(tab.IsList);
             Assert.Equal(2, tab.View.Visible.Count);   // die Teilliste bleibt
             Pump.Until(() => status.FindControl<Control>("PartialNotice")!.IsEffectivelyVisible);
-            Assert.Equal("Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig", status.FindControl<TextBlock>("PartialText")!.Text);
+            Assert.Equal(ListTabUiTests.CancelledText(status), status.FindControl<TextBlock>("PartialText")!.Text);
             hold.Set();
             w.Close();
         }
