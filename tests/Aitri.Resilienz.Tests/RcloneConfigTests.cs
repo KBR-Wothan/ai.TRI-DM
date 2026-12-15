@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -180,6 +183,332 @@ namespace Aitri.Resilienz.Tests
             Assert.NotEmpty(RcloneConfig.LastStepCalls);
             Assert.All(RcloneConfig.LastStepCalls, c => Assert.DoesNotContain("GEHEIMES", c));
             Assert.All(RcloneConfig.LastStepCalls, c => Assert.DoesNotContain("--result", c));
+        }
+
+        // Task 4 (R7). Ein Konto (sftp), dessen "ssh"-Befehl seine Umgebung in eine Datei schreibt: rclone startet ihn als
+        // Kindprozess, so wie es bei der Anmeldung den Browser startet. Die Konfiguration ist verschlüsselt, ohne das Kennwort
+        // lässt sie sich nicht lesen.
+        string MakeChildDumpConfig(out string dump)
+        {
+            Directory.CreateDirectory(dir.Path);
+            dump = Path.Combine(dir.Path, "kindumgebung.txt");
+            string script = Path.Combine(dir.Path, "kind.cmd");
+            File.WriteAllText(script, "@echo off\r\nset > \"" + dump + "\"\r\nexit /b 1\r\n");
+            var s = RcloneConfig.Begin("kind", "sftp", new Dictionary<string, string> { { "host", "localhost" }, { "ssh", script } }, new Progress());
+            Assert.True(s.Done && !s.Failed, s.Error);
+            RcloneConfig.EnsureEncrypted();
+            return RcloneConfig.Password();
+        }
+
+        [Fact]
+        public void PasswordCommand_ChildEnvironment()
+        {
+            // Feststellung: Liest rclone das Kennwort über --password-command, setzt es RCLONE_CONFIG_PASS nicht selbst.
+            string dump;
+            string pw = MakeChildDumpConfig(out dump);
+            string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe") + " /d /c echo %AITRI_TEST_PW%";
+            var rc = new Rclone(BackupPaths.Rclone, RcloneConfig.FilePath, null);
+            rc.ExtraEnv["AITRI_TEST_PW"] = pw;
+            rc.Run(new List<string> { "lsd", "kind:", "--password-command", cmd }, new Progress());
+            Assert.True(File.Exists(dump), "rclone hat die Konfiguration nicht gelesen (der Kindprozess lief nicht)");
+            string env = File.ReadAllText(dump);
+            Assert.DoesNotContain("RCLONE_CONFIG_PASS", env);
+        }
+
+        [Fact]
+        public void Login_Calls_HaveNoConfigPassInEnvironment()
+        {
+            string dump;
+            string pw = MakeChildDumpConfig(out dump);
+
+            // Gegenprobe: mit ForUser gelangt das Kennwort über die Umgebung auch in den Kindprozess
+            Rclone.ForUser().Run(new List<string> { "lsd", "kind:" }, new Progress());
+            Assert.True(File.Exists(dump));
+            Assert.Contains("RCLONE_CONFIG_PASS=" + pw, File.ReadAllText(dump));
+            File.Delete(dump);
+
+            // Anmeldung: das Kennwort kommt über die Pipe, der Kindprozess hat weder die Variable noch das Kennwort;
+            // fremde RCLONE_* des Benutzers (auch ein RCLONE_CONFIG_PASS im eigenen Prozess) wirken nicht hinein
+            string old = Environment.GetEnvironmentVariable("RCLONE_CONFIG_PASS");
+            Environment.SetEnvironmentVariable("RCLONE_CONFIG_PASS", "fremdes-Kennwort");
+            try
+            {
+                var rc = Rclone.ForUserLogin();
+                Assert.True(rc.PasswordViaPipe);
+                var r = rc.Run(new List<string> { "lsd", "kind:" }, new Progress());
+                Assert.True(File.Exists(dump), "rclone konnte die Konfiguration über --password-command nicht lesen: " + string.Join(" ", r.Errors));
+                string env = File.ReadAllText(dump);
+                Assert.DoesNotContain("RCLONE_CONFIG_PASS", env);
+                Assert.DoesNotContain("fremdes-Kennwort", env);
+                Assert.DoesNotContain(pw, env);
+                Assert.DoesNotContain(pw, string.Join(" ", rc.CallLog));
+                Assert.DoesNotContain(pw, string.Join(" ", r.Errors));
+            }
+            finally { Environment.SetEnvironmentVariable("RCLONE_CONFIG_PASS", old); }
+        }
+
+        [Fact]
+        public void PasswordViaPipe_WrongPassword_FailsWithinOneMinute()
+        {
+            string dump;
+            MakeChildDumpConfig(out dump);
+            // falsches Kennwort über den Pipe-Weg gegen die verschlüsselte Konfiguration
+            var rc = new Rclone(BackupPaths.Rclone, RcloneConfig.FilePath, "falsches-Kennwort") { PasswordViaPipe = true };
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var r = rc.Run(new List<string> { "lsd", "kind:" }, new Progress());
+            sw.Stop();
+            Assert.NotEqual(0, r.ExitCode);
+            Assert.False(File.Exists(dump));
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(60), "dauerte " + sw.Elapsed);
+            Assert.DoesNotContain("falsches-Kennwort", string.Join(" ", r.Errors));
+        }
+
+        // Prüft die Zugriffsregeln und den Besitzer der wirklich angelegten Pipe (aus dem Kernobjekt gelesen) sowie die
+        // Bezeichnung (Mandatory Label), ebenfalls aus dem Kernobjekt. Ob ein Prozess mit niedrigerer
+        // Integritätsstufe lesen kann, prüft PasswordPipe_LowIntegrityProcess_CannotRead.
+        [Fact]
+        public void PasswordPipe_AclOnlyCurrentUser_OwnerCurrentUser_LabelNoReadUp()
+        {
+            using (var offer = (PasswordPipe)new PipePasswordHandOver().Offer("geheim-4711"))
+            {
+                var actual = offer.ReadSecurity();
+                var rules = actual.GetAccessRules(true, true, typeof(SecurityIdentifier));
+                SecurityIdentifier me;
+                using (var id = WindowsIdentity.GetCurrent()) me = id.User;
+                var rule = (PipeAccessRule)Assert.Single(rules);
+                Assert.Equal(me, rule.IdentityReference);
+                Assert.Equal(AccessControlType.Allow, rule.AccessControlType);
+                Assert.False(rule.IsInherited);
+                Assert.Equal(me, actual.GetOwner(typeof(SecurityIdentifier)));
+                Assert.Equal("S:(ML;;NWNRNX;;;ME)", offer.ReadLabel());
+                Assert.StartsWith("O:" + me.Value, offer.DescriptorSddl);
+            }
+        }
+
+        // Ein Prozess desselben Benutzers mit niedriger Integritätsstufe (eine Kopie von cmd.exe mit Bezeichnung „niedrig“
+        // startet so) bekommt das Kennwort nicht; derselbe Befehl mit der normalen cmd.exe schon.
+        [Fact]
+        public void PasswordPipe_LowIntegrityProcess_CannotRead()
+        {
+            string low = Path.Combine(dir.Path, "cmd-niedrig.exe");
+            File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), low);
+            var lab = TestDir.RunProcess(Path.Combine(Environment.SystemDirectory, "icacls.exe"), "\"" + low + "\" /setintegritylevel low");
+            Assert.True(lab.ExitCode == 0, lab.StdOut + lab.StdErr);
+            var check = TestDir.RunProcess(low, "/d /c " + Path.Combine(Environment.SystemDirectory, "whoami.exe") + " /groups");
+            Assert.Contains("S-1-16-4096", check.StdOut);   // läuft wirklich mit niedriger Integrität
+
+            using (var offer = (PasswordPipe)new PipePasswordHandOver().Offer("geheim-4711"))
+            {
+                string args = "/d /c type \\\\.\\pipe\\" + offer.Name;
+                var denied = TestDir.RunProcess(low, args);
+                Assert.DoesNotContain("geheim-4711", denied.StdOut + denied.StdErr);
+                // auch die Ersatzinstanzen (die Bezeichnung setzt nur die erste): erst alle ursprünglichen Instanzen verbrauchen
+                for (int i = 0; i < 5; i++) Assert.True(Probe(offer.Name, 3000));
+                denied = TestDir.RunProcess(low, args);
+                Assert.DoesNotContain("geheim-4711", denied.StdOut + denied.StdErr);
+                var ok =TestDir.RunProcess(Path.Combine(Environment.SystemDirectory, "cmd.exe"), args);
+                Assert.Contains("geheim-4711", ok.StdOut);
+            }
+        }
+
+        [Fact]
+        public void PasswordPipe_RandomName_CommandWithoutPassword()
+        {
+            using (var a = (PasswordPipe)new PipePasswordHandOver().Offer("geheim-4711"))
+            using (var b = (PasswordPipe)new PipePasswordHandOver().Offer("geheim-4711"))
+            {
+                Assert.Matches("^aitri-[0-9a-f]{32}$", a.Name);
+                Assert.NotEqual(a.Name, b.Name);
+                Assert.Equal(Path.Combine(Environment.SystemDirectory, "cmd.exe") + @" /d /c type \\.\pipe\" + a.Name, a.Command);
+                Assert.DoesNotContain("geheim", a.Command);
+            }
+        }
+
+        // Verbindungen ohne Lesen (die Prüfung von "type") verbrauchen nichts; die erste vollständige Lesung beendet das Angebot
+        [Fact]
+        public void PasswordPipe_FirstCompleteReadEndsOffer_ProbesDoNot()
+        {
+            using (var a = (PasswordPipe)new PipePasswordHandOver().Offer("geheim-4711"))
+            {
+                for (int i = 0; i < 3; i++) Assert.True(Probe(a.Name, 3000));
+                Assert.Equal("geheim-4711", ReadPipe(a.Name, 3000));
+                Assert.Null(ReadPipe(a.Name, 1000));
+            }
+        }
+
+        // Sicherheitsgrenze: höchstens MaxServed Verbindungen, auch wenn keine vollständig liest; nach Dispose ist die Pipe weg
+        [Fact]
+        public void PasswordPipe_ConnectionsCapped_ClosedAfterDispose()
+        {
+            using (var a = (PasswordPipe)new PipePasswordHandOver().Offer("geheim-4711"))
+            {
+                int connected = 0;
+                for (int i = 0; i < PasswordPipe.MaxServed + 5 && Probe(a.Name, 2000); i++) connected++;
+                Assert.Equal(PasswordPipe.MaxServed, connected);
+                Assert.Null(ReadPipe(a.Name, 500));
+            }
+            using (var b = (PasswordPipe)new PipePasswordHandOver().Offer("geheim-4711"))
+            {
+                string name = b.Name;
+                b.Dispose();
+                Assert.Null(ReadPipe(name, 500));
+            }
+        }
+
+        // verbindet sich und schließt sofort, ohne zu lesen (wie die Prüfung von "cmd /c type")
+        static bool Probe(string name, int timeoutMs)
+        {
+            try
+            {
+                using (var c = new NamedPipeClientStream(".", name, PipeDirection.In)) c.Connect(timeoutMs);
+                return true;
+            }
+            catch (TimeoutException) { return false; }
+            catch (IOException) { return false; }
+        }
+
+        static string ReadPipe(string name, int timeoutMs)
+        {
+            try
+            {
+                using (var c = new NamedPipeClientStream(".", name, PipeDirection.In))
+                {
+                    c.Connect(timeoutMs);
+                    using (var r = new StreamReader(c)) return r.ReadToEnd();
+                }
+            }
+            catch (TimeoutException) { return null; }
+            catch (IOException) { return null; }
+        }
+
+        sealed class FakeHandOver : IPasswordHandOver
+        {
+            public int Offered, Disposed;
+            public IPasswordOffer Offer(string password) { Offered++; return new FakeOffer(this); }
+            sealed class FakeOffer : IPasswordOffer
+            {
+                readonly FakeHandOver h;
+                public FakeOffer(FakeHandOver h) { this.h = h; }
+                public string Command { get { return Path.Combine(Environment.SystemDirectory, "cmd.exe") + " /d /c echo x"; } }
+                public void Dispose() { h.Disposed++; }
+            }
+        }
+
+        // Das Angebot endet auch, wenn rclone nicht startet oder abgebrochen wird; das Kennwort steht in keiner Meldung
+        [Fact]
+        public void PasswordViaPipe_StartFailsOrCancelled_OfferDisposed()
+        {
+            var fake = new FakeHandOver();
+            var saved = Rclone.HandOver;
+            Rclone.HandOver = fake;
+            try
+            {
+                string bad = Path.Combine(dir.Path, "rclone.exe");
+                File.WriteAllText(bad, "kein Programm");
+                var rc = new Rclone(bad, RcloneConfig.FilePath, "geheim-4711") { PasswordViaPipe = true };
+                var ex = Assert.ThrowsAny<Exception>(() => rc.Run(new List<string> { "listremotes" }, new Progress()));
+                Assert.DoesNotContain("geheim", ex.ToString());
+                Assert.Equal(1, fake.Offered);
+                Assert.Equal(1, fake.Disposed);
+
+                var p = new Progress { Cancel = true };
+                new Rclone(BackupPaths.Rclone, RcloneConfig.FilePath, "geheim-4711") { PasswordViaPipe = true }
+                    .Run(new List<string> { "listremotes" }, p);
+                Assert.Equal(2, fake.Offered);
+                Assert.Equal(2, fake.Disposed);
+
+                // ohne PasswordViaPipe kein Angebot (Umgebung wie bisher)
+                Rclone.ForUser().Run(new List<string> { "listremotes" }, new Progress());
+                Assert.Equal(2, fake.Offered);
+            }
+            finally { Rclone.HandOver = saved; }
+        }
+
+        [Fact]
+        public void LoginSteps_UseForUserLogin()
+        {
+            try
+            {
+                var s = RcloneConfig.Begin("dropbox-test", "dropbox", null, new Progress());
+                Assert.False(s.Failed, s.Error);
+                Assert.NotEmpty(RcloneConfig.LastStepCalls);
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.Contains("--password-command", c));
+                s = RcloneConfig.Reconnect("dropbox-test", new Progress());
+                Assert.False(s.Failed, s.Error);
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.Contains("--password-command", c));
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.DoesNotContain(RcloneConfig.Password(), c));
+            }
+            finally { RcloneConfig.Delete("dropbox-test"); }
+        }
+
+        // Reicht an die echte Übergabe weiter und zählt die Angebote
+        sealed class CountingHandOver : IPasswordHandOver
+        {
+            readonly IPasswordHandOver inner;
+            public int Offered;
+            public CountingHandOver(IPasswordHandOver inner) { this.inner = inner; }
+            public IPasswordOffer Offer(string password) { Offered++; return inner.Offer(password); }
+        }
+
+        // Die Kontoverwaltung von „Daten verteilen › Spiegeln“ (UiHost.Mirror: IMirrorLogin über NewLogin/Relogin) meldet über
+        // CloudLogin an. Jeder rclone-Schritt dieses Ablaufs (neu: Start und Antwort, neu anmelden: Start) bekommt das Kennwort
+        // der Konfiguration über die Pipe, keiner über die Umgebung.
+        [Fact]
+        public void CloudLogin_NewAndRelogin_EveryStepUsesPipe()
+        {
+            var saved = Rclone.HandOver;
+            var counting = new CountingHandOver(saved);
+            Rclone.HandOver = counting;
+            var login = CloudLogin.New(TargetKind.Dropbox, "Dropbox", null, null);
+            try
+            {
+                login.Start();
+                Assert.Equal(LoginPhase.Auto, login.Phase);
+                Assert.Equal(1, counting.Offered);
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.Contains("--password-command", c));
+                login.Send("false");                                    // ohne Browser: rclone fragt nach dem Token
+                Assert.Equal(LoginPhase.Ask, login.Phase);
+                Assert.Equal(2, counting.Offered);
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.Contains("--password-command", c));
+                login.Cancel();
+
+                var again = new CloudLogin(login.Account, true, null, null);
+                again.Start();
+                Assert.False(again.IsNew);
+                Assert.Equal("config_is_local", again.Step.Name);
+                Assert.Equal(3, counting.Offered);
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.Contains("--password-command", c));
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.DoesNotContain(RcloneConfig.Password(), c));
+                again.Cancel();
+            }
+            finally
+            {
+                Rclone.HandOver = saved;
+                RcloneConfig.Delete(login.Account.Remote);
+            }
+        }
+
+        // Härtung 3: Ein Geheimnis als Antwort (client_secret) geht über RCLONE_RESULT nur an den rclone-Prozess genau dieses
+        // Schritts. rclone 1.76.0 kennt für --result keinen Weg über einen Befehl oder eine Datei; der Browser startet nur im
+        // Schritt, der config_is_local mit "true" beantwortet. Dieser Test hält fest, dass der Schritt mit dem Geheimnis mit
+        // einer Frage endet (kein Browser in diesem Prozess) und das Geheimnis nirgends auf der Kommandozeile steht.
+        [Fact]
+        public void Continue_SecretAnswer_StepEndsWithQuestion_NoBrowserInThatProcess()
+        {
+            var a = new Account { Remote = "dropbox-eigen", Name = "Dropbox", Kind = TargetKind.Dropbox };
+            try
+            {
+                var p = new Progress();
+                var s = TargetSetup.StartLogin(a, false, "meine-client-id", p, out bool isNew);
+                Assert.True(isNew);
+                Assert.Equal("client_secret", s.Name);
+                s = RcloneConfig.Continue(a.Remote, s, "GEHEIM-0815", p);
+                Assert.False(s.Done, s.Error);
+                Assert.False(s.Failed, s.Error);
+                Assert.False(string.IsNullOrEmpty(s.Name));
+                Assert.All(RcloneConfig.LastStepCalls, c => Assert.DoesNotContain("GEHEIM", c));
+            }
+            finally { RcloneConfig.Delete(a.Remote); }
         }
 
         [Fact]

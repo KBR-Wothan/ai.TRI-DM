@@ -54,6 +54,25 @@ namespace Aitri.Resilienz
             return new Rclone(BackupPaths.Rclone, RcloneConfig.FilePath, RcloneConfig.Password());
         }
 
+        /// <summary>rclone für die Anmeldung bei einem Cloud-Konto (RcloneConfig.Begin/Continue/Reconnect). Das Kennwort der
+        /// Konfiguration geht hier nicht als RCLONE_CONFIG_PASS in die Umgebung, sondern über --password-command aus einem
+        /// Angebot nur für diesen Aufruf (HandOver, unter Windows eine Pipe): rclone startet bei der Anmeldung den Browser, und
+        /// der erbte die Umgebung mit dem Kennwort (mit rclone 1.76.0 geprüft: rclone selbst setzt RCLONE_CONFIG_PASS nach
+        /// --password-command nicht).</summary>
+        public static Rclone ForUserLogin()
+        {
+            var rc = ForUser();
+            rc.PasswordViaPipe = true;
+            return rc;
+        }
+
+        /// <summary>Das Konfigurationskennwort über --password-command und HandOver liefern statt über RCLONE_CONFIG_PASS
+        /// (siehe ForUserLogin).</summary>
+        public bool PasswordViaPipe;
+
+        /// <summary>Übergabe des Kennworts bei PasswordViaPipe (Windows: PasswordPipe). Für Tests austauschbar.</summary>
+        internal static IPasswordHandOver HandOver = new PipePasswordHandOver();
+
         /// <summary>rclone für lokale und Netzziele: leere, unverschlüsselte Konfiguration ohne Kennwort. Läuft daher
         /// auch, wenn die verschlüsselte Cloud-Konfiguration nicht mehr lesbar ist.</summary>
         public static Rclone ForLocal()
@@ -66,8 +85,8 @@ namespace Aitri.Resilienz
             return t != null && t.IsCloud ? ForUser() : ForLocal();
         }
 
-        /// <summary>configPass: Kennwort einer verschlüsselten Konfiguration; es geht nur als Umgebungsvariable
-        /// RCLONE_CONFIG_PASS an den Prozess, nie als Argument.</summary>
+        /// <summary>configPass: Kennwort einer verschlüsselten Konfiguration; es geht als Umgebungsvariable
+        /// RCLONE_CONFIG_PASS an den Prozess (mit PasswordViaPipe über --password-command), nie als Argument.</summary>
         public Rclone(string exe, string configFile, string configPass = null)
         {
             this.exe = exe;
@@ -105,7 +124,9 @@ namespace Aitri.Resilienz
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8,
             };
-            lock (logLock) CallLog.Add(string.Join(" ", args));
+            bool viaPipe = PasswordViaPipe && configPass != null;
+            // mit Pipe vermerkt CallLog nur die Option, nicht den Befehl mit dem Pipe-Namen
+            lock (logLock) CallLog.Add(string.Join(" ", args) + (viaPipe ? @" --password-command" : ""));
             foreach (string a in args) psi.ArgumentList.Add(a);
             psi.ArgumentList.Add("--config"); psi.ArgumentList.Add(configFile);
             // nie nach einem Kennwort fragen (kein Warten auf Eingabe): fehlt es, scheitert der Aufruf
@@ -120,6 +141,10 @@ namespace Aitri.Resilienz
             // --local-encoding wirkt nur auf rclones lokales Backend (Quellen sowie lokale und UNC-Ziele);
             // Cloud-Ziele (Dropbox, OneDrive, Google Drive) behalten die Standardkodierung ihres Backends.
             psi.ArgumentList.Add("--local-encoding"); psi.ArgumentList.Add("None");
+            // Kennwort über --password-command (ForUserLogin): das Angebot endet in jedem Fall mit diesem Aufruf (Ende,
+            // Abbruch, Startfehler, Ausnahme) – using-Deklaration bis zum Ende der Methode.
+            using var offer = viaPipe ? HandOver.Offer(configPass) : null;
+            if (offer != null) { psi.ArgumentList.Add("--password-command"); psi.ArgumentList.Add(offer.Command); }
             // Fremde rclone-Einstellungen des Benutzers dürfen nie hineinwirken.
             var env = psi.Environment;
             var drop = new List<string>();
@@ -130,8 +155,9 @@ namespace Aitri.Resilienz
             }
             foreach (string k in drop) env.Remove(k);
             env["RCLONE_CONFIG"] = configFile;
-            if (configPass != null) env["RCLONE_CONFIG_PASS"] = configPass;
+            if (configPass != null && offer == null) env["RCLONE_CONFIG_PASS"] = configPass;
             foreach (var kv in ExtraEnv) env[kv.Key] = kv.Value;
+            if (offer != null) env.Remove("RCLONE_CONFIG_PASS");   // auch nicht über ExtraEnv
 
             var other = new List<string>();      // Zeilen, die kein JSON waren
             var sb = new StringBuilder();
