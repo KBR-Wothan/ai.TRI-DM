@@ -13,6 +13,13 @@ namespace Aitri.Resilienz
         public List<Rec> Junk = new List<Rec>(), Empty = new List<Rec>(), Dups = new List<Rec>();
         /// <summary>Die markierten KI-Hinweise (ohne Markierung keine).</summary>
         public List<Rec> Hints = new List<Rec>();
+        /// <summary>
+        /// Markierte KI-Hinweise auf die verbleibende Datei einer Gruppe inhaltlich gleicher Dateien, aus der „Bereinigen“ die anderen entfernt:
+        /// sie bleiben stehen (je Gruppe bleibt eine) und werden mit Grund <see cref="KeptReason"/> als übersprungen gemeldet.
+        /// </summary>
+        public List<Rec> HintsKept = new List<Rec>();
+        /// <summary>Grund (deutscher Schlüssel) für <see cref="HintsKept"/>.</summary>
+        public const string KeptReason = "von inhaltlich gleichen Dateien bleibt je Gruppe eine";
         /// <summary>Angezeigte KI-Hinweise, die mangels Markierung außen vor bleiben (für den Satz in der Rückfrage).</summary>
         public int HintsLeftOut;
         public int Count => Junk.Count + Empty.Count + Dups.Count + Hints.Count;
@@ -51,8 +58,19 @@ namespace Aitri.Resilienz
             if (marked)
             {
                 var taken = new HashSet<string>(plan.Junk.Concat(plan.Dups).Select(x => x.FullPath), StringComparer.OrdinalIgnoreCase);
+                // die übrigen Dateien einer Gleich-Gruppe, aus der „Bereinigen“ Kopien entfernt: je Gruppe bleibt eine – auch gegen einen Hinweis
+                var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (plan.Dups.Count > 0)
+                    foreach (DupGroup g in r.Dups)
+                        if (g.Files.Any(f => taken.Contains(f.Path)))
+                            foreach (ScanItem f in g.Files)
+                                if (!taken.Contains(f.Path)) kept.Add(f.Path);
                 foreach (Rec x in scope)
-                    if (x.Cat == C.KiHint && taken.Add(x.FullPath)) plan.Hints.Add(x);
+                {
+                    if (x.Cat != C.KiHint || !taken.Add(x.FullPath)) continue;
+                    if (kept.Contains(x.FullPath)) plan.HintsKept.Add(x);
+                    else plan.Hints.Add(x);
+                }
             }
             var picked = marked ? new HashSet<Rec>(scope, ReferenceEqualityComparer.Instance) : null;
             plan.HintsLeftOut = (shown ?? scope).Count(x => x.Cat == C.KiHint && (picked == null || !picked.Contains(x)));
@@ -93,7 +111,7 @@ namespace Aitri.Resilienz
         {
             switch (fix)
             {
-                case CheckFix.Clean: return recs.Count(x => IsClean(x, marked));
+                case CheckFix.Clean: return CleanCount(recs, marked);
                 case CheckFix.Repair: return recs.Where(x => x.Cat == C.Name && x.Problem != P.Dup).Select(x => x.FullPath).Distinct(StringComparer.Ordinal).Count();
                 case CheckFix.ShortNames: return recs.Count(x => x.Problem == P.LongName);
                 default: return recs.Count(x => x.Problem == P.LongPath);
@@ -110,13 +128,36 @@ namespace Aitri.Resilienz
             var repair = new HashSet<string>(StringComparer.Ordinal);
             foreach (Rec x in recs)
             {
-                if (IsClean(x, marked)) res[(int)CheckFix.Clean]++;
                 if (x.Cat == C.Name && x.Problem != P.Dup) repair.Add(x.FullPath);
                 if (x.Problem == P.LongName) res[(int)CheckFix.ShortNames]++;
                 else if (x.Problem == P.LongPath) res[(int)CheckFix.ShortPaths]++;
             }
             res[(int)CheckFix.Repair] = repair.Count;
+            res[(int)CheckFix.Clean] = CleanCount(recs, marked);
             return res;
+        }
+
+        /// <summary>
+        /// Zahl für „Bereinigen“: was <see cref="IsClean"/> erfasst; ein KI-Hinweis auf eine Datei, die schon als Datenmüll oder gleiche Kopie
+        /// zählt, zählt nicht noch einmal (wie <see cref="PlanClean"/> verschiebt er sie nur einmal).
+        /// </summary>
+        static int CleanCount(IEnumerable<Rec> recs, bool marked)
+        {
+            int n = 0;
+            var other = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var hints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Rec x in recs)
+            {
+                if (!IsClean(x, marked)) continue;
+                if (x.Cat == C.KiHint) hints.Add(x.FullPath);
+                else
+                {
+                    n++;
+                    if (x.Cat == C.Junk || x.Cat == C.Dup) other.Add(x.FullPath);
+                }
+            }
+            if (hints.Count > 0) n += hints.Count(h => !other.Contains(h));
+            return n;
         }
 
         /// <summary>

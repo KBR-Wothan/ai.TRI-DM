@@ -274,6 +274,58 @@ If ""filesTotal"" is larger than ""filesSent"", only a selection of the files wa
             return utc.Year < 1601 ? 0 : DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToFileTimeUtc();
         }
 
+        // ---------- Gültigkeit ----------
+
+        /// <summary>Spielraum beim Vergleich der Änderungszeit: 2 Sekunden (FAT und Netzlaufwerke runden), in FILETIME-Einheiten.</summary>
+        const long TimeSlack = 2 * 10_000_000L;
+
+        /// <summary>Grund (deutscher Schlüssel), wenn eine Datei seit dem Hinweis in Größe oder Änderungszeit geändert wurde.</summary>
+        public const string ChangedReason = "Datei hat sich seit dem Hinweis geändert";
+
+        /// <summary>
+        /// Ob die Datei eines Hinweises <paramref name="r"/> mit Größe <paramref name="size"/> und Änderungszeit <paramref name="writeTime"/>
+        /// (FILETIME, UTC) seit dem Hinweis geändert wurde. Ein Hinweis beruht nur auf Name und Merkmalen – danach gilt er nicht mehr.
+        /// </summary>
+        public static bool Changed(Rec r, long size, long writeTime)
+        {
+            ArgumentNullException.ThrowIfNull(r);
+            return size != r.Size || r.WriteTime != 0 && Math.Abs(writeTime - r.WriteTime) > TimeSlack;
+        }
+
+        /// <summary>Ob ein Hinweis noch gilt: die Datei ist da und seit dem Hinweis unverändert (<see cref="Changed"/>). Liest das Dateisystem.</summary>
+        public static bool StillValid(Rec r)
+        {
+            ArgumentNullException.ThrowIfNull(r);
+            return r.Cat == C.KiHint && Native.GetInfo(r.FullPath, out uint attr, out long size, out long wt, out _)
+                && (attr & 0x10) == 0 && !Changed(r, size, wt);
+        }
+
+        /// <summary>
+        /// Nach einem neuen Einlesen bzw. einer weiteren Prüfung: übernimmt die KI-Hinweise des vorigen Ergebnisses in <paramref name="r"/>, die
+        /// noch gelten (<see cref="StillValid"/>) und unter einem Prüfordner liegen (<paramref name="roots"/> und <see cref="CheckResult.Parts"/>).
+        /// Erst ein neuer Hinweislauf ersetzt die Hinweise. Liest das Dateisystem (nicht auf dem UI-Thread). Liefert die Zahl der übernommenen.
+        /// </summary>
+        public static int Keep(CheckResult r, IEnumerable<Rec> hints, IEnumerable<string> roots)
+        {
+            ArgumentNullException.ThrowIfNull(r);
+            ArgumentNullException.ThrowIfNull(hints);
+            ArgumentNullException.ThrowIfNull(roots);
+            List<string> under = roots.Concat(r.Parts.Select(x => x.Key)).Select(x => x.TrimEnd('\\')).Where(x => x.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var have = new HashSet<string>(r.Recs.Where(x => x.Cat == C.KiHint).Select(x => x.FullPath), StringComparer.OrdinalIgnoreCase);
+            int n = 0;
+            foreach (Rec h in hints)
+            {
+                string f = h.FullPath;
+                if (!under.Any(root => f.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase))) continue;
+                if (have.Contains(f) || !StillValid(h)) continue;
+                have.Add(f);
+                r.Recs.Add(h);
+                n++;
+            }
+            return n;
+        }
+
         static string KindText(HintKind k) => k switch
         {
             HintKind.Copy => P.HintCopy,
