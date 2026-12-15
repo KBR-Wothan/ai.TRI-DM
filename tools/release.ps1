@@ -56,8 +56,10 @@ Copy-Item (Join-Path $root 'licenses') (Join-Path $out 'licenses') -Recurse
 # Tesseract (Werkzeug fuer den Belegeingang, Fremdbestandteil: tools\tesseract mit tessdata, licenses, VERSION.txt) ins Paket nach
 # tools\tesseract. Vor 3b, damit jede Datei dort in THIRD-PARTY-NOTICES.md stehen muss; vor 4, damit sie mitgeprueft wird.
 & (Join-Path $root 'tools\get-tools.ps1')
-if ($LASTEXITCODE -ne 0) { Stop-Release 'get-tools.ps1 fehlgeschlagen (Tesseract fehlt).' }
+if ($LASTEXITCODE -ne 0) { Stop-Release 'get-tools.ps1 fehlgeschlagen (rclone oder Tesseract fehlt).' }
 Copy-Item (Join-Path $root 'tools\tesseract') (Join-Path $out 'tools\tesseract') -Recurse
+# rclone (Daten verteilen/Sichern, Kern Aitri.Resilienz; BackupPaths.Rclone: <Programmordner>\tools\rclone.exe), ebenfalls aus get-tools.ps1
+Copy-Item (Join-Path $root 'tools\rclone.exe') (Join-Path $out 'tools\rclone.exe')
 # README im Paket: relative Links auf Dateien, die nicht im Paket liegen (docs/...), zeigen auf dieselbe Datei im Repository auf
 # GitHub; Links auf mitgelieferte Dateien (LICENSE, THIRD-PARTY-NOTICES.md) bleiben relativ.
 $repoUrl = 'https://github.com/KBR-Wothan/ai.TRI-DM/blob/main/'

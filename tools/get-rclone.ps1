@@ -1,6 +1,6 @@
 # Stellt rclone.exe in tools\ bereit (aufgerufen von tools\get-tools.ps1). Uebernommen aus dem CSS ArchiveManager (tools\get-tools.ps1).
-# Gebraucht vom Kern Aitri.Resilienz (Sichern/Spiegeln) und seinen Tests (TestEnv.RepoRoot\tools\rclone.exe); ins Programmpaket
-# (build.cmd, release.ps1, THIRD-PARTY-NOTICES.md) kommt rclone erst mit der Oberflaeche "Daten verteilen" (Plan U4).
+# Gebraucht vom Kern Aitri.Resilienz (Sichern/Spiegeln) und seinen Tests (TestEnv.RepoRoot\tools\rclone.exe); seit U4 im Programmpaket
+# (build.cmd, release.ps1 -> <Programmordner>\tools\rclone.exe; THIRD-PARTY-NOTICES.md). Neue Version: dort mit anpassen.
 # Version und Pruefsumme stehen fest im Skript: Die Zip-Datei wird vor dem Entpacken per SHA-256 geprueft.
 # Bei neuer rclone-Version beide Werte aus https://downloads.rclone.org/v<Version>/SHA256SUMS uebernehmen.
 $ErrorActionPreference = 'Stop'

@@ -299,7 +299,7 @@ namespace Aitri.Resilienz
             // in einer Quelle oder eine Quelle darin, Ziele ineinander – auch mit denen anderer gespeicherter Aufträge (I1: deren
             // Abgleich löschte bzw. versionierte diese Sicherung). Sind die Aufträge nicht lesbar, läuft der Lauf mit Warnung.
             List<BackupJob> others = null;
-            try { others = BackupJobStore.Load(); }
+            try { others = BackupJobStore.LoadForConflicts(); }
             catch (Exception ex)
             {
                 rep.Warnings.Add(L.F("Die Aufträge sind nicht lesbar – ob ein Ziel eines anderen Auftrags in diesem Ziel liegt, wurde nicht geprüft: {0}", ex.Message));

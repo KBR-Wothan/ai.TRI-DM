@@ -415,14 +415,7 @@ namespace Aitri
             _ => L.T("gescheitert"),
         };
 
-        static string ReasonText(RunReason r) => r switch
-        {
-            RunReason.Schedule => L.T("nach Zeitplan"),
-            RunReason.AppStart => L.T("beim Programmstart"),
-            RunReason.Logon => L.T("bei der Anmeldung"),
-            RunReason.CommandLine => L.T("über die Kommandozeile"),
-            _ => L.T("von Hand"),
-        };
+        static string ReasonText(RunReason r) => r.Text();
 
         // ---------- KI: darf gesendet werden? ----------
 
