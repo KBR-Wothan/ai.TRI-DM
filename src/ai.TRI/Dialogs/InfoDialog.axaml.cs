@@ -36,8 +36,7 @@ namespace Aitri.Dialogs
         readonly List<string> _sections = new();
 
         /// <summary>
-        /// Was „Nach Updates suchen“ tut (öffnet die Seite der Veröffentlichungen im Browser, <see cref="IUiHost.OpenReleasePageAsync"/>); das
-        /// Fenster bleibt offen. Gesetzt vom Aufrufer; ohne tut der Knopf nichts.
+        /// Was „Nach Updates suchen“ tut (Updatefenster, <see cref="IUiHost.CheckUpdatesAsync"/>). Gesetzt vom Aufrufer; ohne tut der Knopf nichts.
         /// </summary>
         internal Func<Task>? CheckUpdates { get; set; }
 
@@ -69,7 +68,9 @@ namespace Aitri.Dialogs
             };
             UpdatesButton.Click += async (_, _) =>
             {
-                if (CheckUpdates is { } open) await open();
+                if (CheckUpdates is not { } open) return;
+                Close(true);
+                await open();
             };
             AddHandler(KeyDownEvent, OnScrollKey, RoutingStrategies.Tunnel);
         }

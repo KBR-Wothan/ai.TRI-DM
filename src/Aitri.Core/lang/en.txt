@@ -3942,3 +3942,52 @@
 4810	History not written
 4811	finished
 4812	{0} new, {1} changed, {2} deleted
+4813	Updates
+4814	Checking for updates …
+4815	ai.TRI {0} is up to date.
+4816	Version {0} is available (installed: {1}). The publisher's signature has been verified.
+4817	Installing closes ai.TRI together with the notification area; jobs running there are cancelled. The new version starts afterwards. If it does not start, the previous version is restored.
+4818	Downloading version {0} …
+4819	Installing the update. ai.TRI will restart shortly.
+4820	ai.TRI {0} is available. Install it via “Check for updates” (command palette or info window).
+4821	The update helper is missing from the program folder. Please update manually.
+4822	The program folder is read-only ({0}). Updates from within the program only work in a writable folder; please update manually via the release page.
+4823	Operations are still running. Please wait until they have finished, then install again.
+4824	The notification area cannot be closed. Please exit it via its menu and install again.
+4825	The update helper does not start: {0}
+4826	Exiting via the channel is not possible here.
+4827	This version cannot update itself (no verification key built in).
+4828	Version {0} has been released, but without a signed manifest. It can only be installed manually.
+4829	The signature of version {0} is invalid. The update is not offered.
+4830	Release and signed manifest do not match. The update is not offered.
+4831	The downloaded package does not have the expected size.
+4832	GitHub does not respond in time.
+4833	The response from GitHub is unexpectedly large.
+4834	Updates are only downloaded via HTTPS.
+4835	GitHub cannot be reached: {0}
+4836	The download was redirected to an unexpected address.
+4837	GitHub responds with error {0}.
+4838	The latest release has no valid version number.
+4839	The latest release is not a final version.
+4840	The response from GitHub cannot be read.
+4841	The signature of the update is invalid.
+4842	Version {0} is not newer than the installed one ({1}).
+4843	The package does not match the manifest.
+4844	The update was not installed: {0}
+4845	The update was not installed, the previous version is back: {0}
+4846	Version {0} could not be started. The previous version has been restored.
+4847	{0} The files are in {1}.
+4848	Manifest or signature missing or too large.
+4849	The update manifest has an invalid size.
+4850	The update manifest is invalid.
+4851	The checksum of the downloaded package does not match the signed manifest.
+4852	{0} is missing from the package.
+4853	The package contains invalid entries.
+4854	The folder for unpacking the update is not empty.
+4855	The new program is missing.
+4856	The previous version could not be fully restored: {0}
+4857	The update is not possible while ai.TRI is still running (for example another window or a job): {0}
+4858	ai.TRI – Update
+4859	Check _daily at startup (notice only, installation only on click)
+4860	_Release page
+4861	_Install and restart

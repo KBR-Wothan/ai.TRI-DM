@@ -65,10 +65,10 @@ namespace Aitri
         Task ShowInfoAsync();
 
         /// <summary>
-        /// „Nach Updates suchen“: öffnet die Seite der Veröffentlichungen des Repositorys im Browser (Standardprogramm für Adressen), im Hintergrund
-        /// – nie auf dem UI-Thread. ai.TRI fragt selbst nichts im Netz ab; ein Fehler kommt als Meldung.
+        /// „Nach Updates suchen“: das Updatefenster – fragt die Veröffentlichungen auf GitHub ab, bietet eine neuere Version mit gültiger Signatur
+        /// an und installiert sie auf Klick (Hilfsprozess, Neustart, Rücksprung bei Fehlern). Daneben der Weg über die Release-Seite.
         /// </summary>
-        Task OpenReleasePageAsync();
+        Task CheckUpdatesAsync();
 
         /// <summary>
         /// Kopier-/Verschiebedialog (F5/F6) mit dem Vorschlag (Ziel = Ordner des inaktiven Panels, Optionen aus den Einstellungen);

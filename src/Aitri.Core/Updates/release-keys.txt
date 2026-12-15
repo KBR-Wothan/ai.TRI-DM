@@ -1,0 +1,2 @@
+# Öffentliche Schlüssel für Updates aus dem Programm (ECDSA P-256): je Zeile Base64 von X‖Y (64 Bytes).
+# Erzeugt von tools\release-key.ps1; der private Schlüssel liegt nur beim Herausgeber. Ohne Zeile gibt es keine Updates aus dem Programm.

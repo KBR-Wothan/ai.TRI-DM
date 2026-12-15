@@ -461,7 +461,7 @@ namespace Aitri.Core.Tests
         [InlineData("app.queue", nameof(IUiHost.ShowQueueAsync))]
         [InlineData("app.quit", nameof(IUiHost.QuitAsync))]
         [InlineData("app.info", nameof(IUiHost.ShowInfoAsync))]
-        [InlineData("app.checkUpdates", nameof(IUiHost.OpenReleasePageAsync))]
+        [InlineData("app.checkUpdates", nameof(IUiHost.CheckUpdatesAsync))]
         [InlineData("view.columns", nameof(IUiHost.ShowColumnsAsync))]
         [InlineData("nav.favorites", nameof(IUiHost.EditFavoritesAsync))]
         [InlineData("nav.editPath", nameof(IUiHost.FocusPathEditAsync))]

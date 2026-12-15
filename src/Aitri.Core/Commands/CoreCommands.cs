@@ -350,8 +350,8 @@ namespace Aitri
             Add(r, "app.queue", "Aufträge anzeigen", AppCat, Always, c => c.Ui.ShowQueueAsync(), kiDirect: true);
             Add(r, "app.quit", "Beenden", AppCat, Always, c => c.Ui.QuitAsync(), keywords: "schließen ende exit", dangerous: true);
             Add(r, "app.info", "Über ai.TRI", AppCat, Always, c => c.Ui.ShowInfoAsync(), keywords: "über version lizenz hilfe");
-            // nur Palette und Info-Fenster; öffnet nur die Seite im Browser, ai.TRI fragt selbst nichts im Netz ab
-            Add(r, "app.checkUpdates", "Nach Updates suchen", AppCat, Always, c => c.Ui.OpenReleasePageAsync(),
+            // nur Palette und Info-Fenster; das Updatefenster fragt GitHub ab und installiert eine signierte neuere Version auf Klick
+            Add(r, "app.checkUpdates", "Nach Updates suchen", AppCat, Always, c => c.Ui.CheckUpdatesAsync(),
                 keywords: "update aktualisierung neue version release download");
             // Programmprotokoll (AppLog): sein Ordner als neuer Tab im aktiven Panel, Cursor auf der laufenden Datei – wie „Gehe zu Ordner“
             Add(r, @"app.log", "Programmprotokoll öffnen", AppCat, _ => AppLog.Folder != null, c => OpenLogFolderAsync(c.Ws),

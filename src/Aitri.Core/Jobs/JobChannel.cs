@@ -19,6 +19,8 @@ namespace Aitri
     /// <item><c>{"cmd":"run","job":"…","reason":"Manual","wait":true}</c> → <c>{"ok":true,"result":{…}}</c> nach dem Lauf; mit
     /// <c>"wait":false</c> → <c>{"ok":true}</c>, sobald der Lauf angestellt ist.</item>
     /// <item><c>{"cmd":"ping"}</c> → <c>{"ok":true}</c>.</item>
+    /// <item><c>{"cmd":"quit"}</c> → <c>{"ok":true}</c>, danach beendet sich der Infobereich wie mit „Beenden“ (vor einem Update aus dem
+    /// Programm, <see cref="JobChannelServer.QuitRequested"/>); ohne Empfänger ein Fehler.</item>
     /// <item>Alles andere (kein JSON, unbekannter Befehl, falsche Werte, Zeile über 64 KB, kein UTF-8) → <c>{"ok":false,"error":"…"}</c>; danach
     /// ist die Verbindung zu.</item>
     /// </list>
@@ -33,7 +35,7 @@ namespace Aitri
         /// <summary>Höchstlänge der Zusammenfassung im Ergebnis (Zeichen) – die Antwort bleibt sicher unter <see cref="MaxLine"/>.</summary>
         const int MaxSummary = 8 * 1024;
 
-        public const string Cmd = @"cmd", Run = @"run", Ping = @"ping", Job = @"job", Reason = @"reason", Wait = @"wait", Ok = @"ok",
+        public const string Cmd = @"cmd", Run = @"run", Ping = @"ping", Quit = @"quit", Job = @"job", Reason = @"reason", Wait = @"wait", Ok = @"ok",
             Error = @"error", Result = @"result";
 
         const string Outcome = @"outcome", ToTransfer = @"toTransfer", Proposed = @"proposed", AutoFiled = @"autoFiled", Errors = @"errors",
@@ -178,6 +180,12 @@ namespace Aitri
         readonly object _sync = new();
         bool _started, _disposed;
         NamedPipeServerStream? _listening;
+
+        /// <summary>
+        /// „quit“: der Infobereich soll sich beenden (vor einem Update). Wird nach der Antwort aufgerufen (Thread des Pools); null = „quit“ wird
+        /// abgelehnt.
+        /// </summary>
+        public Action? QuitRequested { get; set; }
 
         public JobChannelServer(string pipeName, JobHost host)
         {
@@ -366,6 +374,15 @@ namespace Aitri
                 {
                     case JobChannelProtocol.Ping:
                         return JobChannelProtocol.OkLine(null);
+                    case JobChannelProtocol.Quit:
+                        if (QuitRequested is not { } quit) return JobChannelProtocol.ErrorLine(L.T("Beenden über den Kanal ist hier nicht möglich."));
+                        // erst antworten, dann beenden (die Antwort geht vor dem Schließen des Kanals hinaus)
+                        _ = Task.Run(async () =>
+                        {
+                            await Task.Delay(200).ConfigureAwait(false);
+                            quit();
+                        });
+                        return JobChannelProtocol.OkLine(null);
                     case JobChannelProtocol.Run:
                         if (!root.TryGetProperty(JobChannelProtocol.Job, out JsonElement job) || job.ValueKind != JsonValueKind.String
                             || string.IsNullOrWhiteSpace(job.GetString()))
@@ -539,6 +556,37 @@ namespace Aitri
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
                 return false;   // nimmt an, antwortet aber nicht: wie kein Infobereich
+            }
+            catch (Exception e) when (e is IOException or DecoderFallbackException or JsonException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Bittet den Infobereich-Prozess, sich zu beenden (vor einem Update). True, wenn er zugesagt hat oder keiner läuft; false, wenn einer
+        /// läuft und ablehnt oder nicht antwortet.
+        /// </summary>
+        public static async Task<bool> TryQuitAsync(string pipeName, CancellationToken ct)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(pipeName);
+            using NamedPipeClientStream? pipe = await ConnectAsync(pipeName, ct).ConfigureAwait(false);
+            if (pipe == null) return true;
+            using var answer = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            answer.CancelAfter(ResponseTimeout);
+            try
+            {
+                await JobChannelProtocol.WriteLineAsync(pipe, JobChannelProtocol.Json(w => w.WriteString(JobChannelProtocol.Cmd, JobChannelProtocol.Quit)),
+                    answer.Token).ConfigureAwait(false);
+                string? line = await JobChannelProtocol.ReadLineAsync(pipe, answer.Token).ConfigureAwait(false);
+                if (line == null) return false;
+                using JsonDocument doc = JsonDocument.Parse(line, JobChannelProtocol.ParseOptions);
+                return doc.RootElement.ValueKind == JsonValueKind.Object
+                    && doc.RootElement.TryGetProperty(JobChannelProtocol.Ok, out JsonElement ok) && ok.ValueKind == JsonValueKind.True;
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                return false;
             }
             catch (Exception e) when (e is IOException or DecoderFallbackException or JsonException)
             {

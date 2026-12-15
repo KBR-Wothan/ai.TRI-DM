@@ -101,42 +101,54 @@ namespace Aitri.Tests
         }
 
         /// <summary>
-        /// Stand 5: „Nach Updates suchen“ steht in der Palette (ohne Taste) und als Knopf im Infofenster; beide öffnen nur die Seite der
-        /// Veröffentlichungen über die Shell (Ersatz: aufgezeichnet), ai.TRI selbst fragt nichts im Netz ab.
+        /// „Nach Updates suchen“ steht in der Palette (ohne Taste) und als Knopf im Infofenster; beide öffnen das Updatefenster. Ohne
+        /// vertrauten Schlüssel (Ersatz) meldet es das und bietet die Release-Seite an (über die Shell, aufgezeichnet).
         /// </summary>
         [AvaloniaFact]
-        public void CheckUpdates_InPaletteAndInfo_OpensReleasePage()
+        public void CheckUpdates_InPaletteAndInfo_OpensUpdateWindow()
         {
             using var env = new TestEnv();
             string a = env.Folder("a", "eins.txt");
             var platform = new FakePlatform();
             var (w, rt) = Open(env, a, a, platform);
-            string url = InfoDialog.RepositoryUrl + "/releases";
-            Assert.EndsWith("/ai.TRI-DM/releases", url);
-            Assert.Empty(platform.OpenDefaultCalls);
+            Func<Aitri.Updates.UpdateClient> before = UiHost.UpdateClientFactory;
+            UiHost.UpdateClientFactory = () => new Aitri.Updates.UpdateClient(new System.Net.Http.HttpClient(), []);
+            try
+            {
+                string url = InfoDialog.RepositoryUrl + "/releases";
+                Assert.EndsWith("/ai.TRI-DM/releases", url);
 
-            // Palette
-            Press(w, Key.P, PhysicalKey.P, RawInputModifiers.Control);
-            var palette = WaitForOverlay<CommandPalette>(w);
-            Pump.Until(() => palette.QueryBox.IsFocused);
-            w.KeyTextInput("updates");
-            Pump.Until(() => palette.Items.Count > 0 && palette.Items[0].Id == "app.checkUpdates");
-            Assert.Equal("Nach Updates suchen", palette.Items[0].Name);
-            Press(w, Key.Enter, PhysicalKey.Enter);
-            Pump.Until(() => platform.OpenDefaultCalls.Count == 1);
-            Assert.Equal(url, platform.OpenDefaultCalls.Single());
-            Assert.Empty(rt.Services.Keys.Effective("app.checkUpdates"));                    // nur Palette und Info-Fenster
+                // Palette
+                Press(w, Key.P, PhysicalKey.P, RawInputModifiers.Control);
+                var palette = WaitForOverlay<CommandPalette>(w);
+                Pump.Until(() => palette.QueryBox.IsFocused);
+                w.KeyTextInput("updates");
+                Pump.Until(() => palette.Items.Count > 0 && palette.Items[0].Id == "app.checkUpdates");
+                Assert.Equal("Nach Updates suchen", palette.Items[0].Name);
+                Press(w, Key.Enter, PhysicalKey.Enter);
+                var dlg = WaitForOverlay<UpdateDialog>(w);
+                Pump.Until(() => dlg.StatusText.Contains("kein Prüfschlüssel"));
+                Assert.False(dlg.CanInstall);
+                Assert.Empty(rt.Services.Keys.Effective("app.checkUpdates"));                    // nur Palette und Info-Fenster
+                Pump.Until(() => dlg.PageButtonCtl.IsVisible);
+                dlg.PageButtonCtl.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump.Until(() => platform.OpenDefaultCalls.Count == 1);
+                Assert.Equal(url, platform.OpenDefaultCalls.Single());
+                Press(w, Key.Escape, PhysicalKey.Escape);
+                Pump.Until(() => dlg.IsClosed);
 
-            // Infofenster: der Knopf, das Fenster bleibt offen
-            w.Execute("app.info");
-            var info = WaitForOverlay<InfoDialog>(w);
-            Pump.Until(() => info.AcceptsInput);
-            Assert.Equal("Nach _Updates suchen", info.UpdatesButtonCtl.Content);
-            info.UpdatesButtonCtl.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Pump.Until(() => platform.OpenDefaultCalls.Count == 2);
-            Assert.Equal(url, platform.OpenDefaultCalls.Last());
-            Assert.Same(info, Overlays(w).Current);
-            Press(w, Key.Escape, PhysicalKey.Escape);
+                // Infofenster: der Knopf schließt es und öffnet das Updatefenster
+                w.Execute("app.info");
+                var info = WaitForOverlay<InfoDialog>(w);
+                Pump.Until(() => info.AcceptsInput);
+                Assert.Equal("Nach _Updates suchen", info.UpdatesButtonCtl.Content);
+                info.UpdatesButtonCtl.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                var dlg2 = WaitForOverlay<UpdateDialog>(w);
+                Assert.True(info.IsClosed);
+                Press(w, Key.Escape, PhysicalKey.Escape);
+                Pump.Until(() => dlg2.IsClosed);
+            }
+            finally { UiHost.UpdateClientFactory = before; }
             w.Close();
         }
 

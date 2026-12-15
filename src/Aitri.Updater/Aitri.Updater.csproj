@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Hilfsprozess der Updates aus dem Programm: tauscht die Programmdateien aus, wenn ai.TRI beendet ist, startet die neue Fassung und
+       springt zurück, wenn sie nicht startet. Prüft Signatur, Prüfsumme und Paket selbst noch einmal (mit den Schlüsseln aus seinem eigenen
+       Aitri.Core.dll). Ohne Konsolenfenster. Liegt neben ai.TRI.exe. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>aitri-updater</AssemblyName>
+    <RootNamespace>Aitri</RootNamespace>
+    <ApplicationIcon>..\..\assets\logo\aitri.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
+  </ItemGroup>
+</Project>
