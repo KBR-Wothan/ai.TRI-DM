@@ -430,7 +430,7 @@ namespace Aitri.Core.Tests
             Assert.True(m.IsReserved(K("Meta+D2")));
             Assert.True(m.IsReserved(K("Ctrl+D1")));
             Assert.False(KeyMap.FromTemplate("commander").IsReserved(K("Meta+D2")));
-            // Bereichsknöpfe: Strg+1 … Strg+6 (Mac auch Cmd+1 … Cmd+6), in der Reihenfolge der Leiste
+            // Bereichsmenüs: Strg+1 … Strg+6 (Mac auch Cmd+1 … Cmd+6), in der Reihenfolge der Menüleiste
             Assert.True(m.IsReserved(K("Meta+D6")));
             Assert.False(m.IsReserved(K("Meta+D7")));
             Assert.Equal(5, m.AreaOf(K("Meta+D6")));
