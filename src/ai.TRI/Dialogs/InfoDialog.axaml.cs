@@ -41,10 +41,32 @@ namespace Aitri.Dialogs
         /// </summary>
         internal Func<Task>? CheckUpdates { get; set; }
 
+        /// <summary>
+        /// Was „Programmprotokoll“ tut (Ordner des Protokolls als Tab, <see cref="CoreCommands.OpenLogFolderAsync"/>); das Fenster schließt vorher.
+        /// Ohne (kein Protokoll) ist der Knopf nicht zu sehen.
+        /// </summary>
+        internal Func<Task>? OpenLog
+        {
+            get => _openLog;
+            set
+            {
+                _openLog = value;
+                LogButton.IsVisible = value != null;
+            }
+        }
+
+        Func<Task>? _openLog;
+
         public InfoDialog()
         {
             InitializeComponent();
             CloseButtonCtl.Click += (_, _) => Close(true);
+            LogButton.Click += async (_, _) =>
+            {
+                if (_openLog is not { } open) return;
+                Close(true);
+                await open();
+            };
             UpdatesButton.Click += async (_, _) =>
             {
                 if (CheckUpdates is { } open) await open();

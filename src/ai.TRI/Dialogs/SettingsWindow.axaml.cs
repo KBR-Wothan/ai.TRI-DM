@@ -105,6 +105,7 @@ namespace Aitri.Dialogs
                 new(@"mcp", McpRow, McpButton, McpButton, McpGroup, McpInfo),
                 new(@"trayAtLogon", TrayAtLogonBox, TrayAtLogonBox, TrayAtLogonBox, JobsGroup),
                 new("place", PlaceRow, PlaceLabel, null, PlaceGroup),
+                new(@"log", LogRow, LogLabel, null, PlaceGroup, LogInfo),
             });
             AddViewerButton.Click += (_, _) => AddRule(viewers: true);
             AddEditorButton.Click += (_, _) => AddRule(viewers: false);
@@ -356,12 +357,23 @@ namespace Aitri.Dialogs
                 LanguageBox.SelectedIndex = Array.IndexOf(L.Codes, _s.Language) + 1;   // unbekannt: wie das System
                 ShowKeysTemplate();
                 PlaceKind.Text = _portable ? L.T("portabel (neben dem Programm)") : L.T("APPDATA (im Benutzerprofil)");
+                ShowLog();
                 ShowRules(viewers: true);
                 ShowRules(viewers: false);
                 ShowKi();
             }
             finally { _updating = false; }
             Filter();
+        }
+
+        /// <summary>Programmprotokoll: Pfad der Datei und was darin steht; ohne Protokoll der Grund.</summary>
+        void ShowLog()
+        {
+            LogPath.Text = AppLog.FilePath ?? "";
+            LogPath.IsVisible = AppLog.FilePath != null;
+            LogInfo.Text = AppLog.FilePath != null
+                ? L.T("Start und Ende, Warnungen, Fehler und Abbrüche, Suchindex, KI-Aufrufe und Job-Läufe – ohne Dateiinhalte und Schlüssel. Höchstens fünf Dateien zu je 1 MB. Öffnen: Befehlspalette, „Programmprotokoll öffnen“.")
+                : L.T("Es wird kein Programmprotokoll geschrieben: Der Einstellungsordner ist nicht beschreibbar.");
         }
 
         // ---- Programme ----

@@ -1,5 +1,7 @@
 using System;
+using System.IO;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Avalonia;
 
 namespace Aitri
@@ -34,6 +36,54 @@ namespace Aitri
         /// <summary>Alles außer <c>--mcp</c>; eigene Methode, damit die Brücke Avalonia nicht einmal lädt.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         static int Run(string[] args)
+        {
+            string? process = ProcessName(args);
+            if (process != null) StartLog(process);
+            int exit = -1;
+            try
+            {
+                exit = RunCore(args);
+                return exit;
+            }
+            finally
+            {
+                if (process != null) AppLog.Stop(@"Ende " + process + @", Rückgabewert " + exit);
+            }
+        }
+
+        /// <summary>Wie der Prozess im Programmprotokoll heißt; null = kein Protokoll (Selbsttest: er verändert nichts beim Nutzer).</summary>
+        internal static string? ProcessName(string[] args)
+        {
+            if (args.Length == 0) return @"Fenster";
+            return args[0] switch
+            {
+                CommandLineJob.Option => @"Job",
+                TrayMode.Option => @"Infobereich",
+                SelfTest.Option => null,
+                _ => @"Fenster",
+            };
+        }
+
+        /// <summary>
+        /// Programmprotokoll im Einstellungsordner (<see cref="AppLog"/>), wenn dort gespeichert werden darf. Die Startzeile nennt Version,
+        /// Betriebssystem, .NET und den Einstellungsordner – keine Angaben des Nutzers.
+        /// </summary>
+        static void StartLog(string process)
+        {
+            try
+            {
+                SettingsPlace place = Startup.ResolvePlace(AppContext.BaseDirectory);
+                if (!place.CanSave) return;
+                AppLog.Start(place.Dir, process, @"Start " + process + @", " + AppInfo.Title + @", " + RuntimeInformation.OSDescription + @", .NET "
+                    + Environment.Version + @", Einstellungsordner " + (place.Portable ? @"portabel" : @"APPDATA") + @": " + place.Dir);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                // ohne Protokoll weiter: das Programm startet trotzdem
+            }
+        }
+
+        static int RunCore(string[] args)
         {
             if (args.Length > 0 && args[0] == CommandLineJob.Option) return CommandLineJob.RunFromArgs(args);
             if (args.Length > 0 && args[0] == TrayMode.Option) return TrayMode.RunFromArgs(args);

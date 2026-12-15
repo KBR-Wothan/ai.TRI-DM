@@ -291,6 +291,11 @@ public sealed class Indexer : IAsyncDisposable
             _walking++;
         }
         Raise();
+        // Programmprotokoll: Anfang und Ende jedes Durchgangs (alle 15 Minuten zwei Zeilen), nicht erreichbare Suchorte, Abbruch
+        var watch = Stopwatch.StartNew();
+        int unreachable = 0;
+        string end = @"abgebrochen";
+        AppLog.Info(@"Suchindex: Abgleich beginnt, " + these.Count + @" Suchort(e)");
         try
         {
             foreach (SearchLocation l in these)
@@ -303,6 +308,8 @@ public sealed class Indexer : IAsyncDisposable
                     if (!await IsReachableAsync(l.Path, token).ConfigureAwait(false))
                     {
                         Unreachable(l.Path);
+                        unreachable++;
+                        AppLog.Info(@"Suchindex: Suchort nicht erreichbar: " + l.Path);
                         continue;
                     }
                     Reachable(l.Path);
@@ -321,9 +328,11 @@ public sealed class Indexer : IAsyncDisposable
                     Trace.TraceError(@"Indexer: Abgleich von " + l.Path + @" warf " + e);
                 }
             }
+            end = @"fertig";
         }
         finally
         {
+            AppLog.Info(@"Suchindex: Abgleich " + end + @" nach " + (long)watch.Elapsed.TotalSeconds + @" s" + (unreachable > 0 ? @", " + unreachable + @" Suchort(e) nicht erreichbar" : ""));
             lock (_lock) _walking--;
             SetRoot(null);
             _pass.Release();

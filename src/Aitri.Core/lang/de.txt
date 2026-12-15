@@ -4641,3 +4641,9 @@
 4783	check.kiHints
 4784	KI-Aufräum-Hinweise …
 4785	{0} gewählte Einträge oder Ordner nicht lesbar – nicht angesehen
+4786	Start und Ende, Warnungen, Fehler und Abbrüche, Suchindex, KI-Aufrufe und Job-Läufe – ohne Dateiinhalte und Schlüssel. Höchstens fünf Dateien zu je 1 MB. Öffnen: Befehlspalette, „Programmprotokoll öffnen“.
+4787	Es wird kein Programmprotokoll geschrieben: Der Einstellungsordner ist nicht beschreibbar.
+4788	Programmprotokoll öffnen
+4789	protokoll log logdatei fehler absturz diagnose
+4790	_Programmprotokoll
+4791	Programmprotokoll

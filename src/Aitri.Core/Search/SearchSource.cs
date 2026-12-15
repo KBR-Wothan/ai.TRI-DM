@@ -100,6 +100,7 @@ namespace Aitri
             _live = run;
             run.Watch.Start();
             bool finished = false;
+            string? outcome = null;   // fürs Programmprotokoll; null = gescheitert (Ausnahme geht weiter)
             try
             {
                 await _engine.RunAsync(Query, hits =>
@@ -109,16 +110,28 @@ namespace Aitri
                 }, run.Gaps, ct).ConfigureAwait(false);
                 IReadOnlyList<string> problems = run.Gaps.Problems;
                 if (problems.Count > 0) sink.Incomplete(string.Join(@" · ", problems));
+                outcome = problems.Count > 0 ? @"unvollständig: " + string.Join(@" · ", problems) : @"fertig";
                 finished = true;
             }
             catch (SearchAbortedException e)
             {
                 sink.Incomplete(e.Message);
+                outcome = @"abgebrochen: " + e.Message;
                 finished = true;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                outcome = @"vom Nutzer abgebrochen";
+                throw;
             }
             finally
             {
                 run.Watch.Stop();
+                // ohne den Suchbegriff (Eingabe des Nutzers), nur Art, Ergebnis, Zahlen
+                string line = @"Suche " + (_content ? @"mit Inhalt " : "") + (outcome ?? @"gescheitert") + @", " + run.Hits + @" Treffer in "
+                    + run.Watch.ElapsedMilliseconds + @" ms";
+                if (outcome is null || outcome.StartsWith(@"abgebrochen:", StringComparison.Ordinal)) AppLog.Warn(line);
+                else AppLog.Info(line);
                 if (finished) _shown = run;   // die Liste wird durch diese ersetzt
                 else if (_shown == null)
                 {
