@@ -155,12 +155,13 @@ namespace Aitri
 
         /// <summary>
         /// Der Text einer Prüfsummendatei aus ihren Bytes: Kodierung über <see cref="EncodingDetector"/> (BOM, gültiges UTF-8, UTF-16 ohne BOM,
-        /// sonst Windows-1252); das BOM gehört nicht zum Text.
+        /// sonst Windows-1252); das BOM gehört nicht zum Text. Erkannt wird über die ganze Datei (sie ist ohnehin im Speicher und klein): eine
+        /// lange Liste, die vorn reines ASCII ist und erst weiter hinten Umlaute in Windows-1252 hat, ist kein UTF-8.
         /// </summary>
         public static string Decode(byte[] bytes)
         {
             ArgumentNullException.ThrowIfNull(bytes);
-            Encoding enc = EncodingDetector.Detect(bytes.AsSpan(0, Math.Min(bytes.Length, 64 * 1024)));
+            Encoding enc = EncodingDetector.Detect(bytes);
             byte[] preamble = enc.GetPreamble();
             int skip = preamble.Length > 0 && bytes.AsSpan().StartsWith(preamble) ? preamble.Length : 0;
             return enc.GetString(bytes, skip, bytes.Length - skip);
