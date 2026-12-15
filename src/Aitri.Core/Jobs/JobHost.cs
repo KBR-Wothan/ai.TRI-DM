@@ -164,7 +164,10 @@ namespace Aitri
                     continue;
                 }
                 Raise(() => Started?.Invoke(e.Name));
+                AppLog.Info(@"Job „" + e.Name + @"“ beginnt (" + e.Reason + @")");
+                var watch = Stopwatch.StartNew();
                 RunResult? result = await RunOneAsync(e).ConfigureAwait(false);
+                LogEnd(e.Name, result, watch.Elapsed);
                 lock (_sync)
                 {
                     if (_entries.TryGetValue(e.Name, out Entry? current) && current == e) _entries.Remove(e.Name);
@@ -173,6 +176,23 @@ namespace Aitri
                 if (result != null) e.Done.TrySetResult(result);
                 else e.Done.TrySetCanceled(e.Cts.Token);
             }
+        }
+
+        /// <summary>Ende eines Laufs ins Programmprotokoll: Ergebnis, Zahlen, Dauer; die Zusammenfassung nur, wenn er nicht gelang.</summary>
+        static void LogEnd(string name, RunResult? r, TimeSpan took)
+        {
+            string head = @"Job „" + name + @"“ ";
+            string secs = ((long)took.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture) + @" s";
+            if (r == null)
+            {
+                AppLog.Info(head + @"abgebrochen nach " + secs);
+                return;
+            }
+            string line = head + r.Outcome + @" nach " + secs + @": Transfer " + r.ToTransfer + @", Vorschläge " + r.Proposed + @", abgelegt "
+                + r.AutoFiled + @", Fehler " + r.Errors + @", wartend " + r.Waiting + @", Tokens " + r.InputTokens + @"/" + r.OutputTokens
+                + (r.InputUnreachable ? @", Eingang nicht erreichbar" : "");
+            if (r.Outcome is RunOutcome.Failed or RunOutcome.InvalidJob) AppLog.Warn(line + @" – " + r.Summary);
+            else AppLog.Info(line);
         }
 
         /// <summary>Ein Lauf: Job lesen, Ausführung wählen, ausführen. Null = abgebrochen.</summary>

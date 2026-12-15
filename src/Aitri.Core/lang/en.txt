@@ -3917,11 +3917,17 @@
 4781	{0} answers discarded
 4782	ai clean up tidy hints copy duplicate version old large installer download temp disk space
 4784	AI clean-up hints …
-4786	Select several findings: click the check boxes, Space, Ctrl+click, Shift+click, Ctrl+A; non-adjacent ones by keyboard only: Ctrl+arrow and Space; the check box in the header marks all or none. All actions act on the selected findings – if nothing is selected, on all shown (delete permanently only on selected ones); the number is on the button. Clean up moves to quarantine; changes can be undone via Undo in the main window, permanent deletion cannot. Enter: show in files · {0}: menu · F5: check again · Esc: close
-4787	Unmark all findings
-4788	Unmark all shown findings
-4789	{0} entries not readable – not looked at
-4790	checked
-4791	not checked
-4792	The name must not contain control characters.
-4793	for example 1234.50
+4786	Start and end, warnings, errors and cancellations, search index, AI calls and job runs – without file contents or keys. At most five files of 1 MB each. To open: command palette, “Open program log”.
+4787	No program log is written: the settings folder is not writable.
+4788	Open program log
+4789	log logfile protocol error crash diagnostics
+4790	Program _log
+4791	Program log
+4792	Select several findings: click the check boxes, Space, Ctrl+click, Shift+click, Ctrl+A; non-adjacent ones by keyboard only: Ctrl+arrow and Space; the check box in the header marks all or none. All actions act on the selected findings – if nothing is selected, on all shown (delete permanently only on selected ones); the number is on the button. Clean up moves to quarantine; changes can be undone via Undo in the main window, permanent deletion cannot. Enter: show in files · {0}: menu · F5: check again · Esc: close
+4793	Unmark all findings
+4794	Unmark all shown findings
+4795	{0} entries not readable – not looked at
+4796	checked
+4797	not checked
+4798	The name must not contain control characters.
+4799	for example 1234.50

@@ -353,8 +353,23 @@ namespace Aitri
             // nur Palette und Info-Fenster; öffnet nur die Seite im Browser, ai.TRI fragt selbst nichts im Netz ab
             Add(r, "app.checkUpdates", "Nach Updates suchen", AppCat, Always, c => c.Ui.OpenReleasePageAsync(),
                 keywords: "update aktualisierung neue version release download");
+            // Programmprotokoll (AppLog): sein Ordner als neuer Tab im aktiven Panel, Cursor auf der laufenden Datei – wie „Gehe zu Ordner“
+            Add(r, @"app.log", "Programmprotokoll öffnen", AppCat, _ => AppLog.Folder != null, c => OpenLogFolderAsync(c.Ws),
+                keywords: "protokoll log logdatei fehler absturz diagnose",
+                whyNot: _ => L.T("Es wird kein Programmprotokoll geschrieben: Der Einstellungsordner ist nicht beschreibbar."));
             // wie ein Rechtsklick auf die Cursorzeile (Kontextmenü-Taste, Umschalt+F10; Mac: eigene Taste)
             Add(r, "app.contextMenu", "Rechtsklickmenü", AppCat, Always, c => c.Ui.ShowContextMenuAsync(), inPalette: false);
+        }
+
+        /// <summary>
+        /// Öffnet den Ordner des Programmprotokolls (<see cref="AppLog.Folder"/>) als neuen Tab im aktiven Panel, der Cursor auf
+        /// <see cref="AppLog.FileName"/>. Ohne Protokoll: nichts.
+        /// </summary>
+        public static Task OpenLogFolderAsync(Workspace ws)
+        {
+            ArgumentNullException.ThrowIfNull(ws);
+            AppLog.Flush();   // was eben geschah, steht dann schon in der Datei
+            return AppLog.Folder is { } dir ? ws.Active.OpenTabAsync(dir, AppLog.FileName) : Task.CompletedTask;
         }
 
         // ---- Suchindex ----
