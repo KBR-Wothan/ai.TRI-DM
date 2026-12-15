@@ -6,7 +6,8 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 6 (Version 0.6.0, aktuell 0.6.1) liegt vor: KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0* und *Version 0.6.1*). Davor kam **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
+**Aktuell ist Version 0.7.0: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*).
+Davor kam **Stand 6 (Version 0.6.0, bis 0.6.1): KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0* und *Version 0.6.1*), davor **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
 Übersichten** beschreibt man aus Bausteinen; ai.TRI rechnet sie bei jedem Öffnen aus den Belegdaten neu. Als **MCP-Server** lässt ai.TRI
@@ -183,6 +184,22 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 - **Favoritenreiter** (0.4.2): Doppelklick auf einen Ordner-Reiter (oder „Favoritenreiter an/aus“) heftet ihn an – er steht links, öffnet
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
+
+**Version 0.7.0 – Daten verteilen: Spiegeln:** Ein Ordner lässt sich jetzt als **Job** spiegeln. Menü „Daten verteilen“ › „Spiegeln …“
+öffnet das Fenster **„Daten verteilen › Spiegeln“** mit allen Spiegel-Jobs, ihrem letzten Lauf und dem Ergebnis je Ziel; der Job-Editor
+legt Name, Quelle, Ziele und Zeitplan fest. Ziele sind **lokale Ordner, Netzordner, Dropbox,
+OneDrive und Google Drive**; die Cloud-Konten verwaltet das Fenster **„Cloud-Konten“** (anmelden, neu anmelden bei abgelaufener
+Anmeldung, abmelden, solange kein Ziel das Konto nutzt). Der **Probelauf** zeigt, was ein Lauf ändern würde, ohne am Ziel etwas zu
+ändern. Ein regulärer Lauf vertraut dem lokalen Stand; der **Abgleichlauf** vergleicht das Ziel vollständig und holt auch dort von Hand
+gelöschte oder geänderte Dateien nach. Für Aufgabenplanung und Skripte gibt es `ai.TRI.exe --cli job <Name> [ziel=…] [full=1] [dryrun=1]`
+mit den **Rückgabewerten des ArchiveManagers** (0 in Ordnung, 2 falscher Aufruf, 3 Job oder Ziel nicht gefunden, 4 rclone fehlt, 5 Jobs
+nicht lesbar, 13 Fehler, 14 Ziel nicht erreichbar, 15 läuft bereits, 16 Anmeldung, 17 Speicher voll, 18 gesperrt).
+**Vorsicht:** Ein Spiegel **löscht am Ziel, was in der Quelle nicht (mehr) liegt.** Eine Bestätigung vor dem ersten echten Lauf kommt
+mit der nächsten Version – bis dahin zuerst einen **Probelauf** machen und nur in **leere oder eigene Zielordner** spiegeln.
+Neu sind außerdem **Updates direkt aus dem Programm** (siehe *Updates*): Noch ist kein Signaturschlüssel eingebaut, deshalb bietet ai.TRI
+noch keine Updates an – bis dahin von Hand aktualisieren. Und bei der Cloud-Anmeldung steht das **Kennwort der rclone-Konfiguration
+nicht mehr in der Umgebung** des Browsers, den rclone öffnet: rclone bekommt es über eine benannte Pipe, die nur der angemeldete Benutzer
+lesen kann und die nach dem ersten Lesen schließt.
 
 **Version 0.6.1 – Kleinigkeiten:** Neu ist das Programmprotokoll `Protokolle\ai.TRI.log`: Start und Ende, Warnungen und Fehler, KI-Aufrufe und Job-Läufe, nie Dateiinhalte (öffnen über die Befehlspalette „Programmprotokoll öffnen“; siehe *Einstellungen (portabel)*). Im Prüffenster sagt das Kästchen in der Kopfzeile, ob ein Klick alle markiert oder die Markierung
 aufhebt, der Hinweis nennt Strg+Pfeil und Leertaste für nicht benachbarte Befunde, und eine neue Auswahl während der Abfrage meldet kein
@@ -1705,8 +1722,10 @@ Windows-Benutzernamen, den Rechnernamen, Build-Pfade und UNC-Pfade durchsucht; s
 `publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als `.sha256`-Datei), dazu das **signierte Manifest** für Updates aus
 dem Programm (`.manifest.json` und `.manifest.json.sig`; Windows fragt dabei nach dem Kennwort des Schlüssels). Zum Release gehören alle vier
 Dateien. Den Signaturschlüssel legt einmalig `tools\release-key.ps1` an (nicht exportierbar, mit Kennwort, im Schlüsselspeicher des
-angemeldeten Benutzers); es trägt den öffentlichen Teil in `src/Aitri.Core/Updates/release-keys.txt` ein, der dann eingecheckt wird. Fehlt
-der Schlüssel oder steht er dort nicht, bricht `build.cmd release` ab.
+angemeldeten Benutzers); es trägt den öffentlichen Teil in `src/Aitri.Core/Updates/release-keys.txt` ein, der dann eingecheckt wird. Steht
+dort ein Schlüssel, aber der eigene fehlt oder passt nicht, bricht `build.cmd release` ab (die Nutzer könnten das Update sonst nicht prüfen).
+Ist noch gar kein Schlüssel eingerichtet (keine Zeile in `release-keys.txt` und kein Schlüssel im Schlüsselspeicher), entsteht das Release
+mit einem Hinweis ohne Manifest – dann gehören nur Zip und `.sha256` dazu, und Updates aus dem Programm gibt es erst danach.
 
 **PDFsharp bleibt auf genau Version 6.2.4** (`[6.2.4]` in `src/Aitri.Pdf/Aitri.Pdf.csproj`, MIT-Lizenz): Ab Version 6.5 steht PDFsharp
 unter der AGPL-3.0 (oder einer kaufbaren Lizenz) – es darf deshalb nicht aktualisiert werden, auch nicht bei einem allgemeinen Update
