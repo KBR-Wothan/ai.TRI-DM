@@ -46,6 +46,12 @@ namespace Aitri
         public long NestedLimit { get; }
         public long QuickViewLimit { get; }
 
+        /// <summary>Nur für Tests: wie viele Entpackvorgänge gerade als laufend gezählt sind.</summary>
+        internal int ActiveForTest
+        {
+            get { lock (_gate) return _active; }
+        }
+
         /// <summary>Der Arbeitsordner; null, solange nichts entpackt wurde.</summary>
         public string? Folder
         {
@@ -86,17 +92,25 @@ namespace Aitri
             {
                 // Ordner nur anlegen, solange nicht aufgeräumt ist (unter der Sperre: Dispose sieht danach dieses Entpacken als laufend)
                 ObjectDisposedException.ThrowIf(_disposed, this);
-                if (_dir == null)
+                try
                 {
-                    // liegengebliebene Arbeitsordner (Beenden, ohne zu warten; Absturz) nach einem Tag wegräumen
-                    WorkDirs.RemoveStale(_root, DateTime.UtcNow);
-                    string d = Path.Combine(_root, WorkDirs.NewName());
-                    Directory.CreateDirectory(d);
-                    _dir = d;
+                    if (_dir == null)
+                    {
+                        // liegengebliebene Arbeitsordner (Beenden, ohne zu warten; Absturz) nach einem Tag wegräumen
+                        WorkDirs.RemoveStale(_root, DateTime.UtcNow);
+                        string d = Path.Combine(_root, WorkDirs.NewName());
+                        Directory.CreateDirectory(d);
+                        _dir = d;
+                    }
+                    root = _dir;
+                    dir = Path.Combine(root, (++_next).ToString(CultureInfo.InvariantCulture));
+                    Directory.CreateDirectory(dir);
                 }
-                root = _dir;
-                dir = Path.Combine(root, (++_next).ToString(CultureInfo.InvariantCulture));
-                Directory.CreateDirectory(dir);
+                catch (Exception e) when ((e is IOException or UnauthorizedAccessException or NotSupportedException) && e is not FsException)
+                {
+                    // Temp voll, kein Zugriff, eine Datei trägt den Namen des Unterordners: die übliche Meldung; noch nichts gezählt (_active)
+                    throw new FsException(FsError.Other, shown, L.F("{0} lässt sich nicht entpacken: {1}", node.Name, e.Message));
+                }
                 target = Path.Combine(dir, ZipSafety.SafeName(node.Name, src.Fs));
                 _files.Add(target);
                 _active++;

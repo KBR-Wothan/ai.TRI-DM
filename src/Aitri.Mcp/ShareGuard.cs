@@ -166,16 +166,21 @@ namespace Aitri
 
         static bool BadSegment(string s) => s.Length == 0 || s == @"." || s == @"..";
 
-        /// <summary>Der gemeinte Pfad vor der Auflösung; null bei leeren Segmenten, „.“, „..“ oder unbekanntem Freigabenamen.</summary>
+        /// <summary>
+        /// Der gemeinte Pfad vor der Auflösung; null bei leeren Segmenten, „.“, „..“ oder unbekanntem Freigabenamen. Ein vollständiger Pfad
+        /// wird zuerst auf den Trenner der Plattform gebracht (<see cref="FsPath.UnifySeparators"/>); geprüft und weitergegeben wird dieselbe
+        /// Schreibweise – geöffnet wird genau, was geprüft wurde (auch bei „\\Server/Freigabe\…“ oder „\\?\C:\…/…“).
+        /// </summary>
         string? Candidate(string request)
         {
             if (string.IsNullOrEmpty(request)) return null;
             if (FsPath.IsFullyQualified(request))
             {
-                if (!AllowedText(request)) return null;   // vor jedem Dateisystemaufruf: kein fremder Rechner, kein Gerät
-                string root = FsPath.Root(request);
-                if (request.Length <= root.Length) return request;
-                return FsPath.Split(request.Substring(root.Length)).Any(BadSegment) ? null : request;
+                string full = FsPath.UnifySeparators(request);
+                if (!AllowedText(full)) return null;   // vor jedem Dateisystemaufruf: kein fremder Rechner, kein Gerät
+                string root = FsPath.Root(full);
+                if (full.Length <= root.Length) return full;
+                return FsPath.Split(full.Substring(root.Length)).Any(BadSegment) ? null : full;
             }
             string[] segs = request.Split(DisplaySep).SelectMany(FsPath.Split).ToArray();
             if (segs.Any(BadSegment)) return null;

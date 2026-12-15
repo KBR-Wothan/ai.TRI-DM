@@ -289,8 +289,12 @@ namespace Aitri
 
     public enum ChecksumState { Ok, Mismatch, Missing, Unreadable }
 
-    /// <summary>Das Ergebnis einer Zeile: <paramref name="Path"/> wie in der Prüfsummendatei ("/"), <paramref name="Detail"/> (übersetzt) nur bei Problemen.</summary>
-    public sealed record ChecksumResult(string Path, ChecksumState State, string? Detail);
+    /// <summary>
+    /// Das Ergebnis einer Zeile: <paramref name="Path"/> wie in der Prüfsummendatei ("/"), <paramref name="Detail"/> (übersetzt) nur bei Problemen.
+    /// <paramref name="Count"/>: für wie viele Zeilen es steht – mehr als 1 nur bei der Sammelzeile „… und N weitere unlesbare Zeilen“ (N);
+    /// so zählen Zähler und Export jede Zeile.
+    /// </summary>
+    public sealed record ChecksumResult(string Path, ChecksumState State, string? Detail, int Count = 1);
 
     /// <summary>
     /// Prüft eine Prüfsummendatei (Konzept 5.3) als Auftrag der Warteschlange: liest sie (<see cref="ChecksumFormat.Decode"/>,
@@ -351,7 +355,7 @@ namespace Aitri
 
         /// <summary>Die Zähler als eine Zeile („OK: 3 · Abweichend: 1 · Fehlt: 0 · Nicht lesbar: 0“).</summary>
         public static string CountsText(IReadOnlyCollection<ChecksumResult> results)
-            => string.Join(" · ", Enum.GetValues<ChecksumState>().Select(s => StateText(s) + ": " + results.Count(r => r.State == s).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            => string.Join(" · ", Enum.GetValues<ChecksumState>().Select(s => StateText(s) + ": " + results.Where(r => r.State == s).Sum(r => r.Count).ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
         /// <summary>
         /// Das Ergebnis als Text zum Speichern: Titel, Zähler, eine Leerzeile, dann je Ergebnis eine Zeile „Zustand⇥Pfad[⇥Einzelheit]“, Probleme
@@ -434,7 +438,7 @@ namespace Aitri
             foreach (int n in bad)
                 Add(new ChecksumResult(L.F("Zeile {0}", n), ChecksumState.Unreadable, L.T("Zeile nicht lesbar")));
             if (badTotal > bad.Count)
-                Add(new ChecksumResult("…", ChecksumState.Unreadable, L.F("… und {0} weitere unlesbare Zeilen", badTotal - bad.Count)));
+                Add(new ChecksumResult("…", ChecksumState.Unreadable, L.F("… und {0} weitere unlesbare Zeilen", badTotal - bad.Count), badTotal - bad.Count));
         }
 
         /// <summary>Meldet den Grund; wer sie wirft (<c>throw Fail(…)</c>), beendet den Auftrag als gescheitert.</summary>
