@@ -377,8 +377,8 @@ namespace Aitri.Tests
 
         static void CloseMenus(Window w)
         {
-            Press(w, Key.Escape, PhysicalKey.Escape);
-            Press(w, Key.Escape, PhysicalKey.Escape);
+            // Esc, bis die Leiste zu ist (ein Esc zu viel ginge an das Feld, das den Fokus zurückbekommt)
+            for (int i = 0; i < 3 && Bar(w).IsOpen; i++) Press(w, Key.Escape, PhysicalKey.Escape);
             Pump.Until(() => !Bar(w).IsOpen);
         }
 
@@ -635,6 +635,123 @@ namespace Aitri.Tests
             Press(w, Key.F10, PhysicalKey.F10);
             Pump.Until(() => rt.Services.Settings.ShowHidden != hidden);
             Assert.False(Bar(w).IsOpen);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Beim Aufklappen: was gerade nicht geht, ist blass, nennt den Grund als Hinweis und beim Wählen in der Meldungszeile (wie die
+        /// F-Tasten-Leiste); in „Ansicht“ zeigen Haken bzw. Punkt den Zustand.
+        /// </summary>
+        [AvaloniaFact]
+        public void MenuBar_UnavailableItemsShowReason_ViewItemsChecked()
+        {
+            using var env = new TestEnv();
+            var (w, rt) = Open(env);
+            Assert.True(w.OpenArea(1));
+            Pump.Until(() => Tops(w)[1].IsSubMenuOpen);
+            CommandContext c = w.NewContext();
+            foreach (MenuItem m in Entries(Tops(w)[1]).Where(m => m.Tag is string))
+            {
+                string? why = rt.Commands.WhyNot((string)m.Tag!, c);
+                Assert.Equal(why, ToolTip.GetTip(m));
+                Assert.Equal(why == null ? 1 : MainWindow.UnavailableOpacity, m.Opacity);
+                Assert.True(m.IsEnabled);   // per Tastatur erreichbar
+            }
+            MenuItem edit = Entries(Tops(w)[1]).First(m => (string?)m.Tag == "ki.organize");
+            string reason = Assert.IsType<string>(ToolTip.GetTip(edit));   // ohne KI-Anbieter: nicht verfügbar
+            edit.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            Pump.Until(() => w.FindControl<TextBlock>("MessageText")!.Text == reason);
+            CloseMenus(w);
+
+            // Ansicht: Haken nach dem Zustand beim Aufklappen
+            Assert.True(w.OpenArea(6));
+            Pump.Until(() => Tops(w)[6].IsSubMenuOpen);
+            MenuItem Item(string id) => Entries(Tops(w)[6]).First(m => (string?)m.Tag == id);
+            Assert.Equal(MenuItemToggleType.CheckBox, Item("view.hidden").ToggleType);
+            Assert.Equal(MenuItemToggleType.Radio, Item("view.sortName").ToggleType);
+            Assert.Equal(MenuItemToggleType.None, Item("nav.refresh").ToggleType);
+            bool hidden = rt.Ws.Active.Active.View.ShowHidden;
+            Assert.Equal(hidden, Item("view.hidden").IsChecked);
+            Assert.True(Item("view.sortName").IsChecked);
+            Assert.False(Item("view.sortSize").IsChecked);
+            Assert.False(Item("view.flat").IsChecked);
+            CloseMenus(w);
+            Down(w, Key.H, PhysicalKey.H, RawInputModifiers.Control);   // Strg+H: versteckte Dateien um
+            Up(w, Key.H, PhysicalKey.H, RawInputModifiers.Control);
+            Pump.Until(() => rt.Ws.Active.Active.View.ShowHidden != hidden);
+            Assert.True(w.OpenArea(6));
+            Pump.Until(() => Tops(w)[6].IsSubMenuOpen);
+            Assert.Equal(!hidden, Item("view.hidden").IsChecked);
+            CloseMenus(w);
+            w.Close();
+        }
+
+        /// <summary>
+        /// AltGr (Windows: Strg links + Alt rechts), Umschalt+Alt und Alt+Druck öffnen die Leiste nicht – das Suchfeld behält den Fokus,
+        /// AltGr-Zeichen kommen an. Strg+2 und Esc Esc geben den Fokus dorthin zurück, wo er war; F10 schaltet die Leiste an und aus.
+        /// </summary>
+        [AvaloniaFact]
+        public void AltGrAndModifiedAlt_DoNotOpenMenuBar_FocusReturns()
+        {
+            using var env = new TestEnv();
+            var (w, _) = Open(env);
+            var search = Find<TextBox>(w, "SearchBox");
+            search.Focus();
+            Pump.Until(() => search.IsFocused);
+
+            // AltGr allein
+            Down(w, Key.LeftCtrl, PhysicalKey.ControlLeft, RawInputModifiers.Control);
+            Down(w, Key.RightAlt, PhysicalKey.AltRight, RawInputModifiers.Control | RawInputModifiers.Alt);
+            Up(w, Key.RightAlt, PhysicalKey.AltRight, RawInputModifiers.Control);
+            Up(w, Key.LeftCtrl, PhysicalKey.ControlLeft);
+            Assert.False(Bar(w).IsOpen);
+            Assert.True(search.IsFocused);
+
+            // AltGr+Q (@) und AltGr+L (ł, polnisch): Zeichen im Feld, kein Menü
+            foreach ((Key key, PhysicalKey physical, string ch) in new[] { (Key.Q, PhysicalKey.Q, "@"), (Key.L, PhysicalKey.L, "ł") })
+            {
+                Down(w, Key.LeftCtrl, PhysicalKey.ControlLeft, RawInputModifiers.Control);
+                Down(w, Key.RightAlt, PhysicalKey.AltRight, RawInputModifiers.Control | RawInputModifiers.Alt);
+                Down(w, key, physical, RawInputModifiers.Control | RawInputModifiers.Alt, ch);
+                w.KeyTextInput(ch);
+                Up(w, key, physical, RawInputModifiers.Control | RawInputModifiers.Alt, ch);
+                Up(w, Key.RightAlt, PhysicalKey.AltRight, RawInputModifiers.Control);
+                Up(w, Key.LeftCtrl, PhysicalKey.ControlLeft);
+                Assert.False(Bar(w).IsOpen);
+                Assert.All(Tops(w), t => Assert.False(t.IsSubMenuOpen));
+                Assert.True(search.IsFocused);
+            }
+            Assert.Equal("@ł", search.Text);
+
+            // Umschalt+Alt (Tastaturwechsel)
+            Down(w, Key.LeftShift, PhysicalKey.ShiftLeft, RawInputModifiers.Shift);
+            Down(w, Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Shift | RawInputModifiers.Alt);
+            Up(w, Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Shift);
+            Up(w, Key.LeftShift, PhysicalKey.ShiftLeft);
+            Assert.False(Bar(w).IsOpen);
+            Assert.True(search.IsFocused);
+
+            // Alt+Druck (meldet nur das Loslassen)
+            Down(w, Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Alt);
+            Up(w, Key.PrintScreen, PhysicalKey.PrintScreen, RawInputModifiers.Alt);
+            Up(w, Key.LeftAlt, PhysicalKey.AltLeft);
+            Assert.False(Bar(w).IsOpen);
+            Assert.True(search.IsFocused);
+
+            // Strg+2 aus dem Suchfeld, Esc Esc: zurück ins Suchfeld
+            Down(w, Key.LeftCtrl, PhysicalKey.ControlLeft, RawInputModifiers.Control);
+            Down(w, Key.D2, PhysicalKey.Digit2, RawInputModifiers.Control, "2");
+            Up(w, Key.D2, PhysicalKey.Digit2, RawInputModifiers.Control, "2");
+            Up(w, Key.LeftCtrl, PhysicalKey.ControlLeft);
+            Pump.Until(() => Tops(w)[1].IsSubMenuOpen);
+            CloseMenus(w);
+            Pump.Until(() => search.IsFocused);
+
+            // F10 an, F10 aus; der Fokus geht zurück ins Suchfeld
+            Press(w, Key.F10, PhysicalKey.F10);
+            Pump.Until(() => Bar(w).IsOpen && FocusInMenuBar(w));
+            Press(w, Key.F10, PhysicalKey.F10);
+            Pump.Until(() => !Bar(w).IsOpen && search.IsFocused);
             w.Close();
         }
 
