@@ -27,10 +27,18 @@ namespace Aitri.Updates
 
         static IReadOnlyList<byte[]> LoadEmbedded()
         {
-            using Stream? s = typeof(UpdateSignature).Assembly.GetManifestResourceStream(@"update.release-keys.txt");
-            if (s == null) return Array.Empty<byte[]>();
-            using var r = new StreamReader(s, Encoding.UTF8);
-            return ParseKeys(r.ReadToEnd());
+            try
+            {
+                using Stream? s = typeof(UpdateSignature).Assembly.GetManifestResourceStream(@"update.release-keys.txt");
+                if (s == null) return Array.Empty<byte[]>();
+                using var r = new StreamReader(s, Encoding.UTF8);
+                return ParseKeys(r.ReadToEnd());
+            }
+            catch (Exception)
+            {
+                // unlesbare Schlüsseldatei: kein Schlüssel, also keine Updates aus dem Programm (nie eine Ausnahme)
+                return Array.Empty<byte[]>();
+            }
         }
 
         /// <summary>Schlüsseldatei lesen: je Zeile Base64 von 64 Bytes; leere Zeilen und Kommentare (#) zählen nicht, ungültige Zeilen ebenso nicht.</summary>
@@ -48,7 +56,7 @@ namespace Aitri.Updates
                     byte[] k = Convert.FromBase64String(line);
                     if (k.Length == 2 * PointBytes) keys.Add(k);
                 }
-                catch (FormatException)
+                catch (Exception)
                 {
                     // ungültige Zeile: kein Schlüssel
                 }
@@ -58,7 +66,8 @@ namespace Aitri.Updates
 
         /// <summary>
         /// true, wenn <paramref name="signatureFile"/> (Inhalt der .sig-Datei: Base64, Leerraum erlaubt) eine gültige Signatur von
-        /// <paramref name="manifest"/> mit einem der Schlüssel ist.
+        /// <paramref name="manifest"/> mit einem der Schlüssel ist. Im Zweifel false: Ein Schlüssel, der sich nicht einlesen oder prüfen
+        /// lässt, bestätigt nichts; außer bei null-Argumenten nie eine Ausnahme.
         /// </summary>
         public static bool Verify(byte[] manifest, byte[] signatureFile, IReadOnlyList<byte[]> keys)
         {
@@ -71,9 +80,9 @@ namespace Aitri.Updates
             {
                 sig = Convert.FromBase64String(Encoding.ASCII.GetString(signatureFile).Trim());
             }
-            catch (FormatException)
+            catch (Exception)
             {
-                return false;
+                return false;   // unlesbare Signatur: gilt nicht
             }
             if (sig.Length != 2 * PointBytes) return false;
             foreach (byte[] key in keys)
@@ -88,9 +97,10 @@ namespace Aitri.Updates
                     });
                     if (ec.VerifyData(manifest, sig, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)) return true;
                 }
-                catch (CryptographicException)
+                catch (Exception)
                 {
-                    // kein gültiger Punkt auf der Kurve: dieser Schlüssel taugt nicht
+                    // Schlüssel lässt sich nicht einlesen oder die Prüfung scheitert (z. B. Punkt nicht auf der Kurve: je nach
+                    // Plattform CryptographicException oder PlatformNotSupportedException): dieser Schlüssel bestätigt nichts
                 }
             }
             return false;
