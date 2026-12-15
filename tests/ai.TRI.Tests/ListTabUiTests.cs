@@ -258,7 +258,7 @@ namespace Aitri.Tests
             Assert.True(tab.IsList);
             Assert.Equal(2, tab.View.Visible.Count);   // die Teilliste bleibt
             Pump.Until(() => status.FindControl<Control>("PartialNotice")!.IsEffectivelyVisible);
-            Assert.Equal("Abgebrochen – Liste unvollständig", status.FindControl<TextBlock>("PartialText")!.Text);
+            Assert.Equal("Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig", status.FindControl<TextBlock>("PartialText")!.Text);
             hold.Set();
             w.Close();
         }
