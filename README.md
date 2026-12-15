@@ -6,7 +6,7 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 5 (Version 0.5.0, aktuell 0.5.1) liegt vor: zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
+**Stand 5 (Version 0.5.0, aktuell 0.5.2) liegt vor: zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
 Übersichten** beschreibt man aus Bausteinen; ai.TRI rechnet sie bei jedem Öffnen aus den Belegdaten neu. Als **MCP-Server** lässt ai.TRI
@@ -183,6 +183,9 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
 
+**Version 0.5.2:** In der Befundliste von „Prüfen“ hat jede Zeile ein Kontrollkästchen, die Kopfzeile eines für alle bzw. keinen
+(teilweise markiert: unbestimmt). Angekreuzt heißt markiert – ein Klick aufs Kästchen oder die Leertaste ändert nur diese Zeile.
+
 **Version 0.5.1:** Die Einstellungen von „Prüfen“ (Grenzwerte, Ziele, Ablage, Abkürzungsliste) werden im Hintergrund gespeichert –
 liegt der Einstellungsordner auf einem hängenden Netzlaufwerk, friert das Fenster dabei nicht mehr ein.
 
@@ -221,7 +224,7 @@ Noch **nicht** enthalten: ein bestehendes zip ändern, Passwörter für verschl�
 ## Start
 
 1. `ai.TRI-<Version>-win-x64.zip` herunterladen. Wer mag, vergleicht die Prüfsumme mit der auf der Release-Seite
-   (PowerShell: `Get-FileHash ai.TRI-0.5.1-win-x64.zip -Algorithm SHA256`).
+   (PowerShell: `Get-FileHash ai.TRI-0.5.2-win-x64.zip -Algorithm SHA256`).
 2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry
    (einzige Ausnahme: der Autostart des Infobereichs, wenn man ihn einschaltet – siehe *Infobereich und Autostart*).
 3. `ai.TRI.exe` im Ordner `ai.TRI` starten.
@@ -702,8 +705,9 @@ entpacken), ebenso wenig „Ordner prüfen“ in einem Suchergebnis.
   Grenzwerte für Pfadlänge, Namenslänge, Dateigröße, Ebenen und Elemente je Ordner; „Ablage unter“ rechnet einen späteren Zielpfad mit ein.
   Ziele, Grenzwerte und Ablage merkt sich `resilienz.ini` im Einstellungsordner. Wer Grenzwerte oder Ziele nach dem Prüfen ändert, sieht
   die Befunde neu bewertet, ohne dass neu eingelesen wird.
-- **Befundliste** nach Kategorien (Filter mit Anzahl), Mehrfachauswahl (Strg/Umschalt+Klick, Strg+A, Umschalt+Pfeile), Rechtsklickmenü
-  (auch Umschalt+F10); „In Dateien zeigen“ (Doppelklick, Eingabe) setzt im Hauptfenster den Cursor auf den Eintrag, „Als CSV …“ speichert
+- **Befundliste** nach Kategorien (Filter mit Anzahl), Mehrfachauswahl (Strg/Umschalt+Klick, Strg+A, Umschalt+Pfeile) und
+  Kontrollkästchen je Zeile (angekreuzt = markiert; ein Klick aufs Kästchen oder die Leertaste ändert nur diese Zeile, das Kästchen in der
+  Kopfzeile markiert alle bzw. keinen), Rechtsklickmenü (auch Umschalt+F10); „In Dateien zeigen“ (Doppelklick, Eingabe) setzt im Hauptfenster den Cursor auf den Eintrag, „Als CSV …“ speichert
   für Excel. Aktionen wirken auf die markierten Befunde, ohne Markierung auf alle angezeigten.
 - **Gespeicherte Befundliste:** erneutes Prüfen desselben Ordners zeigt die letzte Liste sofort mit „Stand vom …“; F5 liest neu ein.
   Eigene Änderungen im Dateimanager verwerfen die Liste; Änderungen anderer Programme erkennt ai.TRI nicht.
