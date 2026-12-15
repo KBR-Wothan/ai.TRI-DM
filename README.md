@@ -188,13 +188,14 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 Windows üblich. Die Menütitel sind die Funktionsbereiche – **Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen, Resilienz** – mit
 denselben Einträgen wie bisher, dahinter **Ansicht** (Neu laden, Versteckte Dateien, Flache Ansicht, Schnellansicht, Spalten wählen,
 Sortieren nach Name, Endung, Datum, Größe, Seiten tauschen) und **Hilfe** (Befehlspalette, Tastenbelegung, Letzten Fehler erklären (KI),
-Nach Updates suchen, Über ai.TRI). Rechts neben jedem Eintrag steht seine Taste aus der geltenden Tastenbelegung; Geplantes („kommt noch“)
+Nach Updates suchen, Über ai.TRI). kommt„kommt noch“)
 bleibt ausgegraut. Bedienung per Tastatur wie unter Windows: **Alt** allein oder **F10** holt die Leiste in den Fokus (Pfeiltasten, Eingabe,
-Esc), **Alt+unterstrichener Buchstabe** öffnet ein Menü direkt – Da**t**eien Alt+T, **B**elege Alt+B, **W**issen Alt+W, **Z**iele & Aufgaben
+Esc gibt den Fokus dorthin zurück, wo er vorher war; F10 noch einmal schließt die Leiste), **Alt+unterstrichener Buchstabe** öffnet ein Menü direkt – Da**t**eien Alt+T, **B**elege Alt+B, **W**issen Alt+W, **Z**iele & Aufgaben
 Alt+Z, Daten vertei**l**en Alt+L, **R**esilienz Alt+R, **A**nsicht Alt+A, **H**ilfe Alt+H (englisch: Files Alt+F, Documents Alt+O,
 Knowledge Alt+K, Goals & tasks Alt+G, Distribute data Alt+I, Resilience Alt+R, View Alt+W, Help Alt+H). Die Buchstaben sind so gewählt,
 dass keine Tastenvorlage sie mit Alt belegt (die Vorlage „Windows Explorer“ hat Alt+D, Alt+E, Alt+N, Alt+P, Alt+V); wer selbst eine
-Alt+Buchstabe-Taste vergibt, behält seinen Befehl. Liegt F10 auf einem eigenen Befehl, gilt der Befehl. **Strg+1 bis Strg+6** (Mac
+Alt+Buchstabe-Taste vergibt, behält seinen Befehl, solange die Dateiliste den Fokus hat (im Suchfeld oben rechts gilt die
+Zugriffstaste). AltGr, Strg+Alt und Umschalt+Alt öffnen die Leiste nicht. Liegt F10 auf einem eigenen Befehl, gilt der Befehl. **Strg+1 bis Strg+6** (Mac
 Cmd+1 bis Cmd+6) öffnen weiter die Menüs der Bereiche; die Ziffern, die bisher bei gehaltener Strg-Taste in den Knöpfen erschienen, gibt es
 nicht mehr – der Tooltip des Menütitels nennt die Taste.
 

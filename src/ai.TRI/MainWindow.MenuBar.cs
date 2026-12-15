@@ -112,11 +112,14 @@ namespace Aitri
             KeyUpEvent.AddClassHandler<MainWindow>((w, e) => w.TrackAltUp(e), RoutingStrategies.Tunnel, handledEventsToo: true);
         }
 
+        const KeyModifiers OtherModifiers = KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Meta;
+
         void TrackAltDown(KeyEventArgs e)
         {
             if (e.Key is Key.LeftAlt or Key.RightAlt)
             {
-                if (!_altDown) _altCombined = false;
+                // schon Strg, Umschalt oder Win gedrückt: AltGr (Windows meldet es als Strg+Alt), Umschalt+Alt (Tastaturwechsel) – kein Menü
+                if (!_altDown) _altCombined = (e.KeyModifiers & OtherModifiers) != 0;
                 _altDown = true;
             }
             else if (_altDown || e.KeyModifiers.HasFlag(KeyModifiers.Alt)) _altCombined = true;
@@ -124,14 +127,43 @@ namespace Aitri
 
         void TrackAltUp(KeyEventArgs e)
         {
-            if (e.Key is not (Key.LeftAlt or Key.RightAlt)) return;
+            if (e.Key is not (Key.LeftAlt or Key.RightAlt))
+            {
+                if (_altDown) _altCombined = true;   // Tasten, die nur ein Loslassen melden (Alt+Druck)
+                return;
+            }
             _altDown = false;
             _altReleasing = true;
             Dispatcher.UIThread.Post(() => _altReleasing = false, DispatcherPriority.Input);
         }
 
         /// <summary>Darf die Leiste jetzt aufgehen? Nicht beim Loslassen von Alt, wenn Alt mit einer anderen Taste gedrückt war.</summary>
-        bool MenuBarMayOpen() => !(_altReleasing && _altCombined);
+        bool MenuBarMayOpen()
+        {
+            if (_altReleasing && _altCombined) return false;
+            RememberFocusBeforeMenu();
+            return true;
+        }
+
+        IInputElement? _focusBeforeMenu;   // wo der Fokus vor dem Öffnen der Leiste war (Liste, Befehlszeile, Suchfeld …)
+
+        void RememberFocusBeforeMenu()
+        {
+            if (MenuBar.IsOpen) return;
+            IInputElement? f = FocusManager?.GetFocusedElement();
+            _focusBeforeMenu = f is Visual v && v.FindAncestorOfType<Menu>(includeSelf: true) != MenuBar ? f : null;
+        }
+
+        /// <summary>Den Fokus von der geschlossenen Leiste dorthin zurück, wo er vorher war; geht das nicht mehr, an die Dateiliste.</summary>
+        void RestoreFocusAfterMenu()
+        {
+            IInputElement? before = _focusBeforeMenu;
+            _focusBeforeMenu = null;
+            if (Overlays.Current == null && before is InputElement { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Focusable: true } el
+                && TopLevel.GetTopLevel(el) == this && el.Focus())
+                return;
+            FocusMain();
+        }
 
         bool Mac => Keys.Template == KeyMapTemplates.Mac;
 
@@ -145,6 +177,7 @@ namespace Aitri
         internal bool OpenArea(int index)
         {
             if (index < 0 || index >= MenuBar.ItemCount || MenuBar.Items[index] is not MenuItem item) return false;
+            RememberFocusBeforeMenu();
             foreach (MenuItem other in MenuBarItems)
                 if (!ReferenceEquals(other, item) && other.IsSubMenuOpen) other.Close();
             if (!MenuBar.IsOpen) MenuBar.Open();
@@ -162,8 +195,9 @@ namespace Aitri
             if (Overlays.Current != null || AvaloniaKeys.ToChord(e) is not { } chord) return false;
             if (chord == new KeyChord(Mods.None, @"F10"))
             {
-                if (Keys.Lookup(chord) != null || MenuBar.IsOpen) return false;
-                MenuBar.Open();
+                if (Keys.Lookup(chord) != null) return false;
+                if (MenuBar.IsOpen) MenuBar.Close();   // wie unter Windows: F10 schaltet die Leiste wieder ab
+                else MenuBar.Open();
                 return true;
             }
             if (chord.Mods != (Mac ? Mods.Meta : Mods.Ctrl)) return false;   // nur Strg+Ziffer bzw. Cmd+Ziffer allein
@@ -177,13 +211,19 @@ namespace Aitri
             _menuRouter = router;
             MenuBar.CanOpen = MenuBarMayOpen;
             Deactivated += (_, _) => _altDown = false;
-            // geschlossen (Esc, Klick daneben, Befehl gewählt): hat die Leiste den Fokus noch, bekommt ihn die Dateiliste zurück – ein Dialog,
-            // den der Befehl geöffnet hat, behält ihn
+            // Alt+Mausklick ist eine Kombination (kein Menü beim Loslassen von Alt)
+            AddHandler(PointerPressedEvent, (_, _) =>
+            {
+                if (_altDown) _altCombined = true;
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
+            // geschlossen (Esc, Klick daneben, Befehl gewählt): hat die Leiste den Fokus noch, geht er dorthin zurück, wo er vorher war
+            // (Liste, Befehlszeile, Suchfeld) – ein Dialog, den der Befehl geöffnet hat, behält ihn
             MenuBar.Closed += (_, _) => Dispatcher.UIThread.Post(() =>
             {
                 if (MenuBar.IsOpen) return;
                 if (FocusManager?.GetFocusedElement() is not Visual v || ReferenceEquals(v, this) || v.FindAncestorOfType<Menu>(includeSelf: true) == MenuBar)
-                    FocusMain();
+                    RestoreFocusAfterMenu();
+                else _focusBeforeMenu = null;
             }, DispatcherPriority.Input);
             // solange eine Überlagerung (Dialog, Palette) offen ist, ist die Leiste gesperrt: ihre Zugriffstasten (Alt+A …) gehören dann dem
             // Dialog, der im selben Fenster liegt
@@ -193,7 +233,62 @@ namespace Aitri
                 MenuBar.IsEnabled = false;
             };
             Overlays.Closed += () => MenuBar.IsEnabled = true;
-            RefreshMenuBar();
+            // aufgebaut wird die Leiste von RefreshTitleBar (gleich danach in InitTitleBar), nicht hier ein zweites Mal
+        }
+
+        /// <summary>Blasse Einträge: der Befehl geht gerade nicht (wie in der F-Tasten-Leiste); erreichbar bleiben sie, Eingabe nennt den Grund.</summary>
+        internal const double UnavailableOpacity = Views.FKeyBar.FadedOpacity;
+
+        /// <summary>Haken bzw. Punkt der Einträge in „Ansicht“ (wie im Rechtsklickmenü der freien Fläche); null: kein Umschalter.</summary>
+        static MenuItemToggleType ToggleOf(string id) => id switch
+        {
+            "view.hidden" or @"view.flat" or "view.quick" => MenuItemToggleType.CheckBox,
+            "view.sortName" or "view.sortExt" or "view.sortDate" or "view.sortSize" => MenuItemToggleType.Radio,
+            _ => MenuItemToggleType.None,
+        };
+
+        bool IsCheckedNow(string id)
+        {
+            PanelTab tab = _rt!.Ws.Active.Active;
+            DirectoryView v = tab.View;
+            return id switch
+            {
+                "view.hidden" => v.ShowHidden,
+                @"view.flat" => tab.List is { Kind: ListKind.Flat },
+                "view.quick" => _rt.Ws.QuickView,
+                "view.sortName" => v.Sort == SortKey.Name,
+                "view.sortExt" => v.Sort == SortKey.Ext,
+                "view.sortDate" => v.Sort == SortKey.Modified,
+                "view.sortSize" => v.Sort == SortKey.Size,
+                _ => false,
+            };
+        }
+
+        /// <summary>
+        /// Beim Aufklappen eines Menüs: Verfügbarkeit (<see cref="CommandRegistry.WhyNot"/> mit dem Kontext, mit dem der Befehl auch liefe) und
+        /// Haken der Einträge. Nur dann – der Start kostet nichts, und es gilt, was beim Öffnen wahr ist. Im Speicher, ohne Dateizugriff.
+        /// </summary>
+        void UpdateMenuState(IEnumerable<(string Id, MenuItem? Item, NativeMenuItem? Native)> entries)
+        {
+            if (_rt == null) return;
+            CommandContext c = NewContext();
+            foreach ((string id, MenuItem? mi, NativeMenuItem? ni) in entries)
+            {
+                string? why = _rt.Commands.WhyNot(id, c);
+                bool toggle = ToggleOf(id) != MenuItemToggleType.None;
+                bool isChecked = toggle && IsCheckedNow(id);
+                if (mi != null)
+                {
+                    mi.Opacity = why == null ? 1 : UnavailableOpacity;
+                    ToolTip.SetTip(mi, why);
+                    if (toggle) mi.IsChecked = isChecked;
+                }
+                if (ni != null)
+                {
+                    ni.ToolTip = why;
+                    if (toggle) ni.IsChecked = isChecked;
+                }
+            }
         }
 
         /// <summary>Leiste (neu) aufbauen: Menüs, Texte in der aktuellen Sprache, Tasten nach der geltenden Belegung; dazu das NativeMenu.</summary>
@@ -213,6 +308,7 @@ namespace Aitri
                 AutomationProperties.SetName(top, name);
                 if (n <= KeyMap.AreaKeys && n <= FeatureAreas.Count) ToolTip.SetTip(top, name + @" (" + AreaChord(n).Display(KeyDisplay.Mac) + @")");
                 var nativeSub = new NativeMenu();
+                var entries = new List<(string, MenuItem?, NativeMenuItem?)>();
                 foreach (FeatureItem item in area.Items)
                 {
                     if (item.IsSeparator)
@@ -237,6 +333,12 @@ namespace Aitri
                         var ni = new NativeMenuItem(text) { Gesture = gesture };
                         ni.Click += (_, _) => router.Execute(id);
                         nativeSub.Items.Add(ni);
+                        if (ToggleOf(id) is var toggle and not MenuItemToggleType.None)
+                        {
+                            mi.ToggleType = toggle;
+                            ni.ToggleType = toggle;
+                        }
+                        entries.Add((id, mi, ni));
                     }
                     else
                     {
@@ -250,6 +352,11 @@ namespace Aitri
                     top.Items.RemoveAt(top.Items.Count - 1);
                     nativeSub.Items.RemoveAt(nativeSub.Items.Count - 1);
                 }
+                top.SubmenuOpened += (_, e) =>
+                {
+                    if (ReferenceEquals(e.Source, top)) UpdateMenuState(entries.Select(x => (x.Item1, x.Item2, (NativeMenuItem?)null)));
+                };
+                nativeSub.Opening += (_, _) => UpdateMenuState(entries.Select(x => (x.Item1, (MenuItem?)null, x.Item3)));
                 MenuBar.Items.Add(top);
                 native.Items.Add(new NativeMenuItem(name) { Menu = nativeSub });
             }

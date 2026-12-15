@@ -119,7 +119,8 @@ dir.sizesAll        Alt+Shift+Enter
         // (hier: anderes Panel), Entf/Strg+D Papierkorb, Strg+Umschalt+N neuer Ordner, Rücktaste zurück, Alt+↑ übergeordneter Ordner,
         // Alt+P Vorschau, Alt+Enter Eigenschaften, Strg+Umschalt+C als Pfad kopieren. Was der Explorer nicht kennt, liegt wie im Commander,
         // soweit frei: ins andere Panel kopieren/verschieben Umschalt+F5/F6, Favoriten Strg+Umschalt+D; Ansehen, Bearbeiten und Neue Datei
-        // mit Alt und Buchstabe (Alt+V, Alt+E, Alt+N): das Hauptfenster hat keine Zugriffstasten, F3/F4 gehören hier Suche und Adressleiste.
+        // mit Alt und Buchstabe (Alt+V, Alt+E, Alt+N) – die Zugriffstasten der Menüleiste meiden Alt+D/E/N/P/V –, F3/F4 gehören hier Suche
+        // und Adressleiste.
         const string ExplorerTable = @"
 nav.open            Enter
 nav.parent          Alt+Up, Ctrl+PageUp
