@@ -2781,7 +2781,6 @@
 2851	Wissen
 2852	Ziele & Aufgaben
 2853	Daten verteilen
-2854	Spiegeln (kommt noch)
 2855	Resilienz
 2857	Daten sichern (kommt noch)
 2859	Abkuerzungen
@@ -4664,52 +4663,117 @@
 4810	Verlauf nicht geschrieben
 4811	beendet
 4812	{0} neu, {1} geändert, {2} gelöscht
-4813	Updates
-4814	Suche nach Updates …
-4815	ai.TRI {0} ist aktuell.
-4816	Version {0} ist verfügbar (installiert: {1}). Die Signatur des Herausgebers ist geprüft.
-4817	Beim Installieren beendet sich ai.TRI mit dem Infobereich; laufende Jobs dort werden abgebrochen. Danach startet die neue Fassung. Startet sie nicht, kommt der vorige Stand zurück.
-4818	Lade Version {0} …
-4819	Update wird installiert. ai.TRI startet gleich neu.
-4820	ai.TRI {0} ist verfügbar. Installieren über „Nach Updates suchen“ (Befehlspalette oder Infofenster).
-4821	Der Hilfsprozess für Updates fehlt im Programmordner. Bitte von Hand aktualisieren.
-4822	Der Programmordner ist schreibgeschützt ({0}). Updates aus dem Programm gehen nur in einem beschreibbaren Ordner; bitte von Hand über die Release-Seite aktualisieren.
-4823	Es laufen noch Aufträge. Bitte warten, bis sie fertig sind, dann erneut installieren.
-4824	Der Infobereich lässt sich nicht beenden. Bitte über sein Menü beenden und erneut installieren.
-4825	Der Hilfsprozess für Updates startet nicht: {0}
-4826	Beenden über den Kanal ist hier nicht möglich.
-4827	Diese Fassung kann sich nicht selbst aktualisieren (kein Prüfschlüssel eingebaut).
-4828	Version {0} ist erschienen, aber ohne signiertes Manifest. Sie lässt sich nur von Hand installieren.
-4829	Die Signatur von Version {0} ist ungültig. Das Update wird nicht angeboten.
-4830	Release und signiertes Manifest passen nicht zusammen. Das Update wird nicht angeboten.
-4831	Das heruntergeladene Paket hat nicht die erwartete Größe.
-4832	GitHub antwortet nicht rechtzeitig.
-4833	Die Antwort von GitHub ist unerwartet groß.
-4834	Updates werden nur über HTTPS geladen.
-4835	GitHub ist nicht erreichbar: {0}
-4836	Der Download wurde an eine unerwartete Adresse umgeleitet.
-4837	GitHub antwortet mit Fehler {0}.
-4838	Das jüngste Release hat keine gültige Versionsnummer.
-4839	Das jüngste Release ist keine fertige Version.
-4840	Die Antwort von GitHub ist unlesbar.
-4841	Die Signatur des Updates ist ungültig.
-4842	Version {0} ist nicht neuer als die installierte ({1}).
-4843	Das Paket passt nicht zum Manifest.
-4844	Das Update wurde nicht installiert: {0}
-4845	Das Update wurde nicht installiert, der vorige Stand ist wieder da: {0}
-4846	Version {0} ließ sich nicht starten. Der vorige Stand ist wiederhergestellt.
-4847	{0} Die Dateien liegen in {1}.
-4848	Manifest oder Signatur fehlen oder sind zu groß.
-4849	Das Manifest des Updates hat eine ungültige Größe.
-4850	Das Manifest des Updates ist ungültig.
-4851	Die Prüfsumme des heruntergeladenen Pakets stimmt nicht mit dem signierten Manifest überein.
-4852	Im Paket fehlt {0}.
-4853	Das Paket enthält ungültige Einträge.
-4854	Der Ordner zum Entpacken des Updates ist nicht leer.
-4855	Das neue Programm fehlt.
-4856	Der vorige Stand ließ sich nicht vollständig wiederherstellen: {0}
-4857	Das Update ist nicht möglich, solange ai.TRI noch läuft (zum Beispiel ein weiteres Fenster oder ein Job): {0}
-4858	ai.TRI – Update
-4859	Beim Start täglich _prüfen (nur Hinweis, installiert wird nur auf Klick)
-4860	_Release-Seite
-4861	_Installieren und neu starten
+4813	z. B. Spiegel/Archiv
+4814	Ball_ast auslassen (Thumbs.db, desktop.ini, ~$…, .tmp)
+4815	Nach dem Kopieren per Prüfsumme _vergleichen
+4816	Nur online gespeicherte Dateien _herunterladen
+4817	Clou_d-Ziel hinzufügen
+4818	Neuer Spiegel-Job
+4819	Spiegel-Job „{0}“
+4820	Unter diesem Namen steht der Job in der Liste, im Infobereich und für --job.
+4821	Quellen
+4822	Jeder Ordner kommt als eigener Unterordner ins Ziel. Was in der Quelle verschwindet, verschwindet auch am Ziel.
+4823	_Quelle hinzufügen …
+4824	Quelle _entfernen
+4825	Ziele
+4826	Ein Zielordner gehört genau einem Spiegel-Job; er wird eine genaue Kopie der Quellen.
+4827	_Ordner als Ziel …
+4828	Ziel ent_fernen
+4829	Ordner beim Anbieter
+4830	Ordner beim Anbieter, mit „/“ getrennt; leer = oberste Ebene des Kontos
+4831	Optionen
+4832	Je Zeile ein Name, Muster (* und ?) oder Teilpfad, der nicht gespiegelt wird
+4833	Dateien, die OneDrive „bei Bedarf“ nur online hält, zum Spiegeln herunterladen; sonst werden sie übergangen.
+4834	Bei jedem Start von ai.TRI einmal spiegeln.
+4835	Das gewählte Konto mit dem Ordner beim Anbieter als Ziel
+4836	Noch kein Cloud-Konto eingerichtet.
+4837	Quelle wählen
+4838	Die Quelle „{0}“ ist schon eingetragen.
+4839	Bitte die Uhrzeit als hh:mm eingeben, z. B. 22:00.
+4840	{0} – läuft …
+4841	zuletzt {0}: {1}
+4842	noch nie gelaufen
+4843	mit Fehlern oder Warnungen
+4844	lief schon
+4845	alle {0} Minuten
+4846	täglich um {0}
+4847	beim Öffnen von ai.TRI
+4848	ohne Zeitplan
+4849	_Jetzt ausführen
+4850	_Probelauf
+4851	Abbre_chen
+4852	_Löschen …
+4853	Pr_otokoll öffnen
+4854	_Ziel öffnen
+4855	Spiegeln (Daten verteilen)
+4856	Spiegel-Jobs
+4857	Den gewählten Job jetzt spiegeln (im Hintergrund)
+4858	Zeigt, was ein Lauf jetzt kopieren und löschen würde – ohne etwas zu ändern
+4859	Das ausführliche Protokoll des letzten Laufs zum gewählten Ziel
+4860	Noch kein Spiegel-Job – mit „Neu …“ anlegen.
+4861	{0}: noch nie gespiegelt
+4862	„{0}“ gespeichert.
+4863	Probelauf …
+4864	Probelauf abgebrochen.
+4865	Probelauf fertig – geändert wurde nichts.
+4866	Probelauf gescheitert: {0}
+4867	Den Spiegel-Job „{0}“ löschen? Die Zielordner und ihre Dateien bleiben unverändert.
+4868	B_ehalten
+4869	mirror.open
+4870	mirror.new
+4871	Spiegeln gibt es bisher nur unter Windows.
+4872	— {0}: {1} – {2} neu, {3} geändert, {4} gelöscht
+4873	spiegel spiegeln mirror kopie nas netz cloud dropbox onedrive google drive verteilen rclone synchronisieren
+4874	Spiegeln …
+4875	Spiegeln: neuer Job …
+4876	Der Job „{0}“ läuft gerade – löschen geht erst nach dem Lauf.
+4877	Ausschl_üsse
+4878	Updates
+4879	Suche nach Updates …
+4880	ai.TRI {0} ist aktuell.
+4881	Version {0} ist verfügbar (installiert: {1}). Die Signatur des Herausgebers ist geprüft.
+4882	Beim Installieren beendet sich ai.TRI mit dem Infobereich; laufende Jobs dort werden abgebrochen. Danach startet die neue Fassung. Startet sie nicht, kommt der vorige Stand zurück.
+4883	Lade Version {0} …
+4884	Update wird installiert. ai.TRI startet gleich neu.
+4885	ai.TRI {0} ist verfügbar. Installieren über „Nach Updates suchen“ (Befehlspalette oder Infofenster).
+4886	Der Hilfsprozess für Updates fehlt im Programmordner. Bitte von Hand aktualisieren.
+4887	Der Programmordner ist schreibgeschützt ({0}). Updates aus dem Programm gehen nur in einem beschreibbaren Ordner; bitte von Hand über die Release-Seite aktualisieren.
+4888	Es laufen noch Aufträge. Bitte warten, bis sie fertig sind, dann erneut installieren.
+4889	Der Infobereich lässt sich nicht beenden. Bitte über sein Menü beenden und erneut installieren.
+4890	Der Hilfsprozess für Updates startet nicht: {0}
+4891	Beenden über den Kanal ist hier nicht möglich.
+4892	Diese Fassung kann sich nicht selbst aktualisieren (kein Prüfschlüssel eingebaut).
+4893	Version {0} ist erschienen, aber ohne signiertes Manifest. Sie lässt sich nur von Hand installieren.
+4894	Die Signatur von Version {0} ist ungültig. Das Update wird nicht angeboten.
+4895	Release und signiertes Manifest passen nicht zusammen. Das Update wird nicht angeboten.
+4896	Das heruntergeladene Paket hat nicht die erwartete Größe.
+4897	GitHub antwortet nicht rechtzeitig.
+4898	Die Antwort von GitHub ist unerwartet groß.
+4899	Updates werden nur über HTTPS geladen.
+4900	GitHub ist nicht erreichbar: {0}
+4901	Der Download wurde an eine unerwartete Adresse umgeleitet.
+4902	GitHub antwortet mit Fehler {0}.
+4903	Das jüngste Release hat keine gültige Versionsnummer.
+4904	Das jüngste Release ist keine fertige Version.
+4905	Die Antwort von GitHub ist unlesbar.
+4906	Die Signatur des Updates ist ungültig.
+4907	Version {0} ist nicht neuer als die installierte ({1}).
+4908	Das Paket passt nicht zum Manifest.
+4909	Das Update wurde nicht installiert: {0}
+4910	Das Update wurde nicht installiert, der vorige Stand ist wieder da: {0}
+4911	Version {0} ließ sich nicht starten. Der vorige Stand ist wiederhergestellt.
+4912	{0} Die Dateien liegen in {1}.
+4913	Manifest oder Signatur fehlen oder sind zu groß.
+4914	Das Manifest des Updates hat eine ungültige Größe.
+4915	Das Manifest des Updates ist ungültig.
+4916	Die Prüfsumme des heruntergeladenen Pakets stimmt nicht mit dem signierten Manifest überein.
+4917	Im Paket fehlt {0}.
+4918	Das Paket enthält ungültige Einträge.
+4919	Der Ordner zum Entpacken des Updates ist nicht leer.
+4920	Das neue Programm fehlt.
+4921	Der vorige Stand ließ sich nicht vollständig wiederherstellen: {0}
+4922	Das Update ist nicht möglich, solange ai.TRI noch läuft (zum Beispiel ein weiteres Fenster oder ein Job): {0}
+4923	ai.TRI – Update
+4924	Beim Start täglich _prüfen (nur Hinweis, installiert wird nur auf Klick)
+4925	_Release-Seite
+4926	_Installieren und neu starten

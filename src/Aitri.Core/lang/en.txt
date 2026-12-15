@@ -2432,7 +2432,6 @@
 2851	Knowledge
 2852	Goals & tasks
 2853	Distribute data
-2854	Mirror (coming soon)
 2855	Resilience
 2857	Back up data (coming soon)
 2865	The long form must not start with #.
@@ -3481,7 +3480,7 @@
 4330	Period: “last n years” needs a whole number.
 4331	The file names {0} grouping fields – the form takes the first {1}.
 4332	_Reload
-4333	_Cancel
+4333	Sto_p
 4334	Tab: next · Alt+underlined letter: go to building block · {0}: save · Esc: close (asks if there are changes)
 4335	New custom overview
 4336	Edit custom overview “{0}”
@@ -3942,52 +3941,115 @@
 4810	History not written
 4811	finished
 4812	{0} new, {1} changed, {2} deleted
-4813	Updates
-4814	Checking for updates …
-4815	ai.TRI {0} is up to date.
-4816	Version {0} is available (installed: {1}). The publisher's signature has been verified.
-4817	Installing closes ai.TRI together with the notification area; jobs running there are cancelled. The new version starts afterwards. If it does not start, the previous version is restored.
-4818	Downloading version {0} …
-4819	Installing the update. ai.TRI will restart shortly.
-4820	ai.TRI {0} is available. Install it via “Check for updates” (command palette or info window).
-4821	The update helper is missing from the program folder. Please update manually.
-4822	The program folder is read-only ({0}). Updates from within the program only work in a writable folder; please update manually via the release page.
-4823	Operations are still running. Please wait until they have finished, then install again.
-4824	The notification area cannot be closed. Please exit it via its menu and install again.
-4825	The update helper does not start: {0}
-4826	Exiting via the channel is not possible here.
-4827	This version cannot update itself (no verification key built in).
-4828	Version {0} has been released, but without a signed manifest. It can only be installed manually.
-4829	The signature of version {0} is invalid. The update is not offered.
-4830	Release and signed manifest do not match. The update is not offered.
-4831	The downloaded package does not have the expected size.
-4832	GitHub does not respond in time.
-4833	The response from GitHub is unexpectedly large.
-4834	Updates are only downloaded via HTTPS.
-4835	GitHub cannot be reached: {0}
-4836	The download was redirected to an unexpected address.
-4837	GitHub responds with error {0}.
-4838	The latest release has no valid version number.
-4839	The latest release is not a final version.
-4840	The response from GitHub cannot be read.
-4841	The signature of the update is invalid.
-4842	Version {0} is not newer than the installed one ({1}).
-4843	The package does not match the manifest.
-4844	The update was not installed: {0}
-4845	The update was not installed, the previous version is back: {0}
-4846	Version {0} could not be started. The previous version has been restored.
-4847	{0} The files are in {1}.
-4848	Manifest or signature missing or too large.
-4849	The update manifest has an invalid size.
-4850	The update manifest is invalid.
-4851	The checksum of the downloaded package does not match the signed manifest.
-4852	{0} is missing from the package.
-4853	The package contains invalid entries.
-4854	The folder for unpacking the update is not empty.
-4855	The new program is missing.
-4856	The previous version could not be fully restored: {0}
-4857	The update is not possible while ai.TRI is still running (for example another window or a job): {0}
-4858	ai.TRI – Update
-4859	Check _daily at startup (notice only, installation only on click)
-4860	_Release page
-4861	_Install and restart
+4813	e.g. Mirror/Archive
+4814	S_kip clutter (Thumbs.db, desktop.ini, ~$…, .tmp)
+4815	_Verify by checksum after copying
+4816	_Download files stored online only
+4817	Add cl_oud target
+4818	New mirror job
+4819	Mirror job “{0}”
+4820	The job appears under this name in the list, in the notification area and for --job.
+4821	Sources
+4822	Each folder becomes its own subfolder at the target. Whatever disappears from the source also disappears at the target.
+4823	Add sourc_e …
+4824	_Remove source
+4825	Targets
+4826	A target folder belongs to exactly one mirror job; it becomes an exact copy of the sources.
+4827	_Folder as target …
+4828	Remove _target
+4829	Folder at the provider
+4830	Folder at the provider, separated by “/”; empty = top level of the account
+4831	Options
+4832	One name, pattern (* and ?) or partial path per line that is not mirrored
+4833	Download files that OneDrive keeps online only (“on demand”) for mirroring; otherwise they are skipped.
+4834	Mirror once every time ai.TRI starts.
+4835	The selected account with the folder at the provider as target
+4836	No cloud account set up yet.
+4837	Choose source
+4838	The source “{0}” is already listed.
+4839	Please enter the time as hh:mm, e.g. 22:00.
+4840	{0} – running …
+4841	last {0}: {1}
+4842	never run
+4843	with errors or warnings
+4844	was already running
+4845	every {0} minutes
+4846	daily at {0}
+4847	when ai.TRI opens
+4848	no schedule
+4849	_Run now
+4850	_Dry run
+4851	Sto_p
+4852	De_lete …
+4853	_Open log
+4854	Open _target
+4855	Mirror (Distribute data)
+4856	Mirror jobs
+4857	Mirror the selected job now (in the background)
+4858	Shows what a run would copy and delete now – without changing anything
+4859	The detailed log of the last run to the selected target
+4860	No mirror job yet – create one with “New …”.
+4861	{0}: never mirrored
+4862	“{0}” saved.
+4863	Dry run …
+4864	Dry run cancelled.
+4865	Dry run finished – nothing was changed.
+4866	Dry run failed: {0}
+4867	Delete the mirror job “{0}”? The target folders and their files stay unchanged.
+4868	_Keep
+4871	Mirroring is only available on Windows so far.
+4872	— {0}: {1} – {2} new, {3} changed, {4} deleted
+4873	mirror copy nas network cloud dropbox onedrive google drive distribute rclone sync
+4874	Mirror …
+4875	Mirror: new job …
+4876	The job “{0}” is running – it can only be deleted after the run.
+4877	E_xclusions
+4878	Updates
+4879	Checking for updates …
+4880	ai.TRI {0} is up to date.
+4881	Version {0} is available (installed: {1}). The publisher's signature has been verified.
+4882	Installing closes ai.TRI together with the notification area; jobs running there are cancelled. The new version starts afterwards. If it does not start, the previous version is restored.
+4883	Downloading version {0} …
+4884	Installing the update. ai.TRI will restart shortly.
+4885	ai.TRI {0} is available. Install it via “Check for updates” (command palette or info window).
+4886	The update helper is missing from the program folder. Please update manually.
+4887	The program folder is read-only ({0}). Updates from within the program only work in a writable folder; please update manually via the release page.
+4888	Operations are still running. Please wait until they have finished, then install again.
+4889	The notification area cannot be closed. Please exit it via its menu and install again.
+4890	The update helper does not start: {0}
+4891	Exiting via the channel is not possible here.
+4892	This version cannot update itself (no verification key built in).
+4893	Version {0} has been released, but without a signed manifest. It can only be installed manually.
+4894	The signature of version {0} is invalid. The update is not offered.
+4895	Release and signed manifest do not match. The update is not offered.
+4896	The downloaded package does not have the expected size.
+4897	GitHub does not respond in time.
+4898	The response from GitHub is unexpectedly large.
+4899	Updates are only downloaded via HTTPS.
+4900	GitHub cannot be reached: {0}
+4901	The download was redirected to an unexpected address.
+4902	GitHub responds with error {0}.
+4903	The latest release has no valid version number.
+4904	The latest release is not a final version.
+4905	The response from GitHub cannot be read.
+4906	The signature of the update is invalid.
+4907	Version {0} is not newer than the installed one ({1}).
+4908	The package does not match the manifest.
+4909	The update was not installed: {0}
+4910	The update was not installed, the previous version is back: {0}
+4911	Version {0} could not be started. The previous version has been restored.
+4912	{0} The files are in {1}.
+4913	Manifest or signature missing or too large.
+4914	The update manifest has an invalid size.
+4915	The update manifest is invalid.
+4916	The checksum of the downloaded package does not match the signed manifest.
+4917	{0} is missing from the package.
+4918	The package contains invalid entries.
+4919	The folder for unpacking the update is not empty.
+4920	The new program is missing.
+4921	The previous version could not be fully restored: {0}
+4922	The update is not possible while ai.TRI is still running (for example another window or a job): {0}
+4923	ai.TRI – Update
+4924	Check _daily at startup (notice only, installation only on click)
+4925	_Release page
+4926	_Install and restart

@@ -330,6 +330,30 @@ namespace Aitri
             }
         }
 
+        /// <summary>
+        /// Löscht den Job: seine Einstellungsdatei und seinen Ordner (Zustand, Protokolle) – unter der Sperre der Jobs. Die Datei muss noch
+        /// diesem Job gehören (gleiche Id); läuft er gerade (run.lock belegt), wird nichts gelöscht. Sonst IOException mit Grund. Ohne
+        /// <see cref="CanSave"/>: nichts. Ließ sich nur der Ordner nicht ganz entfernen (Datei offen), bleibt der Rest liegen – der Job ist weg.
+        /// </summary>
+        public void Delete(JobDefinition j)
+        {
+            ArgumentNullException.ThrowIfNull(j);
+            if (!_canSave) return;
+            using (FileLock.Acquire(_dir, LockTimeout))
+            {
+                string file = FileOf(j.Name), dir = DirOf(j.Name);
+                if (!File.Exists(file)) throw new IOException(L.F("Den Job „{0}“ gibt es nicht mehr.", j.Name));
+                RequireSameId(file, j.Id, j.Name);
+                if (Directory.Exists(dir))
+                {
+                    using IDisposable? run = RunLock.TryAcquire(dir);
+                    if (run == null) throw new IOException(L.F("Der Job „{0}“ läuft gerade – löschen geht erst nach dem Lauf.", j.Name));
+                }
+                File.Delete(file);
+                if (Directory.Exists(dir)) Quietly(() => Directory.Delete(dir, recursive: true));
+            }
+        }
+
         /// <summary>Unter der Sperre: neuer Job – weder seine Id noch eine Datei unter dem Namen darf es geben.</summary>
         void CreateNew(JobDefinition j, string text)
         {

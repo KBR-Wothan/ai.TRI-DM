@@ -126,27 +126,39 @@ namespace Aitri
             ArgumentNullException.ThrowIfNull(authorize);
             ArgumentNullException.ThrowIfNull(notify);
             if (s.Ki is { } ki && await Task.Run(() => NeedsSendAuthorization(ki, job))) await authorize(job);
+            await StartRunAsync(s, job.Name, notify);
+        }
 
+        /// <summary>
+        /// Startet einen Lauf des Jobs <paramref name="name"/> von Hand – jeder Art: an den Infobereich-Prozess (<see cref="AppServices.JobPipe"/>),
+        /// sonst als <see cref="JobRunJob"/> in die Warteschlange; läuft er hier schon, kein zweiter (kein Fehler). Meldung an
+        /// <paramref name="notify"/>. Vom UI-Thread aufrufen.
+        /// </summary>
+        public static async Task StartRunAsync(AppServices s, string name, Action<string, bool> notify)
+        {
+            ArgumentNullException.ThrowIfNull(s);
+            ArgumentNullException.ThrowIfNull(name);
+            ArgumentNullException.ThrowIfNull(notify);
             if (s.JobPipe is { } pipe)
             {
-                RunResult? handed = await Task.Run(() => JobChannelClient.TryRunAsync(pipe, job.Name, RunReason.Manual, wait: false, CancellationToken.None));
+                RunResult? handed = await Task.Run(() => JobChannelClient.TryRunAsync(pipe, name, RunReason.Manual, wait: false, CancellationToken.None));
                 if (handed != null)
                 {
-                    if (handed.Outcome == RunOutcome.Done) notify(L.F("{0}: an ai.TRI im Infobereich übergeben.", job.Name), false);
-                    else notify(L.F("{0}: {1}", job.Name, handed.Summary), handed.Outcome != RunOutcome.Busy);
+                    if (handed.Outcome == RunOutcome.Done) notify(L.F("{0}: an ai.TRI im Infobereich übergeben.", name), false);
+                    else notify(L.F("{0}: {1}", name, handed.Summary), handed.Outcome != RunOutcome.Busy);
                     return;
                 }
             }
             if (s is { Host: { } host, Queue: { } queue })
             {
-                if (host.IsBusy(job.Name))
+                if (host.IsBusy(name))
                 {
                     // läuft (oder wartet) hier schon: kein zweiter Auftrag – kein Fehler
-                    notify(L.F("{0}: läuft gerade – die Liste zeigt das Ergebnis, sobald der Lauf fertig ist.", job.Name), false);
+                    notify(L.F("{0}: läuft gerade – die Liste zeigt das Ergebnis, sobald der Lauf fertig ist.", name), false);
                     return;
                 }
-                queue.StartNow(new JobRunJob(host, job.Name, RunReason.Manual));
-                notify(L.F("{0}: Lauf gestartet.", job.Name), false);
+                queue.StartNow(new JobRunJob(host, name, RunReason.Manual));
+                notify(L.F("{0}: Lauf gestartet.", name), false);
                 return;
             }
             notify(L.T("Jobs lassen sich hier nicht abarbeiten."), true);

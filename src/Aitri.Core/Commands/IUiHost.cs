@@ -273,6 +273,12 @@ namespace Aitri
         /// </summary>
         Task OpenCheckAsync(IReadOnlyList<string> paths, bool startHints = false);
 
+        /// <summary>
+        /// „Daten verteilen › Spiegeln“ (Plan U4) öffnen – oder, ist das Fenster schon offen, nach vorn holen. <paramref name="newJob"/>: danach gleich
+        /// einen neuen Spiegel-Job anlegen.
+        /// </summary>
+        Task OpenMirrorAsync(bool newJob = false);
+
         /// <summary>Wahl eines Jobs, wenn es mehrere gibt (Befehle des Belegeingangs); liefert den gewählten Namen, null = abgebrochen.</summary>
         Task<string?> PickJobAsync(IReadOnlyList<string> jobNames);
 

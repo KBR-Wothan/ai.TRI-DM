@@ -214,6 +214,14 @@ Infobereich, `--job`, Zeitplan), nur unter Windows. rclone liegt jetzt im Paket 
 THIRD-PARTY-NOTICES). `BackupQueue` bleibt vorerst (UI-Teil). Noch offen: Oberfläche (Job-Fenster, Liste im Bereich, Probelauf,
 Abgleichlauf, Verlauf), Ziel-Assistent/Konten, `--cli job`-Alias, Prüfliste.
 
+**Stand U4 Teil 2 (Oberfläche, 2026-12-15):** Befehle `mirror.open` („Spiegeln …“) und `mirror.new` im Menü „Daten verteilen“ und in der
+Palette (nur Windows). Fenster „Spiegeln (Daten verteilen)“: Liste der Spiegel-Jobs mit letztem Lauf und Zeitplan, Stand je Ziel aus dem
+Verlauf, Neu/Bearbeiten (`MirrorJobDialog`: Quellen, Ordner- und Cloud-Ziele aus vorhandenen Konten, Ausschlüsse, Ballast, Prüfsumme,
+Online-Dateien, Zeitplan), Jetzt ausführen (Warteschlange bzw. Infobereich, gemeinsamer Startweg `InboxCommands.StartRunAsync`),
+Probelauf (abbrechbar, zeigt geplante Änderungen je Ziel), Löschen (`JobStore.Delete`, Zielordner bleiben), Protokoll und Zielordner
+öffnen. Speichern prüft Ziele mit `JobCheck.Validate` gegen alle Spiegel-Jobs. Noch offen: Ziel-Assistent/Konten anlegen (Cloud-Ziele
+gehen erst mit eingerichteten Konten), Abgleichlauf, `--cli job`-Alias, `docs/Pruefliste-Verteilen.md`.
+
 ### U5 – „Resilienz › Sichern“ (M)
 - Sichern mit Zeitreise als weitere `JobDefinition`-Art (`sichern`) auf Basis von U4 (Ziele, Konten, Auftragsliste sind schon da).
 - **Vergleichsansicht** Quelle ↔ Ziel als Tab im Bereich „Dateien“ (Konzept 5.2a), `TargetCompare` als Kern, vorhandene `CompareView`
