@@ -89,3 +89,38 @@ Zusätzlich im Testordner: eine Datei `Angebot .pdf` (Leerzeichen vor dem Punkt)
 - [ ] „Verweise auf Dateien auflisten“: Excel-Datei mit Verknüpfung auf eine gelöschte Mappe → „Verweis ins Leere“; Verknüpfung (.lnk) auf
       eine Datei außerhalb → „Verweis außerhalb des Ordners“. Ändert nichts.
 - [ ] Fenster auf 1180 px Breite (und schmaler): untere Knopfleiste bricht in eine zweite Zeile um, nichts wird abgeschnitten.
+
+## G. KI-Aufräum-Hinweise (Version 0.6.0)
+
+Voraussetzung: eine KI ist eingerichtet (Einstellungen → KI). Testordner mit neutralen Dateien: `Bericht.docx`, `Bericht (2).docx`,
+`Bericht - Kopie.docx`, `Bericht_alt.docx`, `setup.exe`, `ablage.tmp`, dazu eine Handvoll gewöhnlicher Dateien. Die Hinweise ändern erst
+etwas, wenn man sie markiert und „Bereinigen“ wählt – im Testordner prüfen.
+
+- [ ] **Start:** Prüffenster auf den Testordner, „Weitere Prüfungen ▾ → KI-Aufräum-Hinweise …“. Derselbe Befehl steht in der Befehlspalette
+      („KI-Aufräum-Hinweise …“); er steht in keinem Menü der Menüleiste und hat keine Taste.
+- [ ] **Zustimmungsdialog:** erscheint vor dem Senden, gehört zum Prüffenster (Hauptfenster bleibt unberührt) und nennt die Dateinamen und die
+      Dateiliste als Inhalt der Anfrage, keine Dateiinhalte. „Abbrechen“ bzw. Esc im Dialog: nichts gesendet, Meldung „… nichts geändert“,
+      Fenster wieder bedienbar.
+- [ ] **Anzeige:** Kategorie „KI-Hinweis“ erscheint im Filter mit Anzahl und ist angewählt; jede Zeile nennt die Art (Kopie, Ältere Fassung,
+      Installations- oder Download-Rest, Temporäre oder Sicherungsdatei, Alte große Datei, Sonstiges) und eine Begründung. Meldungszeile:
+      „x Hinweise aus y von z Dateien“. Die übrigen Befunde bleiben.
+- [ ] **Bereinigen ohne Markierung:** KI-Hinweise bleiben stehen, die Rückfrage sagt „KI-Hinweise werden nur bereinigt, wenn sie markiert sind.“
+- [ ] **Bereinigen mit Markierung:** zwei Hinweise ankreuzen, „Bereinigen“: Rückfrage nennt „2 markierte KI-Hinweise“; nach „Verschieben“
+      liegen genau diese zwei in `<Einstellungsordner>\Pruefen\Quarantaene\<Datum_Uhrzeit>\…`, die anderen Dateien sind unberührt.
+- [ ] **Strg+Z** im Hauptfenster holt beide zurück (eine Aktion).
+- [ ] **Datei geändert:** Hinweis markieren, die Datei im Explorer ändern (oder löschen), dann „Bereinigen“: übersprungen mit Grund, nichts überschrieben.
+- [ ] **Endgültig löschen** nimmt markierte KI-Hinweise nie (nur andere markierte Befunde).
+- [ ] **Letzte Kopie:** je zwei gleiche Dateien in einer Gruppe („Inhaltlich gleiche Dateien finden“) und beide als KI-Hinweis markiert:
+      eine bleibt trotzdem (die Rückfrage nennt es).
+- [ ] **F5 / erneut prüfen:** unveränderte Hinweise bleiben stehen; wurde die Datei geändert, verschwindet der Hinweis.
+- [ ] **Ohne Anbieter** (KI-Schlüssel entfernen): „KI-Aufräum-Hinweise …“ ist gesperrt und nennt den Grund als Hinweistext; ebenso das
+      Kästchen „KI beim Kürzen“.
+- [ ] **Große Auswahl** (z. B. Ordner mit mehr als 400 Dateien): die Meldung nennt „400 von N“ (y = gesendet, z = ansehbar); Kandidaten
+      (Namen mit „Kopie“, „(2)“, „alt“, gleich große und alte große Dateien) sind dabei.
+- [ ] **Netzlaufwerk ohne Einfrieren:** Auswahl auf einem langsamen oder getrennten Netzlaufwerk, Hinweise starten: Fenster bedienbar
+      (verschieben, Größe ändern), alle Knöpfe und Menüpunkte gesperrt, Esc bricht die hängende Abfrage ab („Abgebrochen“), danach wieder frei.
+- [ ] **Wartezustand allgemein:** bei jeder Aktion (auch Öffnen und „Prüfen“) sind die Knöpfe ab dem Start gesperrt, nicht erst nach der
+      Abfrage; ein zweiter Klick startet nichts. Ändert man die Auswahl im Hauptfenster, während das Prüffenster beschäftigt ist, wird die neue
+      Auswahl danach selbsttätig geprüft.
+- [ ] **Esc während der KI-Anfrage:** bricht ab, nichts geändert, Fenster wieder frei.
+- [ ] **Englisch:** Menüpunkt, Dialog, Kategorie, Arten, Begründungen-Rahmen und Meldungen vollständig englisch.

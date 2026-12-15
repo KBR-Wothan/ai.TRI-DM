@@ -59,8 +59,8 @@ Stand 6 umfasst damit:
    Der Rest wird nach Größe absteigend aufgefüllt. Datenmüll, den die feste Regel schon erkennt, wird nicht gesendet.
 
    Je Datei gehen mit: relativer Pfad, Größe in Bytes, Änderungsdatum (`yyyy-MM-dd`), Endung. Wurde gekürzt, steht das in der Anfrage und im Ergebnis („400 von 12.345 Dateien angesehen“).
-3. **Antwort:** Das Schema ist `hints:[{file, kind, reason}]`. Erlaubte Werte für `kind` sind `copy`, `version`, `installer`, `temp`, `old_large` und `other`.
-   - `file` muss genau eine gesendete Datei sein, sonst wird der Hinweis verworfen und gezählt.
+3. **Antwort:** Das Schema ist `hints:[{id, kind, reason}]`. Erlaubte Werte für `kind` sind `copy`, `version`, `installer`, `temp`, `old_large` und `other`.
+   - `id` ist der Index (ganze Zahl) einer gesendeten Datei, nicht ihr Name; ein Index außerhalb der gesendeten Dateien wird verworfen und gezählt. So kann die KI keine fremde Datei nennen.
    - `reason` wird bereinigt (Steuer- und Formatzeichen raus) und auf 200 Zeichen gekürzt.
    - Mehrere Hinweise zur selben Datei werden zu einem zusammengefasst (der erste zählt).
    - Höchstens 400 Hinweise werden übernommen.

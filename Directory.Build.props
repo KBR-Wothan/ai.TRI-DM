@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <Version>0.5.3</Version>
+    <Version>0.6.0</Version>
     <Deterministic>true</Deterministic>
     <WarningsAsErrors>CS0114;CS0108;CS0618;CS8604</WarningsAsErrors>
   </PropertyGroup>
