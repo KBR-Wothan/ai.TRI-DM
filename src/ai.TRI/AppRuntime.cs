@@ -117,6 +117,8 @@ namespace Aitri
             foreach (string file in Store.Unreadable.OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
                 notices.Add(L.F("Die Einstellungsdatei {0} ist nicht lesbar (gesperrt oder keine Rechte) oder beschädigt und ließ sich nicht sichern. Änderungen daran werden in dieser Sitzung nicht gespeichert.",
                     Path.Combine(Store.Place.Dir, file)));
+            AppLog.Info(@"Fenster bereit nach " + (long)startupTime.TotalMilliseconds + @" ms");
+            foreach (string n in notices) AppLog.Warn(@"Hinweis beim Start: " + n);
             return notices;
         }
 
@@ -215,6 +217,7 @@ namespace Aitri
 
         public void Post(string text)
         {
+            AppLog.Warn(@"Suchindex: " + text);   // beschädigt und neu aufgebaut, nicht lesbar …: auch ins Programmprotokoll
             Action<string>? target;
             lock (_lock)
             {

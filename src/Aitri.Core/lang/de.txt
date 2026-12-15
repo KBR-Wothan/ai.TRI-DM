@@ -4639,11 +4639,17 @@
 4782	ki aufräumen hinweise kopie duplikat version alt groß installer download temp speicherplatz
 4783	check.kiHints
 4784	KI-Aufräum-Hinweise …
-4786	Mehrere Befunde wählen: Kästchen anklicken, Leertaste, Strg+Klick, Umschalt+Klick, Strg+A; nicht benachbarte nur mit der Tastatur: Strg+Pfeil und Leertaste; das Kästchen in der Kopfzeile markiert alle bzw. keinen. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen
-4787	Markierung aller Befunde aufheben
-4788	Markierung aller angezeigten Befunde aufheben
-4789	{0} Einträge nicht lesbar – nicht angesehen
-4790	angehakt
-4791	nicht angehakt
-4792	Der Name darf keine Steuerzeichen enthalten.
-4793	zum Beispiel 1234,50
+4786	Start und Ende, Warnungen, Fehler und Abbrüche, Suchindex, KI-Aufrufe und Job-Läufe – ohne Dateiinhalte und Schlüssel. Höchstens fünf Dateien zu je 1 MB. Öffnen: Befehlspalette, „Programmprotokoll öffnen“.
+4787	Es wird kein Programmprotokoll geschrieben: Der Einstellungsordner ist nicht beschreibbar.
+4788	Programmprotokoll öffnen
+4789	protokoll log logdatei fehler absturz diagnose
+4790	_Programmprotokoll
+4791	Programmprotokoll
+4792	Mehrere Befunde wählen: Kästchen anklicken, Leertaste, Strg+Klick, Umschalt+Klick, Strg+A; nicht benachbarte nur mit der Tastatur: Strg+Pfeil und Leertaste; das Kästchen in der Kopfzeile markiert alle bzw. keinen. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen
+4793	Markierung aller Befunde aufheben
+4794	Markierung aller angezeigten Befunde aufheben
+4795	{0} Einträge nicht lesbar – nicht angesehen
+4796	angehakt
+4797	nicht angehakt
+4798	Der Name darf keine Steuerzeichen enthalten.
+4799	zum Beispiel 1234,50

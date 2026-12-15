@@ -353,7 +353,11 @@ namespace Aitri
         }
 
         /// <summary>app.info: Infofenster „Über ai.TRI“ mit den Tasten der geltenden Belegung (Enter und Esc schließen).</summary>
-        public async Task ShowInfoAsync() => await _window.ShowOverlayAsync(new InfoDialog(_window.Keys, _rt.Commands) { CheckUpdates = OpenReleasePageAsync });
+        public async Task ShowInfoAsync() => await _window.ShowOverlayAsync(new InfoDialog(_window.Keys, _rt.Commands)
+        {
+            CheckUpdates = OpenReleasePageAsync,
+            OpenLog = AppLog.Folder != null ? () => CoreCommands.OpenLogFolderAsync(_rt.Ws) : null,
+        });
 
         /// <summary>
         /// app.checkUpdates und Knopf im Infofenster: die Seite der Veröffentlichungen (<see cref="InfoDialog.RepositoryUrl"/> + „/releases“) im
