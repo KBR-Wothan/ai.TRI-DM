@@ -302,8 +302,12 @@ namespace Aitri.Resilienz
             return true;
         }
 
+        /// <summary>Spielraum beim Vergleich der Änderungszeit eines KI-Hinweises: 2 Sekunden (FAT und Netzlaufwerke runden), in FILETIME-Einheiten.</summary>
+        const long HintTimeSlack = 2 * 10_000_000L;
+
         /// <summary>Löscht endgültig oder verschiebt in den zentralen Quarantäne-Ordner qDir; der Ursprungspfad wird dort nachgebildet
-        /// ("X:\A\B\x.tmp" -> qDir\X\A\B\x.tmp). Liefert genau ein Ergebnis je Eintrag, in derselben Reihenfolge.</summary>
+        /// ("X:\A\B\x.tmp" -> qDir\X\A\B\x.tmp). Liefert genau ein Ergebnis je Eintrag, in derselben Reihenfolge. KI-Hinweise
+        /// (<see cref="C.KiHint"/>), deren Datei sich seit dem Hinweis in Größe oder Änderungszeit geändert hat, werden übersprungen.</summary>
         public static List<Rec> ExecDelete(List<Rec> items, string qDir, bool permanent, Progress p)
         {
             var res = new List<Rec>();
@@ -322,6 +326,11 @@ namespace Aitri.Resilienz
                 if (r.Problem == P.Zero && size != 0)
                 {
                     res.Add(Result(C.ResSkip, what, r.Dir, r.Name, r.IsDir, size, L.T(r.Problem), "", Skip("Datei ist inzwischen nicht mehr leer"))); continue;
+                }
+                // KI-Hinweise beruhen nur auf Name und Merkmalen: hat sich die Datei seither geändert, gilt der Hinweis nicht mehr
+                if (r.Cat == C.KiHint && (size != r.Size || r.WriteTime != 0 && Math.Abs(wt - r.WriteTime) > HintTimeSlack))
+                {
+                    res.Add(Result(C.ResSkip, what, r.Dir, r.Name, r.IsDir, size, L.T(r.Problem), "", Skip("Datei hat sich seit dem Hinweis geändert"))); continue;
                 }
                 if (permanent)
                 {

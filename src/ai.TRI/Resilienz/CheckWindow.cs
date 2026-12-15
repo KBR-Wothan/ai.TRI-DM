@@ -453,7 +453,7 @@ namespace Aitri.Views
             Rec? cur = CurrentOf(picked);
             KeyMap keys = _host.Keys;
             string? busy = Idle ? null : BusyReason;
-            int[] counts = CheckActions.Counts(picked);
+            int[] counts = CheckActions.Counts(picked, marked: true);
             string? Fix(CheckFix fix) => busy ?? (counts[(int)fix] > 0 ? null : NothingFor(fix));
             Action Guarded(Func<Task> action) => () =>
             {
@@ -497,6 +497,8 @@ namespace Aitri.Views
         bool Idle => _progress == null && _job == null;
 
         static string NothingMarked => L.T("Erst Befunde markieren – endgültig gelöscht wird nur, was markiert ist.");
+
+        static string HintsOnlyMarked => L.T("KI-Hinweise werden nur bereinigt, wenn sie markiert sind.");
 
         static string BusyReason => L.T("Erst wenn der laufende Vorgang fertig ist.");
 
@@ -944,14 +946,18 @@ namespace Aitri.Views
             _deleteButton.Content = L.F("_Endgültig löschen ({0}) …", picked.Count);
             _deleteButton.IsEnabled = idle && isPicked;
             ToolTip.SetTip(_deleteButton, isPicked ? L.F("Wirkt auf {0}.", ScopeText(picked.Count, true)) : NothingMarked);
-            int[] counts = CheckActions.Counts(scope);
+            int[] counts = CheckActions.Counts(scope, marked: isPicked);
             bool ready = idle && _result != null;
+            // angezeigte KI-Hinweise ohne Markierung: Bereinigen lässt sie aus und sagt es (die markierten gehören zu den angezeigten)
+            int hintsLeftOut = _shown.Count(x => x.Cat == C.KiHint) - (isPicked ? picked.Count(x => x.Cat == C.KiHint) : 0);
             void Fix(Button b, CheckFix fix, string label)
             {
                 int n = counts[(int)fix];
                 b.Content = L.F(label, n);
                 b.IsEnabled = ready && n > 0;
-                ToolTip.SetTip(b, !ready ? null : n > 0 ? on : NothingFor(fix));
+                string? tip = !ready ? null : n > 0 ? on : NothingFor(fix);
+                if (tip != null && fix == CheckFix.Clean && hintsLeftOut > 0) tip += " " + HintsOnlyMarked;
+                ToolTip.SetTip(b, tip);
             }
             Fix(_cleanButton, CheckFix.Clean, "_Bereinigen ({0}) …");
             Fix(_repairButton, CheckFix.Repair, "Namen _reparieren ({0}) …");
@@ -1063,20 +1069,31 @@ namespace Aitri.Views
             return root => map[root];
         }
 
-        /// <summary>„Bereinigen“: Datenmüll, leere Ordner und überzählige gleiche Kopien nach Rückfrage in die Quarantäne (ein Unterordner je Lauf, darunter der Ursprungspfad).</summary>
+        /// <summary>
+        /// „Bereinigen“: Datenmüll, leere Ordner, überzählige gleiche Kopien und markierte KI-Hinweise nach Rückfrage in die Quarantäne (ein
+        /// Unterordner je Lauf, darunter der Ursprungspfad). KI-Hinweise gehen nur mit, wenn <paramref name="picked"/> (die markierten Befunde);
+        /// angezeigte ohne Markierung nennt die Rückfrage.
+        /// </summary>
         async Task CleanAsync(IReadOnlyList<Rec> scope, bool picked)
         {
             if (_closed || _result is not { } r || !Idle) return;
-            List<Rec> junk = scope.Where(x => x.Cat == C.Junk).ToList();
-            List<Rec> empty = scope.Where(x => x.Problem == P.EmptyDir).ToList();
-            List<Rec> dups = CheckActions.DupsToRemove(r, scope);
-            if (junk.Count + empty.Count + dups.Count == 0) { ShowStatus(L.T("Nichts zu bereinigen – von inhaltlich gleichen Dateien bleibt je Gruppe immer eine."), error: false); return; }
+            CleanPlan plan = CheckActions.PlanClean(r, scope, picked, _shown);
+            List<Rec> junk = plan.Junk, empty = plan.Empty, dups = plan.Dups, hints = plan.Hints;
+            string? leftOut = plan.HintsLeftOut > 0 ? HintsOnlyMarked : null;
+            if (plan.Count == 0)
+            {
+                string nothing = L.T("Nichts zu bereinigen – von inhaltlich gleichen Dateien bleibt je Gruppe immer eine.");
+                ShowStatus(leftOut == null ? nothing : nothing + " " + leftOut, error: false);
+                return;
+            }
             string q = ResilienzPaths.Quarantine;
             var what = new List<string>();
             if (junk.Count > 0) what.Add(L.F("{0} Elemente Datenmüll", junk.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
             if (dups.Count > 0) what.Add(L.F("{0} inhaltlich gleiche Dateien (je Gruppe bleibt eine; ohne Auswahl die mit dem kürzesten Pfad)", dups.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
             if (empty.Count > 0) what.Add(L.F("{0} leere Ordner (wird ein Ordner darüber dadurch leer, auch dieser)", empty.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
+            if (hints.Count > 0) what.Add(hints.Count == 1 ? L.T("1 markierter KI-Hinweis") : L.F("{0} markierte KI-Hinweise", hints.Count.ToString(@"N0", CultureInfo.CurrentCulture)));
             string msg = L.F("Betrifft {0}.", ScopeText(scope.Count, picked)) + "\n" + L.F("In den Quarantäne-Ordner verschoben werden: {0}", string.Join(L.T(" und "), what))
+                + (leftOut == null ? "" : "\n" + leftOut)
                 + "\n" + q + "\n\n" + L.T("Von dort lassen sie sich über Rückgängig wiederherstellen.");
             if (!await ConfirmDialog.AskAsync(this, msg, L.T("_Verschieben"), L.T("Abbrechen"), yesIsDefault: false) || _closed) return;
             string run = Path.Combine(q, DateTime.Now.ToString(@"yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture));
@@ -1084,7 +1101,7 @@ namespace Aitri.Views
             var roots = r.Parts.Select(x => x.Key).ToList();
             List<Rec>? res = await BusyAsync("Verschiebe in Quarantäne …", p =>
             {
-                List<Rec> done = Engine.ExecDelete(junk.Concat(dups).ToList(), run, false, p);
+                List<Rec> done = Engine.ExecDelete(junk.Concat(dups).Concat(hints).ToList(), run, false, p);
                 foreach (var group in empty.GroupBy(x => roots.Where(k => x.FullPath.StartsWith(k.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
                     .OrderByDescending(k => k.Length).FirstOrDefault() ?? x.Dir))
                 {
