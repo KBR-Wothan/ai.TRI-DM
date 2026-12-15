@@ -18,6 +18,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -65,7 +66,7 @@ namespace Aitri.Views
     [SupportedOSPlatform("windows")]
     public sealed class CheckWindow : Window
     {
-        const string Widths = @"150,220,*,320";
+        const string Widths = @"30,150,220,*,320";   // Kästchen, Kategorie, Problem, Pfad, Detail
         const string KeyTargets = "Pruefen.Ziele", KeyLimits = "Pruefen.Grenzen", KeyPrefix = "Pruefen.Ablage", KeyKi = "Pruefen.KI";
 
         readonly ICheckHost _host;
@@ -79,6 +80,7 @@ namespace Aitri.Views
         readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 18, FontWeight = FontWeight.SemiBold };
         readonly ComboBox _catBox = new() { MinWidth = 240 };
         readonly ListBox _list = new();
+        readonly CheckBox _all = new() { MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };   // Kopfzeile: alle/keinen
         readonly TextBlock _detail = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 36 };
         readonly Button _showButton = new() { Content = L.T("In _Dateien zeigen") };
         readonly Button _exportButton = new() { Content = L.T("Als _CSV …") };
@@ -181,7 +183,7 @@ namespace Aitri.Views
 
             var hint = new TextBlock
             {
-                Text = L.F("Mehrere Befunde wählen: Strg+Klick, Umschalt+Klick, Strg+A. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen",
+                Text = L.F("Mehrere Befunde wählen: Kästchen anklicken, Leertaste, Strg+Klick, Umschalt+Klick, Strg+A; das Kästchen in der Kopfzeile markiert alle bzw. keinen. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen",
                     KeyDisplay.First(host.Keys, ContextMenuCommand) ?? "–"),
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 6, 0, 0), Classes = { "muted" },
             };
@@ -212,22 +214,38 @@ namespace Aitri.Views
 
             AutomationProperties.SetName(_list, L.T("Befunde"));
             AutomationProperties.SetName(_catBox, L.T("Kategorie"));
-            _catBox.SelectionChanged += (_, _) => ShowList();
+            _catBox.SelectionChanged += (_, _) => { if (!_fillingCats) ShowList(); };
             // wie im Explorer: Strg+Klick, Umschalt+Klick, Strg+A, Umschalt+Pfeil wählen mehrere; Rechtsklick auf eine gewählte Zeile
-            // behält die Auswahl, auf eine andere wählt nur sie
+            // behält die Auswahl, auf eine andere wählt nur sie. Das Kästchen je Zeile ist dieselbe Markierung (angekreuzt = gewählt);
+            // ein Klick darauf (oder die Leertaste) ändert nur diese Zeile.
             _list.SelectionMode = SelectionMode.Multiple;
+            // virtualisiert: Zeilen (mit Kästchen) gibt es nur für den sichtbaren Teil, auch bei Tausenden Befunden
+            _list.ItemTemplate = new FuncDataTemplate<Rec>((_, _) => new FindingRow(Toggle), supportsRecycling: true);
+            _list.ContainerPrepared += (_, e) =>
+            {
+                if (e.Index >= 0 && e.Index < _shown.Count) AutomationProperties.SetName(e.Container, RowName(_shown[e.Index]));
+            };
             _list.SelectionChanged += (_, _) => ShowDetail();
             _list.ContextRequested += OnContextRequested;
-            _list.DoubleTapped += (_, _) => Run(() => ShowInFilesAsync(Current));
+            _list.DoubleTapped += (_, e) =>
+            {
+                if (e.Source is Visual v && (v is CheckBox || v.FindAncestorOfType<CheckBox>() != null)) return;   // schnelles Ankreuzen
+                Run(() => ShowInFilesAsync(Current));
+            };
             _showButton.Click += (_, _) => Run(() => ShowInFilesAsync(Current));
             _exportButton.Click += (_, _) => Run(ExportAsync);
 
             var columns = new Grid { ColumnDefinitions = new ColumnDefinitions(Widths), Margin = new Thickness(12, 4, 0, 2) };
+            AutomationProperties.SetName(_all, L.T("Alle Befunde markieren"));
+            ToolTip.SetTip(_all, L.T("Alle angezeigten Befunde markieren bzw. keinen"));
+            _all.IsEnabled = false;
+            _all.Click += (_, _) => ToggleAll();
+            columns.Children.Add(_all);
             string[] titles = { L.T("Kategorie"), L.T("Problem"), L.T("Pfad"), L.T("Detail") };
             for (int i = 0; i < titles.Length; i++)
             {
-                var tb = new TextBlock { Text = titles[i], FontWeight = FontWeight.SemiBold };
-                Grid.SetColumn(tb, i);
+                var tb = new TextBlock { Text = titles[i], FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(tb, i + 1);
                 columns.Children.Add(tb);
             }
             DockPanel.SetDock(columns, Dock.Top);
@@ -268,6 +286,7 @@ namespace Aitri.Views
         internal void ShowResultForTest(CheckResult r) => ShowResult(r);
         internal ListBox FindingList => _list;
         internal ComboBox CategoryBox => _catBox;
+        internal CheckBox HeaderCheck => _all;
         internal Button CleanButton => _cleanButton;
         internal Button DeleteButton => _deleteButton;
         internal Button RepairButton => _repairButton;
@@ -401,6 +420,8 @@ namespace Aitri.Views
                 }
                 if (e.Key == Key.F5) { e.Handled = true; Run(CheckAsync); return; }
                 if (e.Key == Key.Enter && inList) { e.Handled = true; Run(() => ShowInFilesAsync(Current)); return; }
+                // Leertaste: das Kästchen der Zeile mit dem Tastaturfokus an bzw. ab, die übrigen Markierungen bleiben
+                if (e.Key == Key.Space && inList) { e.Handled = true; ToggleFocused(e.Source as Visual); return; }
             }
             // in der Befundliste die Tasten des Hauptfensters: Kontextmenü, Endgültig löschen, Pfad kopieren
             if (!inList || AvaloniaKeys.ToChord(e) is not { } chord) return;
@@ -663,45 +684,76 @@ namespace Aitri.Views
         {
             string? keep = _catBox.SelectedIndex > 0 ? _cats.ElementAtOrDefault(_catBox.SelectedIndex - 1) : null;
             _cats = _result == null ? [] : _result.Recs.Select(r => r.Cat).Distinct().OrderBy(c => L.T(c), StringComparer.CurrentCulture).ToList();
-            _catBox.Items.Clear();
-            _catBox.Items.Add(L.F("Alle Kategorien ({0})", _result?.Recs.Count ?? 0));
-            foreach (string c in _cats) _catBox.Items.Add(L.F("{0} ({1})", L.T(c), _result!.Recs.Count(r => r.Cat == c)));
-            int at = keep == null ? 0 : _cats.IndexOf(keep) + 1;
-            _catBox.SelectedIndex = Math.Max(0, at);
+            // beim Neuaufbau der Auswahlliste nicht zwischendurch „Alle Kategorien“ zeigen (das verlöre die Bildlaufposition)
+            _fillingCats = true;
+            try
+            {
+                _catBox.Items.Clear();
+                _catBox.Items.Add(L.F("Alle Kategorien ({0})", _result?.Recs.Count ?? 0));
+                foreach (string c in _cats) _catBox.Items.Add(L.F("{0} ({1})", L.T(c), _result!.Recs.Count(r => r.Cat == c)));
+                int at = keep == null ? 0 : _cats.IndexOf(keep) + 1;
+                _catBox.SelectedIndex = Math.Max(0, at);
+            }
+            finally { _fillingCats = false; }
             ShowList();
         }
 
         List<string> _cats = [];
+        bool _fillingCats;
+        // was die Liste zuletzt zeigte: Kategorie und Auswahl im Dateimanager – gleich geblieben, bleibt die Bildlaufposition
+        string? _listCat;
+        IReadOnlyList<string>? _listPaths;
 
         void ShowList()
         {
             if (_result == null)
             {
                 _shown = [];
-                _list.ItemsSource = Array.Empty<Control>();
+                _list.ItemsSource = Array.Empty<Rec>();
+                _listPaths = null;
                 ShowDetail();
                 return;
             }
             string? cat = _catBox.SelectedIndex > 0 ? _cats.ElementAtOrDefault(_catBox.SelectedIndex - 1) : null;
+            // dieselbe Kategorie derselben Auswahl neu aufgebaut (nach einer Aktion, Neubewertung, F5): an der Stelle bleiben
+            bool same = ReferenceEquals(_listPaths, _paths) && _listCat == cat && _shown.Count > 0;
+            (int Index, string Path)? top = same ? TopRow() : null;
+            _listCat = cat;
+            _listPaths = _paths;
             _shown = cat == null ? _result.Recs : _result.Recs.Where(r => r.Cat == cat).ToList();
-            var items = new List<Control>(_shown.Count);
-            foreach (Rec r in _shown)
-            {
-                var g = new Grid { ColumnDefinitions = new ColumnDefinitions(Widths) };
-                string[] cells = { L.T(r.Cat), L.T(r.Problem), r.FullPath, r.Detail };
-                for (int i = 0; i < cells.Length; i++)
-                {
-                    var tb = new TextBlock { Text = cells[i], TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 8, 0) };
-                    Grid.SetColumn(tb, i);
-                    g.Children.Add(tb);
-                }
-                AutomationProperties.SetName(g, string.Join(", ", cells.Where(c => c.Length > 0)));
-                items.Add(g);
-            }
-            _list.ItemsSource = items;
+            // die Befunde selbst; ihre Zeilen legt die Vorlage nur für den sichtbaren Teil an (FindingRow)
+            _list.ItemsSource = _shown;
             // nichts vorgewählt: ohne Auswahl wirken die Knöpfe auf alle angezeigten Befunde (die Beschriftung nennt die Zahl)
             _list.SelectedIndex = -1;
+            if (_shown.Count > 0)
+            {
+                // andere Kategorie oder Auswahl: oben beginnen (die Liste behielte sonst die Bildlaufposition der vorigen);
+                // sonst die bisher oberste sichtbare Zeile wieder zeigen – derselbe Befund, wenn es ihn noch gibt
+                int at = 0;
+                if (top is { } t)
+                {
+                    at = -1;
+                    for (int i = 0; i < _shown.Count && at < 0; i++)
+                        if (string.Equals(_shown[i].FullPath, t.Path, StringComparison.OrdinalIgnoreCase)) at = i;
+                    if (at < 0) at = Math.Min(t.Index, _shown.Count - 1);
+                }
+                _list.ScrollIntoView(at);
+            }
             ShowDetail();
+        }
+
+        /// <summary>Die oberste sichtbare Zeile der Liste (Index und Pfad ihres Befunds); null = keine.</summary>
+        (int Index, string Path)? TopRow()
+        {
+            double y = _list.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()?.Offset.Y ?? 0;
+            int best = -1;
+            foreach (Control c in _list.GetRealizedContainers())
+            {
+                int i = _list.IndexFromContainer(c);
+                if (i < 0 || i >= _shown.Count || !c.IsVisible || c.Bounds.Bottom <= y) continue;
+                if (best < 0 || i < best) best = i;
+            }
+            return best < 0 ? null : (best, _shown[best].FullPath);
         }
 
         /// <summary>Die gewählten Befunde in der Reihenfolge der Liste.</summary>
@@ -752,11 +804,128 @@ namespace Aitri.Views
             IReadOnlyList<Rec> picked = Picked;
             Rec? cur = CurrentOf(picked);
             UpdateButtons(picked, cur);
+            ShowAllBox(picked.Count);
             _detail.Text = cur is { } r
                 ? (picked.Count > 1 ? L.F("{0} markierte Elemente", picked.Count) + "\n" : "")
                   + L.T(r.Cat) + " · " + L.T(r.Problem) + (r.Detail.Length > 0 ? " – " + r.Detail : "") + "\n" + r.FullPath
                   + (r.IsDir ? "" : "\n" + Fmt.Size(r.Size))
                 : "";
+        }
+
+        /// <summary>Kopfkästchen nach der Markierung: keiner, alle angezeigten oder teilweise (unbestimmt).</summary>
+        void ShowAllBox(int picked)
+        {
+            _all.IsEnabled = _shown.Count > 0;
+            _all.IsChecked = picked == 0 ? false : picked >= _shown.Count ? true : null;
+        }
+
+        /// <summary>Kopfkästchen geklickt (oder Leertaste darauf): sind alle angezeigten markiert, keinen; sonst alle.</summary>
+        void ToggleAll()
+        {
+            int n = _shown.Count;
+            if (n > 0 && Picked.Count < n) _list.Selection.SelectRange(0, n - 1);
+            else _list.Selection.Clear();
+            ShowAllBox(Picked.Count);   // auch wenn sich nichts geändert hat: das Kästchen selbst hat schon umgeschaltet
+        }
+
+        /// <summary>Kästchen einer Zeile: nur diese Zeile markieren bzw. die Markierung aufheben, die übrigen bleiben.</summary>
+        void Toggle(ListBoxItem item, bool on)
+        {
+            int i = _list.IndexFromContainer(item);
+            if (i >= 0) Mark(i, on);
+        }
+
+        void Mark(int i, bool on)
+        {
+            if (i < 0 || i >= _shown.Count) return;
+            if (on)
+            {
+                _list.Selection.Select(i);
+                _list.Selection.AnchorIndex = i;   // Umschalt+Klick danach: Bereich ab hier, wie im Explorer
+            }
+            else _list.Selection.Deselect(i);
+        }
+
+        /// <summary>Leertaste: die Zeile mit dem Tastaturfokus umschalten (ohne Zeile mit Fokus: die Cursorzeile).</summary>
+        void ToggleFocused(Visual? source)
+        {
+            ListBoxItem? item = source as ListBoxItem ?? source?.FindAncestorOfType<ListBoxItem>();
+            int i = item != null ? _list.IndexFromContainer(item) : _list.Selection.AnchorIndex;
+            if (i < 0 || i >= _shown.Count) return;
+            Mark(i, !_list.Selection.IsSelected(i));
+        }
+
+        /// <summary>Was ein Bildschirmleser für eine Zeile sagt: Kategorie, Problem, Pfad, Detail.</summary>
+        static string RowName(Rec r) => string.Join(", ", new[] { L.T(r.Cat), L.T(r.Problem), r.FullPath, r.Detail }.Where(c => c.Length > 0));
+
+        /// <summary>
+        /// Eine Zeile der Befundliste (Vorlage der virtualisierten Liste, wird für andere Befunde wiederverwendet): Kästchen, Kategorie,
+        /// Problem, Pfad, Detail. Das Kästchen zeigt, ob die Zeile markiert ist (IsSelected ihres ListBoxItem) – es ist keine eigene
+        /// Markierung. Es nimmt keinen Fokus (die Liste behält ihn; Leertaste kreuzt an); ein Klick darauf meldet nur diese Zeile.
+        /// </summary>
+        sealed class FindingRow : Grid
+        {
+            readonly CheckBox _check = new() { Focusable = false, IsTabStop = false, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+            readonly TextBlock[] _cells = new TextBlock[4];
+            readonly Action<ListBoxItem, bool> _toggle;
+            ListBoxItem? _item;
+            bool _sync;
+
+            public FindingRow(Action<ListBoxItem, bool> toggle)
+            {
+                _toggle = toggle;
+                ColumnDefinitions = new ColumnDefinitions(Widths);
+                Children.Add(_check);
+                for (int i = 0; i < _cells.Length; i++)
+                {
+                    _cells[i] = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+                    SetColumn(_cells[i], i + 1);
+                    Children.Add(_cells[i]);
+                }
+                _check.IsCheckedChanged += (_, _) =>
+                {
+                    if (_sync || _item == null) return;
+                    _toggle(_item, _check.IsChecked == true);
+                    Sync();   // falls die Liste die Zeile nicht (mehr) kennt: das Kästchen zeigt wieder die echte Markierung
+                };
+                DataContextChanged += (_, _) => Show();
+            }
+
+            protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+            {
+                base.OnAttachedToVisualTree(e);
+                _item = this.FindAncestorOfType<ListBoxItem>();
+                if (_item != null) _item.PropertyChanged += OnItemChanged;
+                Sync();
+            }
+
+            protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+            {
+                if (_item != null) _item.PropertyChanged -= OnItemChanged;
+                _item = null;
+                base.OnDetachedFromVisualTree(e);
+            }
+
+            void OnItemChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+            {
+                if (e.Property == ListBoxItem.IsSelectedProperty) Sync();
+            }
+
+            void Sync()
+            {
+                _sync = true;
+                _check.IsChecked = _item?.IsSelected == true;
+                _sync = false;
+            }
+
+            void Show()
+            {
+                Rec? r = DataContext as Rec;
+                string[] cells = r == null ? ["", "", "", ""] : [L.T(r.Cat), L.T(r.Problem), r.FullPath, r.Detail];
+                for (int i = 0; i < cells.Length; i++) _cells[i].Text = cells[i];
+                AutomationProperties.SetName(this, r == null ? null : RowName(r));
+                AutomationProperties.SetName(_check, r == null ? null : L.F("Befund markieren: {0}", r.FullPath));   // der volle Pfad: viele Befunde heißen gleich (desktop.ini)
+            }
         }
 
         void UpdateButtons() => UpdateButtons(Picked, null);

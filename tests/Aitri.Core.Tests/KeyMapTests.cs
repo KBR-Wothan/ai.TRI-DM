@@ -229,6 +229,7 @@ namespace Aitri.Core.Tests
                 // Suchindex: nur über die Palette (Anhalten auch per Klick in der Statuszeile)
                 ["index.update"] = "",
                 ["index.pause"] = "",
+                ["index.create"] = "",   // Index für diesen Ordner anlegen: Palette, Kopfzeile „ohne Index“, Einstellungen
                 // Suche: Alt+F7 (Mac Cmd+F); die Lückenliste über die Palette (und Klick auf die Lückenzeile)
                 ["search.open"] = "Alt+F7",
                 ["search.box"] = "Ctrl+F, Ctrl+E",   // Suchfeld oben rechts wie im Explorer
@@ -236,7 +237,6 @@ namespace Aitri.Core.Tests
                 ["search.recognize"] = "",
                 ["search.recognizeAgain"] = "",
                 ["search.locations"] = "",
-                ["index.create"] = "",   // #40: Index für den Ordner des Tabs anlegen – nur Palette, Suchkopfzeile und Einstellungen
                 // Ordnervergleich: Umschalt+F2 (Mac Cmd+Umschalt+K)
                 ["compare.folders"] = "Shift+F2",
                 ["tasks.open"] = "",
