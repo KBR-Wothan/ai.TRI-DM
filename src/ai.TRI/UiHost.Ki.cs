@@ -31,10 +31,20 @@ namespace Aitri
         internal KiUi Ki { get; }
 
         /// <summary>Rückfrage vor dem Senden (<see cref="KiConsentDialog"/>); geschlossen ohne Wahl heißt Abbrechen.</summary>
-        public async Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)
-            => await OverlayWindow.ShowAsync(_window, new KiConsentDialog(f, description, limitReached, canRemember)) is KiConsentChoice c
-                ? c
-                : KiConsentChoice.Cancel;
+        public Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)
+            => ConfirmKiSendAsync(_window, f, description, limitReached, canRemember, CancellationToken.None);
+
+        /// <summary>
+        /// Dieselbe Rückfrage, modal zu <paramref name="owner"/> (z. B. dem Prüffenster: dort sperrt sie das Fenster, Esc heißt Abbrechen).
+        /// <paramref name="ct"/> (der Aufrufer bricht ab, etwa Esc im Fenster oder Schließen) schließt sie als Abbrechen.
+        /// </summary>
+        internal static async Task<KiConsentChoice> ConfirmKiSendAsync(Avalonia.Controls.Window owner, KiFeature f, string description, KiLimit? limitReached,
+            bool canRemember, CancellationToken ct)
+        {
+            var dialog = new KiConsentDialog(f, description, limitReached, canRemember);
+            using CancellationTokenRegistration reg = ct.Register(() => Avalonia.Threading.Dispatcher.UIThread.Post(dialog.Cancel));
+            return await OverlayWindow.ShowAsync(owner, dialog) is KiConsentChoice c && !ct.IsCancellationRequested ? c : KiConsentChoice.Cancel;
+        }
 
         // ---- Befehlspalette in Alltagssprache ----
 

@@ -45,6 +45,15 @@ namespace Aitri.Tests
 
         static (MainWindow, CheckWindow, AppRuntime) Open(TestEnv env, string folder)
         {
+            var (w, cw, rt) = Start(env, folder);
+            Pump.Until(() => cw.Result != null && !cw.Busy, 20000);
+            Pump.Until(() => cw.FindingList.ContainerFromIndex(0) != null);
+            return (w, cw, rt);
+        }
+
+        /// <summary>Öffnet das Prüfen-Fenster, ohne auf das Ergebnis zu warten.</summary>
+        static (MainWindow, CheckWindow, AppRuntime) Start(TestEnv env, string folder)
+        {
             env.Store.Save(SettingsStore.SettingsFile, new AppSettings { Language = "de" });
             env.Session(env.Data, env.Data);
             var rt = env.Start(new FakePlatform());
@@ -54,9 +63,14 @@ namespace Aitri.Tests
             Pump.Loaded(rt);
             _ = w.Host.OpenCheckAsync(new[] { folder });
             CheckWindow? cw = null;
-            Pump.Until(() => (cw = w.Host.CheckWindow) != null && cw.Result != null && !cw.Busy, 20000);
-            Pump.Until(() => cw!.FindingList.ContainerFromIndex(0) != null);
+            Pump.Until(() => (cw = w.Host.CheckWindow) != null, 20000);
             return (w, cw!, rt);
+        }
+
+        static void ClickItem(MenuItem item)
+        {
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Pump.Until(() => true);
         }
 
         static void Category(CheckWindow cw, string startsWith)
@@ -182,6 +196,206 @@ namespace Aitri.Tests
                 w.Close();
             }
             finally { CheckWindow.DirExists = before; }
+        }
+
+        /// <summary>
+        /// Eine weitere Prüfung sperrt das Fenster ab ihrem Start, schon während die Auswahl noch antworten muss (hängendes Netzlaufwerk):
+        /// „Weitere Prüfungen“, „Bereinigen“ und F5 starten in dieser Zeit nichts Zweites.
+        /// </summary>
+        [AvaloniaFact]
+        public void OtherAsync_DuringProbe_BusyAndSecondActionBlocked()
+        {
+            using var env = new TestEnv();
+            Func<string, bool> before = CheckWindow.DirExists;
+            TimeSpan limit = CheckWindow.DirProbeLimit;
+            var gate = new System.Threading.Tasks.TaskCompletionSource();
+            int calls = 0;
+            try
+            {
+                var (w, cw, _) = Open(env, Sample(env));
+                Category(cw, "Datenmüll");
+                Assert.True(cw.CleanButton.IsEnabled);
+                CheckWindow.DirProbeLimit = TimeSpan.FromMinutes(1);
+                CheckWindow.DirExists = p =>
+                {
+                    System.Threading.Interlocked.Increment(ref calls);
+                    gate.Task.Wait();
+                    return Directory.Exists(p);
+                };
+
+                ClickItem(cw.MoreItems[0]);                             // „Geschützte oder beschädigte Dateien finden“
+                Pump.Until(() => System.Threading.Volatile.Read(ref calls) == 1);
+                Assert.True(cw.Busy);
+                Assert.False(cw.MoreButton.IsEnabled);
+                Assert.False(cw.CleanButton.IsEnabled);
+
+                ClickItem(cw.MoreItems[1]);                             // eine zweite weitere Prüfung
+                ClickButton(cw.CleanButton);
+                Press(cw, Key.F5, PhysicalKey.F5);
+                Pump.Until(() => true);
+                Assert.Equal(1, System.Threading.Volatile.Read(ref calls));
+                Assert.Empty(cw.OwnedWindows.OfType<ConfirmDialog>());
+
+                gate.SetResult();
+                Pump.Until(() => !cw.Busy, 20000);
+                Assert.Equal(1, System.Threading.Volatile.Read(ref calls));
+                Assert.True(cw.MoreButton.IsEnabled);
+                cw.Close();
+                w.Close();
+            }
+            finally
+            {
+                gate.TrySetResult();
+                CheckWindow.DirExists = before;
+                CheckWindow.DirProbeLimit = limit;
+            }
+        }
+
+        /// <summary>Öffnen ohne gespeicherte Befundliste fragt die Auswahl nur einmal, ob sie Ordner ist (nicht noch einmal fürs Einlesen).</summary>
+        [AvaloniaFact]
+        public void Open_NoCache_ProbesOnce()
+        {
+            using var env = new TestEnv();
+            Func<string, bool> before = CheckWindow.DirExists;
+            var counts = new System.Collections.Concurrent.ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            CheckWindow.DirExists = p =>
+            {
+                counts.AddOrUpdate(p, 1, (_, n) => n + 1);
+                return Directory.Exists(p);
+            };
+            try
+            {
+                string root = Sample(env);
+                var (w, cw, _) = Open(env, root);
+                Assert.Null(cw.Result!.CachedAt);                        // wirklich eingelesen, nicht aus dem Speicher
+                Assert.Equal(new[] { root }, counts.Keys.ToArray());
+                Assert.All(counts, c => Assert.Equal(1, c.Value));
+                cw.Close();
+                w.Close();
+            }
+            finally { CheckWindow.DirExists = before; }
+        }
+
+        /// <summary>Hängt die Abfrage der Auswahl beim Öffnen, ist das Fenster schon beschäftigt (alles gesperrt).</summary>
+        [AvaloniaFact]
+        public void Open_DuringProbe_Busy()
+        {
+            using var env = new TestEnv();
+            Func<string, bool> before = CheckWindow.DirExists;
+            TimeSpan limit = CheckWindow.DirProbeLimit;
+            var gate = new System.Threading.Tasks.TaskCompletionSource();
+            int calls = 0;
+            CheckWindow.DirProbeLimit = TimeSpan.FromMinutes(1);
+            CheckWindow.DirExists = p =>
+            {
+                System.Threading.Interlocked.Increment(ref calls);
+                gate.Task.Wait();
+                return Directory.Exists(p);
+            };
+            try
+            {
+                var (w, cw, _) = Start(env, Sample(env));
+                Pump.Until(() => System.Threading.Volatile.Read(ref calls) == 1, 20000);
+                Pump.Until(() => true);
+                Assert.True(cw.Busy);
+                Assert.False(cw.MoreButton.IsEnabled);
+
+                gate.SetResult();
+                Pump.Until(() => cw.Result != null && !cw.Busy, 20000);
+                Assert.True(cw.MoreButton.IsEnabled);
+                cw.Close();
+                w.Close();
+            }
+            finally
+            {
+                gate.TrySetResult();
+                CheckWindow.DirExists = before;
+                CheckWindow.DirProbeLimit = limit;
+            }
+        }
+
+        /// <summary>
+        /// Neue Auswahl aus dem Dateimanager, während die alte Auswahl noch nicht antwortet (hängendes Netzlaufwerk): die alte Abfrage wird
+        /// verworfen, die neue Auswahl wird danach von selbst geprüft – nicht erst mit F5.
+        /// </summary>
+        [AvaloniaFact]
+        public void SetPaths_DuringHangingProbe_NewSelectionChecked()
+        {
+            using var env = new TestEnv();
+            Func<string, bool> before = CheckWindow.DirExists;
+            TimeSpan limit = CheckWindow.DirProbeLimit;
+            var gate = new System.Threading.Tasks.TaskCompletionSource();
+            string hanging = Sample(env);
+            string other = env.Folder("andere", "a.txt", "b.txt");
+            int calls = 0;
+            CheckWindow.DirProbeLimit = TimeSpan.FromMinutes(1);
+            CheckWindow.DirExists = p =>
+            {
+                if (string.Equals(p, hanging, StringComparison.OrdinalIgnoreCase))
+                {
+                    System.Threading.Interlocked.Increment(ref calls);
+                    gate.Task.Wait();
+                }
+                return Directory.Exists(p);
+            };
+            try
+            {
+                var (w, cw, _) = Start(env, hanging);
+                Pump.Until(() => System.Threading.Volatile.Read(ref calls) == 1, 20000);
+                Assert.True(cw.Busy);
+
+                cw.SetPaths(new[] { other });
+                Pump.Until(() => cw.Result != null && !cw.Busy, 20000);
+                Assert.Contains(cw.Result!.Sources, s => string.Equals(s.Root.TrimEnd('\\'), other.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
+                Assert.Equal(1, System.Threading.Volatile.Read(ref calls));   // die alte Auswahl wurde nicht noch einmal abgefragt
+                cw.Close();
+                w.Close();
+            }
+            finally
+            {
+                gate.TrySetResult();
+                CheckWindow.DirExists = before;
+                CheckWindow.DirProbeLimit = limit;
+            }
+        }
+
+        /// <summary>Esc während die Auswahl nicht antwortet: das Warten endet sofort (nicht erst nach der Zeitgrenze), kein „Lese ein …“ bleibt stehen.</summary>
+        [AvaloniaFact]
+        public void Cancel_DuringHangingProbe_EndsPromptly()
+        {
+            using var env = new TestEnv();
+            Func<string, bool> before = CheckWindow.DirExists;
+            TimeSpan limit = CheckWindow.DirProbeLimit;
+            var gate = new System.Threading.Tasks.TaskCompletionSource();
+            int calls = 0;
+            try
+            {
+                var (w, cw, _) = Open(env, Sample(env));
+                CheckWindow.DirProbeLimit = TimeSpan.FromMinutes(1);
+                CheckWindow.DirExists = p =>
+                {
+                    System.Threading.Interlocked.Increment(ref calls);
+                    gate.Task.Wait();
+                    return Directory.Exists(p);
+                };
+
+                Press(cw, Key.F5, PhysicalKey.F5);
+                Pump.Until(() => System.Threading.Volatile.Read(ref calls) == 1);
+                Assert.True(cw.Busy);
+                Press(cw, Key.Escape, PhysicalKey.Escape);
+                Pump.Until(() => !cw.Busy, 5000);                       // weit unter der Zeitgrenze von einer Minute
+                Assert.DoesNotContain("Lese ein", cw.Status, StringComparison.Ordinal);
+                Assert.StartsWith("Abgebrochen", cw.Status, StringComparison.Ordinal);
+                Assert.True(cw.IsVisible);                              // Esc hat abgebrochen, nicht das Fenster geschlossen
+                cw.Close();
+                w.Close();
+            }
+            finally
+            {
+                gate.TrySetResult();
+                CheckWindow.DirExists = before;
+                CheckWindow.DirProbeLimit = limit;
+            }
         }
 
         // ---- Mehrfachauswahl ----
@@ -709,6 +923,231 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        // ---- KI-Hinweise (Stand 6): Bereinigen nur markiert ----
+
+        const string OnlyMarked = "KI-Hinweise werden nur bereinigt, wenn sie markiert sind.";
+
+        /// <summary>Legt Dateien im Prüfordner an und fügt dem Ergebnis KI-Hinweise darauf hinzu, wie es der Hinweislauf tut; zeigt die Kategorie KI-Hinweis.</summary>
+        static void AddHints(CheckWindow cw, string root, params string[] names)
+        {
+            foreach (string n in names)
+            {
+                string full = Path.Combine(root, n);
+                File.WriteAllText(full, "Inhalt");
+                var info = new FileInfo(full);
+                cw.Result!.Recs.Add(CleanupHints.ToRec(new CleanupHint(new HintFile(root, n, info.Length, info.LastWriteTimeUtc), HintKind.Copy, "sieht aus wie eine Kopie")));
+            }
+            cw.ShowResultForTest(cw.Result!);
+            Category(cw, "KI-Hinweis");
+            Assert.Equal(names.Length, cw.Shown.Count);
+        }
+
+        static ConfirmDialog WaitForConfirm(CheckWindow cw)
+        {
+            ConfirmDialog? d = null;
+            Pump.Until(() => (d = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
+            return d!;
+        }
+
+        /// <summary>Review Focus 3: ohne Markierung bleiben die Hinweise unberührt und die Rückfrage sagt es; zwei markiert – genau die zwei in die Quarantäne.</summary>
+        [AvaloniaFact]
+        public void Clean_KiHintsOnlyWhenMarked()
+        {
+            using var env = new TestEnv();
+            string root = Sample(env);
+            var (w, cw, _) = Open(env, root);
+            AddHints(cw, root, "Brief - Kopie.txt", "Brief (2).txt", "Brief alt.txt");
+            string[] hints = cw.Shown.Select(r => r.FullPath).ToArray();
+
+            // nichts markiert, nur Hinweise angezeigt: nichts zu bereinigen, der Grund steht im Hinweis des Knopfs
+            Assert.Equal("_Bereinigen (0) …", cw.CleanButton.Content);
+            Assert.False(cw.CleanButton.IsEnabled);
+            Assert.Contains(OnlyMarked, ToolTip.GetTip(cw.CleanButton) as string, StringComparison.Ordinal);
+
+            // alle Kategorien, nichts markiert: Datenmüll ja, Hinweise nein – die Rückfrage sagt es
+            Category(cw, "Alle Kategorien");
+            Assert.Equal("_Bereinigen (3) …", cw.CleanButton.Content);
+            Assert.Contains(OnlyMarked, ToolTip.GetTip(cw.CleanButton) as string, StringComparison.Ordinal);
+            ClickButton(cw.CleanButton);
+            ConfirmDialog d = WaitForConfirm(cw);
+            Assert.Contains("3 Elemente Datenmüll", d.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("markierte KI-Hinweise", d.Message, StringComparison.Ordinal);
+            Assert.Contains(OnlyMarked, d.Message, StringComparison.Ordinal);
+            d.Close(false);
+            Pump.Until(() => !cw.OwnedWindows.Any());
+
+            // zwei Hinweise markiert: genau die zwei; der dritte angezeigte bleibt, die Rückfrage nennt beides
+            Category(cw, "KI-Hinweis");
+            ClickBox(cw, 0);
+            ClickBox(cw, 2);
+            Assert.Equal("_Bereinigen (2) …", cw.CleanButton.Content);
+            ClickButton(cw.CleanButton);
+            d = WaitForConfirm(cw);
+            Assert.StartsWith("Betrifft 2 markierte Befunde.\nIn den Quarantäne-Ordner verschoben werden: 2 markierte KI-Hinweise", d.Message);
+            Assert.Contains(OnlyMarked, d.Message, StringComparison.Ordinal);
+            d.Close(true);
+            Pump.Until(() => !File.Exists(hints[0]) && !File.Exists(hints[2]), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null, 20000);
+            Assert.True(File.Exists(hints[1]));
+            string q = ResilienzPaths.Quarantine;
+            Assert.Equal(2, Directory.GetFiles(q, "Brief*", SearchOption.AllDirectories).Length);
+            Assert.Equal(3, Directory.GetFiles(root, "desktop.ini", SearchOption.AllDirectories).Length);   // Datenmüll unberührt
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Review Focus 5: eine Datei verschwindet zwischen Hinweis und Bereinigen – übersprungen mit Grund, die anderen verschoben, Rückgängig holt sie zurück.</summary>
+        [AvaloniaFact]
+        public void Clean_KiHintFileChangedMeanwhile_Skipped()
+        {
+            using var env = new TestEnv();
+            string root = Sample(env);
+            var (w, cw, rt) = Open(env, root);
+            AddHints(cw, root, "Angebot - Kopie.txt", "Angebot (2).txt", "Angebot alt.txt");
+            string[] hints = cw.Shown.Select(r => r.FullPath).ToArray();
+            ClickControl(cw, cw.HeaderCheck);                                      // alle markieren
+            Assert.Equal(new[] { 0, 1, 2 }, Selected(cw));
+            Assert.Equal("_Bereinigen (3) …", cw.CleanButton.Content);
+            ClickButton(cw.CleanButton);
+            ConfirmDialog d = WaitForConfirm(cw);
+            Assert.Contains("3 markierte KI-Hinweise", d.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(OnlyMarked, d.Message, StringComparison.Ordinal);
+            File.Delete(hints[1]);                                                 // nach dem Hinweis, vor dem Ausführen
+            d.Close(true);
+            Pump.Until(() => !File.Exists(hints[0]) && !File.Exists(hints[2]), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null && cw.Status.Contains("Bereinigen (Quarantäne)", StringComparison.Ordinal), 20000);
+            Assert.Contains("Bereinigen (Quarantäne): 2 erledigt, 1 übersprungen, 0 Fehler", cw.Status, StringComparison.Ordinal);
+            Assert.Contains(hints[1] + ": Übersprungen: nicht mehr vorhanden", cw.Status, StringComparison.Ordinal);
+
+            UndoAction act = rt.Services.Undo!.LatestOpen()!;
+            Assert.Equal("Bereinigen (Quarantäne)", act.Title);
+            Assert.Equal(2, act.Steps.Count);                                      // eine Aktion, nur die verschobenen
+            var job = new UndoJob(rt.Platform, rt.Services.Undo!, act);
+            rt.Services.Queue!.Enqueue(job);
+            Pump.Until(() => job.IsFinished, 20000);
+            Assert.True(File.Exists(hints[0]) && File.Exists(hints[2]));
+            Assert.False(File.Exists(hints[1]));                                   // nichts erfunden
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Ein markierter Hinweis geht in die Quarantäne und kommt mit einem Schritt Rückgängig unverändert zurück.</summary>
+        [AvaloniaFact]
+        public void Clean_KiHint_UndoRestores()
+        {
+            using var env = new TestEnv();
+            string root = Sample(env);
+            var (w, cw, rt) = Open(env, root);
+            AddHints(cw, root, "Liste - Kopie.txt");
+            string hint = cw.Shown[0].FullPath;
+            ClickBox(cw, 0);
+            ClickButton(cw.CleanButton);
+            ConfirmDialog d = WaitForConfirm(cw);
+            Assert.Contains("1 markierter KI-Hinweis", d.Message, StringComparison.Ordinal);
+            d.Close(true);
+            Pump.Until(() => !File.Exists(hint), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null && cw.Status.Contains("Bereinigen (Quarantäne)", StringComparison.Ordinal), 20000);
+            UndoAction act = rt.Services.Undo!.LatestOpen()!;
+            UndoStep step = Assert.Single(act.Steps);
+            Assert.Equal(UndoStepKind.Moved, step.Kind);
+            Assert.Equal(hint, step.From, StringComparer.OrdinalIgnoreCase);
+            Assert.StartsWith(ResilienzPaths.Quarantine, step.To, StringComparison.OrdinalIgnoreCase);
+            var job = new UndoJob(rt.Platform, rt.Services.Undo!, act);
+            rt.Services.Queue!.Enqueue(job);
+            Pump.Until(() => job.IsFinished, 20000);
+            Assert.Equal("Inhalt", File.ReadAllText(hint));
+            Assert.False(File.Exists(step.To));
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// Endgültig löschen nimmt nie KI-Hinweise: nur Hinweise markiert – Knopf und Menüpunkt gesperrt mit Grund; gemischt – nur der andere
+        /// Befund wird gelöscht, die Zahl zählt keine Hinweise.
+        /// </summary>
+        [AvaloniaFact]
+        public void Delete_KiHintsNeverPermanent()
+        {
+            const string Never = "KI-Hinweise lassen sich nur bereinigen (Quarantäne), nicht endgültig löschen.";
+            using var env = new TestEnv();
+            string root = Sample(env);
+            var (w, cw, _) = Open(env, root);
+            AddHints(cw, root, "Notiz - Kopie.txt", "Notiz (2).txt");
+            string[] hints = cw.Shown.Select(r => r.FullPath).ToArray();
+            ClickBox(cw, 0);
+            ClickBox(cw, 1);
+            Assert.Equal("_Endgültig löschen (0) …", cw.DeleteButton.Content);
+            Assert.False(cw.DeleteButton.IsEnabled);
+            Assert.Equal(Never, ToolTip.GetTip(cw.DeleteButton));
+            Press(cw, Key.F8, PhysicalKey.F8, RawInputModifiers.Shift);              // auch per Taste nicht
+            Assert.Empty(cw.OwnedWindows.OfType<OverlayWindow>());
+            Assert.Equal(Never, cw.Status);
+            Click(cw, 1, button: MouseButton.Right);
+            Assert.Equal(new[] { 0, 1 }, Selected(cw));
+            Pump.Until(() => cw.OpenMenu != null);
+            Assert.False(Item(cw.OpenMenu!, "check.deletePermanent").IsEnabled);
+            cw.OpenMenu!.Close();
+
+            // gemischt: ein Hinweis und ein Datenmüll – gelöscht wird nur der Datenmüll
+            Category(cw, "Alle Kategorien");
+            int hintRow = cw.Shown.ToList().FindIndex(r => r.FullPath == hints[0]);
+            int junkRow = cw.Shown.ToList().FindIndex(r => r.Cat == C.Junk);
+            string junk = cw.Shown[junkRow].FullPath;
+            ClickBox(cw, hintRow);
+            ClickBox(cw, junkRow);
+            Assert.Equal(2, Selected(cw).Length);
+            Assert.Equal("_Endgültig löschen (1) …", cw.DeleteButton.Content);
+            Assert.Contains(Never, ToolTip.GetTip(cw.DeleteButton) as string, StringComparison.Ordinal);
+            ClickButton(cw.DeleteButton);
+            DeleteDialog d = WaitForDelete(cw);
+            Assert.StartsWith("1 Element: desktop.ini", d.AffectedText);
+            ClickButton(d.DeleteButton);
+            Pump.Until(() => !File.Exists(junk), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null && cw.Result.Recs.Count(r => r.Cat == C.Junk) == 2, 20000);
+            Assert.All(hints, h => Assert.True(File.Exists(h), h));
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// Nach dem Bereinigen eines markierten Hinweises (und nach F5) bleiben die übrigen gültigen Hinweise in der Liste; ein zwischenzeitlich
+        /// geänderter fällt weg. Erst ein neuer Hinweislauf ersetzt die Hinweise.
+        /// </summary>
+        [AvaloniaFact]
+        public void Clean_KiHint_RemainingHintsKept()
+        {
+            using var env = new TestEnv();
+            string root = Sample(env);
+            var (w, cw, _) = Open(env, root);
+            AddHints(cw, root, "Plan - Kopie.txt", "Plan (2).txt", "Plan alt.txt", "Plan v2.txt");
+            string[] hints = cw.Shown.Select(r => r.FullPath).ToArray();
+            string gone = hints[0], changed = hints[3];
+            File.AppendAllText(changed, " geändert");
+            ClickBox(cw, 0);
+            ClickButton(cw.CleanButton);
+            ConfirmDialog d = WaitForConfirm(cw);
+            Assert.Contains("1 markierter KI-Hinweis", d.Message, StringComparison.Ordinal);
+            d.Close(true);
+            Pump.Until(() => !File.Exists(gone), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null && cw.Status.Contains("Bereinigen (Quarantäne)", StringComparison.Ordinal), 20000);
+            string[] Left() => cw.Result!.Recs.Where(r => r.Cat == C.KiHint).Select(r => r.FullPath).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            string[] expected = new[] { hints[1], hints[2] }.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            Assert.Equal(expected, Left());
+            Category(cw, "KI-Hinweis");
+            Assert.Equal(2, cw.Shown.Count);
+            Assert.True(File.Exists(changed));                                     // nichts geändert, nur nicht mehr als Hinweis
+
+            // F5: neu einlesen – die gültigen Hinweise bleiben
+            CheckResult before = cw.Result!;
+            System.Threading.Tasks.Task t = cw.CheckForTestAsync();
+            Pump.Until(() => t.IsCompleted, 20000);
+            Assert.Null(t.Exception);
+            Assert.NotSame(before, cw.Result);
+            Assert.Equal(expected, Left());
+            cw.Close();
+            w.Close();
+        }
+
         // ---- Bildlaufposition bleibt beim Neuaufbau ----
 
         /// <summary>Ordner mit 300 Unterordnern, je eine desktop.ini (300 Befunde Datenmüll).</summary>
@@ -784,6 +1223,8 @@ namespace Aitri.Tests
             public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string, string>>> TermsAsync()
                 => System.Threading.Tasks.Task.FromResult<System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string, string>>>([]);
             public KiService? Ki => null;
+            public bool KiAvailable(KiFeature f) => false;
+            public System.Threading.Tasks.Task<KiResult?> SendKiAsync(KiRequest r, System.Threading.CancellationToken ct, Action<string>? failed = null, Avalonia.Controls.Window? owner = null) => System.Threading.Tasks.Task.FromResult<KiResult?>(null);
             public UndoJournal? Undo => null;
             public IFileSystem Fs { get { if (Dispatcher.UIThread.CheckAccess()) FsOnUi++; return _platform.Fs; } }
             public void Changed(System.Collections.Generic.IReadOnlyList<PathChange> changes) { }

@@ -12,6 +12,11 @@ namespace Aitri.Resilienz
         public string Cat = "", Problem = "", Dir = "", Name = "", Detail = "", Action = "", NewPath = "", Status = "";
         public bool IsDir;
         public long Size;
+        /// <summary>
+        /// Änderungszeit (FILETIME, UTC), wie sie beim Befund galt; 0 = nicht festgehalten. Gesetzt für KI-Hinweise (Stand 6):
+        /// <see cref="Engine.ExecDelete"/> überspringt sie, wenn die Datei sich seither geändert hat.
+        /// </summary>
+        public long WriteTime;
         string typ;
         public string FullPath { get { return Native.Join(Dir, Name); } }
         public string Typ { get { if (typ == null) typ = Rules.TypeOf(Name, IsDir); return typ; } }
