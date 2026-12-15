@@ -14,5 +14,7 @@
     <InternalsVisibleTo Include="Aitri.Core.Tests" />
     <!-- MCP-Pläne (FilePlanJob): FileCopier, JobErrors, UndoRecorder.AddAt, FileOps.CheckName – dieselben Bausteine wie die eigenen Aufträge -->
     <InternalsVisibleTo Include="Aitri.Mcp" />
+    <!-- KI-Aufräum-Hinweise (Aitri.Resilienz.CleanupHints): strenge Antwortprüfung mit denselben Helfern (KiAnswer) wie die übrigen KI-Funktionen -->
+    <InternalsVisibleTo Include="Aitri.Resilienz" />
   </ItemGroup>
 </Project>
