@@ -198,6 +198,13 @@
                            Text="{l:Tr 'Der Ordner ist nicht beschreibbar – Einstellungen werden in dieser Sitzung nicht gespeichert.'}" />
               </StackPanel>
             </Grid>
+            <Grid x:Name="LogRow" ColumnDefinitions="220,*">
+              <TextBlock x:Name="LogLabel" Text="{l:Tr 'Programmprotokoll'}" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <SelectableTextBlock x:Name="LogPath" TextWrapping="Wrap" />
+                <TextBlock x:Name="LogInfo" Classes="muted" TextWrapping="Wrap" />
+              </StackPanel>
+            </Grid>
           </StackPanel>
 
         </StackPanel>

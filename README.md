@@ -295,6 +295,7 @@ Den Ort zeigt auch das Einstellungsfenster (Strg+,). Dateien:
 | `mcp.json` | Einstellungen „KI-Programme (MCP)“: Server erlaubt, freigegebene Ordner mit Rechten, Belegdaten und Mandanten (siehe *ai.TRI als MCP-Server*) |
 | `MCP-Plaene\<Nummer>.json` | Pläne von KI-Programmen mit ihrem Stand (wartet, ausgeführt, abgelehnt, abgelaufen …) |
 | `MCP-Verlauf\<jjjj-MM>.jsonl` | Verlauf der MCP-Anfragen, eine Datei je Monat, ohne Inhalte; Dateien älter als zwölf Monate löscht ai.TRI |
+| `Protokolle\ai.TRI.log` | Programmprotokoll aller ai.TRI-Prozesse dieses Einstellungsorts (Fenster, Infobereich, `--job`): Start und Ende mit Version, Warnungen und Fehler, unbehandelte Ausnahmen, Abbrüche (z. B. Suche mit Grund), Durchgänge des Suchindex, KI-Aufrufe (Funktion, Anbieter, Modell, Art der Daten, Dauer, Tokens, Ergebnis) und Job-Läufe – nie Dateiinhalte, Antworten der KI, Suchbegriffe oder Schlüssel. Ab 1 MB wird weitergereicht (`ai.TRI.1.log` … `ai.TRI.4.log`, höchstens 5 MB). Öffnen: Befehlspalette „Programmprotokoll öffnen“ oder *Über ai.TRI → Programmprotokoll*; der Pfad steht unter Einstellungen → Speicherort. Kein Protokoll im Selbsttest und ohne beschreibbaren Einstellungsordner |
 
 Im Ordner eines Jobs (`Jobs\<Name>\`):
 

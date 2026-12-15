@@ -3919,3 +3919,9 @@
 4782	ai clean up tidy hints copy duplicate version old large installer download temp disk space
 4784	AI clean-up hints …
 4785	{0} selected entries or folders not readable – not looked at
+4786	Start and end, warnings, errors and cancellations, search index, AI calls and job runs – without file contents or keys. At most five files of 1 MB each. To open: command palette, “Open program log”.
+4787	No program log is written: the settings folder is not writable.
+4788	Open program log
+4789	log logfile protocol error crash diagnostics
+4790	Program _log
+4791	Program log
