@@ -8,6 +8,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 
 namespace Aitri.Dialogs
 {
@@ -70,6 +71,7 @@ namespace Aitri.Dialogs
         internal string StatusLine => StatusText.Text ?? "";
         internal ComboBox Filter => FilterBox;
         internal IReadOnlyList<string> ShownLines => ResultList.Items.OfType<string>().ToList();
+        internal ListBox List => ResultList;
 
         /// <summary>Fragt den Pfad der Textdatei (Dateidialog); Vorschlag ist der Dateiname. Null = abgebrochen. Tests ersetzen es.</summary>
         internal Func<string, Task<string?>> PickPath { get; set; }
@@ -77,11 +79,32 @@ namespace Aitri.Dialogs
         /// <summary>Der laufende bzw. letzte Export (für Tests).</summary>
         internal Task Exporting => _exporting;
 
-        /// <summary>Der Fokus in die Liste (↑/↓ blättern); lässt sie ihn noch nicht an (Zeilen noch nicht angelegt), auf „Schließen“ – Eingabe und Esc schließen.</summary>
+        bool _focusRetried;
+
+        /// <summary>
+        /// Der Fokus in die Liste (↑/↓ blättern); lässt sie ihn noch nicht an (Zeilen noch nicht angelegt), vorerst auf „Schließen“ und nach
+        /// dem nächsten Layout noch einmal in die Liste (einmal, und nur, wenn der Fokus noch auf „Schließen“ steht) – sonst schlösse Eingabe
+        /// das Fenster, und ↑/↓ täten nichts.
+        /// </summary>
         public override void FocusInitial()
         {
-            if (ResultList.ItemCount > 0) ResultList.Focus(NavigationMethod.Tab);
-            if (!ResultList.IsKeyboardFocusWithin) CloseButton.Focus(NavigationMethod.Tab);
+            if (FocusList()) return;
+            CloseButton.Focus(NavigationMethod.Tab);
+            if (ResultList.ItemCount == 0 || _focusRetried) return;
+            _focusRetried = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!IsClosed && CloseButton.IsFocused) FocusList();
+            }, DispatcherPriority.Loaded);
+        }
+
+        /// <summary>Den Fokus auf die gewählte Zeile (wie in den anderen Listen des Programms); gibt es sie noch nicht, auf die Liste.</summary>
+        bool FocusList()
+        {
+            if (ResultList.ItemCount == 0) return false;
+            if (ResultList.ContainerFromIndex(Math.Max(0, ResultList.SelectedIndex)) is Control row) row.Focus(NavigationMethod.Tab);
+            else ResultList.Focus(NavigationMethod.Tab);
+            return ResultList.IsKeyboardFocusWithin;
         }
 
         void Refill()

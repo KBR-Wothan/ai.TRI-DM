@@ -7,6 +7,7 @@ using Aitri.Dialogs;
 using Aitri.Resilienz;
 using Aitri.Views;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -343,11 +344,15 @@ namespace Aitri.Tests
                 var (w, cw, _) = Start(env, hanging);
                 Pump.Until(() => System.Threading.Volatile.Read(ref calls) == 1, 20000);
                 Assert.True(cw.Busy);
+                // jeden Text der Statuszeile mitschreiben: die neue Auswahl hat abgebrochen, nicht der Benutzer – kein rotes „Abgebrochen.“
+                var shown = new System.Collections.Generic.List<string>();
+                cw.StatusBlock.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) shown.Add(cw.Status); };
 
                 cw.SetPaths(new[] { other });
                 Pump.Until(() => cw.Result != null && !cw.Busy, 20000);
                 Assert.Contains(cw.Result!.Sources, s => string.Equals(s.Root.TrimEnd('\\'), other.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
                 Assert.Equal(1, System.Threading.Volatile.Read(ref calls));   // die alte Auswahl wurde nicht noch einmal abgefragt
+                Assert.DoesNotContain(shown, s => s.StartsWith("Abgebrochen", StringComparison.Ordinal));
                 cw.Close();
                 w.Close();
             }
@@ -785,11 +790,21 @@ namespace Aitri.Tests
             Assert.False(head.IsChecked);
             Assert.Equal("_Endgültig löschen (0) …", cw.DeleteButton.Content);
 
+            Assert.Equal("Alle Befunde markieren", AutomationProperties.GetName(head));
             Click(cw, 0);                                                // Fokus in die Liste, dann Strg+A
             Press(cw, Key.A, PhysicalKey.A, RawInputModifiers.Control);
             Assert.True(head.IsChecked);
+            // alle markiert: ein Klick hebt die Markierung auf – das sagt der Name für den Bildschirmleser (und der Hinweis)
+            Assert.Equal("Markierung aller Befunde aufheben", AutomationProperties.GetName(head));
+            Assert.Equal("Markierung aller angezeigten Befunde aufheben", ToolTip.GetTip(head));
             Click(cw, 1);
             Assert.Null(head.IsChecked);
+            Assert.Equal("Alle Befunde markieren", AutomationProperties.GetName(head));
+            ClickControl(cw, head);                                      // alle
+            ClickControl(cw, head);                                      // keinen
+            Assert.Empty(Selected(cw));
+            Assert.Equal("Alle Befunde markieren", AutomationProperties.GetName(head));
+            Assert.Equal("Alle angezeigten Befunde markieren bzw. keinen", ToolTip.GetTip(head));
 
             // Kategorie wechseln: nichts markiert, Kopfkästchen leer
             Category(cw, "Alle Kategorien");
@@ -820,6 +835,35 @@ namespace Aitri.Tests
             Assert.Equal(new[] { 0 }, Selected(cw));
             Press(cw, Key.Space, PhysicalKey.Space);
             Assert.Equal(new[] { 0, 2 }, Selected(cw));
+            Assert.True(Box(cw, 2).IsChecked);
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// Nicht benachbarte Zeilen nur mit der Tastatur markieren: Strg+Pfeil bewegt den Fokus, ohne die Markierung zu ändern, die Leertaste
+        /// kreuzt die Zeile mit dem Fokus an. Der Hinweis unten nennt das.
+        /// </summary>
+        [AvaloniaFact]
+        public void CtrlArrowAndSpace_MarkNonAdjacentRows()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Sample(env));
+            Category(cw, "Datenmüll");
+            Assert.Contains(cw.GetVisualDescendants().OfType<TextBlock>(),
+                t => (t.Text ?? "").StartsWith("Mehrere Befunde wählen", StringComparison.Ordinal) && t.Text!.Contains("nicht benachbarte auch mit der Tastatur: Strg+Pfeil und Leertaste", StringComparison.Ordinal));   // „auch“: Strg+Klick geht ebenso
+
+            Click(cw, 0);                                                // Fokus in die Liste (markiert Zeile 0)
+            Press(cw, Key.Space, PhysicalKey.Space);                    // Zeile 0 ab
+            Assert.Empty(Selected(cw));
+            Press(cw, Key.Space, PhysicalKey.Space);                    // Zeile 0 an
+            Assert.Equal(new[] { 0 }, Selected(cw));
+            Press(cw, Key.Down, PhysicalKey.ArrowDown, RawInputModifiers.Control);
+            Press(cw, Key.Down, PhysicalKey.ArrowDown, RawInputModifiers.Control);
+            Assert.Equal(new[] { 0 }, Selected(cw));                    // nur der Fokus ist gewandert
+            Press(cw, Key.Space, PhysicalKey.Space);
+            Assert.Equal(new[] { 0, 2 }, Selected(cw));                 // 0 und 2, nicht 1
+            Assert.False(Box(cw, 1).IsChecked);
             Assert.True(Box(cw, 2).IsChecked);
             cw.Close();
             w.Close();

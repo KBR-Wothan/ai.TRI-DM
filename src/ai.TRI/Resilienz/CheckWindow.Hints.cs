@@ -116,7 +116,7 @@ namespace Aitri.Views
             string line = L.F("{0} Hinweise aus {1} von {2} Dateien", N(hints.Count), N(sel.Files.Count), N(sel.Considered));
             if (dropped > 0) line += " · " + L.F("{0} Antworten verworfen", N(dropped));
             // was sich nicht lesen ließ, fehlt in der Anfrage und in der Zahl: nicht still verschweigen
-            if (unreadable > 0) line += " · " + L.F("{0} gewählte Einträge oder Ordner nicht lesbar – nicht angesehen", N(unreadable));
+            if (unreadable > 0) line += " · " + L.F("{0} Einträge nicht lesbar – nicht angesehen", N(unreadable));
             if (_result == null) next.Heading = line;   // ohne Ergebnis des Einlesens: nur die Hinweise
             else
             {

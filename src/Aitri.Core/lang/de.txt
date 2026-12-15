@@ -4601,7 +4601,6 @@
 4736	Suchort hinzufügen (Index anlegen) oder entfernen, Ausschlüsse, Everything für die Namenssuche, Ort und Größe des Index, Index löschen, zuletzt benutzte Suchen löschen
 4737	Index für den ge_öffneten Ordner anlegen
 4738	Nimmt den Ordner des aktiven Panels als Suchort auf, der Index entsteht im Hintergrund (Stand in der Statuszeile). Danach durchsucht ai.TRI den Inhalt dort über den Index statt jede Datei neu zu lesen.
-4739	Mehrere Befunde wählen: Kästchen anklicken, Leertaste, Strg+Klick, Umschalt+Klick, Strg+A; das Kästchen in der Kopfzeile markiert alle bzw. keinen. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen
 4740	Alle Befunde markieren
 4741	Alle angezeigten Befunde markieren bzw. keinen
 4742	Befund markieren: {0}
@@ -4640,10 +4639,17 @@
 4782	ki aufräumen hinweise kopie duplikat version alt groß installer download temp speicherplatz
 4783	check.kiHints
 4784	KI-Aufräum-Hinweise …
-4785	{0} gewählte Einträge oder Ordner nicht lesbar – nicht angesehen
 4786	Start und Ende, Warnungen, Fehler und Abbrüche, Suchindex, KI-Aufrufe und Job-Läufe – ohne Dateiinhalte und Schlüssel. Höchstens fünf Dateien zu je 1 MB. Öffnen: Befehlspalette, „Programmprotokoll öffnen“.
 4787	Es wird kein Programmprotokoll geschrieben: Der Einstellungsordner ist nicht beschreibbar.
 4788	Programmprotokoll öffnen
 4789	protokoll log logdatei fehler absturz diagnose
 4790	_Programmprotokoll
 4791	Programmprotokoll
+4793	Markierung aller Befunde aufheben
+4794	Markierung aller angezeigten Befunde aufheben
+4795	{0} Einträge nicht lesbar – nicht angesehen
+4796	angehakt
+4797	nicht angehakt
+4798	Der Name darf keine Steuerzeichen enthalten.
+4800	(Zahl wie {0})
+4801	Mehrere Befunde wählen: Kästchen anklicken, Leertaste, Strg+Klick, Umschalt+Klick, Strg+A; nicht benachbarte auch mit der Tastatur: Strg+Pfeil und Leertaste; das Kästchen in der Kopfzeile markiert alle bzw. keinen. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen
