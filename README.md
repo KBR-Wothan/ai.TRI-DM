@@ -184,7 +184,7 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
 
-**Version 0.6.1 – Kleinigkeiten:** Im Prüffenster sagt das Kästchen in der Kopfzeile, ob ein Klick alle markiert oder die Markierung
+**Version 0.6.1 – Kleinigkeiten:** Neu ist das Programmprotokoll `Protokolle\ai.TRI.log`: Start und Ende, Warnungen und Fehler, KI-Aufrufe und Job-Läufe, nie Dateiinhalte (öffnen über die Befehlspalette „Programmprotokoll öffnen“; siehe *Einstellungen (portabel)*). Im Prüffenster sagt das Kästchen in der Kopfzeile, ob ein Klick alle markiert oder die Markierung
 aufhebt, der Hinweis nennt Strg+Pfeil und Leertaste für nicht benachbarte Befunde, und eine neue Auswahl während der Abfrage meldet kein
 „Abgebrochen.“ mehr. Im Planfenster hört der Bildschirmleser, ob eine Aktion angehakt ist; solange „Ablehnen“ läuft, wird nichts anderes
 entschieden, und der Fokus bleibt in der Planliste, wenn neue Pläne kommen. Ein Claude-Desktop-Eintrag mit „/“ im Pfad gilt als aktuell.
