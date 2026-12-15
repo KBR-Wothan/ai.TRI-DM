@@ -65,6 +65,18 @@ namespace Aitri.Resilienz.Tests
 
             Assert.Equal(new[] { "Bilder\\Foto.jpg" }, s.Files.Select(f => f.Relative));
             Assert.Equal(3, s.Total);
+            Assert.Equal(1, s.Considered);   // betrachtet: ohne Datenmüll – nichts gekürzt, 1 von 1
+        }
+
+        [Fact]
+        public void Select_Considered_CountsSendableBeforeCap()
+        {
+            var all = new List<HintFile> { F("a\\desktop.ini", 10), F("..\\fremd.txt", 10) };
+            for (int i = 0; i < 450; i++) all.Add(F("Daten\\Datei " + i.ToString("D3") + ".txt", 100 + i));
+            HintSelection s = CleanupHints.Select(all, Now);
+            Assert.Equal(CleanupHints.MaxFiles, s.Files.Count);
+            Assert.Equal(452, s.Total);
+            Assert.Equal(450, s.Considered);
         }
 
         [Fact]

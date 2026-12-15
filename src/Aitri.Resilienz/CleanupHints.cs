@@ -16,8 +16,18 @@ namespace Aitri.Resilienz
     /// <summary>Eine Datei der Auswahl: <paramref name="Root"/> ist der Prüfordner, <paramref name="Relative"/> der Pfad darunter mit „\“ (wie FsPath).</summary>
     public sealed record HintFile(string Root, string Relative, long Size, DateTime ModifiedUtc);
 
-    /// <summary>Die gesendeten Dateien (höchstens <see cref="CleanupHints.MaxFiles"/>) und wie viele Dateien insgesamt betrachtet wurden.</summary>
-    public sealed record HintSelection(IReadOnlyList<HintFile> Files, int Total);
+    /// <summary>
+    /// Die gesendeten Dateien (höchstens <see cref="CleanupHints.MaxFiles"/>); <paramref name="Total"/>: alle übergebenen Dateien (auch Datenmüll).
+    /// <see cref="Considered"/>: davon in Frage gekommen (ohne Datenmüll der festen Regel, nur echte relative Pfade) – gekürzt wurde, wenn
+    /// weniger gesendet als in Frage gekommen sind.
+    /// </summary>
+    public sealed record HintSelection(IReadOnlyList<HintFile> Files, int Total)
+    {
+        /// <summary>In Frage gekommene Dateien (vor der Grenze von <see cref="CleanupHints.MaxFiles"/>); mindestens so viele wie gesendet.</summary>
+        public int Considered { get => Math.Max(_considered, Files.Count); init => _considered = value; }
+
+        readonly int _considered;
+    }
 
     /// <summary>Ein geprüfter Hinweis der KI zu genau einer gesendeten Datei, mit bereinigter Begründung.</summary>
     public sealed record CleanupHint(HintFile File, HintKind Kind, string Reason);
@@ -109,7 +119,7 @@ If ""filesTotal"" is larger than ""filesSent"", only a selection of the files wa
                 .Take(MaxFiles)
                 .Select(t => t.File)
                 .ToList();
-            return new HintSelection(chosen, all.Count);
+            return new HintSelection(chosen, all.Count) { Considered = files.Count };
         }
 
         static int Stage(HintFile f, HashSet<long> sameSize, DateTime oldBefore)

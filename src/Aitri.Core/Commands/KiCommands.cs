@@ -84,9 +84,9 @@ namespace Aitri
 
         static string? ZipWhyNot(CommandContext c) => InZip(c) ? ZipReason : null;
 
-        static bool Available(CommandContext c, KiFeature f) => c.Services.KiAvailable is { } a && a(f);
+        internal static bool Available(CommandContext c, KiFeature f) => c.Services.KiAvailable is { } a && a(f);
 
-        static string? NotConfigured(CommandContext c, KiFeature f)
+        internal static string? NotConfigured(CommandContext c, KiFeature f)
             => Available(c, f) ? null : new KiBlockedException(KiGateResult.NotConfigured).Message;
 
         static FileItem? CurrentEntry(CommandContext c) => c.Ws.Active.Active.View.Current is { IsParent: false } cur ? cur : null;

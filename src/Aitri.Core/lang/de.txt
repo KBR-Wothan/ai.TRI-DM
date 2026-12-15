@@ -4629,3 +4629,14 @@
 4771	KI-Hinweise lassen sich nur bereinigen (Quarantäne), nicht endgültig löschen.
 4772	{0} markierte KI-Hinweise bleiben: Von inhaltlich gleichen Dateien bleibt je Gruppe eine.
 4773	von inhaltlich gleichen Dateien bleibt je Gruppe eine
+4774	KI-_Aufräum-Hinweise …
+4775	Die KI schaut sich Namen, Größe, Datum und Endung von bis zu 400 Dateien der Auswahl an (keine Inhalte, keine vollständigen Pfade) und nennt Kopien, ältere Fassungen, Installer, temporäre und alte große Dateien. Die Hinweise erscheinen als Befunde „KI-Hinweis“; „Bereinigen“ nimmt sie nur, wenn sie markiert sind.
+4776	Sammle die Dateien für die KI …
+4777	Keine Dateien, die sich der KI vorlegen ließen – nichts gesendet, nichts geändert.
+4778	Es wurde nichts geändert.
+4779	Nichts an die KI gesendet – es wurde nichts geändert.
+4780	{0} Hinweise aus {1} von {2} Dateien
+4781	{0} Antworten verworfen
+4782	ki aufräumen hinweise kopie duplikat version alt groß installer download temp speicherplatz
+4783	check.kiHints
+4784	KI-Aufräum-Hinweise …

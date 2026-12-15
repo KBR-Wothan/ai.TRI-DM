@@ -68,5 +68,38 @@ namespace Aitri.Core.Tests
                 Assert.Equal("Prüfen gibt es bisher nur unter Windows.", r.WhyNot("check.auditFolder", c));
             }
         }
+
+        /// <summary>
+        /// <c>check.kiHints</c>: ohne eingerichtete Funktion nicht verfügbar, mit dem Grund des KI-Befehls; eingerichtet öffnet er das Prüffenster
+        /// für die Auswahl und startet die Hinweise. Keine Tasten.
+        /// </summary>
+        [Fact]
+        public async Task Command_KiHints_NotAvailableWithoutProvider()
+        {
+            var (ws, r, c, ui) = await Setup();
+            Assert.True(ws.Left.Active.View.TrySelect("sub"));
+            Assert.Empty(c.Services.Keys.Effective("check.kiHints"));
+            CommandDef def = r.All.Single(d => d.Id == "check.kiHints");
+            Assert.Equal("KI-Aufräum-Hinweise …", def.Name);
+            Assert.Equal("Resilienz", def.Category);
+            Assert.Equal("ki aufräumen hinweise kopie duplikat version alt groß installer download temp speicherplatz", def.Keywords);
+            Assert.False(r.CanExecute("check.kiHints", c));
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Equal("Prüfen gibt es bisher nur unter Windows.", r.WhyNot("check.kiHints", c));
+                return;
+            }
+            Assert.Equal("Für diese Funktion ist kein KI-Anbieter eingerichtet.", r.WhyNot("check.kiHints", c));
+            c.Services.KiAvailable = f => f == KiFeature.ShortenNames;   // eine andere Funktion genügt nicht
+            Assert.False(r.CanExecute("check.kiHints", c));
+            Assert.False(await r.ExecuteAsync("check.kiHints", c));
+            Assert.DoesNotContain(ui.Calls, x => x.StartsWith("OpenCheck", StringComparison.Ordinal));
+
+            c.Services.KiAvailable = f => f == KiFeature.CleanupHints;
+            Assert.True(r.CanExecute("check.kiHints", c));
+            Assert.Null(r.WhyNot("check.kiHints", c));
+            Assert.True(await r.ExecuteAsync("check.kiHints", c));
+            Assert.Equal(new[] { "OpenCheckAsync:" + P("L", "sub") + " +hints" }, ui.Calls.Where(x => x.StartsWith("OpenCheck", StringComparison.Ordinal)));
+        }
     }
 }
