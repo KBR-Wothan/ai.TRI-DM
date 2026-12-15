@@ -428,6 +428,50 @@ namespace Aitri.Core.Tests
             Assert.Equal(expected, job.ToText());
         }
 
+        /// <summary>
+        /// Eine lange Liste, am Anfang reines ASCII (über 64 KB), weiter hinten eine Zeile in Windows-1252: die Kodierung wird über die ganze
+        /// Datei erkannt – „ä.txt“ wird gefunden und geprüft, nicht als „Fehlt“ mit Ersatzzeichen gemeldet.
+        /// </summary>
+        [Fact]
+        public async Task Verify_LongAsciiThen1252_UmlautNameDecoded()
+        {
+            using var t = new TempTree("aitri-sum-");
+            t.File("pruef/a.txt", "abc");
+            t.File("pruef/ä.txt", "abc");
+            var body = new StringBuilder();
+            while (body.Length < 70 * 1024) body.Append(Sha256Abc).Append("  a.txt\n");
+            byte[] ascii = Encoding.ASCII.GetBytes(body.ToString());
+            byte[] last = Encoding.Latin1.GetBytes(Sha256Abc + "  ä.txt\n");   // „ä“ = E4 wie in Windows-1252
+            string sums = t.File("pruef/liste.sha256", [.. ascii, .. last]);
+
+            Assert.EndsWith("ä.txt\n", ChecksumFormat.Decode(File.ReadAllBytes(sums)), StringComparison.Ordinal);
+            var job = new ChecksumVerifyJob(TestPlatform.Windows(), sums);
+            await Run(job);
+
+            Assert.Equal(JobState.Done, job.State);
+            ChecksumResult r = job.Results.Single(x => x.Path != "a.txt");
+            Assert.Equal(("ä.txt", ChecksumState.Ok), (r.Path, r.State));
+        }
+
+        /// <summary>
+        /// Mehr unlesbare Zeilen, als einzeln gezeigt werden: die Sammelzeile „… und N weitere unlesbare Zeilen“ zählt im Zähler und im Export
+        /// mit N, nicht mit 1.
+        /// </summary>
+        [Fact]
+        public async Task Verify_ManyBadLines_CounterCountsEveryLine()
+        {
+            using var t = new TempTree("aitri-sum-");
+            t.File("pruef/a.txt", "abc");
+            string sums = t.File("pruef/flut.sha256", Sha256Abc + "  a.txt\n" + string.Concat(Enumerable.Repeat("x\n", 150)));
+            var job = new ChecksumVerifyJob(TestPlatform.Windows(), sums);
+            await Run(job);
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Equal(1 + ChecksumFormat.MaxReportedBadLines + 1, job.Results.Count);   // gezeigt bleiben 100 Zeilen und die Sammelzeile
+            Assert.Equal("OK: 1 · Abweichend: 0 · Fehlt: 0 · Nicht lesbar: 150", ChecksumVerifyJob.CountsText(job.Results.ToList()));
+            Assert.Contains("\nOK: 1 · Abweichend: 0 · Fehlt: 0 · Nicht lesbar: 150\n", job.ToText(), StringComparison.Ordinal);
+        }
+
         /// <summary>Ordnerverzweigung (Junction) – geht ohne Administratorrechte.</summary>
         static void Junction(string link, string target)
         {
