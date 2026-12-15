@@ -6,7 +6,8 @@
 #   4. jede Datei auf Benutzername, Rechnername, Build-Pfade und UNC-Pfade pruefen - ein Fund bricht ab (ohne Zip)
 #   5. Zip publish\ai.TRI-<Version>-win-x64.zip (Ordner ai.TRI, Zeitstempel = Zeit des Commits) und SHA-256
 #   6. Manifest publish\ai.TRI-<Version>-win-x64.manifest.json (Version, Name, Groesse, SHA-256 des Zips) mit Signatur (.sig, ECDSA P-256
-#      mit dem Schluessel aus tools\release-key.ps1) - die Grundlage der Updates aus dem Programm
+#      mit dem Schluessel aus tools\release-key.ps1) - die Grundlage der Updates aus dem Programm. Ist noch gar kein Schluessel
+#      eingerichtet (release-keys.txt ohne Schluesselzeile und kein lokaler Schluessel), entfaellt das Manifest mit einem Hinweis.
 # Liegt das Repository auf einem Laufwerk eines anderen Besitzers (Netzlaufwerk), verlangt git safe.directory: dann mit
 # GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0=<Pfad> aufrufen (die Einstellung bleibt nur fuer diesen Lauf).
 $ErrorActionPreference = 'Stop'
@@ -173,12 +174,27 @@ Write-Host "SHA-256: $hash"
 
 # --- 6. Manifest fuer Updates aus dem Programm, signiert (tools\release-key.ps1) ---
 # Das Programm bietet ein Update nur an, wenn die Signatur zu einem Schluessel in src\Aitri.Core\Updates\release-keys.txt passt.
+# Noch kein Schluessel eingerichtet (release-keys.txt ohne Schluesselzeile UND kein lokaler Schluessel): Kein Programm kann ein
+# Update pruefen, also entsteht das Release ohne Manifest. Steht dagegen ein Schluessel in release-keys.txt, ist das Manifest
+# Pflicht: fehlt der lokale Schluessel oder passt er nicht, bricht das Release ab (sonst bekaemen die Nutzer ein Update ohne Pruefung).
 . (Join-Path $PSScriptRoot 'release-key-common.ps1')
+$keysText = [IO.File]::ReadAllText((Join-Path $root 'src\Aitri.Core\Updates\release-keys.txt'), $utf8)
+# Schluesselzeile: jede Zeile, die nach Entfernen des Kommentars (#) nicht leer ist - auch eine ungueltige zaehlt (im Zweifel abbrechen)
+$keyLines = @($keysText -split "`n" | ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ })
 $key = Open-ReleaseKey
-if (-not $key) { Stop-Release "Kein Signaturschluessel '$ReleaseKeyName' (einmalig tools\release-key.ps1 ausfuehren und release-keys.txt einchecken)." }
+if (-not $key -and $keyLines.Count -eq 0) {
+    foreach ($old in "publish\ai.TRI-$version-win-x64.manifest.json", "publish\ai.TRI-$version-win-x64.manifest.json.sig") {
+        $p = Join-Path $root $old
+        if (Test-Path $p) { Remove-Item $p }
+    }
+    Write-Host ''
+    Write-Host 'HINWEIS: kein Signaturschluessel eingerichtet - Release ohne Update-Manifest; Updates aus dem Programm erst nach tools\release-key.ps1'
+    Write-Host 'Zum Release hochladen: Zip und .sha256'
+    exit 0
+}
+if (-not $key) { Stop-Release "Kein Signaturschluessel '$ReleaseKeyName', aber release-keys.txt enthaelt einen Schluessel - ohne ihn koennten die Nutzer das Update nicht pruefen (Schluessel wiederherstellen oder tools\release-key.ps1)." }
 try {
     $pub = Get-ReleasePublicKey $key
-    $keysText = [IO.File]::ReadAllText((Join-Path $root 'src\Aitri.Core\Updates\release-keys.txt'), $utf8)
     if ($keysText -notmatch [regex]::Escape($pub)) {
         Stop-Release 'Der Signaturschluessel steht nicht in src\Aitri.Core\Updates\release-keys.txt - die Nutzer koennten das Update nicht pruefen.'
     }
