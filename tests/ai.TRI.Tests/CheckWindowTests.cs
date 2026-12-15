@@ -691,7 +691,8 @@ namespace Aitri.Tests
             using var env = new TestEnv();
             var (w, cw, _) = Open(env, Sample(env));
             Category(cw, "Datenmüll");
-            Assert.Equal("Befund markieren: desktop.ini", Avalonia.Automation.AutomationProperties.GetName(Box(cw, 0)));
+            Assert.Equal("Befund markieren: " + cw.Shown[0].FullPath, Avalonia.Automation.AutomationProperties.GetName(Box(cw, 0)));
+            Assert.NotEqual(Avalonia.Automation.AutomationProperties.GetName(Box(cw, 0)), Avalonia.Automation.AutomationProperties.GetName(Box(cw, 1)));   // gleiche Namen, verschiedene Ordner
             Assert.False(Box(cw, 0).Focusable);                          // die Zeile behält den Fokus
             Control row = cw.FindingList.ContainerFromIndex(0)!;
             Assert.Contains(cw.Shown[0].FullPath, Avalonia.Automation.AutomationProperties.GetName(row), StringComparison.Ordinal);
@@ -704,6 +705,72 @@ namespace Aitri.Tests
             Pump.Until(() => head.IsFocused);
             Press(cw, Key.Space, PhysicalKey.Space);
             Assert.Equal(new[] { 0, 1, 2 }, Selected(cw));
+            cw.Close();
+            w.Close();
+        }
+
+        // ---- Bildlaufposition bleibt beim Neuaufbau ----
+
+        /// <summary>Ordner mit 300 Unterordnern, je eine desktop.ini (300 Befunde Datenmüll).</summary>
+        static string Many(TestEnv env)
+        {
+            string root = env.Folder("viele");
+            for (int i = 0; i < 300; i++)
+                File.WriteAllText(Path.Combine(env.Folder(Path.Combine("viele", "d" + i.ToString("000", System.Globalization.CultureInfo.InvariantCulture))), "desktop.ini"), "[x]");
+            return root;
+        }
+
+        static int[] Realized(CheckWindow cw) => cw.FindingList.GetRealizedContainers().Select(c => cw.FindingList.IndexFromContainer(c)).Where(i => i >= 0).ToArray();
+
+        static bool Near250(CheckWindow cw) => Realized(cw).Any(i => i >= 240 && i <= 260) && cw.FindingList.ContainerFromIndex(0) == null;
+
+        /// <summary>Nach „Bereinigen“ einer markierten Zeile weit unten wird neu geprüft – die Liste bleibt an der Stelle, springt nicht nach oben.</summary>
+        [AvaloniaFact]
+        public void Clean_KeepsScrollPosition()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Many(env));
+            Category(cw, "Datenmüll");
+            Assert.Equal(300, cw.Shown.Count);
+            string gone = cw.Shown[250].FullPath;
+            ClickBox(cw, 250);
+            Assert.Equal(new[] { 250 }, Selected(cw));
+            Pump.Until(() => Near250(cw));
+
+            ClickButton(cw.CleanButton);
+            ConfirmDialog? d = null;
+            Pump.Until(() => (d = cw.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) != null);
+            Assert.StartsWith("Betrifft 1 markierter Befund.", d!.Message);
+            d.Close(true);
+            Pump.Until(() => !File.Exists(gone), 20000);
+            Pump.Until(() => !cw.Busy && cw.Result != null && cw.Result.Recs.Count(r => r.Cat == C.Junk) == 299, 20000);
+            Assert.Equal(299, cw.Shown.Count);
+            Pump.Until(() => Near250(cw));
+
+            // andere Kategorie: beginnt oben
+            Category(cw, "Alle Kategorien");
+            Assert.NotNull(cw.FindingList.ContainerFromIndex(0));
+            cw.Close();
+            w.Close();
+        }
+
+        /// <summary>Neu bewerten (geänderte Grenzwerte) baut die Liste neu auf, ohne an den Anfang zu springen.</summary>
+        [AvaloniaFact]
+        public void Reevaluate_KeepsScrollPosition()
+        {
+            using var env = new TestEnv();
+            var (w, cw, _) = Open(env, Many(env));
+            Category(cw, "Datenmüll");
+            CheckResult before = cw.Result!;
+            RowPoint(cw, 250);
+            Pump.Until(() => Near250(cw));
+
+            System.Threading.Tasks.Task t = cw.ReevaluateForTestAsync();
+            Pump.Until(() => t.IsCompleted);
+            Assert.Null(t.Exception);
+            Assert.NotSame(before, cw.Result);                           // neu aufgebaut
+            Assert.Equal(300, cw.Shown.Count);
+            Pump.Until(() => Near250(cw));
             cw.Close();
             w.Close();
         }

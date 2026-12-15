@@ -212,7 +212,7 @@ namespace Aitri.Views
 
             AutomationProperties.SetName(_list, L.T("Befunde"));
             AutomationProperties.SetName(_catBox, L.T("Kategorie"));
-            _catBox.SelectionChanged += (_, _) => ShowList();
+            _catBox.SelectionChanged += (_, _) => { if (!_fillingCats) ShowList(); };
             // wie im Explorer: Strg+Klick, Umschalt+Klick, Strg+A, Umschalt+Pfeil wählen mehrere; Rechtsklick auf eine gewählte Zeile
             // behält die Auswahl, auf eine andere wählt nur sie. Das Kästchen je Zeile ist dieselbe Markierung (angekreuzt = gewählt);
             // ein Klick darauf (oder die Leertaste) ändert nur diese Zeile.
@@ -640,15 +640,25 @@ namespace Aitri.Views
         {
             string? keep = _catBox.SelectedIndex > 0 ? _cats.ElementAtOrDefault(_catBox.SelectedIndex - 1) : null;
             _cats = _result == null ? [] : _result.Recs.Select(r => r.Cat).Distinct().OrderBy(c => L.T(c), StringComparer.CurrentCulture).ToList();
-            _catBox.Items.Clear();
-            _catBox.Items.Add(L.F("Alle Kategorien ({0})", _result?.Recs.Count ?? 0));
-            foreach (string c in _cats) _catBox.Items.Add(L.F("{0} ({1})", L.T(c), _result!.Recs.Count(r => r.Cat == c)));
-            int at = keep == null ? 0 : _cats.IndexOf(keep) + 1;
-            _catBox.SelectedIndex = Math.Max(0, at);
+            // beim Neuaufbau der Auswahlliste nicht zwischendurch „Alle Kategorien“ zeigen (das verlöre die Bildlaufposition)
+            _fillingCats = true;
+            try
+            {
+                _catBox.Items.Clear();
+                _catBox.Items.Add(L.F("Alle Kategorien ({0})", _result?.Recs.Count ?? 0));
+                foreach (string c in _cats) _catBox.Items.Add(L.F("{0} ({1})", L.T(c), _result!.Recs.Count(r => r.Cat == c)));
+                int at = keep == null ? 0 : _cats.IndexOf(keep) + 1;
+                _catBox.SelectedIndex = Math.Max(0, at);
+            }
+            finally { _fillingCats = false; }
             ShowList();
         }
 
         List<string> _cats = [];
+        bool _fillingCats;
+        // was die Liste zuletzt zeigte: Kategorie und Auswahl im Dateimanager – gleich geblieben, bleibt die Bildlaufposition
+        string? _listCat;
+        IReadOnlyList<string>? _listPaths;
 
         void ShowList()
         {
@@ -656,18 +666,50 @@ namespace Aitri.Views
             {
                 _shown = [];
                 _list.ItemsSource = Array.Empty<Rec>();
+                _listPaths = null;
                 ShowDetail();
                 return;
             }
             string? cat = _catBox.SelectedIndex > 0 ? _cats.ElementAtOrDefault(_catBox.SelectedIndex - 1) : null;
+            // dieselbe Kategorie derselben Auswahl neu aufgebaut (nach einer Aktion, Neubewertung, F5): an der Stelle bleiben
+            bool same = ReferenceEquals(_listPaths, _paths) && _listCat == cat && _shown.Count > 0;
+            (int Index, string Path)? top = same ? TopRow() : null;
+            _listCat = cat;
+            _listPaths = _paths;
             _shown = cat == null ? _result.Recs : _result.Recs.Where(r => r.Cat == cat).ToList();
             // die Befunde selbst; ihre Zeilen legt die Vorlage nur für den sichtbaren Teil an (FindingRow)
             _list.ItemsSource = _shown;
             // nichts vorgewählt: ohne Auswahl wirken die Knöpfe auf alle angezeigten Befunde (die Beschriftung nennt die Zahl)
             _list.SelectedIndex = -1;
-            // neue Liste beginnt oben (die Liste behielte sonst die Bildlaufposition der vorigen)
-            if (_shown.Count > 0) _list.ScrollIntoView(0);
+            if (_shown.Count > 0)
+            {
+                // andere Kategorie oder Auswahl: oben beginnen (die Liste behielte sonst die Bildlaufposition der vorigen);
+                // sonst die bisher oberste sichtbare Zeile wieder zeigen – derselbe Befund, wenn es ihn noch gibt
+                int at = 0;
+                if (top is { } t)
+                {
+                    at = -1;
+                    for (int i = 0; i < _shown.Count && at < 0; i++)
+                        if (string.Equals(_shown[i].FullPath, t.Path, StringComparison.OrdinalIgnoreCase)) at = i;
+                    if (at < 0) at = Math.Min(t.Index, _shown.Count - 1);
+                }
+                _list.ScrollIntoView(at);
+            }
             ShowDetail();
+        }
+
+        /// <summary>Die oberste sichtbare Zeile der Liste (Index und Pfad ihres Befunds); null = keine.</summary>
+        (int Index, string Path)? TopRow()
+        {
+            double y = _list.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()?.Offset.Y ?? 0;
+            int best = -1;
+            foreach (Control c in _list.GetRealizedContainers())
+            {
+                int i = _list.IndexFromContainer(c);
+                if (i < 0 || i >= _shown.Count || !c.IsVisible || c.Bounds.Bottom <= y) continue;
+                if (best < 0 || i < best) best = i;
+            }
+            return best < 0 ? null : (best, _shown[best].FullPath);
         }
 
         /// <summary>Die gewählten Befunde in der Reihenfolge der Liste.</summary>
@@ -838,7 +880,7 @@ namespace Aitri.Views
                 string[] cells = r == null ? ["", "", "", ""] : [L.T(r.Cat), L.T(r.Problem), r.FullPath, r.Detail];
                 for (int i = 0; i < cells.Length; i++) _cells[i].Text = cells[i];
                 AutomationProperties.SetName(this, r == null ? null : RowName(r));
-                AutomationProperties.SetName(_check, r == null ? null : L.F("Befund markieren: {0}", r.Name));
+                AutomationProperties.SetName(_check, r == null ? null : L.F("Befund markieren: {0}", r.FullPath));   // der volle Pfad: viele Befunde heißen gleich (desktop.ini)
             }
         }
 
