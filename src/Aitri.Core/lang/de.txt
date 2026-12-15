@@ -2781,7 +2781,6 @@
 2851	Wissen
 2852	Ziele & Aufgaben
 2853	Daten verteilen
-2854	Spiegeln (kommt noch)
 2855	Resilienz
 2857	Daten sichern (kommt noch)
 2859	Abkuerzungen
@@ -4664,3 +4663,68 @@
 4810	Verlauf nicht geschrieben
 4811	beendet
 4812	{0} neu, {1} geändert, {2} gelöscht
+4813	z. B. Spiegel/Archiv
+4814	Ball_ast auslassen (Thumbs.db, desktop.ini, ~$…, .tmp)
+4815	Nach dem Kopieren per Prüfsumme _vergleichen
+4816	Nur online gespeicherte Dateien _herunterladen
+4817	Clou_d-Ziel hinzufügen
+4818	Neuer Spiegel-Job
+4819	Spiegel-Job „{0}“
+4820	Unter diesem Namen steht der Job in der Liste, im Infobereich und für --job.
+4821	Quellen
+4822	Jeder Ordner kommt als eigener Unterordner ins Ziel. Was in der Quelle verschwindet, verschwindet auch am Ziel.
+4823	_Quelle hinzufügen …
+4824	Quelle _entfernen
+4825	Ziele
+4826	Ein Zielordner gehört genau einem Spiegel-Job; er wird eine genaue Kopie der Quellen.
+4827	_Ordner als Ziel …
+4828	Ziel ent_fernen
+4829	Ordner beim Anbieter
+4830	Ordner beim Anbieter, mit „/“ getrennt; leer = oberste Ebene des Kontos
+4831	Optionen
+4832	Je Zeile ein Name, Muster (* und ?) oder Teilpfad, der nicht gespiegelt wird
+4833	Dateien, die OneDrive „bei Bedarf“ nur online hält, zum Spiegeln herunterladen; sonst werden sie übergangen.
+4834	Bei jedem Start von ai.TRI einmal spiegeln.
+4835	Das gewählte Konto mit dem Ordner beim Anbieter als Ziel
+4836	Noch kein Cloud-Konto eingerichtet.
+4837	Quelle wählen
+4838	Die Quelle „{0}“ ist schon eingetragen.
+4839	Bitte die Uhrzeit als hh:mm eingeben, z. B. 22:00.
+4840	{0} – läuft …
+4841	zuletzt {0}: {1}
+4842	noch nie gelaufen
+4843	mit Fehlern oder Warnungen
+4844	lief schon
+4845	alle {0} Minuten
+4846	täglich um {0}
+4847	beim Öffnen von ai.TRI
+4848	ohne Zeitplan
+4849	_Jetzt ausführen
+4850	_Probelauf
+4851	Abbre_chen
+4852	_Löschen …
+4853	Pr_otokoll öffnen
+4854	_Ziel öffnen
+4855	Spiegeln (Daten verteilen)
+4856	Spiegel-Jobs
+4857	Den gewählten Job jetzt spiegeln (im Hintergrund)
+4858	Zeigt, was ein Lauf jetzt kopieren und löschen würde – ohne etwas zu ändern
+4859	Das ausführliche Protokoll des letzten Laufs zum gewählten Ziel
+4860	Noch kein Spiegel-Job – mit „Neu …“ anlegen.
+4861	{0}: noch nie gespiegelt
+4862	„{0}“ gespeichert.
+4863	Probelauf …
+4864	Probelauf abgebrochen.
+4865	Probelauf fertig – geändert wurde nichts.
+4866	Probelauf gescheitert: {0}
+4867	Den Spiegel-Job „{0}“ löschen? Die Zielordner und ihre Dateien bleiben unverändert.
+4868	B_ehalten
+4869	mirror.open
+4870	mirror.new
+4871	Spiegeln gibt es bisher nur unter Windows.
+4872	— {0}: {1} – {2} neu, {3} geändert, {4} gelöscht
+4873	spiegel spiegeln mirror kopie nas netz cloud dropbox onedrive google drive verteilen rclone synchronisieren
+4874	Spiegeln …
+4875	Spiegeln: neuer Job …
+4876	Der Job „{0}“ läuft gerade – löschen geht erst nach dem Lauf.
+4877	Ausschl_üsse

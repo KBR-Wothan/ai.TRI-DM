@@ -55,6 +55,10 @@ namespace Aitri
             Scheduled = (Schedule?.Kind ?? ScheduleKind.Off) != ScheduleKind.Off || RunOnAppStart,
         };
 
+        /// <summary>Tiefe Kopie mit denselben Ids (über die Job-Datei-Form): das Bearbeiten-Fenster arbeitet auf ihr.</summary>
+        public MirrorJob Clone() => (MirrorJob)(System.Text.Json.JsonSerializer.Deserialize<JobDefinition>(
+            System.Text.Json.JsonSerializer.Serialize<JobDefinition>(this, JobStore.Json), JobStore.Json) ?? throw new InvalidOperationException());
+
         /// <summary>Was fehlt, damit der Job laufen kann (übersetzt); null = lauffähig. Ob Ordner da sind, prüft erst der Lauf.</summary>
         public string? Problem()
         {
