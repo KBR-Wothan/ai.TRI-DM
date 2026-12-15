@@ -2435,7 +2435,6 @@
 2854	Mirror (coming soon)
 2855	Resilience
 2857	Back up data (coming soon)
-2858	Feature areas
 2865	The long form must not start with #.
 2866	Long and short form must not contain any of these characters: \\ / : * ? \" < > | =
 2867	The short form must be shorter than the long form.
@@ -3885,17 +3884,27 @@
 4740	Mark all findings
 4741	Mark all shown findings, or none
 4742	Mark finding: {0}
-4746	AI clean-up hints
-4747	AI hint
-4748	Copy
-4749	Older version
-4750	Installer or download leftover
-4751	Temporary or backup file
-4752	Old large file
-4753	AI hints are only cleaned up when they are marked.
-4754	1 marked AI hint
-4755	{0} marked AI hints
-4756	File has changed since the hint
-4757	AI hints can only be cleaned up (quarantine), not deleted permanently.
-4758	{0} marked AI hints stay: of identical files, one per group always remains.
-4759	of identical files, one per group remains
+4743	_Files
+4744	D_ocuments
+4745	_Knowledge
+4746	_Goals & tasks
+4747	D_istribute data
+4748	_Resilience
+4749	Vie_w
+4751	Help
+4752	_Help
+4753	Menu bar
+4760	AI clean-up hints
+4761	AI hint
+4762	Copy
+4763	Older version
+4764	Installer or download leftover
+4765	Temporary or backup file
+4766	Old large file
+4767	AI hints are only cleaned up when they are marked.
+4768	1 marked AI hint
+4769	{0} marked AI hints
+4770	File has changed since the hint
+4771	AI hints can only be cleaned up (quarantine), not deleted permanently.
+4772	{0} marked AI hints stay: of identical files, one per group always remains.
+4773	of identical files, one per group remains
