@@ -218,7 +218,10 @@ namespace Aitri
             bool askedNow = interactive && confirmedNow && sameProvider && (g is KiGateResult.NeedsConsent or KiGateResult.LimitReached);
             if (g == KiGateResult.Allowed && !sameProvider) g = KiGateResult.NeedsConsent;   // gefragt wurde für einen anderen Anbieter
             if (g != KiGateResult.Allowed && !askedNow)
+            {
+                AppLog.Info(@"KI: " + r.Feature + @" an " + provider.Id + @" nicht gesendet: " + g + (jobId != null ? @" (Job)" : ""));
                 throw new KiBlockedException(g, g == KiGateResult.LimitReached && !interactive && _gate.LedgerBlocks(s, provider) ? KiGate.LedgerDamagedMessage : null);
+            }
 
             string model = ModelFor(provider, route);
             string effort = !string.IsNullOrWhiteSpace(route.Effort) ? route.Effort
@@ -226,6 +229,9 @@ namespace Aitri
 
             ct.ThrowIfCancellationRequested();
             KiResult res;
+            // Programmprotokoll: Funktion, Anbieter, Modell, Art der Daten, Dauer, Tokens, Ergebnis – nie Inhalt, Antwort oder Schlüssel
+            string what = @"KI: " + r.Feature + @" an " + provider.Id + @"/" + model + @" (" + r.Sends + (jobId != null ? @", Job" : "") + @")";
+            var watch = Stopwatch.StartNew();
             try
             {
                 res = await _factory(provider).SendAsync(r, model, effort, ct).ConfigureAwait(false);
@@ -233,10 +239,27 @@ namespace Aitri
             catch (HttpRequestException ex) when (_secrets.Get(KeyName(provider.Id))?.Trim() is { Length: > 0 } key   // die Anbieter senden den getrimmten Schlüssel, auch lokale (Bearer)
                 && ex.Message.Contains(key, StringComparison.Ordinal))
             {
+                AppLog.Warn(what + @" gescheitert nach " + watch.ElapsedMilliseconds + @" ms: " + ex.GetType().Name + @" " + (int?)ex.StatusCode);
                 // nie ein Schlüssel in einer Meldung, auch wenn ein Anbieter ihn mitschickt: Text ohne Schlüssel, ohne innere Ausnahme
                 throw new HttpRequestException(ex.HttpRequestError, KiSafeMessage.Scrub(ex.Message, key), null, ex.StatusCode);
             }
-            Book(s, provider.Id, string.IsNullOrEmpty(res.Model) ? model : res.Model, res.Usage ?? new KiUsage(0, 0, 0));
+            catch (OperationCanceledException)
+            {
+                AppLog.Info(what + @" abgebrochen nach " + watch.ElapsedMilliseconds + @" ms");
+                throw;
+            }
+            catch (Exception ex)
+            {
+                // nur Art und Statuscode: eine Meldung des Anbieters könnte Teile der Anfrage enthalten
+                AppLog.Warn(what + @" gescheitert nach " + watch.ElapsedMilliseconds + @" ms: " + ex.GetType().Name
+                    + (ex is HttpRequestException { StatusCode: { } code } ? @" " + (int)code : ""));
+                throw;
+            }
+            KiUsage usage = res.Usage ?? new KiUsage(0, 0, 0);
+            AppLog.Info(what + @" " + (res.Json != null ? @"beantwortet" : res.IsRefusal ? @"abgelehnt" : @"unbrauchbar") + @" in " + watch.ElapsedMilliseconds
+                + @" ms, Tokens ein " + usage.InputTokens + @" / aus " + usage.OutputTokens + @" / Cache " + usage.CacheReadTokens
+                + (string.IsNullOrEmpty(res.Model) || res.Model == model ? "" : @", Modell " + res.Model));
+            Book(s, provider.Id, string.IsNullOrEmpty(res.Model) ? model : res.Model, usage);
             return res;
         }
 

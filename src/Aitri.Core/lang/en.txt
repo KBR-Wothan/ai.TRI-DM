@@ -3885,3 +3885,9 @@
 4740	Mark all findings
 4741	Mark all shown findings, or none
 4742	Mark finding: {0}
+4743	Start and end, warnings, errors and cancellations, search index, AI calls and job runs – without file contents or keys. At most five files of 1 MB each. To open: command palette, “Open program log”.
+4744	No program log is written: the settings folder is not writable.
+4745	Open program log
+4746	log logfile protocol error crash diagnostics
+4747	Program _log
+4748	Program log

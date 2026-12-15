@@ -4606,3 +4606,9 @@
 4740	Alle Befunde markieren
 4741	Alle angezeigten Befunde markieren bzw. keinen
 4742	Befund markieren: {0}
+4743	Start und Ende, Warnungen, Fehler und Abbrüche, Suchindex, KI-Aufrufe und Job-Läufe – ohne Dateiinhalte und Schlüssel. Höchstens fünf Dateien zu je 1 MB. Öffnen: Befehlspalette, „Programmprotokoll öffnen“.
+4744	Es wird kein Programmprotokoll geschrieben: Der Einstellungsordner ist nicht beschreibbar.
+4745	Programmprotokoll öffnen
+4746	protokoll log logdatei fehler absturz diagnose
+4747	_Programmprotokoll
+4748	Programmprotokoll
