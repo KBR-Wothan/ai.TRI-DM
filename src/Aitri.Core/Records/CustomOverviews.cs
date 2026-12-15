@@ -362,7 +362,7 @@ namespace Aitri
 
             if (d.Name.Trim().Length == 0) Error(L.T("Die Übersicht braucht einen Namen."));
             else if (d.Name.Trim().Length > MaxNameLength) Error(L.F("Der Name ist zu lang (höchstens {0} Zeichen).", MaxNameLength));
-            if (d.Name.Any(Invisible)) Error(L.T("Der Name darf keine Steuerzeichen enthalten"));
+            if (d.Name.Any(Invisible)) Error(L.T("Der Name darf keine Steuerzeichen enthalten."));
             if (d.Description.Length > MaxDescriptionLength) Error(L.F("Die Beschreibung ist zu lang (höchstens {0} Zeichen).", MaxDescriptionLength));
             if (d.Format != OverviewDef.CurrentFormat) Error(L.F("Formatversion {0} wird nicht unterstützt.", d.Format));
             if (!string.Equals(d.Source, Source, StringComparison.OrdinalIgnoreCase)) Error(L.F("Quelle ‚{0}‘ gibt es nicht.", Shown(d.Source)));

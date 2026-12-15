@@ -213,6 +213,12 @@ namespace Aitri.Tests
             var win = WaitForOverlay<ChecksumResultWindow>(w);
             Pump.Until(() => win.IsKeyboardFocusWithin);          // der Fokus steht im Fenster, nicht mehr in der Dateiliste
             Assert.Equal(2, win.ShownLines.Count);
+            // in der Liste, nicht auf „Schließen“ (auch wenn die Zeilen beim Öffnen noch nicht angelegt waren): ↓ blättert, Enter schließt nicht vorschnell
+            Pump.Until(() => win.List.IsKeyboardFocusWithin);
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Assert.Equal(1, win.List.SelectedIndex);
+            Press(w, Key.Up, PhysicalKey.ArrowUp);
+            Assert.Equal(0, win.List.SelectedIndex);
 
             // Filter: Fokus ins Auswahlfeld, ↓ = „Abweichend“
             win.Filter.Focus(NavigationMethod.Tab);

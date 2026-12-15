@@ -139,6 +139,88 @@ namespace Aitri.Tests
         /// <summary>Die Texte der Tabelle (je Zeile die Zellen mit „|“).</summary>
         static List<string> Rows(ReportTable? t) => t == null ? [] : [.. t.Rows.Select(r => string.Join("|", r.Cells))];
 
+        /// <summary>
+        /// Zahleneingabe im Formular: in einer Kultur mit Dezimalkomma (de-DE) ist „1.234“ das Tausendertrennzeichen (1234) und „1.234,5“ = 1234.5;
+        /// „1.5“ bleibt der Punkt der Datei, „40,5“ ein Dezimalkomma. In en-US bleibt alles wie bisher.
+        /// </summary>
+        [Theory]
+        [InlineData("de-DE", "1.234", "1234")]
+        [InlineData("de-DE", "1.234,5", "1234.5")]
+        [InlineData("de-DE", "-1.234.567,50", "-1234567.50")]
+        [InlineData("de-DE", "1.5", "1.5")]
+        [InlineData("de-DE", "40,5", "40.5")]
+        [InlineData("de-DE", "1.23", "1.23")]
+        [InlineData("de-DE", "1234,50", "1234.50")]
+        [InlineData("de-DE", "0.500", "0.500")]   // eine führende Null ist nie eine Tausendergruppe
+        [InlineData("de-DE", "0.001", "0.001")]
+        [InlineData("de-DE", "-0.500", "-0.500")]
+        [InlineData("en-US", "1.234", "1.234")]
+        [InlineData("en-US", "1.5", "1.5")]
+        [InlineData("en-US", "40,5", "40.5")]
+        public void Editor_NumberInput_ThousandsSeparatorByCulture(string culture, string input, string raw)
+        {
+            var before = System.Globalization.CultureInfo.CurrentCulture;
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(culture);
+            try
+            {
+                Assert.Equal(raw, OverviewEditorWindow.RawForTest(OverviewFields.Betrag, input));
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = before;
+            }
+        }
+
+        /// <summary>
+        /// Öffnen und Speichern ohne Änderung lässt jeden gespeicherten Zahlenwert unverändert – auch mit Dezimalkomma (de-DE), wo „1.234“ beim
+        /// Tippen 1234 heißt: „2.500“ aus der Datei (2,5) wird nicht 2500. Ein getipptes „2,500“ wird als 2.500 gespeichert und kommt beim
+        /// nächsten Öffnen als derselbe Wert zurück (kein stilles 2500).
+        /// </summary>
+        [AvaloniaFact]
+        public void Editor_StoredNumbers_RoundTripUnchanged_DecimalCommaCulture()
+        {
+            var before = System.Globalization.CultureInfo.CurrentCulture;
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+            try
+            {
+                OverviewDef def = ListDef("Zahlen", "",
+                    new OverviewCondition { Field = OverviewFields.Betrag, Op = FilterOp.Gt, Values = ["2.500"] },
+                    new OverviewCondition { Field = OverviewFields.Betrag, Op = FilterOp.In, Values = ["1.234", "0.500", "1234.50", ".5", "+12.500"] },
+                    new OverviewCondition { Field = OverviewFields.Betrag, Op = FilterOp.Between, Values = ["1.000", "12.500"] });
+                MainWindow w = Open(def);
+                OverviewWindow ow = Overviews(w);
+                ow.SelectCustom("Zahlen");
+                WaitIdle(ow);
+                Click(ow.EditButton);
+                OverviewEditorWindow ed = Editor(ow);
+                Assert.False(ed.Dirty);
+                Assert.Equal(["2.500"], ed.Current.Filters[0].Values);
+                Assert.Equal(["1.234", "0.500", "1234.50", ".5", "+12.500"], ed.Current.Filters[1].Values);
+                Assert.Equal(["1.000", "12.500"], ed.Current.Filters[2].Values);
+                Assert.Equal("2,500", ed.FilterRows[0].Value.Text);   // in der Schreibweise, die auch gelesen wird
+
+                // getippt „2,500“ (zweieinhalb): gespeichert als 2.500, beim nächsten Öffnen derselbe Wert
+                ed.FilterRows[2].Value.Text = "2,500";
+                Pump.Until(() => ed.Idle && ed.Dirty && ed.SaveButton.IsEnabled);
+                Click(ed.SaveButton);
+                Pump.Until(() => !ed.IsVisible);
+                WaitIdle(ow);
+                Assert.Equal(["2.500", "12.500"], Store().LoadAll().Single().Def!.Filters[2].Values);
+                Click(ow.EditButton);
+                ed = Editor(ow);
+                Assert.False(ed.Dirty);
+                Assert.Equal(["2.500", "12.500"], ed.Current.Filters[2].Values);
+                Assert.Equal(["2.500"], ed.Current.Filters[0].Values);
+                ed.Close();
+                Pump.Until(() => !ed.IsVisible);
+                ow.Close();
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = before;
+            }
+        }
+
         // ---------- Übersichtsfenster ----------
 
         /// <summary>Unter den eingebauten die Gruppe „Eigene Übersichten“: Kopf nicht wählbar, je Eintrag Name mit Beschreibung als Tooltip; ↓ springt über den Kopf.</summary>
@@ -611,6 +693,8 @@ namespace Aitri.Tests
             var f = ed.FilterRows.Single();
             Assert.True(OverviewEditorWindow.SelectField(f.Field, OverviewFields.Betrag));
             Assert.True(OverviewEditorWindowSelect(f.Op, (int)FilterOp.Gt));
+            // welches Format erwartet wird – das Beispiel in der Schreibweise der Ländereinstellung, die auch gelesen wird
+            Assert.Equal("Wert (Zahl wie " + 1234.50m.ToString("0.00", System.Globalization.CultureInfo.CurrentCulture) + ")", f.Value.PlaceholderText);
             f.Value.Text = "abc";
             ed.LastYearsBox.Text = "zwei";
             Pump.Until(() => ed.Idle && ed.ErrorsAtBlocks["filters"].Length > 0 && ed.ErrorsAtBlocks["period"].Length > 0);

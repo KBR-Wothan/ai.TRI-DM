@@ -6,7 +6,7 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 6 (Version 0.6.0) liegt vor: KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0*). Davor kam **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
+**Stand 6 (Version 0.6.0, aktuell 0.6.1) liegt vor: KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0* und *Version 0.6.1*). Davor kam **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
 Übersichten** beschreibt man aus Bausteinen; ai.TRI rechnet sie bei jedem Öffnen aus den Belegdaten neu. Als **MCP-Server** lässt ai.TRI
@@ -184,6 +184,13 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
 
+**Version 0.6.1 – Kleinigkeiten:** Neu ist das Programmprotokoll `Protokolle\ai.TRI.log`: Start und Ende, Warnungen und Fehler, KI-Aufrufe und Job-Läufe, nie Dateiinhalte (öffnen über die Befehlspalette „Programmprotokoll öffnen“; siehe *Einstellungen (portabel)*). Im Prüffenster sagt das Kästchen in der Kopfzeile, ob ein Klick alle markiert oder die Markierung
+aufhebt, der Hinweis nennt Strg+Pfeil und Leertaste für nicht benachbarte Befunde, und eine neue Auswahl während der Abfrage meldet kein
+„Abgebrochen.“ mehr. Im Planfenster hört der Bildschirmleser, ob eine Aktion angehakt ist; solange „Ablehnen“ läuft, wird nichts anderes
+entschieden, und der Fokus bleibt in der Planliste, wenn neue Pläne kommen. Ein Claude-Desktop-Eintrag mit „/“ im Pfad gilt als aktuell.
+Prüfsummendateien werden über die ganze Datei auf ihre Kodierung geprüft, und „Nicht lesbar“ zählt jede unlesbare Zeile. Im Formular der
+eigenen Übersichten ist bei deutscher Ländereinstellung der Punkt in 1.234 das Tausendertrennzeichen (siehe *Eigene Übersichten*).
+
 **Version 0.6.0 – KI-Aufräum-Hinweise (Stand 6):** Das Prüffenster kann die KI um Aufräum-Hinweise bitten: Kopien, ältere Fassungen,
 Installations- und Download-Reste, temporäre und alte große Dateien. Zu finden unter „Weitere Prüfungen ▾“ → „KI-Aufräum-Hinweise …“ und
 in der Befehlspalette („KI-Aufräum-Hinweise …“); der Befehl steht in keinem Menü der Menüleiste und hat keine Taste. Gesendet werden nur **Namen und
@@ -249,7 +256,7 @@ Noch **nicht** enthalten: ein bestehendes zip ändern, Passwörter für verschl�
 ## Start
 
 1. `ai.TRI-<Version>-win-x64.zip` herunterladen. Wer mag, vergleicht die Prüfsumme mit der auf der Release-Seite
-   (PowerShell: `Get-FileHash ai.TRI-0.6.0-win-x64.zip -Algorithm SHA256`).
+   (PowerShell: `Get-FileHash ai.TRI-0.6.1-win-x64.zip -Algorithm SHA256`).
 2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry
    (einzige Ausnahme: der Autostart des Infobereichs, wenn man ihn einschaltet – siehe *Infobereich und Autostart*).
 3. `ai.TRI.exe` im Ordner `ai.TRI` starten.
@@ -1199,6 +1206,11 @@ KI-Programm mit einem bestätigten Plan (siehe *ai.TRI als MCP-Server*).
   Papierkorb), **Strg+Z** rückgängig (Vorlage „Mac-tauglich“: Cmd+N, Cmd+E, Cmd+D, Cmd+R, Cmd+Rücktaste, Cmd+Z). Das **Formular** zeigt
   alle Bausteine und daneben die **Vorschau** der Tabelle, die beim Ändern neu rechnet; Alt+unterstrichener Buchstabe springt zum Baustein,
   Strg+S speichert, Esc schließt (fragt bei Änderungen). Speichern ist gesperrt, solange etwas fehlt – der Grund steht daneben.
+- **Werte im Formular:** Datum als JJJJ-MM-TT (auch TT.MM.JJJJ). Zahlen zeigt das Formular in der Schreibweise der Ländereinstellung
+  (bei Deutsch mit Komma, ohne Tausenderpunkte); eingeben lassen sie sich mit Punkt wie in der Datei oder mit Komma als Dezimalzeichen (40,5).
+  Mit einer Ländereinstellung, die das Komma als Dezimalzeichen hat (etwa Deutsch), ist der Punkt in 1.234 bzw. 1.234,50 das
+  Tausendertrennzeichen: gelesen wird 1234 bzw. 1234,50. Ein Punkt mit weniger oder mehr als drei Ziffern danach (1.5) oder nach einer
+  führenden Null (0.500) bleibt der Dezimalpunkt. Was man nicht ändert, bleibt beim Speichern genau so, wie es in der Datei stand.
 - **Als Vorlage kopieren** lassen sich die Rechnungsübersichten („Rechnungen“ und „Rechnungen je Jahr nach Absender / Kostenstelle / Objekt /
   Kategorie“). Die Kopie rechnet für Belege in Euro mit Datum dieselben Zahlen wie das Original; was das Original mit Hinweis weglässt
   (andere Währungen, ohne Datum), zeigt sie zusätzlich getrennt bzw. unter „(ohne Angabe)“. Die anderen eingebauten bieten „Kopieren“ nicht an.

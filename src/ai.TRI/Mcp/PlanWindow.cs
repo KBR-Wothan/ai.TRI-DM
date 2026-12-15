@@ -81,6 +81,7 @@ namespace Aitri
         Shown? _shown;
         bool _finished;       // der gezeigte Plan ist entschieden (Ergebnis steht in den Zeilen)
         bool _running;
+        bool _rejecting;      // „Ablehnen“ läuft: bis es fertig ist, keine weitere Entscheidung
         bool _updatingList;
         bool _closed;
         int _loads, _loadVersion;
@@ -97,6 +98,8 @@ namespace Aitri
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
             _data = data ?? throw new ArgumentNullException(nameof(data));
+            ExecuteCall = (id, selected, fingerprint) => _runner.ExecuteAsync(id, selected, CancellationToken.None, fingerprint);
+            RejectCall = id => _runner.Reject(id);
             Title = L.T("Pläne von KI-Programmen");
             Width = 1100;
             Height = 680;
@@ -147,6 +150,12 @@ namespace Aitri
         internal IReadOnlyList<string[]> DiffRows => _previewPanel.IsVisible ? CurrentPreview?.Diff ?? [] : [];
         internal bool Idle => _loads == 0 && !_running;
         internal bool Running => _running;
+        /// <summary>Was ein Bildschirmleser je Zeile der gezeigten Seite sagt.</summary>
+        internal IReadOnlyList<string> RowNames => _cells.Select(c => c[0].Parent is Control g ? AutomationProperties.GetName(g) ?? "" : "").ToList();
+        /// <summary>Ausführen über den Runner (Plan, gewählte Aktionen, Fingerabdruck) – Tests ersetzen es (z. B. durch einen unerwarteten Fehler).</summary>
+        internal Func<string, HashSet<int>, string, Task> ExecuteCall;
+        /// <summary>Ablehnen über den Runner (läuft im Thread-Pool) – Tests ersetzen es (z. B. durch ein langsames Ablehnen).</summary>
+        internal Action<string> RejectCall;
 
         /// <summary>Die Sperre nach dem Erscheinen eines Plans ist abgelaufen (wie <see cref="Overlay.AcceptsInput"/>).</summary>
         internal bool AcceptsInput => _pending == null && _shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) >= Overlay.PromptInputGuard;
@@ -158,7 +167,7 @@ namespace Aitri
 
         OverviewPreview? CurrentPreview => CursorRow?.Preview;
 
-        bool CanDecide => _pending == null && _shown != null && !_finished && !_running && _shown.State == PlanState.Waiting;
+        bool CanDecide => _pending == null && _shown != null && !_finished && !_running && !_rejecting && _shown.State == PlanState.Waiting;
 
         // ---- Aufbau ----
 
@@ -337,6 +346,8 @@ namespace Aitri
         void ApplyList(IReadOnlyList<PlanItem> items, string? selected)
         {
             bool sameLines = items.Select(i => i.Line).SequenceEqual(_items.Select(i => i.Line)) && _planList.ItemsSource != null;
+            // neue Zeilen ersetzen die Einträge samt dem, der den Fokus hatte: danach den Fokus wieder in die Liste
+            bool hadFocus = !sameLines && _planList.IsKeyboardFocusWithin;
             _items = items;
             _updatingList = true;
             try
@@ -350,6 +361,21 @@ namespace Aitri
             {
                 _updatingList = false;
             }
+            if (hadFocus) FocusPlanList();
+        }
+
+        /// <summary>Den Fokus auf den gewählten Eintrag der Planliste (sobald er angelegt ist), sonst auf die Liste selbst.</summary>
+        void FocusPlanList()
+        {
+            // ohne Navigationsart: das Fokussieren ändert die Auswahl nicht (kein anderer Plan wird gezeigt)
+            _planList.Focus();
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_closed) return;
+                int i = _planList.SelectedIndex;
+                if (i >= 0 && _planList.ContainerFromIndex(i) is Control item) item.Focus();
+                else if (!_planList.IsKeyboardFocusWithin) _planList.Focus();
+            }, DispatcherPriority.Loaded);
         }
 
         /// <summary>Ein anderer Plan in der Liste gewählt (Pfeiltasten, Klick): ihn zeigen – nicht während einer läuft.</summary>
@@ -461,7 +487,7 @@ namespace Aitri
                 });
                 _cells.Add(cells);
                 Style(r, cells);
-                AutomationProperties.SetName(grid, string.Join(@", ", cells.Skip(1).Select(c => c.Text).Where(t => !string.IsNullOrEmpty(t))));
+                AutomationProperties.SetName(grid, RowName(r, cells));
                 content.Add((grid, true));
             }
             _rowsBuilt += end - _pageStart;
@@ -526,6 +552,11 @@ namespace Aitri
             return t;
         }
 
+        /// <summary>Was ein Bildschirmleser für eine Zeile sagt: angehakt oder nicht, dann Art, „Quelle → Ziel“ und Ergebnis.</summary>
+        static string RowName(ActionRow r, TextBlock[] cells)
+            => string.Join(@", ", new[] { r.Selected ? L.T("angehakt") : L.T("nicht angehakt") }
+                .Concat(cells.Skip(1).Select(c => c.Text ?? "")).Where(t => t.Length > 0));
+
         static void Style(ActionRow r, TextBlock[] cells)
         {
             bool muted = !r.Selected || r.Outcome == ActionOutcome.Deselected;
@@ -547,6 +578,7 @@ namespace Aitri
                 c[3].Text = state;
                 ToolTip.SetTip(c[3], state.Length > 30 ? state : null);
                 Style(r, c);
+                if (c[0].Parent is Control row) AutomationProperties.SetName(row, RowName(r, c));
             }
             UpdateButtons();
         }
@@ -692,7 +724,7 @@ namespace Aitri
             Exception? error = null;
             try
             {
-                await _runner.ExecuteAsync(p.Id, selected, CancellationToken.None, p.Fingerprint);
+                await ExecuteCall(p.Id, selected, p.Fingerprint);
             }
             catch (InvalidOperationException e)
             {
@@ -700,6 +732,12 @@ namespace Aitri
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
+                error = e;
+            }
+            catch (Exception e)
+            {
+                // bewusst jede weitere Ausnahme: sonst bliebe „Der Plan wird ausgeführt …“ stehen und die Liste würde nicht neu gelesen
+                Trace.TraceError(@"PlanWindow: execute " + e.GetType().Name);
                 error = e;
             }
             finally
@@ -802,18 +840,27 @@ namespace Aitri
         async Task RejectAsync(Shown p)
         {
             _loads++;
+            _rejecting = true;   // bis es fertig ist: weder Ausführen (Enter) noch ein zweites Ablehnen
+            UpdateButtons();
             string? error = null;
             try
             {
-                await Task.Run(() => _runner.Reject(p.Id));
+                await Task.Run(() => RejectCall(p.Id));
             }
             catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
             {
                 error = e.Message;
             }
+            catch (Exception e)
+            {
+                // bewusst jede weitere Ausnahme, wie beim Ausführen: sonst blieben beide Knöpfe ohne Meldung gesperrt bis zum nächsten Neulesen
+                Trace.TraceError(@"PlanWindow: reject " + e.GetType().Name);
+                error = e.Message;
+            }
             finally
             {
                 _loads--;
+                _rejecting = false;
             }
             if (_closed) return;
             if (error != null) SetStatus(error, error: true);

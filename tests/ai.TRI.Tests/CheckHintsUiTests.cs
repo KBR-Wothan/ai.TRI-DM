@@ -429,7 +429,8 @@ namespace Aitri.Tests
             RunHints(cw!);
             Assert.Single(fake.Calls);
             Assert.Contains("1 Hinweise aus 4 von 4 Dateien", cw!.Status);
-            Assert.Contains("1 gewählte Einträge oder Ordner nicht lesbar", cw.Status);
+            // zählt auch einzelne unlesbare Dateien, nicht nur gewählte Einträge: der Text sagt nur „Einträge“
+            Assert.Contains("1 Einträge nicht lesbar – nicht angesehen", cw.Status);
             cw.Close();
             w.Close();
         }

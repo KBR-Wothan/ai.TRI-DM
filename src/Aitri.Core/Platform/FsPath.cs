@@ -64,6 +64,13 @@ namespace Aitri
             return root + body;
         }
 
+        /// <summary>
+        /// Nur das Trennzeichen vereinheitlicht (das andere der Plattform wird zu <see cref="Separator"/>), sonst Zeichen für Zeichen gleich –
+        /// nichts gekürzt, leere Teile bleiben. Für Pfade, die geprüft und danach genau so geöffnet werden (in \\?\-Pfaden nähme Windows „/“
+        /// sonst als Teil eines Namens).
+        /// </summary>
+        public static string UnifySeparators(string path) => Norm(path);
+
         /// <summary>Einheitliche Schreibweise für Vergleiche: ein Trennzeichen, keins am Ende (außer bei der Wurzel).</summary>
         public static string Normalize(string path) => Trim(path, out _);
 
