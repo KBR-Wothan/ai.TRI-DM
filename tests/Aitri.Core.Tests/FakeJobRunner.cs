@@ -104,7 +104,8 @@ namespace Aitri.Testing
         /// <summary>Jeder Lauf wartet auf <see cref="Release"/>.</summary>
         public bool Hold { get; set; }
 
-        /// <summary>Wird zu Beginn des Laufs aufgerufen (vor dem Warten auf <see cref="Release"/>), z. B. um Fortschritt zu melden.</summary>
+        /// <summary>Wird zu Beginn des Laufs aufgerufen (vor dem Vermerk in <see cref="Calls"/> und vor dem Warten auf <see cref="Release"/>),
+        /// z. B. um Fortschritt zu melden.</summary>
         public Action<JobDefinition, JobRunOptions, IProgress<JobRunProgress>?>? OnRun { get; set; }
 
         /// <summary>Das Ergebnis eines Laufs; ohne: Done mit einem Ziel „Ziel“ (Ok) und „Testlauf: &lt;Job&gt;“.</summary>
@@ -119,8 +120,9 @@ namespace Aitri.Testing
         public async Task<RunResult> RunAsync(JobDefinition job, RunReason reason, JobRunOptions options, IProgress<JobRunProgress>? progress,
             CancellationToken ct)
         {
-            lock (_sync) _calls.Add((job.Name, reason, options));
+            // erst OnRun, dann vermerken: wer auf den Lauf wartet (WaitForCallsAsync), sieht schon, was OnRun gemeldet oder festgehalten hat
             OnRun?.Invoke(job, options, progress);
+            lock (_sync) _calls.Add((job.Name, reason, options));
             if (Hold) await _release.WaitAsync(ct).ConfigureAwait(false);
             else await Task.Yield();
             return Result?.Invoke(job, reason, options)

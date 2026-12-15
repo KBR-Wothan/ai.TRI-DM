@@ -430,7 +430,8 @@ namespace Aitri.Core.Tests
         public async Task Host_ProgressReachesFirstRequester()
         {
             var runner = new FakeOptionsJobRunner { Hold = true };
-            runner.OnRun = (_, _, p) => p?.Report(new JobRunProgress("NAS", 1, 2, "kopiert", 5, 10, null, false));
+            IProgress<JobRunProgress>? running = null;
+            runner.OnRun = (_, _, p) => running = p;
             var host = new JobHost(WithJobs("Belege"), [runner]);
             var first = new ListProgress();
             var second = new ListProgress();
@@ -438,11 +439,17 @@ namespace Aitri.Core.Tests
             Task<RunResult> a = host.RunAsync("Belege", RunReason.Manual, JobRunOptions.Default, first, Ct);
             await runner.WaitForCallsAsync(1);
             Task<RunResult> b = host.RunAsync("Belege", RunReason.Manual, JobRunOptions.Default, second, Ct);
+            Assert.False(b.IsCompleted);   // die zweite Anfrage hängt sich an den laufenden Lauf
+            Assert.NotNull(running);
+
+            // Fortschritt erst, nachdem sich die zweite Anfrage angehängt hat: er geht trotzdem nur an die erste
+            running!.Report(new JobRunProgress("NAS", 1, 2, "kopiert", 5, 10, null, false));
             runner.Release();
             Assert.Same(await a, await b);
 
             Assert.Equal(new JobRunProgress("NAS", 1, 2, "kopiert", 5, 10, null, false), Assert.Single(first.Items));
             Assert.Empty(second.Items);
+            Assert.Single(runner.Calls);
         }
 
         /// <summary>Fortschritt ohne Umweg über einen Synchronisationskontext (sofort, auf dem Thread des Laufs).</summary>
