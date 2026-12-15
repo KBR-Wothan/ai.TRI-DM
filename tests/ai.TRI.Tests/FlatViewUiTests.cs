@@ -128,7 +128,7 @@ namespace Aitri.Tests
                 Assert.Equal(new[] { "Rechnung.pdf", "eins.txt" }, tab.View.Visible.Select(i => i.Entry.Name).Order(StringComparer.Ordinal));
                 var status = StatusOf(w);
                 Pump.Until(() => status.FindControl<Control>("PartialNotice")!.IsEffectivelyVisible);
-                Assert.Equal("Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig", status.FindControl<TextBlock>("PartialText")!.Text);
+                Assert.Equal(ListTabUiTests.CancelledText(status), status.FindControl<TextBlock>("PartialText")!.Text);
                 Assert.Empty(platform.FsUiThreadCalls);
                 w.Close();
             }
