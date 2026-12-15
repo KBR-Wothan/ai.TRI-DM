@@ -201,7 +201,7 @@ namespace Aitri.Views
 
             var hint = new TextBlock
             {
-                Text = L.F("Mehrere Befunde wählen: Kästchen anklicken, Leertaste, Strg+Klick, Umschalt+Klick, Strg+A; das Kästchen in der Kopfzeile markiert alle bzw. keinen. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen",
+                Text = L.F("Mehrere Befunde wählen: Kästchen anklicken, Leertaste, Strg+Klick, Umschalt+Klick, Strg+A; nicht benachbarte nur mit der Tastatur: Strg+Pfeil und Leertaste; das Kästchen in der Kopfzeile markiert alle bzw. keinen. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen",
                     KeyDisplay.First(host.Keys, ContextMenuCommand) ?? "–"),
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 6, 0, 0), Classes = { "muted" },
             };
@@ -292,6 +292,8 @@ namespace Aitri.Views
         internal CheckResult? Result => _result;
         internal IReadOnlyList<Rec> Shown => _shown;
         internal string Status => _status.Text ?? "";
+        /// <summary>Nur für Tests: die Statuszeile selbst (um jeden Wechsel ihres Textes mitzuschreiben).</summary>
+        internal TextBlock StatusBlock => _status;
         internal Func<Task<string?>>? PickExport { get; set; }
         internal Func<Task<string?>>? PickManifestSave { get; set; }
         internal Func<Task<string?>>? PickManifestOpen { get; set; }
@@ -647,7 +649,8 @@ namespace Aitri.Views
             if (_closed) return null;
             if (progress.Cancel)
             {
-                ShowStatus(L.T("Abgebrochen."), error: true);
+                // eine neue Auswahl hat abgebrochen, nicht der Benutzer: kein rotes „Abgebrochen.“ – die neue Auswahl wird gleich eingelesen
+                if (ReferenceEquals(paths, _paths)) ShowStatus(L.T("Abgebrochen."), error: true);
                 return null;
             }
             if (!probe.IsCompleted)
@@ -878,6 +881,10 @@ namespace Aitri.Views
         {
             _all.IsEnabled = _shown.Count > 0;
             _all.IsChecked = picked == 0 ? false : picked >= _shown.Count ? true : null;
+            // Name und Hinweis sagen, was ein Klick (oder die Leertaste) jetzt tut: sind alle markiert, hebt er die Markierung auf
+            bool all = _shown.Count > 0 && picked >= _shown.Count;
+            AutomationProperties.SetName(_all, all ? L.T("Markierung aller Befunde aufheben") : L.T("Alle Befunde markieren"));
+            ToolTip.SetTip(_all, all ? L.T("Markierung aller angezeigten Befunde aufheben") : L.T("Alle angezeigten Befunde markieren bzw. keinen"));
         }
 
         /// <summary>Kopfkästchen geklickt (oder Leertaste darauf): sind alle angezeigten markiert, keinen; sonst alle.</summary>
