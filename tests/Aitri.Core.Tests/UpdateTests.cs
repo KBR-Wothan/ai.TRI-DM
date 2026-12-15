@@ -90,6 +90,21 @@ namespace Aitri.Core.Tests
             Assert.False(UpdateSignature.Verify("x"u8.ToArray(), Sign("x"u8.ToArray()), [new byte[64]]));
         }
 
+        /// <summary>Ein Schlüssel, der sich nicht einlesen lässt (Punkt nicht auf der Kurve, beliebige Bytes), bestätigt nichts und wirft nie;
+        /// ein gültiger Schlüssel daneben gilt weiter.</summary>
+        [Fact]
+        public void Verify_BrokenKeys_FailClosed_NoException()
+        {
+            byte[] m = "Manifest"u8.ToArray();
+            byte[] sig = Sign(m);
+            byte[] ff = Enumerable.Repeat((byte)0xFF, 64).ToArray();
+            byte[] counting = Enumerable.Range(1, 64).Select(i => (byte)i).ToArray();
+            Assert.False(UpdateSignature.Verify(m, sig, [new byte[64], ff, counting]));
+            Assert.False(UpdateSignature.Verify(m, sig, [new byte[63], new byte[65], []]));
+            Assert.True(UpdateSignature.Verify(m, sig, [new byte[64], ff, counting, Keys[0]]));
+            Assert.Empty(UpdateSignature.ParseKeys("\u0000ÿ====\n" + Convert.ToBase64String(new byte[63]) + "\n#\n"));
+        }
+
         /// <summary>Die eingebaute Schlüsseldatei lässt sich lesen (leer, solange der Herausgeber keinen Schlüssel eingetragen hat).</summary>
         [Fact]
         public void Keys_EmbeddedResourceReadable()
