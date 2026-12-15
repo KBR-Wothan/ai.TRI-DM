@@ -4645,3 +4645,5 @@
 4789	{0} Einträge nicht lesbar – nicht angesehen
 4790	angehakt
 4791	nicht angehakt
+4792	Der Name darf keine Steuerzeichen enthalten.
+4793	zum Beispiel 1234,50

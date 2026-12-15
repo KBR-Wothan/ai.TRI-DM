@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -15,7 +16,8 @@ namespace Aitri.Reports
     /// <summary>
     /// Die Bausteine des Formulars: Aufbau, Füllen aus einer Beschreibung (<see cref="Fill"/>) und Lesen in eine neue Beschreibung
     /// (<see cref="Pull"/>, ohne Nebenwirkung). Werte stehen im Formular wie in der Datei (Datum JJJJ-MM-TT, Zahl mit Punkt); eingegeben
-    /// werden dürfen auch TT.MM.JJJJ und Zahlen mit Komma, Auswahlwerte auch mit ihrem angezeigten Namen.
+    /// werden dürfen auch TT.MM.JJJJ und Zahlen mit Komma (in einer Kultur mit Dezimalkomma auch mit Tausenderpunkten: „1.234“ = 1234),
+    /// Auswahlwerte auch mit ihrem angezeigten Namen. Zahlenfelder zeigen als Platzhalter „zum Beispiel 1234,50“.
     /// </summary>
     public sealed partial class OverviewEditorWindow
     {
@@ -480,7 +482,7 @@ namespace Aitri.Reports
             OverviewField? f = OverviewFields.Get(KeyOf(row.Field) ?? "");
             row.Value.IsVisible = op is not (FilterOp.Empty or FilterOp.NotEmpty);
             row.Value2.IsVisible = op == FilterOp.Between;
-            string format = f?.Kind == DocFieldKind.Date ? L.T("JJJJ-MM-TT") : "";
+            string format = f?.Kind == DocFieldKind.Date ? L.T("JJJJ-MM-TT") : f?.Kind is DocFieldKind.Amount or DocFieldKind.Number ? L.T("zum Beispiel 1234,50") : "";
             row.Value.PlaceholderText = op == FilterOp.In || !Enum.IsDefined(op) ? L.T("Werte, durch ; getrennt") : op == FilterOp.Between ? L.T("von") + " " + format : L.T("Wert") + " " + format;
             row.Value2.PlaceholderText = L.T("bis") + " " + format;
             string? tip = f is { Kind: DocFieldKind.Choice, Choices: { } choices } ? L.F("Mögliche Werte: {0}", string.Join(", ", choices.Select(c => ChoiceText(f.Key, c)))) : null;
@@ -513,9 +515,16 @@ namespace Aitri.Reports
             => f is { Kind: DocFieldKind.Choice, Choices: { } choices } && choices.FirstOrDefault(c => string.Equals(c, raw, StringComparison.OrdinalIgnoreCase)) is { } k
                 ? ChoiceText(f.Key, k) : raw;
 
+        /// <summary>Zahl mit Tausenderpunkten und ggf. Dezimalkomma: 1.234 · 1.234,50 · -1.234.567 (genau drei Ziffern nach jedem Punkt).</summary>
+        static readonly Regex ThousandsWithComma = new(@"^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$", RegexOptions.CultureInvariant);
+
+        /// <summary>Nur für Tests: <see cref="Raw"/> für das Feld <paramref name="fieldKey"/> (z. B. <c>@betrag</c>) in der aktuellen Kultur.</summary>
+        internal static string RawForTest(string fieldKey, string text) => Raw(OverviewFields.Get(fieldKey), text);
+
         /// <summary>
         /// Eine Eingabe als Rohwert: Datum JJJJ-MM-TT (auch aus TT.MM.JJJJ), Zahl mit Punkt (auch mit Komma), Auswahlschlüssel (auch aus dem
-        /// angezeigten Namen). Was sich nicht umwandeln lässt, bleibt, wie es ist – die Prüfung meldet es.
+        /// angezeigten Namen). Was sich nicht umwandeln lässt, bleibt, wie es ist – die Prüfung meldet es. In einer Kultur mit Dezimalkomma
+        /// (z. B. de-DE) gilt der Punkt in „1.234“ und „1.234,50“ als Tausendertrennzeichen (1234 bzw. 1234.50); „1.5“ bleibt 1.5.
         /// </summary>
         static string Raw(OverviewField? f, string? text)
         {
@@ -526,8 +535,12 @@ namespace Aitri.Reports
                 case DocFieldKind.Date: return RawDate(t);
                 case DocFieldKind.Amount:
                 case DocFieldKind.Number:
-                    // Punkt wie in der Datei, sonst die Schreibweise der Kultur, sonst ein einzelnes Komma als Dezimalzeichen (40,5)
+                    // Kultur mit Dezimalkomma (de-DE): „1.234“ und „1.234,50“ haben Tausenderpunkte (1234, 1234.50) – vor dem Punkt der Datei geprüft.
+                    // Sonst Punkt wie in der Datei, sonst die Schreibweise der Kultur, sonst ein einzelnes Komma als Dezimalzeichen (40,5)
                     const NumberStyles style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+                    if (CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator == @"," && ThousandsWithComma.IsMatch(t)
+                        && decimal.TryParse(t.Replace(@".", "", StringComparison.Ordinal).Replace(',', '.'), style, CultureInfo.InvariantCulture, out decimal grouped))
+                        return grouped.ToString(CultureInfo.InvariantCulture);
                     bool comma = t.Count(c => c == ',') == 1 && !t.Contains('.', StringComparison.Ordinal);
                     return decimal.TryParse(t, style, CultureInfo.InvariantCulture, out decimal v) || decimal.TryParse(t, style, CultureInfo.CurrentCulture, out v)
                         || (comma && decimal.TryParse(t.Replace(',', '.'), style, CultureInfo.InvariantCulture, out v))

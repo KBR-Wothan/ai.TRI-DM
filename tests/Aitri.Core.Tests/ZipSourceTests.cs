@@ -398,6 +398,32 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
+        /// Der Unterordner eines Entpackens lässt sich nicht anlegen (eine Datei trägt seinen Namen; ebenso Temp voll oder kein Zugriff): die
+        /// übliche Meldung „… lässt sich nicht entpacken“ statt einer rohen Ausnahme, kein laufendes Entpacken bleibt gezählt, das nächste gelingt.
+        /// </summary>
+        [Fact]
+        public async Task ZipTemp_SubfolderBlocked_NotExtractableMessage_NoCounterLeak()
+        {
+            string zip = Archive();
+            var src = new ZipSource(_fs, zip, zip, "");
+            await Run(src);
+            ZipNode notiz = Some(src.NodeOf(Path.Combine(zip, "Notiz.txt")));
+
+            using var temp = new ZipTemp(_t.Dir("tmp-block"));
+            string a = await temp.ExtractAsync(src, notiz, Ct);   // Unterordner „1“
+            string folder = Some(temp.Folder);
+            File.WriteAllText(Path.Combine(folder, "2"), "im Weg");   // der nächste Unterordner hieße „2“
+
+            FsException ex = await Assert.ThrowsAsync<FsException>(() => temp.ExtractAsync(src, notiz, Ct));
+            Assert.Equal("Notiz.txt lässt sich nicht entpacken: ", ex.Message.Substring(0, "Notiz.txt lässt sich nicht entpacken: ".Length));
+            Assert.Equal(0, temp.ActiveForTest);
+            string b = await temp.ExtractAsync(src, notiz, Ct);   // „3“
+            Assert.Equal("Hallo", File.ReadAllText(b));
+            Assert.NotEqual(Path.GetDirectoryName(a), Path.GetDirectoryName(b));
+            Assert.Equal(0, temp.ActiveForTest);
+        }
+
+        /// <summary>
         /// Beenden, während noch entpackt wird: das Entpacken bricht ab und legt nichts wieder an – der Arbeitsordner ist danach weg (kein
         /// neu angelegter Ordner, keine liegengebliebene Datei).
         /// </summary>
