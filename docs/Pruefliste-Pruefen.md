@@ -31,6 +31,11 @@ tief verschachtelten Pfad (> 260 Zeichen), `Thumbs.db`, einer Datei mit `~$` am 
 - [ ] Kopfzeile „Geprüft: … Dateien, … Ordner, … · … Befunde“ plausibel (mit Explorer-Eigenschaften vergleichen).
 - [ ] Großer Ordner (Netzlaufwerk/NAS): Fortschritt läuft, „Abbrechen“ bzw. Esc bricht ab, Meldung „Abgebrochen – … unvollständig“.
 - [ ] Kategorie-Filter zeigt die Anzahl je Kategorie; Auswahl filtert die Liste.
+- [ ] **Kontrollkästchen (0.5.2):** Klick aufs Kästchen einer Zeile kreuzt sie an und markiert sie, ohne andere Markierungen aufzuheben;
+      nochmals klicken hebt sie auf. Strg/Umschalt+Klick und Strg+A kreuzen mit an, Leertaste schaltet die Zeile mit dem Fokus um.
+      Kopfkästchen: teilweise markiert = unbestimmt, Klick markiert alle, nochmals keinen; per Tab erreichbar, Leertaste schaltet. Die Zahl
+      auf „Bereinigen (N)“ / „Endgültig löschen (N)“ und in der Rückfrage stimmt. Kategorie wechseln: alle Kästchen leer. Sprachausgabe nennt
+      „Befund markieren: <Name>“ bzw. „Alle Befunde markieren“. Mit Tausenden Befunden bleibt das Ankreuzen flüssig.
 - [ ] „In Dateien zeigen“ / Doppelklick / Enter: Hauptfenster kommt nach vorn, Cursor steht auf dem Eintrag.
 - [ ] „Als CSV …“: Datei öffnet sich in Excel mit Umlauten richtig (UTF-8 mit BOM), Spalten wie im ArchiveManager.
 - [ ] Nicht mehr vorhandener Eintrag (zwischen Markieren und Prüfen gelöscht): Kopfzeile nennt „… nicht gefunden“, Rest wird geprüft.
