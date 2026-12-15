@@ -188,8 +188,8 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 Windows üblich. Die Menütitel sind die Funktionsbereiche – **Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen, Resilienz** – mit
 denselben Einträgen wie bisher, dahinter **Ansicht** (Neu laden, Versteckte Dateien, Flache Ansicht, Schnellansicht, Spalten wählen,
 Sortieren nach Name, Endung, Datum, Größe, Seiten tauschen) und **Hilfe** (Befehlspalette, Tastenbelegung, Letzten Fehler erklären (KI),
-Nach Updates suchen, Über ai.TRI). kommt„kommt noch“)
-bleibt ausgegraut. Bedienung per Tastatur wie unter Windows: **Alt** allein oder **F10** holt die Leiste in den Fokus (Pfeiltasten, Eingabe,
+Nach Updates suchen, Über ai.TRI). Rechts neben jedem Eintrag steht seine Taste aus der geltenden Tastenbelegung. Was gerade nicht geht,
+erscheint blass und nennt den Grund als Hinweis (Auswählen zeigt ihn in der Meldungszeile); Geplantes („kommt noch“) bleibt ausgegraut. Bedienung per Tastatur wie unter Windows: **Alt** allein oder **F10** holt die Leiste in den Fokus (Pfeiltasten, Eingabe,
 Esc gibt den Fokus dorthin zurück, wo er vorher war; F10 noch einmal schließt die Leiste), **Alt+unterstrichener Buchstabe** öffnet ein Menü direkt – Da**t**eien Alt+T, **B**elege Alt+B, **W**issen Alt+W, **Z**iele & Aufgaben
 Alt+Z, Daten vertei**l**en Alt+L, **R**esilienz Alt+R, **A**nsicht Alt+A, **H**ilfe Alt+H (englisch: Files Alt+F, Documents Alt+O,
 Knowledge Alt+K, Goals & tasks Alt+G, Distribute data Alt+I, Resilience Alt+R, View Alt+W, Help Alt+H). Die Buchstaben sind so gewählt,

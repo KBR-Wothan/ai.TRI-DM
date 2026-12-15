@@ -210,7 +210,7 @@ namespace Aitri
         {
             _menuRouter = router;
             MenuBar.CanOpen = MenuBarMayOpen;
-            Deactivated += (_, _) => _altDown = false;
+            Deactivated += (_, _) => { _altDown = false; _altCombined = true; };   // Alt+Tab oder Wegklicken: kein Menü beim späteren Loslassen
             // Alt+Mausklick ist eine Kombination (kein Menü beim Loslassen von Alt)
             AddHandler(PointerPressedEvent, (_, _) =>
             {
