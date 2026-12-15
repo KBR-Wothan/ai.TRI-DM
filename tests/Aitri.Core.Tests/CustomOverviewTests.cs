@@ -549,7 +549,7 @@ namespace Aitri.Core.Tests
             def.Name = "Rechnungen 2025";
             Assert.Empty(CustomOverviews.Validate(def));
             def.Name = "Rechnungen\u202E2025";
-            Assert.Equal(["Der Name darf keine Steuerzeichen enthalten"], CustomOverviews.Validate(def));
+            Assert.Equal(["Der Name darf keine Steuerzeichen enthalten."], CustomOverviews.Validate(def));   // ein Satz wie die übrigen Meldungen
             Assert.Equal("Rechnungen?2025", Run(def, FilterDocs).Table.Title);
         }
 

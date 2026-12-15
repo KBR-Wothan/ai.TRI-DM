@@ -139,6 +139,35 @@ namespace Aitri.Tests
         /// <summary>Die Texte der Tabelle (je Zeile die Zellen mit „|“).</summary>
         static List<string> Rows(ReportTable? t) => t == null ? [] : [.. t.Rows.Select(r => string.Join("|", r.Cells))];
 
+        /// <summary>
+        /// Zahleneingabe im Formular: in einer Kultur mit Dezimalkomma (de-DE) ist „1.234“ das Tausendertrennzeichen (1234) und „1.234,5“ = 1234.5;
+        /// „1.5“ bleibt der Punkt der Datei, „40,5“ ein Dezimalkomma. In en-US bleibt alles wie bisher.
+        /// </summary>
+        [Theory]
+        [InlineData("de-DE", "1.234", "1234")]
+        [InlineData("de-DE", "1.234,5", "1234.5")]
+        [InlineData("de-DE", "-1.234.567,50", "-1234567.50")]
+        [InlineData("de-DE", "1.5", "1.5")]
+        [InlineData("de-DE", "40,5", "40.5")]
+        [InlineData("de-DE", "1.23", "1.23")]
+        [InlineData("de-DE", "1234,50", "1234.50")]
+        [InlineData("en-US", "1.234", "1.234")]
+        [InlineData("en-US", "1.5", "1.5")]
+        [InlineData("en-US", "40,5", "40.5")]
+        public void Editor_NumberInput_ThousandsSeparatorByCulture(string culture, string input, string raw)
+        {
+            var before = System.Globalization.CultureInfo.CurrentCulture;
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(culture);
+            try
+            {
+                Assert.Equal(raw, OverviewEditorWindow.RawForTest(OverviewFields.Betrag, input));
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = before;
+            }
+        }
+
         // ---------- Übersichtsfenster ----------
 
         /// <summary>Unter den eingebauten die Gruppe „Eigene Übersichten“: Kopf nicht wählbar, je Eintrag Name mit Beschreibung als Tooltip; ↓ springt über den Kopf.</summary>
@@ -611,6 +640,7 @@ namespace Aitri.Tests
             var f = ed.FilterRows.Single();
             Assert.True(OverviewEditorWindow.SelectField(f.Field, OverviewFields.Betrag));
             Assert.True(OverviewEditorWindowSelect(f.Op, (int)FilterOp.Gt));
+            Assert.Equal("Wert zum Beispiel 1234,50", f.Value.PlaceholderText);   // welches Format erwartet wird
             f.Value.Text = "abc";
             ed.LastYearsBox.Text = "zwei";
             Pump.Until(() => ed.Idle && ed.ErrorsAtBlocks["filters"].Length > 0 && ed.ErrorsAtBlocks["period"].Length > 0);

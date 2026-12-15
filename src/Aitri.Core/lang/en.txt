@@ -3923,3 +3923,5 @@
 4789	{0} entries not readable – not looked at
 4790	checked
 4791	not checked
+4792	The name must not contain control characters.
+4793	for example 1234.50
