@@ -7,7 +7,7 @@ namespace Aitri
     /// <summary>
     /// Die mitgelieferten Tastenbelegungen. "commander": Standard unter Windows (F-Tasten, Strg). "explorer": wie der Windows Explorer
     /// (F2, F3/Strg+F, F4/Alt+D, F5, Entf, Strg+Umschalt+N, Rücktaste, Alt+↑, Strg+X/C/V). "mac": Cmd-Kürzel, keine F-Tasten.
-    /// Strg+1 … Strg+6 und Cmd+1 … Cmd+6 gehören den Bereichsknöpfen. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar (Ausnahme cmdline.run: Enter in der
+    /// Strg+1 … Strg+6 und Cmd+1 … Cmd+6 gehören den Bereichsmenüs der Menüleiste. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar (Ausnahme cmdline.run: Enter in der
     /// Befehlszeile, von der Oberfläche ausgelöst).
     /// <para>
     /// Die Mac-Kürzel aus dem Konzept 5.3 (Cmd+F Suchen, Cmd+Alt+Y Schnellansicht) sind vergeben.
@@ -119,7 +119,8 @@ dir.sizesAll        Alt+Shift+Enter
         // (hier: anderes Panel), Entf/Strg+D Papierkorb, Strg+Umschalt+N neuer Ordner, Rücktaste zurück, Alt+↑ übergeordneter Ordner,
         // Alt+P Vorschau, Alt+Enter Eigenschaften, Strg+Umschalt+C als Pfad kopieren. Was der Explorer nicht kennt, liegt wie im Commander,
         // soweit frei: ins andere Panel kopieren/verschieben Umschalt+F5/F6, Favoriten Strg+Umschalt+D; Ansehen, Bearbeiten und Neue Datei
-        // mit Alt und Buchstabe (Alt+V, Alt+E, Alt+N): das Hauptfenster hat keine Zugriffstasten, F3/F4 gehören hier Suche und Adressleiste.
+        // mit Alt und Buchstabe (Alt+V, Alt+E, Alt+N) – die Zugriffstasten der Menüleiste meiden Alt+D/E/N/P/V –, F3/F4 gehören hier Suche
+        // und Adressleiste.
         const string ExplorerTable = @"
 nav.open            Enter
 nav.parent          Alt+Up, Ctrl+PageUp

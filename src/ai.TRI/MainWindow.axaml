@@ -4,6 +4,7 @@
         xmlns:l="using:Aitri"
         xmlns:views="using:Aitri.Views"
         xmlns:dialogs="using:Aitri.Dialogs"
+        xmlns:controls="using:Aitri.Controls"
         x:Class="Aitri.MainWindow"
         Width="1200" Height="760" MinWidth="640" MinHeight="400"
         ExtendClientAreaToDecorationsHint="True"
@@ -61,14 +62,18 @@
       </Grid>
     </Border>
     <!-- Bereichsumschaltung (Strg+1 … Strg+3). Ein Bereich erscheint erst, wenn es ihn gibt; in Stand 1 bleibt die Zeile ausgeblendet. -->
-    <!-- Darunter die Bereichsleiste: je Funktionsbereich ein Knopf mit Menü (Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen,
-         Resilienz); die Einträge sind die Befehle der Befehlspalette, Geplantes ist ausgegraut (MainWindow.FeatureBar.cs). -->
+    <!-- Darunter die Menüleiste, kompakt wie unter Windows üblich: die Funktionsbereiche als Menütitel (Dateien, Belege, Wissen, Ziele &
+         Aufgaben, Daten verteilen, Resilienz), dann Ansicht und Hilfe; die Einträge sind die Befehle der Befehlspalette, Geplantes ist
+         ausgegraut (MainWindow.MenuBar.cs). -->
     <StackPanel Grid.Row="1">
       <Border x:Name="AreaBar" IsVisible="False" />
-      <Border x:Name="FeatureBarBorder" Padding="6,4,6,0">
-        <StackPanel x:Name="FeatureBar" Orientation="Horizontal" Spacing="6"
-                    AutomationProperties.Name="{l:Tr 'Funktionsbereiche'}" />
-      </Border>
+      <!-- so niedrig wie eine klassische Windows-Menüleiste (das Fluent-Thema nimmt sonst 32 px) -->
+      <controls:MainMenuBar x:Name="MenuBar" Padding="2,0" AutomationProperties.Name="{l:Tr 'Menüleiste'}">
+        <controls:MainMenuBar.Resources>
+          <x:Double x:Key="MenuBarHeight">24</x:Double>
+          <Thickness x:Key="MenuBarItemPadding">8,2,8,2</Thickness>
+        </controls:MainMenuBar.Resources>
+      </controls:MainMenuBar>
     </StackPanel>
     <Grid x:Name="PanelArea" Grid.Row="2" ColumnDefinitions="*,6,*" Margin="6,6,6,4">
       <views:FilePanel x:Name="LeftPanel" Grid.Column="0" AutomationProperties.Name="{l:Tr 'Linkes Panel'}" />

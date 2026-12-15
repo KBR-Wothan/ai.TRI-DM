@@ -207,6 +207,28 @@ bis 4.1 ([Pruefliste-Stand-1.md](Pruefliste-Stand-1.md), [Pruefliste-Stand-2.md]
       Prüfsummendatei heißt „Verify checksums“ (Alt+V) bzw. „Open“ (Alt+O), wie im Hinweis darunter; im MCP-Verlauf steht „running“ klein
       wie die übrigen Zustände.
 
+## Menüleiste (Version 0.5.3, echter Windows-Rechner)
+
+- [ ] Unter der Titelleiste steht eine **Menüleiste** (keine Knöpfe mehr), so niedrig wie in einer klassischen Windows-Menüleiste:
+      Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen, Resilienz, Ansicht, Hilfe. Die Einträge der sechs Bereiche sind dieselben
+      wie in 0.5.2; „Spiegeln“ und „Daten sichern“ sind ausgegraut (kommt noch) und tun nichts. Rechts neben jedem Eintrag steht seine
+      Taste in der Sprache des Programms („Strg+P“, nicht „Ctrl+P“).
+- [ ] **Alt** drücken und loslassen: die Leiste hat den Fokus (erster Menütitel hervorgehoben), die Zugriffstasten sind unterstrichen;
+      ↓ öffnet „Dateien“, Pfeiltasten wandern, Eingabe führt aus, Esc Esc gibt den Fokus der Dateiliste zurück. Dasselbe mit **F10**.
+      Alt+← (Zurück), Alt+1 (Favorit), Alt+Druck und ein Klick mit gehaltenem Alt öffnen danach kein Menü; AltGr allein, AltGr+Q (@)
+      und Umschalt+Alt im Suchfeld auch nicht (das Zeichen kommt an, der Fokus bleibt). F10 bei offener Leiste schließt sie. Aus dem
+      Suchfeld oder der Befehlszeile geöffnet (Alt, F10, Strg+2), gibt Esc den Fokus dorthin zurück.
+- [ ] **Alt+T, B, W, Z, L, R, A, H** öffnen die Menüs direkt; Vorlage „Windows Explorer“: Alt+D geht weiter in die Adressleiste, Alt+V,
+      Alt+E, Alt+N, Alt+P wie bisher. Oberfläche Englisch: Alt+F, O, K, G, I, R, W, H.
+- [ ] **Strg+1 … Strg+6** öffnen die Menüs der Bereiche (auch wenn schon eins offen ist); in einem Dialog nicht. Der Tooltip eines
+      Menütitels nennt die Taste.
+- [ ] Was gerade nicht geht, ist blass und nennt den Grund als Hinweis (z. B. „Ordner aufräumen (KI)“ ohne KI). In „Ansicht“ stehen
+      Haken bei Versteckte Dateien, Flache Ansicht, Schnellansicht und ein Punkt bei der geltenden Sortierung.
+- [ ] Ansicht und Hilfe: jeder Eintrag tut, was er in der Befehlspalette tut; „Letzten Fehler erklären (KI)“ ohne KI bzw. ohne
+      fehlerhaften Auftrag meldet den Grund in der Meldungszeile. Nach einem Befehl, der einen Dialog öffnet, hat der Dialog den Fokus.
+- [ ] Vorlage wechseln (Einstellungen → Tastenbelegung): die Tasten in den Menüs folgen sofort; Sprache wechseln: Menütitel und Einträge
+      folgen sofort. `--selftest start` weiter unter 1 s.
+
 ## I. Offene Punkte (bewusst nicht in Stand 5)
 
 - Ausbaustufe C: Belegdaten über ein KI-Programm ändern, Bestandsauswertung über ein KI-Programm (Ideensammlung C1).

@@ -2435,7 +2435,6 @@
 2854	Mirror (coming soon)
 2855	Resilience
 2857	Back up data (coming soon)
-2858	Feature areas
 2865	The long form must not start with #.
 2866	Long and short form must not contain any of these characters: \\ / : * ? \" < > | =
 2867	The short form must be shorter than the long form.
@@ -3885,3 +3884,13 @@
 4740	Mark all findings
 4741	Mark all shown findings, or none
 4742	Mark finding: {0}
+4743	_Files
+4744	D_ocuments
+4745	_Knowledge
+4746	_Goals & tasks
+4747	D_istribute data
+4748	_Resilience
+4749	Vie_w
+4751	Help
+4752	_Help
+4753	Menu bar
