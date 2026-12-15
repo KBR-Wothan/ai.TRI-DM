@@ -123,6 +123,43 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
+        public void Delete_RemovesFileAndFolder_NotWhileRunning()
+        {
+            var store = new JobStore(_t.Root);
+            MirrorJob j = Sample();
+            store.Save(j, null);
+            string dir = store.DirOf(j.Name);
+            Directory.CreateDirectory(Path.Combine(dir, "Protokolle"));
+            using (RunLock.TryAcquire(dir))
+            {
+                IOException e = Assert.Throws<IOException>(() => store.Delete(j));
+                Assert.Equal("Der Job „NAS spiegeln“ läuft gerade – löschen geht erst nach dem Lauf.", e.Message);
+            }
+            Assert.Single(store.All());
+
+            var other = Sample();   // gleicher Name, andere Id: gehört nicht diesem Job
+            Assert.Throws<IOException>(() => store.Delete(other));
+
+            store.Delete(j);
+            Assert.Empty(store.All());
+            Assert.False(Directory.Exists(dir));
+            Assert.Throws<IOException>(() => store.Delete(j));
+        }
+
+        [Fact]
+        public void Clone_Deep_SameIds()
+        {
+            MirrorJob j = Sample();
+            MirrorJob c = j.Clone();
+            Assert.Equal(j.Id, c.Id);
+            Assert.Equal(j.Targets[1].Id, c.Targets[1].Id);
+            c.Targets.Clear();
+            c.Sources[0].Path = "anders";
+            Assert.Equal(2, j.Targets.Count);
+            Assert.Equal(Path.Combine("Daten", "Archiv"), j.Sources[0].Path);
+        }
+
+        [Fact]
         public void RunReasonText()
         {
             Assert.Equal("nach Zeitplan", RunReason.Schedule.Text());

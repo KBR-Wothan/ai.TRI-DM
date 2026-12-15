@@ -64,6 +64,7 @@ namespace Aitri
             InboxCommands.Register(commands);
             KiCommands.Register(commands);
             CheckCommands.Register(commands);
+            MirrorCommands.Register(commands);
             SearchCommands.Register(commands);
             CompareCommands.Register(commands);
             ArchiveCommands.Register(commands);

@@ -823,18 +823,12 @@ namespace Aitri.Tests
             using var env = new TestEnv();
             var (w, _) = Open(env);
             MenuItem[] verteilen = Entries(Tops(w)[4]);
-            Assert.Equal(new[] { "Spiegeln (kommt noch)" }, verteilen.Select(m => (string)m.Header!).ToArray());
-            Assert.All(verteilen, m => Assert.False(m.IsEnabled));
+            Assert.Equal(new object?[] { "mirror.open", "mirror.new" }, verteilen.Select(m => m.Tag).ToArray());   // U4: Spiegeln ist da
             MenuItem[] resilienz = Entries(Tops(w)[5]);
             Assert.Equal(new object?[] { "check.audit", "check.auditFolder", null }, resilienz.Select(m => m.Tag).ToArray());
             Assert.Equal(new[] { "Daten sichern (kommt noch)" }, resilienz.Where(m => m.Tag == null).Select(m => (string)m.Header!).ToArray());
             Assert.False(resilienz[2].IsEnabled);
             Assert.True(resilienz[0].IsEnabled);
-            // Geplantes führt nichts aus: per Tastatur nicht anwählbar, Enter öffnet nichts
-            Assert.True(w.OpenArea(4));
-            Pump.Until(() => Tops(w)[4].IsSubMenuOpen);
-            Press(w, Key.Enter, PhysicalKey.Enter);
-            Assert.Null(Overlays(w).Current);
             CloseMenus(w);
             w.Close();
         }

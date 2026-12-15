@@ -320,6 +320,12 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        public Task OpenMirrorAsync(bool newJob = false)
+        {
+            Calls.Add(nameof(OpenMirrorAsync) + (newJob ? ":neu" : ""));
+            return Task.CompletedTask;
+        }
+
         public Task OpenTasksAsync()
         {
             Calls.Add(nameof(OpenTasksAsync));

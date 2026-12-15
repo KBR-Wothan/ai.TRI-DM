@@ -61,7 +61,7 @@ namespace Aitri
                 new FeatureItem("overview.open"), new FeatureItem("bestand.open"), new FeatureItem("payments.open"),
             }),
             new FeatureArea("Ziele & Aufgaben", "_Ziele & Aufgaben", new[] { new FeatureItem("tasks.open") }),
-            new FeatureArea("Daten verteilen", "Daten vertei_len", new[] { new FeatureItem(null, "Spiegeln (kommt noch)") }),
+            new FeatureArea("Daten verteilen", "Daten vertei_len", new[] { new FeatureItem("mirror.open"), new FeatureItem("mirror.new") }),
             new FeatureArea("Resilienz", "_Resilienz", new[]
             {
                 new FeatureItem("check.audit"), new FeatureItem("check.auditFolder"),
