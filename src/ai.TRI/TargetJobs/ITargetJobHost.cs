@@ -45,6 +45,9 @@ namespace Aitri.Views
         /// <summary>Ein neuer, leerer Job dieser Art (<see cref="MirrorJob"/> bzw. <see cref="BackupJobDefinition"/>).</summary>
         TargetJob NewJob();
 
+        /// <summary>Bei „sichern“: Verschlüsselung (Kennwort, Notfallblatt, Probe des Zielorts; Spec 4.5–4.8); sonst null.</summary>
+        IBackupHost? Backup { get; }
+
         /// <summary>
         /// Warum ein echter Lauf das Ziel auslässt (nicht bestätigt; bei „sichern“: Notfallblatt nicht bestätigt), mit dem Weg dorthin – derselbe
         /// Text wie im Lauf.

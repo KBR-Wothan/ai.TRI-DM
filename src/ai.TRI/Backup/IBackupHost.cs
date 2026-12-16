@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+
+namespace Aitri.Views
+{
+    /// <summary>Was am Ort eines verschlüsselten Ziels liegt (Spec 4.8): leer, eine verschlüsselte Sicherung, etwas anderes, nicht erreichbar.</summary>
+    public enum TargetFolderState { Empty, Repository, Foreign, Unreachable }
+
+    /// <summary>
+    /// Ergebnis der Prüfung eines Zielorts ohne Kennwort: Zustand, Text (bei <see cref="TargetFolderState.Foreign"/> und
+    /// <see cref="TargetFolderState.Unreachable"/> der Grund). <see cref="Tags"/>: die Marken der Stände, soweit ohne Kennwort bekannt – die
+    /// Prüfung ohne Kennwort kennt keine (leer); die Marken liefert <see cref="IBackupHost.ConnectAsync"/>.
+    /// </summary>
+    public sealed record RepoProbe(TargetFolderState State, string Message, IReadOnlyList<string> Tags);
+
+    /// <summary>
+    /// Ergebnis von „Vorhandene Sicherung verbinden“: <see cref="Error"/> null = das Kennwort öffnet die Sicherung; dann ihre Kennung und die
+    /// Marken ihrer Stände (ai.TRI und ArchiveManager; leer = noch keine Stände).
+    /// </summary>
+    public sealed record RepoConnect(string? Error, string RepoId, IReadOnlyList<string> Tags);
+
+    /// <summary>Ein Ziel, an dem der Schlüssel eines eingegebenen Kennworts als „alter Schlüssel“ vermerkt ist (nach einem Kennwortwechsel).</summary>
+    public sealed record OldKeyHit(string TargetId, string TargetName, string KeyId);
+
+    /// <summary>
+    /// Ergebnis der Prüfung von „Kennwort eingeben“: <see cref="AnyBound"/> = der Job hat mindestens ein verschlüsseltes Ziel mit gemerkter
+    /// Sicherung (sonst lässt sich nichts prüfen); <see cref="Error"/> null = das Kennwort öffnet mindestens eine gebundene Sicherung und keine
+    /// lehnt es ab. <see cref="OldKeys"/>: dort ist sein Schlüssel als alter Schlüssel vermerkt – es ist ein früheres Kennwort.
+    /// </summary>
+    public sealed record PasswordEntryCheck(bool AnyBound, string? Error, IReadOnlyList<OldKeyHit> OldKeys);
+
+    /// <summary>
+    /// Was die Oberfläche der Verschlüsselung (Job-Dialog, Notfallblatt, Kennwort ändern und eingeben; Spec 4.5–4.8) von ai.TRI braucht. Die
+    /// Dialoge kennen den Sicherungskern nicht (testbar ohne Windows und ohne restic). Jeder Aufruf mit Datei, restic oder rclone läuft im
+    /// Hintergrund; das Kennwort steht in keiner Meldung, keinem Argument und keinem Protokoll.
+    /// </summary>
+    public interface IBackupHost
+    {
+        /// <summary>Was liegt am Ort des Ziels (ohne Kennwort, nur lesend)? Abbruch über <paramref name="ct"/>.</summary>
+        Task<RepoProbe> ProbeAsync(JobTarget t, CancellationToken ct);
+
+        /// <summary>Öffnet die Sicherung am Ort des Ziels lesend mit <paramref name="password"/>: Kennung und Marken, sonst der Grund.</summary>
+        Task<RepoConnect> ConnectAsync(JobTarget t, string password, CancellationToken ct);
+
+        /// <summary>
+        /// „Kennwort eingeben“: prüft <paramref name="password"/> lesend gegen jede gemerkte Sicherung der verschlüsselten Ziele des Jobs und
+        /// sieht nach, ob sein Schlüssel dort als alter Schlüssel vermerkt ist. Speichert nichts.
+        /// </summary>
+        Task<PasswordEntryCheck> CheckPasswordAsync(BackupJobDefinition job, string password, CancellationToken ct);
+
+        /// <summary>Das Notfallblatt (HTML) zum Job mit <paramref name="password"/>; ruft restic für die Version auf – nur so, im Hintergrund (F7).</summary>
+        Task<string> SheetHtmlAsync(BackupJobDefinition job, string password, CancellationToken ct);
+
+        /// <summary>Speichert das Notfallblatt unter <paramref name="path"/> (ai.TRI behält keine Kopie).</summary>
+        Task SaveSheetAsync(string path, string html);
+
+        /// <summary>Das abgelegte Kennwort des Jobs (Zustand und Wert); ein Lesefehler wirft (kein „fehlt“).</summary>
+        Task<JobSecret> ReadSecretAsync(Guid jobId);
+
+        /// <summary>Legt das Kennwort des Jobs ab (ersetzt ein vorhandenes).</summary>
+        Task WriteSecretAsync(Guid jobId, string password);
+
+        /// <summary>Warum sich das Kennwort jetzt nicht ändern lässt (Job läuft oder wartet, eine Sicherung läuft); null = es geht.</summary>
+        Task<string?> PasswordChangeBlockerAsync(BackupJobDefinition job);
+
+        /// <summary>
+        /// Ändert das Kennwort des gespeicherten Jobs (Spec 4.7; speichert selbst den neuen Kennwortstand, alle verschlüsselten Ziele sind danach
+        /// unbestätigt). Rückgabe: was geschah (für den Nutzer). Wirft mit Grund, wenn nichts geändert wurde (<see cref="InvalidOperationException"/>,
+        /// <see cref="ArgumentException"/>, abgebrochen: <see cref="OperationCanceledException"/>) – dann gilt das bisherige Kennwort.
+        /// </summary>
+        Task<string> ChangePasswordAsync(Guid jobId, string newPassword, IProgress<string> progress, CancellationToken ct);
+
+        /// <summary>Dateidialog „Speichern unter“ für das Notfallblatt; null = abgebrochen.</summary>
+        Task<string?> PickSavePathAsync(Window owner, string suggestedName);
+
+        /// <summary>Entfernt das Kennwort des Jobs (nur mit dem Job, Spec 4.5).</summary>
+        Task DeleteSecretAsync(Guid jobId);
+
+        /// <summary>
+        /// Ort oder Konto eines verschlüsselten Ziels geändert: liegt am neuen Ort <paramref name="after"/> dieselbe Sicherung wie die gemerkte des
+        /// Ziels <paramref name="before"/>? null = ja (oder das Ziel hat noch keine Sicherung); sonst der Grund.
+        /// </summary>
+        Task<string?> SameRepositoryAsync(BackupJobDefinition job, JobTarget before, JobTarget after, CancellationToken ct);
+
+        /// <summary>Merkt die verbundene Sicherung (Kennung und Marke; null = die eigene Marke des Jobs) für das Ziel eines gespeicherten Jobs.</summary>
+        Task BindAsync(Guid jobId, string targetId, string repoId, string? tag);
+
+        /// <summary>
+        /// Das eingegebene Kennwort gilt wieder: seine Schlüssel nicht mehr als alte Schlüssel vermerken (sonst versuchte jeder Lauf vergeblich, den
+        /// Schlüssel zu entfernen, mit dem er gerade arbeitet).
+        /// </summary>
+        Task KeepKeysAsync(Guid jobId, IReadOnlyList<OldKeyHit> keys);
+    }
+}

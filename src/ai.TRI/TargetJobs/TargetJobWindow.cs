@@ -21,8 +21,19 @@ namespace Aitri.Views
     /// Grund, wie ihn der Lauf nennt (bei „sichern“; ein Spiegel erklärt die Bestätigung selbst).
     /// </summary>
     public sealed record TargetJobRow(TargetJob Job, JobStatus? Status, IReadOnlyList<TargetRunState> Targets, bool Busy, bool FullPending = false,
-        IReadOnlyDictionary<string, string>? Reasons = null)
+        IReadOnlyDictionary<string, string>? Reasons = null, SecretState? Secret = null)
     {
+        /// <summary>
+        /// Bei „sichern“ mit verschlüsselten Zielen: fehlt das Kennwort auf diesem Rechner oder ist es nicht lesbar? Dann der Text für die Liste
+        /// (Spec 4.5), sonst null. <see cref="Secret"/> null = nicht gelesen (kein verschlüsseltes Ziel oder Lesefehler).
+        /// </summary>
+        public string? SecretText => Secret switch
+        {
+            SecretState.Missing => L.T("Kennwort fehlt – „Kennwort eingeben …“ mit dem Kennwort vom Notfallblatt"),
+            SecretState.Unreadable => L.T("Kennwort auf diesem Rechner nicht lesbar – „Kennwort eingeben …“ mit dem Kennwort vom Notfallblatt"),
+            _ => null,
+        };
+
         /// <summary>
         /// Die Ziele, die vor dem nächsten echten Lauf bestätigt werden müssen (R4; bei „sichern“ nur verschlüsselte: Notfallblatt) – ein Lauf
         /// ohne Fenster lässt sie aus.
@@ -92,7 +103,7 @@ namespace Aitri.Views
     /// verschlüsseltes Ziel ohne bestätigtes Notfallblatt lässt der Lauf aus (Grund vom Host). Die Zielzeile nennt die Ablage, bei
     /// verschlüsselten Zielen Zahl und letzten Stand.
     /// </summary>
-    public sealed class TargetJobWindow : Window
+    public sealed partial class TargetJobWindow : Window
     {
         readonly ITargetJobHost _host;
         readonly TargetJobTexts _texts;
@@ -140,6 +151,8 @@ namespace Aitri.Views
                 s.Children.Add(new TextBlock { Text = r.Head, FontWeight = FontWeight.SemiBold });
                 s.Children.Add(new TextBlock { Text = r.Route, TextTrimming = TextTrimming.CharacterEllipsis });
                 s.Children.Add(new TextBlock { Text = r.Last, FontSize = 12, Classes = { "muted" } });
+                if (r.SecretText is { } secret)
+                    s.Children.Add(new TextBlock { Text = secret, FontSize = 12, Foreground = Brushes.Firebrick, TextWrapping = TextWrapping.Wrap });
                 foreach (TargetUnconfirmed u in r.Unconfirmed)
                 {
                     var mark = new TextBlock { Text = u.Text, FontSize = 12, Foreground = Brushes.Firebrick, TextWrapping = TextWrapping.Wrap };
@@ -170,7 +183,9 @@ namespace Aitri.Views
             _close.Click += (_, _) => Close();
 
             var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 };
-            foreach (Button x in new[] { _new, _edit, _run, _dryRun, _full, _cancel, _delete, _log, _target, _accounts, _close }) buttons.Children.Add(x);
+            foreach (Button x in new[] { _new, _edit, _run, _dryRun, _full, _cancel, _delete, _log, _target, _accounts, _sheetButton, _enterPassword, _close })
+                buttons.Children.Add(x);
+            WireBackup();
 
             var grid = new Grid { RowDefinitions = new RowDefinitions(@"*,Auto,Auto,Auto,Auto"), Margin = new Thickness(16), RowSpacing = 8 };
             grid.Children.Add(_list);
@@ -234,7 +249,7 @@ namespace Aitri.Views
                     try
                     {
                         rows = await Task.Run(() => store.All().OfType<TargetJob>().Where(Mine)
-                            .Select(j => new TargetJobRow(j, Status(store, j), History(j), _host.IsBusy(j.Name), FullPending(j), Reasons(j))).ToList());
+                            .Select(j => new TargetJobRow(j, Status(store, j), History(j), _host.IsBusy(j.Name), FullPending(j), Reasons(j), SecretOf(j))).ToList());
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
@@ -327,6 +342,7 @@ namespace Aitri.Views
             _log.IsEnabled = one && Selected!.Targets.Any(t => t.LogPath != null);
             _target.IsEnabled = one && Selected!.Job.Targets.Any(t => !t.IsCloud);
             _new.IsEnabled = !dry;
+            UpdateBackupButtons(one, dry);
         }
 
         void ShowStatus(string text, bool error)
@@ -610,6 +626,8 @@ namespace Aitri.Views
                     store.Delete(r.Job);
                     _host.Forget(r.Job);
                 });
+                // „sichern“: das Kennwort geht mit dem Job (Spec 4.5; die Frage hat es gesagt)
+                if (r.Job is BackupJobDefinition && _host.Backup is { } backup) await backup.DeleteSecretAsync(r.Job.Id);
                 ShowStatus(L.F("„{0}“ gelöscht.", r.Job.Name), false);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

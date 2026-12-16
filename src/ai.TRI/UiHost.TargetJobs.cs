@@ -78,6 +78,7 @@ namespace Aitri
                 _ui = ui;
                 Jobs = jobs;
                 Kind = kind;
+                Backup = kind == TargetJobTexts.Backup && ui._rt.Services.JobSecrets is { } secrets ? new BackupHost(ui, jobs, secrets) : null;
                 if (ui._rt.Services.Host is { } host)
                 {
                     host.Started += name => RunChanged?.Invoke(name);
@@ -88,6 +89,8 @@ namespace Aitri
             public string Kind { get; }
 
             public TargetJob NewJob() => Kind == TargetJobTexts.Backup ? new BackupJobDefinition() : new MirrorJob();
+
+            public IBackupHost? Backup { get; }
 
             public string NotConfirmedText(TargetJob job, JobTarget target) => TargetJobRunner.NotConfirmedText(job, target);
 
@@ -182,12 +185,7 @@ namespace Aitri
                 string state = Path.Combine(BackupPaths.DataDir, @"stand", job.Id.ToString(@"N"));
                 try { if (Directory.Exists(state)) Directory.Delete(state, recursive: true); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { AppLog.Warn(@"Job mit Zielen: Stand nicht entfernt: " + e.Message); }
-                // „sichern“: das Kennwort geht mit dem Job (Spec 4.5; die Frage vor dem Löschen sagt es)
-                if (job is BackupJobDefinition && _ui._rt.Services.JobSecrets is { } secrets)
-                {
-                    try { secrets.Delete(job.Id); }
-                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { AppLog.Warn(@"Job mit Zielen: Kennwort nicht entfernt: " + e.Message); }
-                }
+                // „sichern“: das Kennwort entfernt das Fenster danach über IBackupHost.DeleteSecretAsync (Spec 4.5)
             }
 
             public async Task<string?> PickFolderAsync(Window owner, string title)

@@ -4274,12 +4274,10 @@
 5166	Storage for new targets:
 5167	With time travel: readable at the target; whatever is replaced or deleted moves to “versionen”.
 5168	Encrypted: readable at the target only with the job's password; the provider sees neither file nor folder names.
-5169	Encrypted – coming with the next step.
 5170	Folder target: choose another folder. Cloud target: enter account and folder at the provider below.
 5171	The storage of an existing target cannot be switched – add a new target with the other storage instead.
 5172	As soon as the drive of a target is connected, ai.TRI backs up into this target – only if it recognizes the target by its marker file.
 5173	{0} – emergency sheet not confirmed
-5174	Changing the location of an encrypted target is coming with the next step.
 5175	Please first choose a cloud account below and enter the folder at the provider.
 5176	Storage for new targets: {0} – now choose account and folder below and “Add cloud target”.
 5177	Back up data (Resilience)
@@ -4320,3 +4318,92 @@
 5212	_Set up and back up
 5213	The target “{0}” was not set up – nothing was written there.
 5214	The job's password is deleted as well: earlier encrypted backups of this job can then only be read with the emergency sheet.
+5215	_Save emergency sheet …
+5216	Open for _printing
+5217	_I have printed the emergency sheet or stored it safely.
+5218	_Done
+5219	Emergency sheet
+5220	The emergency sheet contains the password and, for each encrypted target, the commands to restore the backup even without ai.TRI. Without the password the backup is lost.
+5221	Please print it or store it in a safe place – not only in a folder that is backed up solely to this encrypted target. ai.TRI keeps no copy.
+5222	Until the sheet is confirmed, the job does not back up to its encrypted targets.
+5223	Opens the saved sheet with the associated program (for printing).
+5224	Creating the emergency sheet …
+5225	The job no longer exists.
+5226	The job has no encrypted target.
+5227	The job's password is missing on this computer or cannot be read. First use “Enter password …” in the “Back up data” window to enter the password from the emergency sheet.
+5228	The emergency sheet is ready – please save it.
+5229	The emergency sheet could not be created: {0}
+5230	Saved: {0}. Now print it or store it safely, then confirm.
+5231	The emergency sheet could not be saved: {0}
+5232	Emergency sheet {0}
+5233	Since it was created, the location or password of {0} has changed – this sheet does not apply to it. Please create the emergency sheet again.
+5234	Password from the emergency sheet
+5235	Password for encrypted targets
+5236	_Password from the emergency sheet:
+5237	Backup _tag:
+5238	Encrypted targets need a password – one for all encrypted targets of this job. Without the password the backup cannot be read; that is why the emergency sheet follows after saving.
+5239	Connect existing backup
+5240	Co_nnect
+5241	Backup tag
+5242	There already is an encrypted backup at the location of “{0}”. This job can continue it if its password is known.
+5243	Enter the password from this backup's emergency sheet; it is checked read-only and then becomes this job's password.
+5244	The job already has a password; it is checked against the backup.
+5245	Please enter the password from the emergency sheet.
+5246	{0} This job's password does not open the backup there. A backup with a different password can only be connected in a job of its own.
+5247	The backup contains snapshots of several jobs. Please choose the tag whose snapshots this job continues.
+5248	_Generate password (recommended)
+5249	_Enter my own password
+5250	Repeat password
+5251	30 characters in six groups, easy to copy; ai.TRI stores it protected for this user, and it is printed on the emergency sheet.
+5252	_Password:
+5253	_Repeat:
+5254	At least {0} characters; only letters without umlauts, digits and common punctuation.
+5255	The two entries do not match. Please try again.
+5256	C_hange password
+5257	Change password of “{0}”
+5258	The new password applies to all encrypted targets of this job. Every target must be reachable for this.
+5259	Afterwards, the new emergency sheet has to be saved and confirmed; until then the job does not back up to its encrypted targets. The change takes effect immediately – a later “Cancel” in the job dialog does not undo it.
+5260	Cancelling …
+5261	Changing the password …
+5262	Cancelled – the previous password remains valid.
+5263	The previous password remains valid.
+5264	Check and _save
+5265	Enter password of “{0}”
+5266	This job's password is missing on this computer or cannot be read (e.g. different user or new computer). Please enter the password from the emergency sheet – it is checked against the backup at the target and only then stored.
+5267	Checking the password against the backup at the target …
+5268	The job has no backup yet against which the password could be checked – it cannot be checked. Please enter it twice exactly as it appears on the emergency sheet.
+5269	Save _anyway
+5270	This is an earlier password: after a password change it opens the backup at the target {0} only temporarily. Better enter the password from the newest emergency sheet. If you save this one anyway, it remains valid.
+5271	The password could not be stored: {0}
+5272	Encrypted targets are not possible here: there is no protected place for the password.
+5273	Change pass_word …
+5274	Re_build emergency sheet …
+5275	_Quit check
+5276	Creates the emergency sheet of the saved job again (e.g. after a new name); a confirmation stays as it is.
+5277	Stops checking the target location; no target is added.
+5278	Please choose a new, empty folder.
+5279	The target location cannot be reached: {0}
+5280	Check cancelled – no target added.
+5281	Changing the password and the emergency sheet become available once the job has been saved with an encrypted target.
+5282	Save first: changing the password applies to the saved job.
+5283	Changes the password at all encrypted targets of this job; afterwards the new emergency sheet has to be saved and confirmed.
+5284	The password could not be stored – nothing saved: {0}
+5285	Check cancelled – nothing saved.
+5286	The connected backup at the target “{0}” could not be remembered: {1}
+5287	The job has meanwhile been given a password elsewhere. Please close the dialog and open the job again – nothing saved.
+5288	Emergency _sheet …
+5289	Enter pass_word …
+5290	Creates the emergency sheet of the selected job (password and commands to restore without ai.TRI); then save and confirm it.
+5291	Enter the password from the emergency sheet – it is checked against the backup at the target and then stored on this computer.
+5292	Emergency sheet of “{0}” confirmed.
+5293	The password of “{0}” has been checked and stored.
+5294	Password missing – “Enter password …” with the password from the emergency sheet
+5295	Password cannot be read on this computer – “Enter password …” with the password from the emergency sheet
+5296	Target “{0}”: the remembered backup is not there.
+5297	The password does not open the backup at the target {0}. Please enter the password from the newest emergency sheet.
+5298	The password could not be checked: {0}
+5299	Web page (HTML)
+5300	Save emergency sheet
+5301	The backup at the new location is not the same encrypted backup. Only change the location if the backup has moved there – otherwise add a new target.
+5302	The backup at the new location cannot be opened: {0}
+5303	New encrypted target “{0}”: first save and confirm the emergency sheet, then start it once by hand with “Run now” – only then does it also back up on schedule.

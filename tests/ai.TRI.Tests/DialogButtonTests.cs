@@ -100,6 +100,13 @@ namespace Aitri.Tests
                 // Stand 8: dieselben Fenster nach Art „sichern“
                 ("TargetJobWindow sichern", new TargetJobWindow(Backup)),
                 ("TargetJobDialog sichern", new TargetJobDialog(null, Backup)),
+                // Stand 8, Task 10: Verschlüsselung
+                ("EncryptedTargetDialog neu", new EncryptedTargetDialog()),
+                ("EncryptedTargetDialog verbinden", new EncryptedTargetDialog(Backup.BackupFake!,
+                    new JobTarget { Name = "x", Path = Path.Combine(Path.GetTempPath(), "x"), Store = TargetStore.Encrypted }, null)),
+                ("EmergencySheetDialog", new EmergencySheetDialog(Backup.BackupFake!, Backup, Guid.NewGuid(), null)),
+                ("PasswordChangeDialog", new PasswordChangeDialog(Backup.BackupFake!, new BackupJobDefinition { Name = "x" })),
+                ("PasswordEntryDialog", new PasswordEntryDialog(Backup.BackupFake!, new BackupJobDefinition { Name = "x" })),
                 // R4: Bestätigung vor dem ersten Lauf (ein Ziel bestätigbar, eines nicht)
                 ("TargetConfirmDialog", new TargetConfirmDialog("NAS", [
                     new TargetPreview("a", "Platte", "0123456789abcdef", "in Ordnung", true, 1, 2, 1, ["Docs/alt.txt"], []),

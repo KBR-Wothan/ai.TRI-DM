@@ -91,8 +91,7 @@ namespace Aitri.Tests
             Assert.Equal("Neuer Sicherungs-Job", d.Title);
             var o = d.Options;
             Assert.True(o.TimeTravel.IsEffectivelyVisible && o.TimeTravel.IsChecked == true);
-            Assert.False(o.Encrypted.IsEnabled);
-            Assert.Contains("kommt mit dem nächsten Schritt", ToolTip.GetTip(o.Encrypted) as string);
+            Assert.True(o.Encrypted.IsEnabled && o.Encrypted.IsChecked == false);   // Task 10: wählbar
             _host.Folders.Enqueue(Path.Combine(_host.Root, "Platte", "Sicherung"));
             Click(Find(d, "_Ordner als Ziel …"));
             Pump.Until(() => d.Draft.Targets.Count == 1);
@@ -144,11 +143,11 @@ namespace Aitri.Tests
             Assert.DoesNotContain(added.Id, j.Targets.Select(t => t.Id));
             Assert.Equal((TargetStore.Encrypted, j.Targets[0].Id), (d.Draft.Targets[0].Store, d.Draft.Targets[0].Id));
 
-            // Zeitreise-Ziel gewählt: verschlüsselt kommt erst mit dem nächsten Schritt – nichts hinzugefügt
+            // Zeitreise-Ziel gewählt: „Ablage neuer Ziele“ wird verschlüsselt, die Ordnerwahl geht auf (hier abgebrochen) – nichts hinzugefügt
             d.Parts.Targets.SelectedIndex = 1;
             Pump.Until(() => d.Options.OtherStore.IsEnabled);
             Click(d.Options.OtherStore);
-            Pump.Until(() => (d.Parts.Error.Text ?? "").Contains("kommt mit dem nächsten Schritt"));
+            Pump.Until(() => d.Options.Encrypted.IsChecked == true);
             Assert.Equal(3, d.Draft.Targets.Count);
 
             // Hinweis zur Prüfsumme, weil ein Ziel verschlüsselt ist

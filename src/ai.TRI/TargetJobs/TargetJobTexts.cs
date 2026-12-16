@@ -118,7 +118,9 @@ namespace Aitri.Views
                 JobTarget? old = b.Targets.FirstOrDefault(x => string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase));
                 string name = TargetJob.DisplayName(t);
                 if (old == null)
-                    list.Add(L.F("Neues Ziel „{0}“: einmal von Hand mit „Jetzt ausführen“ starten – erst danach sichert es auch nach Zeitplan.", name));
+                    list.Add(t.Store == TargetStore.Encrypted
+                        ? L.F("Neues verschlüsseltes Ziel „{0}“: erst das Notfallblatt speichern und bestätigen, dann einmal von Hand mit „Jetzt ausführen“ starten – erst danach sichert es auch nach Zeitplan.", name)
+                        : L.F("Neues Ziel „{0}“: einmal von Hand mit „Jetzt ausführen“ starten – erst danach sichert es auch nach Zeitplan.", name));
                 else if (old.Kind != t.Kind || !string.Equals(old.Remote, t.Remote, StringComparison.OrdinalIgnoreCase)
                          || !string.Equals(old.Path, t.Path, StringComparison.OrdinalIgnoreCase))
                     list.Add(t.Store == TargetStore.Encrypted

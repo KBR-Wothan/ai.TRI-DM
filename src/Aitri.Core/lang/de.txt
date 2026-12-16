@@ -4998,12 +4998,10 @@
 5166	Ablage neuer Ziele:
 5167	Mit Zeitreise: am Ziel lesbar; was ersetzt oder gelöscht wird, wandert nach „versionen“.
 5168	Verschlüsselt: am Ziel nur mit dem Kennwort des Jobs lesbar; der Anbieter sieht weder Datei- noch Ordnernamen.
-5169	Verschlüsselt – kommt mit dem nächsten Schritt.
 5170	Ordnerziel: einen anderen Ordner wählen. Cloud-Ziel: Konto und Ordner beim Anbieter unten eintragen.
 5171	Die Ablage eines vorhandenen Ziels lässt sich nicht umschalten – dafür ein neues Ziel mit der anderen Ablage anlegen.
 5172	Sobald das Laufwerk eines Ziels angesteckt wird, sichert ai.TRI in dieses Ziel – nur, wenn es das Ziel an seiner Kennzeichendatei wiedererkennt.
 5173	{0} – Notfallblatt nicht bestätigt
-5174	Den Ort eines verschlüsselten Ziels zu ändern kommt mit dem nächsten Schritt.
 5175	Bitte zuerst unten ein Cloud-Konto wählen und den Ordner beim Anbieter eintragen.
 5176	Ablage neuer Ziele: {0} – jetzt unten Konto und Ordner wählen und „Cloud-Ziel hinzufügen“.
 5177	Daten sichern (Resilienz)
@@ -5044,3 +5042,92 @@
 5212	_Einrichten und sichern
 5213	Das Ziel „{0}“ wurde nicht eingerichtet – dort wurde nichts geschrieben.
 5214	Das Kennwort des Jobs wird mit gelöscht: frühere verschlüsselte Sicherungen dieses Jobs sind danach nur noch mit dem Notfallblatt lesbar.
+5215	Notfallblatt _speichern …
+5216	Blatt zum _Drucken öffnen
+5217	_Ich habe das Notfallblatt gedruckt oder sicher abgelegt.
+5218	_Fertig
+5219	Notfallblatt
+5220	Das Notfallblatt enthält das Kennwort und je verschlüsseltem Ziel die Befehle, mit denen sich die Sicherung auch ohne ai.TRI zurückholen lässt. Ohne Kennwort ist die Sicherung verloren.
+5221	Bitte ausdrucken oder an einem sicheren Ort ablegen – nicht nur in einem Ordner, der allein in dieses verschlüsselte Ziel gesichert wird. ai.TRI behält keine Kopie.
+5222	Bis das Blatt bestätigt ist, sichert der Job nicht in seine verschlüsselten Ziele.
+5223	Öffnet das gespeicherte Blatt mit dem zugeordneten Programm (zum Drucken).
+5224	Das Notfallblatt wird erzeugt …
+5225	Den Job gibt es nicht mehr.
+5226	Der Job hat kein verschlüsseltes Ziel.
+5227	Das Kennwort des Jobs fehlt auf diesem Rechner oder ist nicht lesbar. Erst im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5228	Das Notfallblatt ist bereit – bitte speichern.
+5229	Das Notfallblatt ließ sich nicht erzeugen: {0}
+5230	Gespeichert: {0}. Jetzt ausdrucken oder sicher ablegen, dann bestätigen.
+5231	Das Notfallblatt ließ sich nicht speichern: {0}
+5232	Notfallblatt {0}
+5233	Seit dem Erzeugen haben sich Ort oder Kennwort von {0} geändert – dieses Blatt gilt dafür nicht. Bitte das Notfallblatt neu erzeugen.
+5234	Kennwort vom Notfallblatt
+5235	Kennwort für verschlüsselte Ziele
+5236	_Kennwort vom Notfallblatt:
+5237	_Marke der Stände:
+5238	Verschlüsselte Ziele brauchen ein Kennwort – eines für alle verschlüsselten Ziele dieses Jobs. Ohne Kennwort lässt sich die Sicherung nicht lesen; darum kommt nach dem Speichern das Notfallblatt.
+5239	Vorhandene Sicherung verbinden
+5240	_Verbinden
+5241	Marke der Stände
+5242	Am Ort von „{0}“ liegt schon eine verschlüsselte Sicherung. Dieser Job kann sie fortsetzen, wenn ihr Kennwort bekannt ist.
+5243	Das Kennwort vom Notfallblatt dieser Sicherung eingeben; es wird lesend geprüft und danach das Kennwort dieses Jobs.
+5244	Der Job hat schon ein Kennwort; es wird gegen die Sicherung geprüft.
+5245	Bitte das Kennwort vom Notfallblatt eingeben.
+5246	{0} Das Kennwort dieses Jobs öffnet die Sicherung dort nicht. Eine Sicherung mit einem anderen Kennwort lässt sich nur in einem eigenen Job verbinden.
+5247	Die Sicherung enthält Stände mehrerer Jobs. Bitte die Marke wählen, deren Stände dieser Job fortsetzt.
+5248	Kennwort _erzeugen (empfohlen)
+5249	Kennwort selbst ein_geben
+5250	Kennwort wiederholen
+5251	30 Zeichen in sechs Gruppen, gut abzuschreiben; ai.TRI legt es geschützt für diesen Benutzer ab, und es steht auf dem Notfallblatt.
+5252	_Kennwort:
+5253	_Wiederholen:
+5254	Mindestens {0} Zeichen; nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen.
+5255	Die beiden Eingaben stimmen nicht überein. Bitte noch einmal.
+5256	Kennwort _ändern
+5257	Kennwort von „{0}“ ändern
+5258	Das neue Kennwort gilt für alle verschlüsselten Ziele dieses Jobs. Jedes Ziel muss dafür erreichbar sein.
+5259	Danach ist das neue Notfallblatt zu speichern und zu bestätigen; bis dahin sichert der Job nicht in seine verschlüsselten Ziele. Der Wechsel wirkt sofort – ein späteres „Abbrechen“ im Job-Dialog nimmt ihn nicht zurück.
+5260	Wird abgebrochen …
+5261	Das Kennwort wird geändert …
+5262	Abgebrochen – das bisherige Kennwort gilt weiter.
+5263	Das bisherige Kennwort gilt weiter.
+5264	Prüfen und _speichern
+5265	Kennwort von „{0}“ eingeben
+5266	Das Kennwort dieses Jobs fehlt auf diesem Rechner oder ist nicht lesbar (z. B. anderer Benutzer oder neuer Rechner). Bitte das Kennwort vom Notfallblatt eingeben – es wird gegen die Sicherung am Ziel geprüft und erst dann gespeichert.
+5267	Das Kennwort wird gegen die Sicherung am Ziel geprüft …
+5268	Der Job hat noch keine Sicherung, gegen die sich das Kennwort prüfen ließe – es lässt sich nicht prüfen. Bitte zweimal genau so eingeben, wie es auf dem Notfallblatt steht.
+5269	_Trotzdem speichern
+5270	Das ist ein früheres Kennwort: Nach einem Kennwortwechsel öffnet es die Sicherung am Ziel {0} nur noch übergangsweise. Besser das Kennwort vom neuesten Notfallblatt eingeben. Wird dieses trotzdem gespeichert, bleibt es gültig.
+5271	Das Kennwort ließ sich nicht speichern: {0}
+5272	Verschlüsselte Ziele gehen hier nicht: Es gibt keinen geschützten Ort für das Kennwort.
+5273	Kenn_wort ändern …
+5274	Notfallb_latt neu erzeugen …
+5275	Prüf_ung abbrechen
+5276	Erzeugt das Notfallblatt des gespeicherten Jobs neu (z. B. nach einem neuen Namen); eine Bestätigung bleibt, wie sie ist.
+5277	Bricht die Prüfung des Zielorts ab; es wird kein Ziel hinzugefügt.
+5278	Bitte einen neuen, leeren Ordner wählen.
+5279	Der Zielort ist nicht erreichbar: {0}
+5280	Prüfung abgebrochen – kein Ziel hinzugefügt.
+5281	Kennwort ändern und Notfallblatt gibt es, sobald der Job mit einem verschlüsselten Ziel gespeichert ist.
+5282	Erst speichern: Kennwort ändern gilt für den gespeicherten Job.
+5283	Ändert das Kennwort an allen verschlüsselten Zielen dieses Jobs; danach ist das neue Notfallblatt zu speichern und zu bestätigen.
+5284	Das Kennwort ließ sich nicht ablegen – nichts gespeichert: {0}
+5285	Prüfung abgebrochen – nichts gespeichert.
+5286	Die verbundene Sicherung am Ziel „{0}“ ließ sich nicht merken: {1}
+5287	Der Job hat inzwischen anderswo ein Kennwort bekommen. Bitte den Dialog schließen und den Job neu öffnen – nichts gespeichert.
+5288	Notfallbla_tt …
+5289	Kennwort _eingeben …
+5290	Erzeugt das Notfallblatt des gewählten Jobs (Kennwort und Befehle zum Zurückholen ohne ai.TRI); danach speichern und bestätigen.
+5291	Das Kennwort vom Notfallblatt eingeben – es wird gegen die Sicherung am Ziel geprüft und dann auf diesem Rechner abgelegt.
+5292	Notfallblatt von „{0}“ bestätigt.
+5293	Das Kennwort von „{0}“ ist geprüft und gespeichert.
+5294	Kennwort fehlt – „Kennwort eingeben …“ mit dem Kennwort vom Notfallblatt
+5295	Kennwort auf diesem Rechner nicht lesbar – „Kennwort eingeben …“ mit dem Kennwort vom Notfallblatt
+5296	Ziel „{0}“: dort liegt nicht die gemerkte Sicherung.
+5297	Das Kennwort öffnet die Sicherung am Ziel {0} nicht. Bitte das Kennwort vom neuesten Notfallblatt eingeben.
+5298	Das Kennwort ließ sich nicht prüfen: {0}
+5299	Webseite (HTML)
+5300	Notfallblatt speichern
+5301	Am neuen Ort liegt nicht dieselbe verschlüsselte Sicherung. Den Ort nur ändern, wenn die Sicherung dorthin umgezogen ist – sonst ein neues Ziel anlegen.
+5302	Am neuen Ort lässt sich die Sicherung nicht öffnen: {0}
+5303	Neues verschlüsseltes Ziel „{0}“: erst das Notfallblatt speichern und bestätigen, dann einmal von Hand mit „Jetzt ausführen“ starten – erst danach sichert es auch nach Zeitplan.

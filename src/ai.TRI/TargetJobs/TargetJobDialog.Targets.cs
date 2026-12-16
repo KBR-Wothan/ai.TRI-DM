@@ -59,7 +59,7 @@ namespace Aitri.Views
         void UpdateTargetButtons()
         {
             bool one = _targets.SelectedIndex >= 0 && _targets.SelectedIndex < _draft.Targets.Count;
-            _relocate.IsEnabled = _otherStore.IsEnabled = one;
+            _relocate.IsEnabled = _otherStore.IsEnabled = one && !_working;
         }
 
         /// <summary>Was das Speichern mit Vorhandenem macht (nur „sichern“, Spec 4.2), aus dem Stand beim Öffnen und den jetzigen Eingaben.</summary>
@@ -68,6 +68,7 @@ namespace Aitri.Views
             if (!_filled || !_texts.IsBackup) return;
             Take();
             _effects.Text = string.Join(Environment.NewLine, TargetJobTexts.Effects(_original, _draft));
+            UpdateSecretButtons();
         }
 
         async Task LoadAccountsAsync()
@@ -102,13 +103,16 @@ namespace Aitri.Views
         }
 
         /// <summary>Ablage eines neu hinzugefügten Ziels: bei „sichern“ die Wahl „Ablage neuer Ziele“, sonst die Vorgabe.</summary>
-        TargetStore NewStore() => _texts.IsBackup && _storeEncrypted.IsChecked == true && EncryptedAvailable ? TargetStore.Encrypted : TargetStore.TimeTravel;
+        TargetStore NewStore() => _texts.IsBackup && _storeEncrypted.IsChecked == true && _host.Backup != null ? TargetStore.Encrypted : TargetStore.TimeTravel;
 
         async Task AddFolderTargetAsync(TargetStore store)
         {
+            if (_working) return;
             string? path = await _host.PickFolderAsync(this, L.T("Zielordner wählen"));
             if (string.IsNullOrWhiteSpace(path)) return;
-            AddTarget(new JobTarget { Name = TargetName(path), Kind = FolderKind(path), Path = path, Store = store });
+            var t = new JobTarget { Name = TargetName(path), Kind = FolderKind(path), Path = path, Store = store };
+            if (store == TargetStore.Encrypted) await AddEncryptedAsync(t, null);
+            else AddTarget(t);
         }
 
         static JobTargetKind FolderKind(string path) =>
@@ -121,12 +125,14 @@ namespace Aitri.Views
             return (_accounts[_account.SelectedIndex], (_cloudPath.Text ?? "").Trim().Replace('\\', '/').Trim('/'));
         }
 
-        void AddCloudTarget()
+        async Task AddCloudTargetAsync()
         {
-            if (CloudChoice() is not { } choice) return;
+            if (_working || CloudChoice() is not { } choice) return;
             var (a, path) = choice;
-            AddTarget(new JobTarget { Name = a.Name, Kind = a.Kind, Remote = a.Remote, Path = path, Store = NewStore() });
+            var t = new JobTarget { Name = a.Name, Kind = a.Kind, Remote = a.Remote, Path = path, Store = NewStore() };
             _cloudPath.Text = "";
+            if (t.Store == TargetStore.Encrypted) await AddEncryptedAsync(t, null);
+            else AddTarget(t);
         }
 
         void AddTarget(JobTarget t)
@@ -143,19 +149,17 @@ namespace Aitri.Views
 
         /// <summary>
         /// Ort des gewählten Ziels ändern („Jobs immer änderbar“): ein Ordnerziel bekommt einen anderen Ordner, ein Cloud-Ziel Konto und Ordner aus
-        /// den Feldern darunter. Die Id bleibt (Verlauf und Zustand gehören zum Ziel); was das bewirkt, sagt der Dialog (Spec 4.2). Den Ort eines
-        /// verschlüsselten Ziels ändert erst die Oberfläche der Verschlüsselung (dort muss dieselbe Sicherung liegen).
+        /// den Feldern darunter. Die Id bleibt (Verlauf und Zustand gehören zum Ziel); was das bewirkt, sagt der Dialog (Spec 4.2). Ein gespeichertes
+        /// verschlüsseltes Ziel: „Speichern“ prüft, dass am neuen Ort dieselbe Sicherung liegt; ein eben erst hinzugefügtes wird am neuen Ort neu
+        /// geprüft wie beim Hinzufügen.
         /// </summary>
         async Task RelocateAsync()
         {
             int i = _targets.SelectedIndex;
-            if (i < 0 || i >= _draft.Targets.Count) return;
+            if (_working || i < 0 || i >= _draft.Targets.Count) return;
             JobTarget t = _draft.Targets[i];
-            if (t.Store == TargetStore.Encrypted && !EncryptedAvailable)
-            {
-                ShowError(L.T("Den Ort eines verschlüsselten Ziels zu ändern kommt mit dem nächsten Schritt."));
-                return;
-            }
+            // der neue Ort, zunächst auf einer Kopie
+            var n = new JobTarget { Id = t.Id, Name = t.Name, Kind = t.Kind, Remote = t.Remote, Path = t.Path, Store = t.Store, Confirmed = t.Confirmed };
             if (t.IsCloud)
             {
                 if (CloudChoice() is not { } choice)
@@ -169,19 +173,28 @@ namespace Aitri.Views
                     ShowError(L.T("Bitte unten den neuen Ordner beim Anbieter eintragen („/“ = oberste Ebene des Kontos)."));
                     return;
                 }
-                (t.Kind, t.Remote, t.Path) = (choice.Account.Kind, choice.Account.Remote, choice.Path);
+                (n.Kind, n.Remote, n.Path) = (choice.Account.Kind, choice.Account.Remote, choice.Path);
                 _cloudPath.Text = "";
             }
             else
             {
                 string? path = await _host.PickFolderAsync(this, L.T("Zielordner wählen"));
                 if (string.IsNullOrWhiteSpace(path)) return;
-                (t.Kind, t.Path) = (FolderKind(path), path);
+                (n.Kind, n.Path) = (FolderKind(path), path);
             }
+            if (t.Store == TargetStore.Encrypted && !Stored(t))
+            {
+                await AddEncryptedAsync(n, i);
+                return;
+            }
+            (t.Kind, t.Remote, t.Path) = (n.Kind, n.Remote, n.Path);
             ShowLists();
             _targets.SelectedIndex = i;
             ShowError(null);
         }
+
+        /// <summary>Gehört das Ziel (Id, gleiche Ablage) schon zum gespeicherten Job?</summary>
+        bool Stored(JobTarget t) => _original?.Targets.Any(o => string.Equals(o.Id, t.Id, StringComparison.OrdinalIgnoreCase) && o.Store == t.Store) == true;
 
         /// <summary>
         /// U12: Die Ablage eines vorhandenen Ziels lässt sich nicht umschalten – stattdessen ein neues Ziel (neue Id) mit der anderen Ablage:
@@ -191,12 +204,12 @@ namespace Aitri.Views
         async Task OtherStoreAsync()
         {
             int i = _targets.SelectedIndex;
-            if (i < 0 || i >= _draft.Targets.Count) return;
+            if (_working || i < 0 || i >= _draft.Targets.Count) return;
             JobTarget t = _draft.Targets[i];
             TargetStore other = t.Store == TargetStore.Encrypted ? TargetStore.TimeTravel : TargetStore.Encrypted;
-            if (other == TargetStore.Encrypted && !EncryptedAvailable)
+            if (other == TargetStore.Encrypted && _host.Backup == null)
             {
-                ShowError(L.T("Verschlüsselt – kommt mit dem nächsten Schritt."));
+                ShowError(L.T("Verschlüsselte Ziele gehen hier nicht: Es gibt keinen geschützten Ort für das Kennwort."));
                 return;
             }
             (other == TargetStore.Encrypted ? _storeEncrypted : _storeTime).IsChecked = true;

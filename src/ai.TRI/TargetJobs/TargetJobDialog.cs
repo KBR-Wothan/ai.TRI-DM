@@ -28,12 +28,6 @@ namespace Aitri.Views
     {
         const string TimeFormat = @"HH\:mm";
 
-        /// <summary>
-        /// Lassen sich verschlüsselte Ziele schon anlegen? Bis die Oberfläche der Verschlüsselung da ist (Kennwort, Notfallblatt), ist die Wahl
-        /// vorhanden, aber gesperrt – mit Grund.
-        /// </summary>
-        internal static bool EncryptedAvailable => false;
-
         readonly ITargetJobHost _host;
         readonly TargetJobTexts _texts;
         readonly TargetJob _draft;
@@ -67,6 +61,8 @@ namespace Aitri.Views
         readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Firebrick, MinHeight = 18 };
         readonly Button _save = new() { Content = L.T("_Speichern"), IsDefault = true, Classes = { "accent" } };
         readonly Button _addCloud = new() { Content = L.T("Clou_d-Ziel hinzufügen") };
+        readonly Button _addFolder = new() { Content = L.T("_Ordner als Ziel …") };
+        readonly Button _removeTarget = new() { Content = L.T("Ziel ent_fernen") };
         IReadOnlyList<CloudAccount> _accounts = [];
         bool _saving, _filled;
 
@@ -117,18 +113,17 @@ namespace Aitri.Views
             _store.Children.Add(storeChoice);
             _store.Children.Add(Hint(L.T("Mit Zeitreise: am Ziel lesbar; was ersetzt oder gelöscht wird, wandert nach „versionen“.")));
             _store.Children.Add(Hint(L.T("Verschlüsselt: am Ziel nur mit dem Kennwort des Jobs lesbar; der Anbieter sieht weder Datei- noch Ordnernamen.")));
-            if (!EncryptedAvailable)
+            if (_host.Backup == null)
             {
+                // ohne Kennwortspeicher (z. B. ohne Windows) keine verschlüsselten Ziele
                 _storeEncrypted.IsEnabled = false;
-                ToolTip.SetTip(_storeEncrypted, L.T("Verschlüsselt – kommt mit dem nächsten Schritt."));
+                ToolTip.SetTip(_storeEncrypted, L.T("Verschlüsselte Ziele gehen hier nicht: Es gibt keinen geschützten Ort für das Kennwort."));
                 ToolTip.SetShowOnDisabled(_storeEncrypted, true);
             }
             p.Children.Add(_store);
-            var addFolder = new Button { Content = L.T("_Ordner als Ziel …") };
-            var removeTarget = new Button { Content = L.T("Ziel ent_fernen") };
-            addFolder.Click += async (_, _) => await AddFolderTargetAsync(NewStore());
-            removeTarget.Click += (_, _) => Remove(_targets, _draft.Targets);
-            _addCloud.Click += (_, _) => AddCloudTarget();
+            _addFolder.Click += async (_, _) => await AddFolderTargetAsync(NewStore());
+            _removeTarget.Click += (_, _) => Remove(_targets, _draft.Targets);
+            _addCloud.Click += async (_, _) => await AddCloudTargetAsync();
             _relocate.Click += async (_, _) => await RelocateAsync();
             _otherStore.Click += async (_, _) => await OtherStoreAsync();
             _otherStore.IsVisible = backup;
@@ -138,7 +133,7 @@ namespace Aitri.Views
             AutomationProperties.SetName(_cloudPath, L.T("Ordner beim Anbieter"));
             _cloudPath.PlaceholderText = _texts.CloudPlaceholder;
             ToolTip.SetTip(_cloudPath, L.T("Ordner beim Anbieter, mit „/“ getrennt; leer = oberste Ebene des Kontos"));
-            p.Children.Add(Buttons(addFolder, removeTarget, _relocate, _otherStore));
+            p.Children.Add(Buttons(_addFolder, _removeTarget, _relocate, _otherStore, _probeCancel));
             var accounts = new Button { Content = L.T("_Konten …") };
             ToolTip.SetTip(accounts, L.T("Cloud-Konten einrichten, neu anmelden oder abmelden"));
             accounts.Click += async (_, _) =>
@@ -147,6 +142,8 @@ namespace Aitri.Views
                 await LoadAccountsAsync();
             };
             p.Children.Add(Buttons(_account, _cloudPath, _addCloud, accounts));
+            // „sichern“: Kennwort ändern und Notfallblatt (Spec 4.12)
+            p.Children.Add(EncryptionRow());
 
             // Optionen
             p.Children.Add(Group(L.T("Optionen")));
@@ -206,10 +203,19 @@ namespace Aitri.Views
             _minutes.ValueChanged += (_, _) => UpdateEffects();
             foreach (CheckBox c in new[] { _junk, _hash, _online, _onStart }) c.IsCheckedChanged += (_, _) => UpdateEffects();
             _filled = true;
+            Take();
+            _baseline = Snapshot(_draft);
+            UpdateSecretButtons();
             Opened += async (_, _) =>
             {
                 _name.Focus();
-                await LoadAccountsAsync();
+                await Task.WhenAll(LoadAccountsAsync(), RefreshBlockerAsync());
+            };
+            // ein neues Kennwort lebt nur bis hier (Spec 4.5); eine laufende Prüfung endet mit dem Dialog
+            Closed += (_, _) =>
+            {
+                _work?.Cancel();
+                _pendingPassword = null;
             };
         }
 

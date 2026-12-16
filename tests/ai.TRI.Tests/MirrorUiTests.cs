@@ -35,9 +35,14 @@ namespace Aitri.Tests
             Kind = kind;
             Directory.CreateDirectory(Root);
             Jobs = new JobStore(Root);
+            if (kind == BackupJobDefinition.Art) BackupFake = new FakeBackupHost(Jobs);
         }
 
         public string Kind { get; }
+
+        /// <summary>Bei „sichern“: der Ersatz des Sicherungskerns für die Verschlüsselung (Task 10).</summary>
+        public FakeBackupHost? BackupFake { get; }
+        public IBackupHost? Backup => BackupFake;
         public TargetJob NewJob() => Kind == BackupJobDefinition.Art ? new BackupJobDefinition() : new MirrorJob();
         public string NotConfirmedText(TargetJob job, JobTarget t) => "Grund " + t.Name;
 
