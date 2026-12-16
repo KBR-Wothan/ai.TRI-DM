@@ -229,8 +229,11 @@ namespace Aitri.Resilienz
                 return NotRun(RunOutcome.Failed, L.F("Der Lauf ließ sich nicht beginnen: {0}", e.Message));
             }
 
+            // die Sperre je Benutzer wird frei, wie immer der Lauf endet (auch wenn schon die erste Protokollzeile scheitert)
+            var user = new LockHolder { Lock = userLock };
             using (runLock)
             using (log)
+            using (user)
             {
                 string how = kind switch
                 {
@@ -243,9 +246,9 @@ namespace Aitri.Resilienz
                 log.Add("", Step, L.T("gestartet"), how);
 
                 // von Hand gestartet und die Sperre ist belegt: sichtbar warten (abbrechbar)
-                if (anyRuns && userLock == null)
+                if (anyRuns && user.Lock == null)
                 {
-                    try { userLock = WaitForUserLock(targets.Count, progress, ct, log); }
+                    try { user.Lock = WaitForUserLock(targets.Count, progress, ct, log); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
                         string why = L.F("Der Lauf ließ sich nicht beginnen: {0}", e.Message);
@@ -253,7 +256,7 @@ namespace Aitri.Resilienz
                         return NotRun(RunOutcome.Failed, why);
                     }
                 }
-                using IDisposable? heldLock = userLock;
+                IDisposable? heldLock = user.Lock;
                 var reports = new List<(BackupTarget Target, RunReport Report)>();
                 var refused = new List<(BackupTarget Target, string Text)>();
                 var results = new List<TargetResult>();
@@ -280,7 +283,9 @@ namespace Aitri.Resilienz
                     string? detail = null;
                     try { detail = BackupLog.WriteLocal(rep); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.Add(t.Name, Step, L.T("Protokoll nicht geschrieben"), e.Message); }
-                    try { RunHistory.Append(job.Id, t.Id, kind, rep, detail); }
+                    // Art laut Kern: er gleicht auch ohne Option ab (erster Lauf, Marke eines abgebrochenen oder angeforderten Abgleichs)
+                    RunKind done = options.DryRun ? RunKind.DryRun : rep.Full ? RunKind.Full : RunKind.Regular;
+                    try { RunHistory.Append(job.Id, t.Id, done, rep, detail); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.Add(t.Name, Step, L.T("Verlauf nicht geschrieben"), e.Message); }
                     log.Add(t.Name, Step, BackupLog.ResultText(rep.Result), Reason(rep), target: detail ?? "");
                     // Schlussmeldung des Ziels: sein Ergebnis und alle Bytes (bei kleinen Läufen kam der Takt sonst nie)
@@ -301,6 +306,18 @@ namespace Aitri.Resilienz
                     else SaveStatus(jobDir, start, result, Notice(reports, refused), log);
                 }
                 return result;
+            }
+        }
+
+        /// <summary>Hält die Sperre je Benutzer, auch eine erst nach dem Warten geholte; Dispose gibt sie frei.</summary>
+        sealed class LockHolder : IDisposable
+        {
+            public IDisposable? Lock;
+
+            public void Dispose()
+            {
+                Lock?.Dispose();
+                Lock = null;
             }
         }
 
