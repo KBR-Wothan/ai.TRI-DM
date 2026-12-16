@@ -13,14 +13,15 @@ namespace Aitri
     /// <see cref="Resilienz.MirrorJobRunner"/> (Laufsperre, Protokoll, Zustand wie jeder Lauf); jeder andere Name geht an den Sicherungskern
     /// (<see cref="Resilienz.BackupCli"/>, Aufträge in jobs.json). Rückgabewerte wie beim ArchiveManager: 0 in Ordnung, 2 falscher Aufruf,
     /// 3 Job/Ziel nicht gefunden, 4 rclone fehlt, 5 Jobs nicht lesbar, 13 Fehler, 14 Ziel nicht erreichbar, 15 läuft bereits,
-    /// 16 Anmeldung, 17 Speicher voll, 18 gesperrt. Nur unter Windows.
+    /// 16 Anmeldung, 17 Speicher voll, 18 gesperrt, 19 Ziel nicht bestätigt (Erstlauf-Bestätigung, R4). Nur unter Windows.
     /// </summary>
     public static class CommandLineCli
     {
         /// <summary>Der Schalter auf der Kommandozeile.</summary>
         public const string Option = @"--cli";
 
-        internal const int UsageExit = 2, NotFoundExit = 3, RcloneMissingExit = 4, UnreadableExit = 5, FailedExit = 13, BusyExit = 15;
+        internal const int UsageExit = 2, NotFoundExit = 3, RcloneMissingExit = 4, UnreadableExit = 5, FailedExit = 13, BusyExit = 15,
+            NotConfirmedExit = 19;
 
         /// <summary>Zerlegt die Angaben nach <c>--cli</c>: Befehl „job“, Name, dann Schlüssel=Wert. false = falscher Aufruf.</summary>
         internal static bool TryParse(IReadOnlyList<string> args, out string name, out Dictionary<string, string> options)
@@ -127,11 +128,11 @@ namespace Aitri
             };
             var reports = new List<Resilienz.MirrorTargetReport>();
             RunResult result = new Resilienz.MirrorJobRunner(jobs).Run(mirror, RunReason.CommandLine, request, reports, CancellationToken.None);
-            var results = new List<Resilienz.BackupResult>();
             foreach (Resilienz.MirrorTargetReport r in reports)
             {
-                results.Add(r.Report.Result);
-                output.WriteLine(L.F("{0} -> {1}: {2}", mirror.Name, r.Target.Name, Resilienz.BackupLog.ResultText(r.Report.Result)));
+                string text = r.NotConfirmed ? L.T("nicht bestätigt") : Resilienz.BackupLog.ResultText(r.Report.Result);
+                output.WriteLine(L.F("{0} -> {1}: {2}", mirror.Name, r.Target.Name, text));
+                if (r.NotConfirmed) output.WriteLine(r.Report.Errors.FirstOrDefault() ?? "");
                 if (r.LogPath != null) output.WriteLine(r.LogPath);
             }
             if (result.LogPath != null) output.WriteLine(L.F("Protokoll: {0}", result.LogPath));
@@ -140,7 +141,18 @@ namespace Aitri
                 error.WriteLine(result.Summary);
                 return result.Outcome == RunOutcome.Busy ? BusyExit : FailedExit;
             }
-            return Resilienz.BackupCli.ExitCode(results);
+            return ExitCode(reports);
+        }
+
+        /// <summary>
+        /// Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 19 &gt; 14 &gt; 15 &gt; 13 &gt; 0 (wie beim ArchiveManager; 19 = Ziel nicht bestätigt,
+        /// Warnungen 13).
+        /// </summary>
+        internal static int ExitCode(IReadOnlyList<Resilienz.MirrorTargetReport> reports)
+        {
+            int code = Resilienz.BackupCli.ExitCode(reports.Where(r => !r.NotConfirmed).Select(r => r.Report.Result));
+            if (!reports.Any(r => r.NotConfirmed) || code is 16 or 17 or 18) return code;
+            return NotConfirmedExit;
         }
     }
 }

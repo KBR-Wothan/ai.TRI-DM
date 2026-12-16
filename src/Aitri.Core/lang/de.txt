@@ -4816,3 +4816,30 @@
 4964	Der nächste Lauf ist ein Abgleichlauf (vollständiger Vergleich).
 4965	Der Abgleich ließ sich nicht anfordern: {0}
 4966	rclone: {0}
+4967	nicht bestätigt
+4968	_Bestätigen und spiegeln
+4969	Erster Lauf von „{0}“ bestätigen
+4970	Ein Spiegel macht das Ziel zur genauen Kopie der Quellen: Was dort nicht (mehr) in der Quelle ist, wird gelöscht. Diese Ziele laufen zum ersten Mal, oder ihr Ort bzw. die Quellen haben sich seit der Bestätigung geändert. Der Probelauf ergab:
+4971	Kein Ziel lässt sich bestätigen – erst die Ursache beheben, dann noch einmal starten.
+4972	Ziele mit gescheitertem Probelauf bleiben unbestätigt; der Lauf lässt sie aus.
+4973	Speichert die Bestätigung für diese Ziele und startet den Lauf. Ändern sich später Ort oder Quellen, wird erneut gefragt.
+4974	Kann nicht bestätigt werden – der Probelauf ergab: {0}
+4975	{0} kopieren, {1} ändern, {2} löschen
+4976	Zu löschen am Ziel „{0}“
+4977	Am Ziel gelöscht würden (die ersten {0}):
+4978	Am Ziel gelöscht würden:
+4979	Ein neues Ziel – oder ein Ziel, dessen Ort oder Quellen sich ändern – läuft erst nach einer Bestätigung: „Jetzt ausführen“ zeigt dann zuerst einen Probelauf.
+4980	{0} – nicht bestätigt
+4981	{0}: nicht bestätigt
+4982	Ort oder Quellen haben sich seit der Bestätigung geändert.
+4983	Neues Ziel – noch nie bestätigt.
+4984	Ein Spiegel löscht am Ziel, was nicht in der Quelle ist: Ein echter Lauf (auch nach Zeitplan) lässt dieses Ziel aus, bis „Jetzt ausführen“ einen Probelauf gezeigt hat und er bestätigt ist.
+4985	{0} – nicht bestätigt: {1}
+4986	Probelauf fertig – bitte bestätigen.
+4987	Nicht bestätigt – es wurde nichts gespiegelt.
+4988	Ort oder Quellen haben sich seit dem Probelauf geändert – nichts bestätigt, nichts gespiegelt. Bitte noch einmal starten.
+4989	Die Bestätigung ließ sich nicht speichern – nichts gespiegelt.
+4990	Die Bestätigung ließ sich nicht speichern: {0}
+4991	Zwei Ziele haben dieselbe Kennung „{0}“.
+4992	Zwei Ziele heißen „{0}“. Jedes Ziel braucht einen eigenen Namen.
+4994	Das Ziel „{0}“ ist noch nicht bestätigt. Einmal im Fenster „Spiegeln (Daten verteilen)“ mit „Jetzt ausführen“ starten und den Probelauf bestätigen.
