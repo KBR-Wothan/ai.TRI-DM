@@ -6,8 +6,9 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Aktuell ist Version 0.7.1: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
-seit 0.7.1 mit **Bestätigung vor dem ersten Lauf** je Ziel (siehe *Version 0.7.1*).
+**Aktuell ist Version 0.7.2: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
+seit 0.7.1 mit **Bestätigung vor dem ersten Lauf** je Ziel (siehe *Version 0.7.1*), seit 0.7.2 mit **Fortschritt und Abbruch** in der
+Warteschlange (siehe *Version 0.7.2*).
 Davor kam **Stand 6 (Version 0.6.0, bis 0.6.1): KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0* und *Version 0.6.1*), davor **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
@@ -185,6 +186,21 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 - **Favoritenreiter** (0.4.2): Doppelklick auf einen Ordner-Reiter (oder „Favoritenreiter an/aus“) heftet ihn an – er steht links, öffnet
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
+
+**Version 0.7.2 – Fortschritt und Abbruch beim Spiegeln:** „Jetzt ausführen“, „Abgleichlauf“ und der Probelauf im Fenster „Spiegeln
+(Daten verteilen)“ laufen jetzt in diesem Prozess als Auftrag in der **Warteschlange** von ai.TRI: Sie zeigt das Ziel („Ziel 2/3: NAS – …“), die
+gerade übertragene Datei und die Bytes samt Restzeit. Ein **echter Lauf lässt sich abbrechen** – in der Warteschlange oder mit
+„Abbrechen“ im Fenster; was erledigt ist, bleibt, das laufende Ziel steht im Verlauf als „abgebrochen“, die übrigen Ziele beginnen nicht,
+und alle Sperren werden frei. Läuft gerade ein anderer Spiegel- oder Sicherungslauf (z. B. über die Kommandozeile), **wartet** ein von Hand
+gestarteter Lauf sichtbar („wartet auf anderen Lauf“, abbrechbar) und beginnt, sobald der andere fertig ist. Läufe nach **Zeitplan**, beim
+Start von ai.TRI und über die Kommandozeile (`--job`, `--cli job`) warten nicht: Sie entfallen dann ohne Spuren (kein Verlauf, kein Protokoll, letzter Lauf
+unverändert) und werden vom Zeitplaner **bald wiederholt**. Lässt sich die Sperrdatei nicht öffnen, endet der Lauf mit einer klaren
+Meldung, statt zu warten. Ein Lauf eines **einzelnen Ziels** (`--cli job … ziel=…`) zählt nicht als Termin des Jobs und ersetzt in der
+Meldung nur die Zeile dieses Ziels – Warnungen der anderen Ziele bleiben stehen. Der Probelauf schreibt Verlauf („Probelauf“) und
+Protokoll, ändert aber nie den Zustand des Jobs und zählt nie als Termin. Der Abgleichlauf ist jetzt eine Option des Laufs selbst statt
+einer Anforderung für den nächsten Lauf; ein Probelauf ist nie zugleich ein Abgleichlauf – auch die Bestätigung vor einem Abgleichlauf
+zeigt den Probelauf eines regulären Laufs. Bei `--cli job` ergeben `full=1` und `dryrun=1` zusammen den Rückgabewert 5 (falscher Aufruf);
+die Bestätigung vor dem ersten Lauf (0.7.1) gilt auf allen Wegen unverändert.
 
 **Version 0.7.1 – Bestätigung vor dem ersten Lauf:** Ein Spiegel löscht am Ziel, was nicht in der Quelle liegt. Deshalb läuft ein Ziel
 jetzt erst, wenn es **bestätigt** ist: „Jetzt ausführen“ bzw. „Abgleichlauf“ im Fenster „Spiegeln (Daten verteilen)“ macht für jedes
