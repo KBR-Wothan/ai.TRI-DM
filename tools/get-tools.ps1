@@ -1,4 +1,4 @@
-# Laedt die mitgelieferten Werkzeuge: rclone (tools\get-rclone.ps1 -> tools\rclone.exe) und Tesseract fuer den Belegeingang
+# Laedt die mitgelieferten Werkzeuge: rclone (tools\get-rclone.ps1 -> tools\rclone.exe), restic (tools\get-restic.ps1 -> tools\restic.exe) und Tesseract fuer den Belegeingang
 # (tools\tesseract).
 #   tools\get-tools.ps1
 # Tesseract wird nicht im Repository abgelegt, sondern aus der Werkzeug-Release geladen (gebaut von
@@ -16,6 +16,9 @@ $root = Split-Path -Parent $PSScriptRoot
 # rclone (Kern Aitri.Resilienz, aus dem frueheren ArchiveManager) nach tools\rclone.exe; vor Tesseract, weil dieser Teil frueh endet
 & (Join-Path $PSScriptRoot 'get-rclone.ps1')
 if ($LASTEXITCODE -ne 0) { Write-Host 'WERKZEUGE ABGEBROCHEN: rclone'; exit 1 }
+# restic (verschluesselte Ziele von Sichern, Kern Aitri.Resilienz) nach tools\restic.exe, Lizenz licenses\restic-LICENSE.txt
+& (Join-Path $PSScriptRoot 'get-restic.ps1')
+if ($LASTEXITCODE -ne 0) { Write-Host 'WERKZEUGE ABGEBROCHEN: restic'; exit 1 }
 
 $tag = 'tools-tesseract-5.5.5-r2'
 $zipName = 'tesseract-5.5.5-win-x64.zip'

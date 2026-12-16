@@ -138,6 +138,19 @@ copy files to local, network and cloud targets. It is the unmodified `rclone.exe
 the rclone repository at the tag `v1.76.0`); among them are modules under BSD-2-Clause, BSD-3-Clause, MIT, Apache-2.0, ISC and
 MPL-2.0. The source of every module is available from the address given there.
 
+## restic (tools/restic.exe)
+
+The tool `tools/restic.exe` of the program folder is used by the function "Sichern" for encrypted backup targets (restic
+repositories). It is the unmodified `restic.exe` of the official package `restic_0.20.0_windows_amd64.zip`
+(https://github.com/restic/restic/releases/tag/v0.20.0), checked against the SHA-256 in `tools/get-restic.ps1`.
+
+| Part (version) | Files in the program folder | License | Copyright | Source |
+|---|---|---|---|---|
+| restic (0.20.0) | tools/restic.exe | BSD-2-Clause, see `licenses/restic-LICENSE.txt` | Copyright (c) 2014, Alexander Neumann | https://github.com/restic/restic |
+
+`restic.exe` is a Go program and statically contains the Go modules it depends on, each under its own license (listed in `go.mod`
+of the restic repository at the tag `v0.20.0`). The source of every module is available from the address given there.
+
 ## MIT License
 
 Applies to the packages marked "MIT" above, each with its own copyright line from the table.

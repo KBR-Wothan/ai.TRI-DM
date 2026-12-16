@@ -17,7 +17,11 @@ foreach ($d in 'src', 'tests', 'tools', 'docs', 'assets\logo') {
     robocopy (Join-Path $root $d) (Join-Path $dst $d) /MIR /XD bin obj /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { Write-Host "robocopy $d fehlgeschlagen ($LASTEXITCODE)"; exit 1 }
 }
-foreach ($f in 'Directory.Build.props', 'README.md') {
+# licenses: Lizenzdateien der Fremdwerkzeuge (Notices_ListRestic prueft licenses\restic-LICENSE.txt gegen die feste SHA-256)
+robocopy (Join-Path $root 'licenses') (Join-Path $dst 'licenses') /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+if ($LASTEXITCODE -ge 8) { Write-Host "robocopy licenses fehlgeschlagen ($LASTEXITCODE)"; exit 1 }
+# THIRD-PARTY-NOTICES.md: Notices_ListRestic prueft den Eintrag von restic
+foreach ($f in 'Directory.Build.props', 'README.md', 'THIRD-PARTY-NOTICES.md') {
     Copy-Item (Join-Path $root $f) $dst -Force
 }
 

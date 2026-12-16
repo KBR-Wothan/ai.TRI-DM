@@ -104,6 +104,7 @@ namespace Aitri.Resilienz
     {
         public static string DataDirOverride;
         public static string RcloneOverride;
+        public static string ResticOverride;
 
         public static string DataDir
         {
@@ -124,6 +125,16 @@ namespace Aitri.Resilienz
                 if (!string.IsNullOrEmpty(RcloneOverride)) return RcloneOverride;
                 // Ordner der exe (auch bei der veröffentlichten Einzeldatei), ohne Bezug zur Oberfläche
                 return System.IO.Path.Combine(AppContext.BaseDirectory, "tools", "rclone.exe");
+            }
+        }
+
+        /// <summary>restic (verschlüsselte Ziele): &lt;Programmordner&gt;\tools\restic.exe, sonst <see cref="ResticOverride"/>.</summary>
+        public static string Restic
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(ResticOverride)) return ResticOverride;
+                return System.IO.Path.Combine(AppContext.BaseDirectory, "tools", "restic.exe");
             }
         }
 
