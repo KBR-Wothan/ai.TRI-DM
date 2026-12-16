@@ -319,6 +319,7 @@ namespace Aitri.Core.Tests
             Assert.True(JobRunOptions.Default.IsDefault);
             Assert.True(new JobRunOptions().IsDefault);
             Assert.True(new JobRunOptions(TargetId: "").IsDefault);
+            Assert.True(new JobRunOptions(TargetId: " ").IsDefault);
             Assert.False(new JobRunOptions(DryRun: true).IsDefault);
             Assert.False(new JobRunOptions(Full: true).IsDefault);
             Assert.False(new JobRunOptions(TargetId: "t1").IsDefault);

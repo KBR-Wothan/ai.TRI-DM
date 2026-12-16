@@ -39,7 +39,7 @@ namespace Aitri
         {
             get
             {
-                string? target = string.IsNullOrEmpty(_options.TargetId) ? null : _options.TargetId;
+                string? target = string.IsNullOrWhiteSpace(_options.TargetId) ? null : _options.TargetId.Trim();
                 if (_options.DryRun) return target == null ? L.F("{0}: Probelauf", _jobName) : L.F("{0}: Probelauf ({1})", _jobName, target);
                 if (_options.Full) return target == null ? L.F("{0}: Abgleichlauf", _jobName) : L.F("{0}: Abgleichlauf ({1})", _jobName, target);
                 return target == null ? L.F("{0}: Lauf", _jobName) : L.F("{0}: Lauf ({1})", _jobName, target);

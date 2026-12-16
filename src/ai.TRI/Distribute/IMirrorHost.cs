@@ -38,16 +38,22 @@ namespace Aitri.Views
         /// <summary>Ein Lauf hat begonnen oder ist fertig (Name des Jobs); von beliebigem Thread.</summary>
         event Action<string>? RunChanged;
 
-        /// <summary>Lauf von Hand starten (Infobereich oder Warteschlange), mit Meldung. UI-Thread.</summary>
-        Task StartRunAsync(string jobName);
+        /// <summary>
+        /// Lauf von Hand mit <paramref name="options"/> (Abgleichlauf, einzelnes Ziel) in diesem Prozess starten (E18: Warteschlange mit
+        /// Fortschritt und Abbruch), mit Meldung. UI-Thread.
+        /// </summary>
+        Task StartRunAsync(string jobName, JobRunOptions options);
+
+        /// <summary>Bricht die Läufe des Jobs ab, die hier laufen oder warten (über das Token des Laufs; was erledigt ist, bleibt).</summary>
+        void CancelRun(string jobName);
 
         /// <summary>
-        /// Probelauf: was ein Lauf jetzt je Ziel täte, ohne etwas zu ändern – je Ziel eine <see cref="MirrorPreview"/> mit dem Fingerabdruck, den
-        /// er aus <paramref name="job"/> las. <paramref name="targets"/>: nur diese Ziele (Ids), null = alle; <paramref name="full"/>: als
-        /// Abgleichlauf. Bestätigt nie etwas. <paramref name="progress"/>: Fortschrittstext (beliebiger Thread). Im Hintergrund.
+        /// Probelauf über den Lauf mit Optionen (<see cref="JobRunOptions.DryRun"/>, in diesem Prozess, mit Laufsperre): was ein Lauf jetzt je Ziel
+        /// täte, ohne etwas zu ändern – je Ziel eine <see cref="MirrorPreview"/> mit dem Fingerabdruck, den er aus dem gespeicherten Job las.
+        /// <paramref name="targets"/>: nur diese Ziele (Ids), null = alle. Ein Probelauf ist nie zugleich ein Abgleichlauf (Spec 4.1). Bestätigt
+        /// nie etwas. <paramref name="progress"/>: Fortschrittstext (beliebiger Thread). Abbruch über <paramref name="ct"/>. Im Hintergrund.
         /// </summary>
-        Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
-            CancellationToken ct);
+        Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, Action<string> progress, CancellationToken ct);
 
         /// <summary>Stand je Ziel nach dem letzten echten Lauf (fehlt ein Ziel, ist es noch nie gelaufen). Liest Dateien: nicht auf dem UI-Thread.</summary>
         IReadOnlyList<MirrorTargetState> History(MirrorJob job);
@@ -73,10 +79,7 @@ namespace Aitri.Views
 
         void Notify(string text, bool error);
 
-        /// <summary>Abgleichlauf anfordern: Der nächste Lauf jedes Ziels vergleicht Quelle und Ziel vollständig. Schreibt Dateien: nicht auf dem UI-Thread.</summary>
-        void RequestFull(MirrorJob job);
-
-        /// <summary>Wartet für ein Ziel ein Abgleich (angefordert oder abgebrochen)? Liest Dateien: nicht auf dem UI-Thread.</summary>
+        /// <summary>Wartet für ein Ziel ein Abgleich (ein Abgleichlauf wurde abgebrochen)? Liest Dateien: nicht auf dem UI-Thread.</summary>
         bool FullPending(MirrorJob job);
 
         /// <summary>Anmeldung eines neuen Cloud-Kontos (eigene Client-ID nur bei Google, sonst null).</summary>

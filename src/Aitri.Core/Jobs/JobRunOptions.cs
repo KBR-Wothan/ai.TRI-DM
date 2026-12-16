@@ -4,7 +4,7 @@ namespace Aitri
 {
     /// <summary>
     /// Wie ein Lauf laufen soll (Spec 4.1, R12): <see cref="DryRun"/> Probelauf (nur zeigen, was geschähe, nichts ändern), <see cref="Full"/>
-    /// Abgleichlauf (alles neu vergleichen statt nur Änderungen), <see cref="TargetId"/> nur dieses Ziel (Id des Ziels, leer = alle).
+    /// Abgleichlauf (alles neu vergleichen statt nur Änderungen), <see cref="TargetId"/> nur dieses Ziel (Id des Ziels, leer oder nur Leerraum = alle).
     /// <see cref="Default"/> = echter Lauf aller Ziele. Probelauf und Abgleichlauf schließen sich aus (<see cref="Problem"/>).
     /// </summary>
     public sealed record JobRunOptions(bool DryRun = false, bool Full = false, string? TargetId = null)
@@ -16,7 +16,7 @@ namespace Aitri
         public static readonly JobRunOptions Default = new();
 
         /// <summary>Kein Probelauf, kein Abgleichlauf, alle Ziele.</summary>
-        public bool IsDefault => !DryRun && !Full && string.IsNullOrEmpty(TargetId);
+        public bool IsDefault => !DryRun && !Full && string.IsNullOrWhiteSpace(TargetId);
 
         /// <summary>Warum die Optionen so nicht gehen (übersetzt); null = in Ordnung.</summary>
         public string? Problem()
@@ -31,8 +31,8 @@ namespace Aitri
             return null;
         }
 
-        /// <summary>Gleiche Optionen gelten als gleich, auch wenn die Ziel-Id einmal leer und einmal null ist.</summary>
-        internal JobRunOptions Normalized() => TargetId is "" ? this with { TargetId = null } : this;
+        /// <summary>Gleiche Optionen gelten als gleich, auch wenn die Ziel-Id einmal leer (oder nur Leerraum) und einmal null ist.</summary>
+        internal JobRunOptions Normalized() => TargetId != null && string.IsNullOrWhiteSpace(TargetId) ? this with { TargetId = null } : this;
     }
 
     /// <summary>
