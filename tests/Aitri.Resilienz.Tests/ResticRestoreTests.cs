@@ -254,6 +254,74 @@ namespace Aitri.Resilienz.Tests
             Assert.Empty(Files(Out()));
         }
 
+        // Fix-Runde 2: alles holen über zwei Laufwerke, eines fehlt in den Pfaden des Stands (Quelle kam später dazu) – ausgelassen, mit Hinweis,
+        // ohne restic-Aufruf für dieses Laufwerk; das andere wird geholt
+        [Fact]
+        public void Restore_All_DriveNotInSnapshot_SkippedWithHint()
+        {
+            Make(docs, "a.txt", "eins");
+            BackupJobDefinition j = NewJob(docs);
+            Run(j);
+            string id = ResticRestore.Snapshots(Core(j), Bt(Core(j)), Pw, new Progress()).First().Id;
+            j.Sources.Add(new JobSource { Path = @"Z:\Spaeter", Name = "Spaeter" });
+            BackupJob core = Core(j);
+            calls.Clear();
+
+            var warnings = new List<string>();
+            Assert.Equal(1, ResticRestore.Restore(core, Bt(core), Pw, id, null, Out(), new Progress(), warnings));
+            string w = Assert.Single(warnings);
+            Assert.Contains("„Z:“", w);
+            Assert.Contains("später", w);
+            Assert.DoesNotContain(CallLines(), l => l.Contains(":/Z"));
+        }
+
+        // Fix-Runde 2: scheitert der Aufruf eines Laufwerks, das im Stand vorkommt, aus einem anderen Grund, steht der Text von restic im Hinweis –
+        // nie „kam später dazu“; die übrigen Laufwerke werden geholt. Gesperrt (und andere erkannte Fehlerarten): sofort die Ausnahme.
+        [Fact]
+        public void Restore_All_DriveCallFails_RealCauseNotLaterHint()
+        {
+            Make(docs, "a.txt", "eins");
+            BackupJobDefinition j = NewJob(docs);
+            Run(j);
+            string id = ResticRestore.Snapshots(Core(j), Bt(Core(j)), Pw, new Progress()).First().Id;
+            j.Sources.Add(new JobSource { Path = @"Z:\Spaeter", Name = "Spaeter" });
+            BackupJob core = Core(j);
+            // der Stand nennt (vorgetäuscht) auch einen Pfad auf Z: – der Aufruf für Z: scheitert dann echt („path Z: not found“)
+            ResticRepo.Created = r =>
+            {
+                lock (calls) calls.Add(r);
+                r.AfterRun = res =>
+                {
+                    if (res.Args.Count == 2 && res.Args[0] == "snapshots") res.StdOut = res.StdOut.Replace("\"paths\":[", "\"paths\":[\"Z:\\\\Spaeter\\\\x.txt\",");
+                    return res;
+                };
+            };
+
+            var warnings = new List<string>();
+            Assert.Equal(1, ResticRestore.Restore(core, Bt(core), Pw, id, null, Out(), new Progress(), warnings));
+            string w = Assert.Single(warnings);
+            Assert.Contains("„Z:“ wurde nicht wiederhergestellt", w);
+            Assert.Contains("restic meldet einen Fehler", w);
+            Assert.DoesNotContain("später", w);
+            Assert.Contains(CallLines(), l => l.StartsWith("restore " + id + ":/Z", StringComparison.Ordinal));
+
+            // gesperrt beim Laufwerk C: – keine Umdeutung zum Hinweis, die Ausnahme mit ihrer Fehlerart
+            ResticRepo.Created = r =>
+            {
+                lock (calls) calls.Add(r);
+                r.AfterRun = res =>
+                {
+                    if (res.Args.Count == 2 && res.Args[0] == "snapshots") res.StdOut = res.StdOut.Replace("\"paths\":[", "\"paths\":[\"Z:\\\\Spaeter\\\\x.txt\",");
+                    if (res.Args.Count > 1 && res.Args[0] == "restore" && res.Args[1].EndsWith(":/C", StringComparison.Ordinal)) res.ExitCode = 11;
+                    return res;
+                };
+            };
+            warnings.Clear();
+            var ex = Assert.Throws<ResticException>(() => ResticRestore.Restore(core, Bt(core), Pw, id, null, Out("zurueck2"), new Progress(), warnings));
+            Assert.Equal(ResticProblem.Locked, ex.Problem);
+            Assert.Empty(warnings);
+        }
+
         // Laufwerk und Netzfreigabe wie restic 0.20.0 sie in einem Stand führt ("restic ls": "/C/…" bzw. "/\\server\freigabe/…")
         [Fact]
         public void Locate_DriveAndShare_LikeRestic()

@@ -5181,3 +5181,4 @@
 5352	wiederherstellen zurückholen stand sicherung verschlüsselt restic notfall
 5353	Der Stand enthält nichts von „{0}“ – vermutlich kam diese Quelle erst später zum Job.
 5354	Der gewählte Stand enthält keine Dateien der Quelle „{0}“ – es wurde nichts wiederhergestellt. Vielleicht kam die Quelle erst nach diesem Stand zum Job.
+5355	„{0}“ wurde nicht wiederhergestellt: {1}

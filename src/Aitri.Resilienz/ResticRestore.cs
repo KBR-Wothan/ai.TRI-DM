@@ -121,7 +121,10 @@ namespace Aitri.Resilienz
         /// <see cref="TargetException"/>, restic startet nicht) und überschreibt nie (--overwrite never). Rückgabe: Zahl der Dateien im Ordner
         /// danach. Nicht wiederherstellbare Einzelheiten (restic meldet Fehler, hat aber geholt) kommen nach <paramref name="warnings"/>, sonst
         /// mit in die Ausnahme. Eine Quelle, von der der Stand nichts enthält: <see cref="TargetException"/> (kein „fertig“ mit 0 Dateien).
-        /// Abbruch: <see cref="OperationCanceledException"/>, Geholtes bleibt. Fehler von restic: <see cref="ResticException"/>.
+        /// Abbruch: <see cref="OperationCanceledException"/>, Geholtes bleibt. Fehler von restic: <see cref="ResticException"/>. Alles holen über
+        /// mehrere Laufwerke (mit <paramref name="warnings"/>): Ein Laufwerk, das in den Pfaden des Stands nicht vorkommt, wird ausgelassen und als
+        /// „kam später dazu“ gemeldet; scheitert der Aufruf eines Laufwerks aus einem anderen Grund, steht der Text von restic als Hinweis da und
+        /// die übrigen werden geholt (gesperrt, falsches Kennwort, Zeitgrenze, nicht gestartet: sofort die Ausnahme).
         /// <para>Je Laufwerk bzw. Netzfreigabe ein Aufruf "restore &lt;Stand&gt;:/&lt;Laufwerk&gt;" in den Unterordner gleichen Namens: restic 0.20.0
         /// kann einen Stand mit einer Netzfreigabe als oberstem Eintrag ("\\server\freigabe") nicht als Ganzes holen („invalid child node name“),
         /// den Teilbaum darunter schon (mit restic geprüft). Eine Quelle wählt --iinclude mit dem Pfad im Teilbaum: ohne Rücksicht auf
@@ -157,7 +160,22 @@ namespace Aitri.Resilienz
             if (p.Cancel) throw new OperationCanceledException();
             TestBeforeRestore?.Invoke();
 
-            ResticResult missing = null;
+            // alles holen über mehrere Laufwerke: welche kommen im Stand überhaupt vor? Aus den Pfaden des Stands (vor dem Holen, nicht aus einer
+            // Fehlermeldung) – ein Laufwerk, das dort fehlt, wird ausgelassen und als „kam später dazu“ gemeldet
+            if (only == null && volumes.Count > 1 && warnings != null)
+            {
+                HashSet<string> present;
+                try { present = SnapshotVolumes(t, password, snapshotId, p); }
+                catch (ResticException ex) when (ex.Problem == ResticProblem.Cancelled) { throw new OperationCanceledException(); }
+                if (present.Count > 0)
+                    foreach (var group in volumes.Where(x => !present.Contains(x.Key.Subtree)).ToList())
+                    {
+                        warnings.Add(L.F("Der Stand enthält nichts von „{0}“ – vermutlich kam diese Quelle erst später zum Job.", group.Key.Shown));
+                        volumes.Remove(group);
+                    }
+            }
+
+            ResticException firstFailure = null;
             int found = 0;
             foreach (var group in volumes)
             {
@@ -170,38 +188,64 @@ namespace Aitri.Resilienz
                 // "restore" gehört zu den langen Befehlen (Gesamtgrenze eine Woche). Mit --json und RESTIC_PROGRESS_FPS meldet restic 0.20.0 auch beim
                 // Holen mehrmals je Sekunde eine Statuszeile (mit restic geprüft) – die Grenze ohne Ausgabe (30 Minuten) trifft nur einen hängenden Aufruf.
                 ResticResult r = ResticRepo.New(t, password).Run(args, p);
-                switch (r.ExitCode)
+                if (r.ExitCode == -1) throw new OperationCanceledException();
+                if (r.ExitCode == 0)
                 {
-                    case 0: found++; break;
-                    case -1: throw new OperationCanceledException();
-                    case 1:
-                        {
-                            // Ohne Fehler einzelner Einträge (JSON mit "item") ist es ein Fehler des ganzen Aufrufs: Stand nicht gefunden, oder (alles
-                            // holen) dieses Laufwerk fehlt im Stand – eine Quelle kam erst später zum Job. Dann die übrigen Laufwerke holen.
-                            if (r.FailedPaths.Count == 0)
-                            {
-                                if (only != null || volumes.Count == 1 || warnings == null) throw ResticRepo.Error(r, t);
-                                missing = missing ?? r;
-                                warnings.Add(L.F("Der Stand enthält nichts von „{0}“ – vermutlich kam diese Quelle erst später zum Job.", v.Shown));
-                                break;
-                            }
-                            // restic hat geholt, was ging. Zeitstempel und Merkmale der Ordner über den Quellen (z. B. ein schreibgeschützter
-                            // Benutzerordner) zählen nicht: Sie sind nur das Gerüst der Struktur.
-                            found++;
-                            var real = r.Errors.Where(e => !AboutScaffold(e, group.Value) && !e.StartsWith(@"Fatal: There were", StringComparison.Ordinal)).ToList();
-                            if (real.Count > 0 && warnings == null) throw ResticRepo.Error(r, t);
-                            if (warnings != null) warnings.AddRange(real);
-                            break;
-                        }
-                    default: throw ResticRepo.Error(r, t);
+                    found++;
+                    continue;
                 }
+                if (r.ExitCode == 1 && r.FailedPaths.Count > 0)
+                {
+                    // Fehler einzelner Einträge: restic hat geholt, was ging. Zeitstempel und Merkmale der Ordner über den Quellen (z. B. ein
+                    // schreibgeschützter Benutzerordner) zählen nicht: Sie sind nur das Gerüst der Struktur.
+                    found++;
+                    var real = r.Errors.Where(e => !AboutScaffold(e, group.Value) && !e.StartsWith(@"Fatal: There were", StringComparison.Ordinal)).ToList();
+                    if (real.Count > 0 && warnings == null) throw ResticRepo.Error(r, t);
+                    if (warnings != null) warnings.AddRange(real);
+                    continue;
+                }
+                // der ganze Aufruf ist gescheitert. Gesperrt, falsches Kennwort, Zeitgrenze, nicht gestartet: für alle Laufwerke gleich – sofort mit
+                // diesem Grund. Sonst (holt alles über mehrere Laufwerke): dieses Laufwerk mit dem Text von restic als Hinweis, die übrigen holen.
+                ResticException ex = ResticRepo.Error(r, t);
+                if (only != null || volumes.Count == 1 || warnings == null || ex.Problem != ResticProblem.None) throw ex;
+                firstFailure = firstFailure ?? ex;
+                warnings.Add(L.F("„{0}“ wurde nicht wiederhergestellt: {1}", v.Shown, ex.Message));
             }
-            if (found == 0 && missing != null) throw ResticRepo.Error(missing, t);
+            if (found == 0 && firstFailure != null) throw firstFailure;
             int n = CountFiles(target);
             // eine Quelle, von der im Stand nichts liegt (später hinzugekommen, Name nicht gefunden): kein „fertig“ mit 0 Dateien
             if (only != null && n == 0)
                 throw new TargetException(L.F("Der gewählte Stand enthält keine Dateien der Quelle „{0}“ – es wurde nichts wiederhergestellt. Vielleicht kam die Quelle erst nach diesem Stand zum Job.", only.Path), RcloneProblem.None);
             return n;
+        }
+
+        /// <summary>Die Laufwerke bzw. Freigaben (<see cref="Volume.Subtree"/>), die in den Pfaden des Stands vorkommen ("snapshots &lt;Stand&gt;").
+        /// Fehler von restic: <see cref="ResticException"/>; ein nicht lesbarer Pfad zählt nicht.</summary>
+        static HashSet<string> SnapshotVolumes(BackupTarget t, string password, string snapshotId, Progress p)
+        {
+            ResticResult r = ResticRepo.Call(t, password, p, null, @"snapshots", snapshotId);
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using (var doc = JsonDocument.Parse(r.StdOut.Trim().Length == 0 ? @"[]" : r.StdOut))
+                {
+                    if (doc.RootElement.ValueKind != JsonValueKind.Array) throw new JsonException();
+                    foreach (var e in doc.RootElement.EnumerateArray())
+                        if (e.TryGetProperty(@"paths", out var ps) && ps.ValueKind == JsonValueKind.Array)
+                            foreach (var x in ps.EnumerateArray())
+                            {
+                                if (x.ValueKind != JsonValueKind.String) continue;
+                                try { set.Add(Locate(x.GetString()).Subtree); }
+                                catch (ArgumentException) { /* kein Laufwerks- oder Netzpfad: zählt nicht */ }
+                            }
+                }
+            }
+            catch (JsonException)
+            {
+                throw new ResticException(L.F("Die Antwort der Sicherung am Ziel ist nicht lesbar: {0}", ResticErrors.Detail(r)), ResticProblem.None, RcloneProblem.None);
+            }
+            return set;
+
         }
 
         /// <summary>Wo restic einen Pfad unter Windows führt: das Laufwerk bzw. die Freigabe als oberster Eintrag des Stands
