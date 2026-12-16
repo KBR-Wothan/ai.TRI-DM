@@ -106,6 +106,7 @@ namespace Aitri.Controls
                     Refresh();
                     return;
                 }
+                CancelClickRename();   // anderer Tab bzw. Ordner
                 if (_view != null) TopOf.AddOrUpdate(_view, new StrongBox<int>(_top));
                 _view = value;
                 _top = value != null && TopOf.TryGetValue(value, out var box) ? box.Value : 0;
@@ -270,6 +271,7 @@ namespace Aitri.Controls
         /// <summary>Nach dem Wechsel in einen anderen Ordner: von oben, dann den Cursor sichtbar machen.</summary>
         public void ResetScroll()
         {
+            CancelClickRename();
             _top = 0;
             _shownCurrent = null;
             Refresh();
@@ -281,7 +283,11 @@ namespace Aitri.Controls
             FileItem? current = _view?.Current;
             bool moved = !ReferenceEquals(current, _shownCurrent);
             _shownCurrent = current;
-            if (moved) CursorMoved?.Invoke();
+            if (moved)
+            {
+                CancelClickRename();   // anderer Eintrag (auch nach dem Neuladen: neue Einträge)
+                CursorMoved?.Invoke();
+            }
             if (_view == null) return;
             if (Bounds.Height <= 0)
             {
@@ -326,6 +332,7 @@ namespace Aitri.Controls
         {
             top = Math.Clamp(top, 0, MaxTop);
             if (top == _top) return;
+            CancelClickRename();   // gerollt (Rad, Leiste)
             _top = top;
             if (!fromScrollBar) UpdateScrollBar();
             InvalidateVisual();

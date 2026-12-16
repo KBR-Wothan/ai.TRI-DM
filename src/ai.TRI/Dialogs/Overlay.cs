@@ -127,7 +127,7 @@ namespace Aitri.Dialogs
         /// wie <see cref="RequestCancel"/>; mit ihnen bleibt sie offen und <paramref name="notify"/> (sowie <see cref="ShowUnsavedHint"/>) sagt,
         /// wie es weitergeht – Esc und „Abbrechen“ verwerfen weiter ohne Rückfrage. Liefert true, wenn sie offen bleibt.
         /// </summary>
-        internal bool DismissByPointer(Action<string>? notify)
+        internal virtual bool DismissByPointer(Action<string>? notify)
         {
             if (IsClosed) return false;
             if (!AcceptsInput || !CanCancel || KeepsUnsavedChanges(notify)) return true;
