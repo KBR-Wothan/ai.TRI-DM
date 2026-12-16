@@ -233,7 +233,7 @@ namespace Aitri.Resilienz.Tests
             using (var held = BackupRunLock.TryAcquire())
             {
                 Assert.NotNull(held);
-                Assert.True(BackupStatus.BackupRunning(null));
+                Assert.True(BackupStatus.BackupRunning());
                 Assert.Equal(new[] { "Archiv" }, TargetSetup.Folders(root, "", new Progress()).ToArray());
                 TargetSetup.NewFolder(root, "Archiv", "Neu", new Progress(), out _, out _);
                 Assert.True(Directory.Exists(Path.Combine(aliasRoot, "Archiv", "Neu")));
@@ -689,7 +689,7 @@ namespace Aitri.Resilienz.Tests
             var files = new List<string>(Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories));
             foreach (var name in new[]
             {
-                "BackupExclude.cs", "BackupIndex.cs", "BackupJob.cs", "BackupLog.cs", "BackupQueue.cs", "BackupRun.cs",
+                "BackupExclude.cs", "BackupIndex.cs", "BackupJob.cs", "BackupLog.cs", "BackupRun.cs",
                 "BackupScan.cs", "BackupStatus.cs", "Rclone.cs", "RcloneConfig.cs", "RcloneErrors.cs", "TargetFs.cs",
                 "BackupRunLock.cs", "RunHistory.cs", "MirrorRun.cs", "TargetSetup.cs", "NetPath.cs", "CloudLogin.cs", "JobCheck.cs",
                 "TargetCompare.cs",

@@ -91,7 +91,10 @@ namespace Aitri
         }
 
         /// <summary>Der angezeigte Name eines Ziels: sein Name, ohne Namen sein Ort.</summary>
-        public static string DisplayName(MirrorTarget t) => t.Name.Length > 0 ? t.Name : t.Path;
+        public static string DisplayName(MirrorTarget t) => DisplayName(t.Name, t.Path);
+
+        /// <summary>Der angezeigte Name eines Ziels aus Name und Ort (die eine Regel, auch für den Lauf im Sicherungskern).</summary>
+        public static string DisplayName(string name, string path) => name.Length > 0 ? name : path;
 
         /// <summary>
         /// Fingerabdruck von Ziel und Quellen (Spec 4.3): die ersten 16 Hex-Zeichen von SHA-256 über UTF-8 von „Art|Konto|Ort“ und je Quelle

@@ -80,8 +80,8 @@ namespace Aitri.Tests
             Assert.Contains("Ziel nicht gefunden: fehlt", err.ToString());
         }
 
-        static Resilienz.MirrorTargetReport Rep(Resilienz.BackupResult r, bool notConfirmed = false) =>
-            new(new Resilienz.BackupTarget { Name = "Z" }, new Resilienz.RunReport { Result = r }, null, notConfirmed);
+        static TargetResult Rep(Resilienz.BackupResult r, bool notConfirmed = false) =>
+            new("t1", "Z", notConfirmed ? TargetOutcome.NotConfirmed : Resilienz.MirrorJobRunner.ToOutcome(r, false), 0, 0, 0, 0, 0, "", null);
 
         // E16: 19 = Ziel nicht bestätigt; Vorrang 16 > 17 > 18 > 19 > 14 > 15 > 13 > 0, Warnungen bleiben 13
         [Fact]
@@ -99,6 +99,7 @@ namespace Aitri.Tests
             Assert.Equal(13, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.Warnings)]));
             Assert.Equal(14, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.TargetUnreachable), Rep(Resilienz.BackupResult.AlreadyRunning)]));
             Assert.Equal(0, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.Ok)]));
+            Assert.Equal(13, CommandLineCli.ExitCode([new TargetResult("t1", "Z", TargetOutcome.Cancelled, 0, 0, 0, 0, 0, "", null)]));
         }
 
         // R4 über --cli job: ein unbestätigtes Ziel läuft nicht (rclone wird nie aufgerufen), Rückgabe 19 – auch als Abgleich
@@ -122,7 +123,19 @@ namespace Aitri.Tests
                 Assert.Equal(19, CommandLineCli.Run("NAS", [], store, output, new StringWriter()));
                 Assert.Contains("NAS -> Z: " + L.T("nicht bestätigt"), output.ToString());
                 Assert.Equal(19, CommandLineCli.Run("NAS", new() { ["full"] = "1" }, store, new StringWriter(), new StringWriter()));
+                Assert.Equal(19, CommandLineCli.Run("NAS", new() { ["ziel"] = "z" }, store, new StringWriter(), new StringWriter()));
                 Assert.Empty(Directory.GetFileSystemEntries(zielDir));
+
+                // ein Probelauf wird nie abgelehnt (hier scheitert er nur am leeren rclone)
+                output = new StringWriter();
+                Assert.NotEqual(19, CommandLineCli.Run("NAS", new() { ["dryrun"] = "1" }, store, output, new StringWriter()));
+                Assert.DoesNotContain(L.T("nicht bestätigt"), output.ToString());
+                Assert.Empty(Directory.GetFileSystemEntries(zielDir));
+
+                // Probelauf und Abgleichlauf zusammen: falscher Aufruf (5), kein Lauf
+                var err = new StringWriter();
+                Assert.Equal(5, CommandLineCli.Run("NAS", new() { ["dryrun"] = "1", ["full"] = "1" }, store, new StringWriter(), err));
+                Assert.Contains(L.T("Probelauf und Abgleichlauf gehen nicht zusammen."), err.ToString());
             }
             finally
             {

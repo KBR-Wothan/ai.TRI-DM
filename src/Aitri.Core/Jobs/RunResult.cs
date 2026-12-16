@@ -28,9 +28,11 @@ namespace Aitri
     /// <summary>
     /// Ergebnis eines Laufs für ein Ziel: Id und Name des Ziels, Ergebnis, Zahl der neuen, geänderten, gelöschten und korrigierten Dateien,
     /// übertragene Bytes, Einzelheiten (übersetzt), Protokoll des Ziels (null = keins).
-    /// <see cref="PlannedDeletes"/>: nur im Probelauf, was gelöscht würde (höchstens 20 Einträge). <see cref="Fingerprint"/>: der Stand von Job
-    /// und Ziel, den der Lauf las (für die Bestätigung nach einem Probelauf). Beide gehen nie über den Kanal.
+    /// <see cref="PlannedDeletes"/>: nur im Probelauf, was gelöscht würde (höchstens 20 Einträge; <see cref="Deleted"/> zählt dann alle).
+    /// <see cref="Fingerprint"/>: der Stand von Job und Ziel, den der Lauf las (für die Bestätigung nach einem Probelauf). <see cref="Plan"/>: nur
+    /// im Probelauf, die Zeilen für seine Anzeige (Fehler und Warnungen, dann die geplanten Änderungen). Diese drei gehen nie über den Kanal.
     /// </summary>
     public sealed record TargetResult(string TargetId, string TargetName, TargetOutcome Outcome, int New, int Changed, int Deleted,
-        int Corrected, long Bytes, string Detail, string? LogPath, IReadOnlyList<string>? PlannedDeletes = null, string? Fingerprint = null);
+        int Corrected, long Bytes, string Detail, string? LogPath, IReadOnlyList<string>? PlannedDeletes = null, string? Fingerprint = null,
+        IReadOnlyList<string>? Plan = null);
 }
