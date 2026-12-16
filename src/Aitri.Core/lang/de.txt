@@ -5038,3 +5038,9 @@
 5206	sichern sicherung backup zeitreise versionen verschlüsselt restic usb platte laufwerk anstecken resilienz archiv
 5207	Daten sichern …
 5208	Daten sichern: neuer Job …
+5209	Bitte unten den neuen Ordner beim Anbieter eintragen („/“ = oberste Ebene des Kontos).
+5210	Ziel „{0}“ entfernt: die verschlüsselte Sicherung dort bleibt unverändert und ist mit dem Kennwort des Jobs bzw. dem Notfallblatt lesbar.
+5211	Das Ziel „{0}“ ist für den Job „{1}“ noch nicht eingerichtet oder wurde nicht wiedererkannt – z. B. weil ein anderes Laufwerk denselben Buchstaben bekommen hat. Ort: {2}\n\nNur einrichten, wenn dort wirklich das Ziel dieses Jobs liegt. Hier einrichten und sichern?
+5212	_Einrichten und sichern
+5213	Das Ziel „{0}“ wurde nicht eingerichtet – dort wurde nichts geschrieben.
+5214	Das Kennwort des Jobs wird mit gelöscht: frühere verschlüsselte Sicherungen dieses Jobs sind danach nur noch mit dem Notfallblatt lesbar.

@@ -442,8 +442,59 @@ namespace Aitri.Views
                 }
             }
             else if (open.Count > 0 && !await ConfirmFirstRunAsync(store, job, open, full)) return;
-            await _host.StartRunAsync(job.Name, full ? new JobRunOptions(Full: true) : JobRunOptions.Default);
+            if (job is BackupJobDefinition)
+            {
+                // Ruling T3: auch der Lauf aus dem Fenster übernimmt keinen Zielordner, der noch nicht für den Job eingerichtet ist; erst die
+                // Rückfrage danach richtet ihn ein (fremdes Laufwerk mit demselben Buchstaben)
+                Task<RunResult?> done = _host.StartRunAsync(job.Name, new JobRunOptions(Full: full, NoClaim: true));
+                await ReloadAsync();
+                _ = OfferClaimAsync(job.Name, full, done);
+                return;
+            }
+            _ = _host.StartRunAsync(job.Name, full ? new JobRunOptions(Full: true) : JobRunOptions.Default);
             await ReloadAsync();
+        }
+
+        /// <summary>Nur für Tests: die Rückfrage nach Zielen, die noch nicht eingerichtet sind, ist fertig.</summary>
+        internal Task ClaimOffer { get; private set; } = Task.CompletedTask;
+
+        Task OfferClaimAsync(string name, bool full, Task<RunResult?> done) => ClaimOffer = OfferClaimCoreAsync(name, full, done);
+
+        /// <summary>
+        /// Nach einem Lauf ohne Übernahme (<see cref="JobRunOptions.NoClaim"/>): je Ziel, das noch nicht eingerichtet oder nicht wiedererkannt
+        /// ist, eine Rückfrage mit Name und Ort (aus dem frisch gelesenen Job). Ja: ein Lauf nur dieses Ziels mit Übernahme, nach dem Ende das
+        /// nächste. Nein: dort wird nichts geschrieben. Ein verschlüsseltes Ziel ohne bestätigtes Notfallblatt ist kein solcher Fall.
+        /// </summary>
+        async Task OfferClaimCoreAsync(string name, bool full, Task<RunResult?> done)
+        {
+            RunResult? result;
+            try { result = await done; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { return; }
+            if (_closed || result?.Targets is not { Count: > 0 } targets) return;
+            List<string> ids = [.. targets.Where(t => t.Outcome == TargetOutcome.NotConfirmed).Select(t => t.TargetId)];
+            if (ids.Count == 0) return;
+            await ReloadAsync();
+            foreach (string id in ids)
+            {
+                TargetJob? job = await ReadAsync(name);
+                if (job == null || _closed) return;
+                JobTarget? t = job.Targets.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+                if (t == null || !job.IsConfirmed(t)) continue;   // entfernt, oder das Notfallblatt fehlt (das sagt die Liste)
+                bool yes = await ConfirmDialog.AskAsync(this,
+                    L.F("Das Ziel „{0}“ ist für den Job „{1}“ noch nicht eingerichtet oder wurde nicht wiedererkannt – z. B. weil ein anderes Laufwerk denselben Buchstaben bekommen hat. Ort: {2}\n\nNur einrichten, wenn dort wirklich das Ziel dieses Jobs liegt. Hier einrichten und sichern?",
+                        TargetJob.DisplayName(t), job.Name, TargetJobDialog.TargetText(t)),
+                    L.T("_Einrichten und sichern"), L.T("Abbrechen"), yesIsDefault: false);
+                if (_closed) return;
+                if (!yes)
+                {
+                    ShowStatus(L.F("Das Ziel „{0}“ wurde nicht eingerichtet – dort wurde nichts geschrieben.", TargetJob.DisplayName(t)), false);
+                    continue;
+                }
+                RunResult? claimed = await _host.StartRunAsync(job.Name, new JobRunOptions(Full: full, TargetId: t.Id));
+                if (_closed) return;
+                await ReloadAsync();
+                if (claimed == null) return;   // nicht gestartet oder abgebrochen: keine weiteren Rückfragen
+            }
         }
 
         /// <summary>
@@ -543,9 +594,12 @@ namespace Aitri.Views
         {
             if (Selected is not { } r || r.Busy) return;
             string question = string.Format(CultureInfo.CurrentCulture, _texts.DeleteQuestion, r.Job.Name);
-            // mit dem Job geht sein Kennwort (Spec 4.5): das muss die Frage sagen
+            // mit dem Job geht sein Kennwort (Spec 4.5): das muss die Frage sagen – auch wenn kein Ziel mehr verschlüsselt ist, das Kennwort (der
+            // Kennwortstand) aber noch da ist: eine früher entfernte verschlüsselte Sicherung bliebe sonst ohne Hinweis nur mit dem Notfallblatt lesbar
             if (r.Job is BackupJobDefinition { HasEncrypted: true })
                 question += " " + L.T("Die Sicherung am Ziel bleibt und ist nur noch mit dem Notfallblatt lesbar.");
+            else if (r.Job is BackupJobDefinition { SecretStamp.Length: > 0 })
+                question += " " + L.T("Das Kennwort des Jobs wird mit gelöscht: frühere verschlüsselte Sicherungen dieses Jobs sind danach nur noch mit dem Notfallblatt lesbar.");
             bool yes = await ConfirmDialog.AskAsync(this, question, L.T("_Löschen"), L.T("B_ehalten"), yesIsDefault: false);
             if (!yes) return;
             JobStore store = _host.Jobs;

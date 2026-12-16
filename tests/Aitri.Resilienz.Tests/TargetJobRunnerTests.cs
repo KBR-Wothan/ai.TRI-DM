@@ -951,6 +951,27 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal("", JobStatus.Load(store.DirOf("Sicherung")).Notice);
         }
 
+        // Ruling T3: auch ein Lauf von Hand übernimmt mit NoClaim keinen Zielordner (das Fenster fragt erst nach); der Lauf nur dieses Ziels
+        // ohne NoClaim richtet es dann ein
+        [Fact]
+        public void Backup_TimeTravel_NewTarget_ManualNoClaim_Refused_ThenTargetClaimed()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            BackupJobDefinition j = Backup("Sicherung", ziel);
+            RunResult r = RunBackup(j, RunReason.Manual, new JobRunOptions(NoClaim: true));
+            Assert.True(r.Outcome == RunOutcome.InvalidJob, Show(r));
+            TargetResult t = Assert.Single(r.Targets);
+            Assert.Equal(TargetOutcome.NotConfirmed, t.Outcome);
+            Assert.Equal(string.Format(NotSetUpText, "Ziel"), t.Detail);
+            Assert.Empty(Tree(ziel));
+
+            RunResult claimed = RunBackup(j, RunReason.Manual, new JobRunOptions(TargetId: j.Targets[0].Id));
+            Assert.True(claimed.Outcome == RunOutcome.Done, Show(claimed));
+            Assert.True(File.Exists(Path.Combine(ziel, "_archivemanager", "job.txt")));
+            // eingerichtet: auch NoClaim läuft jetzt
+            Assert.Equal(RunOutcome.Done, RunBackup(j, RunReason.Manual, new JobRunOptions(NoClaim: true)).Outcome);
+        }
+
         // F1: die Wurzel eines fremden Laufwerks mit demselben Buchstaben (hier: ein Ordner mit fremden Dateien, ohne job.txt) – ohne Fenster
         // abgelehnt und unberührt
         [Fact]

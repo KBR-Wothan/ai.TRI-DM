@@ -97,10 +97,18 @@ namespace Aitri
 
             public bool IsBusy(string jobName) => _ui._rt.Services.Host?.IsBusy(jobName) == true;
 
-            public Task StartRunAsync(string jobName, JobRunOptions options)
+            public Task<RunResult?> StartRunAsync(string jobName, JobRunOptions options)
             {
-                JobRuns.StartHere(_ui._rt.Services, jobName, options, (t, e) => _ui.Notify(t, e));
-                return Task.CompletedTask;
+                JobRunJob? job = JobRuns.StartHere(_ui._rt.Services, jobName, options, (t, e) => _ui.Notify(t, e));
+                return job == null ? Task.FromResult<RunResult?>(null) : Finished(job);
+            }
+
+            /// <summary>Das Ergebnis des Auftrags, sobald er endet (abgebrochen: null).</summary>
+            static async Task<RunResult?> Finished(JobRunJob job)
+            {
+                try { await job.Completion.ConfigureAwait(false); }
+                catch (OperationCanceledException) { return null; }
+                return job.Result;
             }
 
             public void CancelRun(string jobName) => _ui._rt.Services.Host?.Cancel(jobName);

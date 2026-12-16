@@ -61,9 +61,10 @@ namespace Aitri.Views
 
         /// <summary>
         /// Lauf von Hand mit <paramref name="options"/> (Abgleichlauf, einzelnes Ziel) in diesem Prozess starten (E18: Warteschlange mit
-        /// Fortschritt und Abbruch), mit Meldung. UI-Thread.
+        /// Fortschritt und Abbruch), mit Meldung. UI-Thread. Kehrt gleich zurück; die Aufgabe endet mit dem Lauf und liefert sein Ergebnis
+        /// (null = nicht gestartet oder abgebrochen) – nicht darauf warten, solange das Fenster gesperrt ist.
         /// </summary>
-        Task StartRunAsync(string jobName, JobRunOptions options);
+        Task<RunResult?> StartRunAsync(string jobName, JobRunOptions options);
 
         /// <summary>Bricht die Läufe des Jobs ab, die hier laufen oder warten (über das Token des Laufs; was erledigt ist, bleibt).</summary>
         void CancelRun(string jobName);

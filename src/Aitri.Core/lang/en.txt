@@ -4314,3 +4314,9 @@
 5206	back up backup time travel versions encrypted restic usb disk drive connect resilience archive
 5207	Back up data …
 5208	Back up data: new job …
+5209	Please enter the new folder at the provider below (“/” = top level of the account).
+5210	Target “{0}” removed: the encrypted backup there remains unchanged and can be read with the job's password or the emergency sheet.
+5211	The target “{0}” has not been set up for the job “{1}” yet or was not recognized – e.g. because a different drive got the same letter. Location: {2}\n\nOnly set it up if this really is the target of this job. Set it up here and back up?
+5212	_Set up and back up
+5213	The target “{0}” was not set up – nothing was written there.
+5214	The job's password is deleted as well: earlier encrypted backups of this job can then only be read with the emergency sheet.

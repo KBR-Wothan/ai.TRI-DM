@@ -126,7 +126,9 @@ namespace Aitri.Views
                         : L.F("Ziel „{0}“: neuer Ordner, neue Bindung beim nächsten Lauf von Hand – die bisherige Sicherung bleibt am alten Ort.", name));
             }
             foreach (JobTarget old in b.Targets.Where(o => !a.Targets.Any(t => string.Equals(t.Id, o.Id, StringComparison.OrdinalIgnoreCase))))
-                list.Add(L.F("Ziel „{0}“ entfernt: die Sicherung dort bleibt unverändert.", TargetJob.DisplayName(old)));
+                list.Add(old.Store == TargetStore.Encrypted
+                    ? L.F("Ziel „{0}“ entfernt: die verschlüsselte Sicherung dort bleibt unverändert und ist mit dem Kennwort des Jobs bzw. dem Notfallblatt lesbar.", TargetJob.DisplayName(old))
+                    : L.F("Ziel „{0}“ entfernt: die Sicherung dort bleibt unverändert.", TargetJob.DisplayName(old)));
             if (b.Schedule != a.Schedule || b.RunOnAppStart != a.RunOnAppStart || b.RunOnDriveArrival != a.RunOnDriveArrival || b.Hash != a.Hash)
                 list.Add(L.T("Zeitplan, Anstecken, Prüfsumme: gilt ab dem nächsten Lauf."));
             return list;

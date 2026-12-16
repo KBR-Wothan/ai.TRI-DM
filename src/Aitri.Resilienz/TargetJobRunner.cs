@@ -319,8 +319,9 @@ namespace Aitri.Resilienz
                 var reports = new List<(BackupTarget Target, RunReport Report)>();
                 var refused = new List<(BackupTarget Target, string Text)>();
                 var results = new List<TargetResult>();
-                // F1: nur ein Lauf von Hand übernimmt einen Zielordner ohne Job-Kennung (Zeitreise)
-                var o = new RunOptions { DryRun = options.DryRun, Full = options.Full, MayClaim = reason == RunReason.Manual };
+                // F1: nur ein Lauf von Hand übernimmt einen Zielordner ohne Job-Kennung bzw. Bindung – und auch er nicht mit NoClaim (das Fenster
+                // fragt dann erst nach, Ruling T3)
+                var o = new RunOptions { DryRun = options.DryRun, Full = options.Full, MayClaim = reason == RunReason.Manual && !options.NoClaim };
                 for (int i = 0; i < targets.Count; i++)
                 {
                     BackupTarget t = targets[i];

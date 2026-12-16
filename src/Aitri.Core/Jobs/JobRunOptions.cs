@@ -6,8 +6,11 @@ namespace Aitri
     /// Wie ein Lauf laufen soll (Spec 4.1, R12): <see cref="DryRun"/> Probelauf (nur zeigen, was geschähe, nichts ändern), <see cref="Full"/>
     /// Abgleichlauf (alles neu vergleichen statt nur Änderungen), <see cref="TargetId"/> nur dieses Ziel (Id des Ziels, leer oder nur Leerraum = alle).
     /// <see cref="Default"/> = echter Lauf aller Ziele. Beides zusammen ist ein Probelauf des Abgleichlaufs: er zeigt alles, was der Abgleich am Ziel löschen würde (wie in 0.7.1).
+    /// <see cref="NoClaim"/>: auch ein Lauf von Hand übernimmt keinen Zielordner, der noch nicht für den Job eingerichtet ist (F1, Ruling T3) –
+    /// das Fenster startet so und fragt erst nach, bevor es ein solches Ziel mit einem Lauf nur dieses Ziels einrichtet. Geht nicht über den
+    /// Kanal (Läufe dort übernehmen ohnehin nur von Hand).
     /// </summary>
-    public sealed record JobRunOptions(bool DryRun = false, bool Full = false, string? TargetId = null)
+    public sealed record JobRunOptions(bool DryRun = false, bool Full = false, string? TargetId = null, bool NoClaim = false)
     {
         /// <summary>Höchstlänge einer Ziel-Id in Zeichen.</summary>
         public const int MaxTargetId = 200;

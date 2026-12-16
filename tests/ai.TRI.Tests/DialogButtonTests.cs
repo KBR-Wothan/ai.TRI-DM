@@ -115,6 +115,8 @@ namespace Aitri.Tests
                 ("_Korrigieren", "_Nein"),
                 // U4: Spiegel-Job löschen
                 ("_Löschen", "B_ehalten"), ("Ab_melden", "B_ehalten"),
+                // Stand 8: Ziel erst nach Rückfrage einrichten (Ruling T3)
+                ("_Einrichten und sichern", "Abbrechen"),
             };
             foreach ((string yes, string no) in pairs)
             {

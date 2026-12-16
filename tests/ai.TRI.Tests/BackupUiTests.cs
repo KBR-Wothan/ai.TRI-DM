@@ -64,8 +64,9 @@ namespace Aitri.Tests
             _ = rt.Commands.ExecuteAsync("backup.open", c);
             TargetJobWindow? first = null;
             Pump.Until(() => (first = main.Host.TargetJobWindowOf(BackupJobDefinition.Art)) != null);
-            _ = rt.Commands.ExecuteAsync("backup.open", main.NewContext());
-            Pump.Until(() => true);
+            Task<bool> again = rt.Commands.ExecuteAsync("backup.open", main.NewContext());
+            Pump.Until(() => again.IsCompleted);
+            Assert.True(again.Result);
             Assert.Same(first, main.Host.TargetJobWindowOf(BackupJobDefinition.Art));
             Assert.Equal("Daten sichern (Resilienz)", first!.Title);
             foreach (string b in new[] { "_Neu …", "_Bearbeiten …", "_Jetzt ausführen", "_Probelauf", "_Abgleichlauf", "_Löschen …", "_Schließen" }) Find(first, b);
@@ -207,13 +208,14 @@ namespace Aitri.Tests
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
             Assert.Empty(w.Rows[0].Unconfirmed);   // Zeitreise braucht keine Bestätigung
             Click(w.Parts.Run);
-            Pump.Until(() => _host.Calls.Contains("run:Platte"));
-            Assert.Equal(["run:Platte"], _host.Calls);   // kein Probelauf
+            Pump.Until(() => _host.Calls.Contains("run:Platte:noclaim"));
+            Assert.Equal(["run:Platte:noclaim"], _host.Calls);   // kein Probelauf; ohne Übernahme eines neuen Zielordners (Ruling T3)
             Assert.DoesNotContain(w.OwnedWindows.OfType<TargetConfirmDialog>(), x => x.IsVisible);
             Pump.Until(() => w.Parts.Full.IsEnabled);
             Click(w.Parts.Full);
-            Pump.Until(() => _host.Calls.Contains("run:Platte:full"));
-            Assert.Equal(["run:Platte", "run:Platte:full"], _host.Calls);
+            Pump.Until(() => _host.Calls.Contains("run:Platte:full:noclaim"));
+            Assert.Equal(["run:Platte:noclaim", "run:Platte:full:noclaim"], _host.Calls);
+            Assert.DoesNotContain(w.OwnedWindows.OfType<Aitri.Dialogs.ConfirmDialog>(), x => x.IsVisible);   // alles eingerichtet: keine Rückfrage
             w.Close();
         }
 
@@ -379,7 +381,9 @@ namespace Aitri.Tests
 
             services.Jobs = _host.Jobs;
             Assert.True(r.CanExecute("backup.open", c));
-            Assert.True(r.ExecuteAsync("backup.new", c).Result);
+            Task<bool> run = r.ExecuteAsync("backup.new", c);
+            Pump.Until(() => run.IsCompleted);
+            Assert.True(run.Result);
             Assert.Equal(["OpenBackupAsync:neu"], ui.Calls);
         }
 
@@ -419,6 +423,153 @@ namespace Aitri.Tests
                         Assert.True(b.Content is string { Length: > 0 } || !string.IsNullOrEmpty(AutomationProperties.GetName(b)), lang + " " + name);
                 }
             }
+        }
+
+        // ---------- Ruling T3: das Fenster richtet ein neues bzw. nicht wiedererkanntes Ziel erst nach einer Rückfrage ein ----------
+
+        /// <summary>Der erste Lauf ohne Übernahme meldet „stick“ als nicht eingerichtet (wie der Lauf: NotConfirmed), „platte“ lief.</summary>
+        BackupJobDefinition ClaimSetup()
+        {
+            BackupJobDefinition j = _host.SaveBackup("Platte", Path.Combine(_host.Root, "platte"), Path.Combine(_host.Root, "stick"));
+            _host.RunResult = (_, o) => !o.NoClaim ? null : new RunResult(RunOutcome.DoneWithErrors, 0, 0, 0, 0, 0, 0, 0, 0m, "", null, Targets:
+            [
+                new TargetResult(j.Targets[0].Id, "platte", TargetOutcome.Ok, 1, 0, 0, 0, 10, "", null),
+                new TargetResult(j.Targets[1].Id, "stick", TargetOutcome.NotConfirmed, 0, 0, 0, 0, 0, "nicht eingerichtet", null),
+            ]);
+            return j;
+        }
+
+        Aitri.Dialogs.ConfirmDialog RunAndWaitForClaimQuestion(TargetJobWindow w)
+        {
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
+            Click(w.Parts.Run);
+            Aitri.Dialogs.ConfirmDialog? d = null;
+            Pump.Until(() => (d = w.OwnedWindows.OfType<Aitri.Dialogs.ConfirmDialog>().FirstOrDefault(x => x.IsVisible)) != null);
+            return d!;
+        }
+
+        [AvaloniaFact]
+        public void BackupWindow_NewTarget_NoClaimWithoutConfirmation_NoMeansNothingWritten()
+        {
+            BackupJobDefinition j = ClaimSetup();
+            TargetJobWindow w = Open();
+            Aitri.Dialogs.ConfirmDialog d = RunAndWaitForClaimQuestion(w);
+            Assert.Equal(["run:Platte:noclaim"], _host.Calls);   // der erste Lauf übernimmt nichts
+            Assert.Contains("„stick“", d.Message);
+            Assert.Contains(j.Targets[1].Path, d.Message);
+            Assert.DoesNotContain("„platte“", d.Message);
+            Assert.True(d.FindControl<Button>("NoButton")!.IsDefault);
+            Click(d.FindControl<Button>("NoButton")!);
+            Pump.Until(() => w.ClaimOffer.IsCompleted);
+            Assert.Equal(["run:Platte:noclaim"], _host.Calls);   // Nein: kein Lauf mit Übernahme
+            Assert.Contains("nichts geschrieben", w.Parts.Status.Text);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void BackupWindow_NewTarget_YesClaimsOnlyThatTarget()
+        {
+            BackupJobDefinition j = ClaimSetup();
+            TargetJobWindow w = Open();
+            Aitri.Dialogs.ConfirmDialog d = RunAndWaitForClaimQuestion(w);
+            Click(d.FindControl<Button>("YesButton")!);
+            Pump.Until(() => w.ClaimOffer.IsCompleted);
+            // genau ein weiterer Lauf: nur das nachgefragte Ziel, mit Übernahme (ohne NoClaim)
+            Assert.Equal(["run:Platte:noclaim", "run:Platte:" + j.Targets[1].Id], _host.Calls);
+            Assert.DoesNotContain(w.OwnedWindows.OfType<Aitri.Dialogs.ConfirmDialog>(), x => x.IsVisible);
+            w.Close();
+        }
+
+        // ein verschlüsseltes Ziel ohne bestätigtes Notfallblatt ist kein „nicht eingerichtet“: keine Rückfrage, keine Übernahme
+        [AvaloniaFact]
+        public void BackupWindow_UnconfirmedEncrypted_NoClaimQuestion()
+        {
+            BackupJobDefinition j = _host.SaveBackup("Platte", Path.Combine(_host.Root, "platte"));
+            j.SecretStamp = "0123456789abcdef";
+            j.Targets.Add(new JobTarget { Name = "Geheim", Path = Path.Combine(_host.Root, "geheim"), Store = TargetStore.Encrypted });
+            _host.Jobs.Save(j, "Platte");
+            _host.RunResult = (_, _) => new RunResult(RunOutcome.DoneWithErrors, 0, 0, 0, 0, 0, 0, 0, 0m, "", null,
+                Targets: [new TargetResult(j.Targets[1].Id, "Geheim", TargetOutcome.NotConfirmed, 0, 0, 0, 0, 0, "Notfallblatt", null)]);
+            TargetJobWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
+            Click(w.Parts.Run);
+            Pump.Until(() => _host.Calls.Count == 1 && w.ClaimOffer.IsCompleted);
+            Assert.Equal(["run:Platte:noclaim"], _host.Calls);
+            Assert.DoesNotContain(w.OwnedWindows.OfType<Aitri.Dialogs.ConfirmDialog>(), x => x.IsVisible);
+            w.Close();
+        }
+
+        // M1: Löschen eines Jobs mit gespeichertem Kennwort, auch ohne verschlüsseltes Ziel: die Frage sagt, dass das Kennwort mitgeht
+        [AvaloniaFact]
+        public void BackupWindow_Delete_PasswordStoredWithoutEncryptedTarget_Warns()
+        {
+            BackupJobDefinition j = _host.SaveBackup("Platte", Path.Combine(_host.Root, "platte"));
+            j.SecretStamp = "0123456789abcdef";
+            _host.Jobs.Save(j, "Platte");
+            TargetJobWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Delete.IsEnabled);
+            Click(w.Parts.Delete);
+            Aitri.Dialogs.ConfirmDialog? d = null;
+            Pump.Until(() => (d = w.OwnedWindows.OfType<Aitri.Dialogs.ConfirmDialog>().FirstOrDefault(x => x.IsVisible)) != null);
+            Assert.Contains("nur noch mit dem Notfallblatt lesbar", d!.Message);
+            Click(d.FindControl<Button>("NoButton")!);
+            Pump.Until(() => !d.IsVisible);
+            Assert.NotNull(_host.Jobs.Get("Platte"));
+            w.Close();
+        }
+
+        // Ruling T2 (M4): hat das gespeicherte Ziel inzwischen eine andere Ablage, bekommt das Ziel des Entwurfs beim Speichern eine neue Id
+        [AvaloniaFact]
+        public void BackupDialog_Save_StoreChangedMeanwhile_NewTargetId()
+        {
+            BackupJobDefinition j = _host.SaveBackup("Platte", Path.Combine(_host.Root, "platte"));
+            string id = j.Targets[0].Id;
+            TargetJobDialog d = Dialog(_host.LoadBackup("Platte"));
+            Assert.True(_host.Jobs.Update(j.Id, x =>
+            {
+                var b = (BackupJobDefinition)x;
+                b.SecretStamp = "0123456789abcdef";
+                b.Targets[0].Store = TargetStore.Encrypted;
+                b.Targets[0].Confirmed = "abcdef0123456789";
+                return true;
+            }));
+            Click(d.Parts.Save);
+            Pump.Until(() => !d.IsVisible);
+            JobTarget saved = Assert.Single(_host.LoadBackup("Platte").Targets);
+            Assert.NotEqual(id, saved.Id);
+            Assert.Equal((TargetStore.TimeTravel, ""), (saved.Store, saved.Confirmed));
+        }
+
+        // „Ort des Ziels ändern“ bei einem Cloud-Ziel: Konto und Ordner aus den Feldern, Id bleibt; ein leeres Ordnerfeld wird abgelehnt (M5)
+        [AvaloniaFact]
+        public void BackupDialog_RelocateCloudTarget_AccountAndFolder_EmptyRefused()
+        {
+            var j = new BackupJobDefinition
+            {
+                Name = "Wolke",
+                Sources = [new JobSource { Path = Path.Combine(_host.Root, "Quelle"), Name = "Quelle" }],
+                Targets = [new JobTarget { Name = "Dropbox", Kind = JobTargetKind.Dropbox, Remote = "dropbox-1", Path = "Sicherung/Alt" }],
+            };
+            _host.Jobs.Save(j, null);
+            _host.AccountList.Add(new CloudAccount("OneDrive", JobTargetKind.OneDrive, "onedrive-1"));
+            TargetJobDialog d = Dialog(_host.LoadBackup("Wolke"));
+            Pump.Until(() => Find(d, "Clou_d-Ziel hinzufügen").IsEnabled);
+            TextBox folder = d.GetLogicalDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == L.T("z. B. Sicherung/Archiv"));
+            d.Parts.Targets.SelectedIndex = 0;
+            Pump.Until(() => d.Options.Relocate.IsEnabled);
+
+            folder.Text = "";
+            Click(d.Options.Relocate);
+            Pump.Until(() => (d.Parts.Error.Text ?? "").Contains("oberste Ebene des Kontos"));
+            Assert.Equal(("dropbox-1", "Sicherung/Alt"), (d.Draft.Targets[0].Remote, d.Draft.Targets[0].Path));
+
+            folder.Text = "/Sicherung/Neu/";
+            Click(d.Options.Relocate);
+            Pump.Until(() => d.Draft.Targets[0].Path == "Sicherung/Neu");
+            JobTarget t = d.Draft.Targets[0];
+            Assert.Equal((j.Targets[0].Id, JobTargetKind.OneDrive, "onedrive-1"), (t.Id, t.Kind, t.Remote));
+            Assert.Contains("bleibt am alten Ort", d.Options.Effects.Text);
+            d.Close();
         }
     }
 }

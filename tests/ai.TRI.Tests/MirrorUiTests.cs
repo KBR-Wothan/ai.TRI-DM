@@ -53,10 +53,14 @@ namespace Aitri.Tests
         public readonly HashSet<string> Busy = new(StringComparer.OrdinalIgnoreCase);
         public bool IsBusy(string jobName) => Busy.Contains(jobName);
 
-        public Task StartRunAsync(string jobName, JobRunOptions options)
+        /// <summary>Ergebnis eines echten Laufs (z. B. ein Ziel noch nicht eingerichtet); null = kein Ergebnis.</summary>
+        public Func<string, JobRunOptions, RunResult?>? RunResult;
+
+        public Task<RunResult?> StartRunAsync(string jobName, JobRunOptions options)
         {
-            Calls.Add("run:" + jobName + (options.Full ? ":full" : "") + (options.DryRun ? ":dry" : "") + (options.TargetId is { } t ? ":" + t : ""));
-            return Task.CompletedTask;
+            Calls.Add("run:" + jobName + (options.Full ? ":full" : "") + (options.DryRun ? ":dry" : "") + (options.NoClaim ? ":noclaim" : "")
+                + (options.TargetId is { } t ? ":" + t : ""));
+            return Task.FromResult(RunResult?.Invoke(jobName, options));
         }
 
         public void CancelRun(string jobName) => Calls.Add("cancel:" + jobName);
