@@ -1145,6 +1145,10 @@ namespace Aitri.Resilienz.Tests
             Assert.True(t.Outcome == TargetOutcome.QuotaFull, Show(r));
             Assert.StartsWith(FullText, t.Detail.Split(" – ", 2)[1]);
             Assert.Contains("versionen", r.Summary);
+            // der erste Satz steht nur einmal im Protokoll (nicht noch einmal vor der Meldung von rclone)
+            string log = File.ReadAllText(t.LogPath);
+            Assert.Equal(1, log.Split("Am Ziel ist kein Platz mehr frei.").Length - 1);
+            Assert.Contains("rclone meldet", log);
             Assert.False(File.Exists(partial));
             Assert.Empty(Directory.GetFiles(ziel, "*.csam-partial", SearchOption.AllDirectories));
 

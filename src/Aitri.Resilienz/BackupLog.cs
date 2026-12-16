@@ -175,7 +175,7 @@ namespace Aitri.Resilienz
 
     /// <summary>
     /// Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1] für Aufträge alter Art (jobs.json). Rückgabe 0 / 3 / 4 / 5 /
-    /// 13-19 (siehe ExitCode). Spiegelziele haben hier keine Erstlauf-Bestätigung (R4): Ein echter Lauf lehnt sie ab (19), ein Probelauf geht.
+    /// 13-19 (siehe ExitCode). Einen Zielordner ohne Job-Kennung übernimmt dieser Weg nie (F1, ohne Fenster). Spiegelziele haben hier keine Erstlauf-Bestätigung (R4): Ein echter Lauf lehnt sie ab (19), ein Probelauf geht.
     /// </summary>
     public static class BackupCli
     {
@@ -237,7 +237,8 @@ namespace Aitri.Resilienz
                         refused = true;
                         continue;
                     }
-                    var rep = BackupRunner.Run(job, t, new RunOptions { Full = full, DryRun = dry }, new Progress(), held);
+                    // F1: ein Lauf über die Kommandozeile hat kein Fenster – er übernimmt nie einen Zielordner ohne Job-Kennung
+                    var rep = BackupRunner.Run(job, t, new RunOptions { Full = full, DryRun = dry, MayClaim = false }, new Progress(), held);
                     string local = null;
                     try { local = BackupLog.WriteLocal(rep); }
                     catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll nicht geschrieben: {0}", ex.Message)); }
@@ -251,6 +252,7 @@ namespace Aitri.Resilienz
                     Console.WriteLine(L.F("{0} -> {1}: {2}", job.Name, t.Name, BackupLog.ResultText(rep.Result)));
                     if (local != null) Console.WriteLine(local);
                     if (remote != null) Console.WriteLine(remote);
+                    if (rep.Unclaimed) Console.WriteLine(rep.Errors[0]);
 
                     results.Add(rep.Result);
                 }

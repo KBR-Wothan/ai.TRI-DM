@@ -4165,3 +4165,4 @@
 5050	Log not written at the target
 5051	The emergency sheet for the target “{0}” has not been confirmed yet. Create and confirm the emergency sheet in the “Back up data” window.
 5052	The target “{0}” has not been set up yet or was not recognized (e.g. a different drive with the same letter). Start it once by hand in the “Back up data” window with “Run now”.
+5053	There is no space on this computer's own drive for the interim state of the backup (data folder or temp folder): {0}

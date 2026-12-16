@@ -31,14 +31,45 @@ namespace Aitri.Resilienz.Tests
             dir.Dispose();
         }
 
-        BackupJob MakeJob(params string[] targets)
+        BackupJob MakeJob(params string[] targets) => MakeJob(true, targets);
+
+        /// <summary>Ein Auftrag in jobs.json; <paramref name="claim"/>: vorhandene Zielordner tragen schon seine Job-Kennung (wie nach einem
+        /// Lauf von Hand) – --cli job übernimmt keinen Ordner ohne sie (F1).</summary>
+        BackupJob MakeJob(bool claim, params string[] targets)
         {
             var j = new BackupJob { Name = "Test" };
             j.AddSource(src);
             int n = 0;
             foreach (string t in targets) j.Targets.Add(new BackupTarget { Name = "Z" + (++n), Path = t });
             BackupJobStore.Save(new List<BackupJob> { j });
+            if (claim) foreach (string t in targets) if (Directory.Exists(t)) Claim(j, t);
             return j;
+        }
+
+        static void Claim(BackupJob j, string target)
+        {
+            Directory.CreateDirectory(Path.Combine(target, "_archivemanager"));
+            File.WriteAllText(Path.Combine(target, "_archivemanager", "job.txt"), "#CSAM-JOB 1\r\n" + j.Id + "\r\n" + j.Name + "\r\n");
+        }
+
+        // F1: --cli job läuft ohne Fenster – einen Zielordner ohne Job-Kennung übernimmt es nie (nichts geschrieben, Grund auf stdout); ein
+        // Probelauf geht, ein schon gebundener Ordner läuft
+        [Fact]
+        public void Cli_UnboundTarget_Refused_NothingWritten()
+        {
+            string z1 = Path.Combine(dir.Path, "z1");
+            Directory.CreateDirectory(z1);
+            dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
+            var job = MakeJob(false, z1);
+            string o;
+            Assert.Equal(13, Cli("Test", out o));
+            Assert.Empty(Directory.GetFileSystemEntries(z1));
+            Assert.Contains(L.T("Der Zielordner ist noch nicht für diesen Job eingerichtet – ein Lauf ohne Fenster übernimmt keinen Ordner."), o);
+            Assert.Equal(0, Cli("Test", out o, "dryrun=1"));
+            Assert.Empty(Directory.GetFileSystemEntries(z1));
+            Claim(job, z1);
+            Assert.Equal(0, Cli("Test", out o));
+            Assert.True(File.Exists(Path.Combine(z1, "aktuell", "Docs", "a.txt")));
         }
 
         int Cli(string name, out string output, params string[] kv)
@@ -111,7 +142,7 @@ namespace Aitri.Resilienz.Tests
             string z1 = Path.Combine(dir.Path, "z1");
             Directory.CreateDirectory(z1);
             dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
-            var job = MakeJob(z1);
+            var job = MakeJob(false, z1);
             string o;
             Assert.Equal(0, Cli("Test", out o, "dryrun=1"));
             Assert.Empty(Directory.GetFileSystemEntries(z1));
@@ -274,6 +305,7 @@ namespace Aitri.Resilienz.Tests
 
             j.Targets.Insert(0, new BackupTarget { Name = "Z", Path = z1 });
             BackupJobStore.Save(new List<BackupJob> { j });
+            Claim(j, z1);
             Assert.Equal(19, Cli("Test", out o));   // die Zeitreise läuft, das Spiegelziel nicht
             Assert.Contains("Test -> Z: ", o);
             Assert.Empty(Directory.GetFileSystemEntries(sp));

@@ -32,6 +32,7 @@ namespace Aitri.Resilienz.Tests
             BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             BackupRunner.TestLister = null;
+            BackupRunner.FreeBytes = BackupRunner.DefaultFreeBytes;
             dir.Dispose();
         }
 
@@ -1257,6 +1258,53 @@ namespace Aitri.Resilienz.Tests
             AssertOk(Run(job, 3));
             Assert.Equal("eins, geändert", File.ReadAllText(Akt(@"Docs\a.txt")));
             Assert.Equal("neu", File.ReadAllText(Akt(@"Docs\b.txt")));
+        }
+
+        // Korrektur I1: „kaum noch Platz nach einem Fehler“ heißt nur dann „Ziel voll“, wenn der Lauf das Ziel schon ändert – eine Ablehnung der
+        // Zielbindung (fremder Job, restic-Ordner) auf einem fast vollen Datenträger bleibt „Fehlgeschlagen“ mit ihrem Grund, ohne „versionen“
+        [Fact]
+        public void RefusedTarget_NearlyFullDisk_FailedWithReason_NoVersionenHint()
+        {
+            Src("a.txt", "eins", M1);
+            var a = Job();
+            AssertOk(Run(a, 1));
+            var ziel = Bytes(dst);
+            BackupTarget tb;
+            var b = OtherJob(out tb);
+            BackupRunner.FreeBytes = path => 0;
+            var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(2) }, new Progress());
+            Assert.Equal(BackupResult.Failed, r.Result);
+            Assert.Equal(new[] { ForeignMsg(a) }, r.Errors.ToArray());
+            var dry = BackupRunner.Run(b, tb, new RunOptions { Now = T(3), DryRun = true }, new Progress());
+            Assert.Equal(BackupResult.Failed, dry.Result);
+            Assert.DoesNotContain(dry.Errors, e => e.Contains("versionen"));
+            Assert.Equal(ziel, Bytes(dst));
+
+            string other = Path.Combine(dir.Path, "restic");
+            Directory.CreateDirectory(Path.Combine(other, "keys"));
+            File.WriteAllText(Path.Combine(other, "config"), "restic");
+            var tr = new BackupTarget { Name = "R", Path = other };
+            var rr = BackupRunner.Run(Job(), tr, new RunOptions { Now = T(4) }, new Progress());
+            Assert.Equal(BackupResult.Failed, rr.Result);
+            Assert.DoesNotContain(rr.Errors, e => e.Contains("versionen"));
+        }
+
+        // Korrektur I2: „Datenträger voll“ aus System.IO betrifft das eigene Laufwerk (Datenordner, Temp-Dateien), nicht das Ziel – eigener Text,
+        // „Fehlgeschlagen“, kein Hinweis auf versionen; der nächste Lauf setzt fort
+        [Fact]
+        public void LocalDiskFull_Failed_OwnText()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "eins, geändert", M2);
+            var r = Run(job, 2, failAfter: "localfull");
+            Assert.Equal(BackupResult.Failed, r.Result);
+            string err = Assert.Single(r.Errors);
+            Assert.StartsWith(L.F("Auf dem eigenen Laufwerk ist kein Platz für den Zwischenstand der Sicherung (Datenordner oder Temp-Ordner): {0}", ""), err);
+            Assert.DoesNotContain("versionen", err);
+            AssertOk(Run(job, 3));
+            Assert.Equal("eins, geändert", File.ReadAllText(Akt(@"Docs\a.txt")));
         }
 
         [Fact]

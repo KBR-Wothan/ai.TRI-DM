@@ -187,9 +187,21 @@ namespace Aitri.Resilienz
         static void CheckFreeSpace(Dest d, long bytes)
         {
             long? free = FreeAt(d);
-            if (free == null || free.Value >= bytes + FreeReserve) return;
+            if (free == null || free.Value >= bytes + FreeReserve)
+            {
+                // ab hier ändert der Lauf das Ziel: erst jetzt heißt „kaum noch Platz nach einem Fehler“ auch „Ziel voll“
+                d.Changing = true;
+                return;
+            }
             throw new RunFailed(BackupLog.TargetFullText(StoreMode.TimeTravel) + " "
                 + L.F("Frei: {0}, nötig: {1}.", Fmt.Size(free.Value), Fmt.Size(bytes + FreeReserve)), RcloneProblem.QuotaFull);
+        }
+
+        // Ein Schreibfehler „Datenträger voll“ (Windows 0x70/0x27) beim Schreiben ans Ziel: „Ziel voll“. Heute schreibt der Lauf ans Ziel nur
+        // über rclone (Fehlertext, Call) – diesen Weg nimmt nur der Testhaken FailAfter = "diskfull" beim Kopieren bzw. Abgleichen.
+        static RunFailed TargetDiskFull()
+        {
+            return new RunFailed(BackupLog.TargetFullText(StoreMode.TimeTravel), RcloneProblem.QuotaFull);
         }
 
         internal sealed class Source
@@ -221,6 +233,8 @@ namespace Aitri.Resilienz
             public readonly TargetKind Kind;
             // Pfad des Ziels (lokal, UNC; bei Cloud-Zielen der Ordner beim Anbieter) – für den freien Platz
             public readonly string Path;
+            // Zeitreise: die Vorabprüfung ist bestanden, der Lauf ändert das Ziel (CheckFreeSpace)
+            public bool Changing;
             readonly RunReport rep;
             readonly HashSet<string> dups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             List<string> stands;
@@ -408,9 +422,11 @@ namespace Aitri.Resilienz
             catch (OperationCanceledException) { rep.Cancelled = true; rep.Errors.Add(L.T("Abgebrochen.")); }
             catch (Exception ex)
             {
-                rep.Errors.Add(ex.Message);
-                // U17: Windows meldet „Datenträger voll“ (lokale Schreibzugriffe, Testhaken FailAfter = "diskfull")
-                if (IsDiskFull(ex)) problem = RcloneProblem.QuotaFull;
+                // „Datenträger voll“ direkt aus System.IO betrifft nur dieses Laufwerk (Datenordner mit dem Zwischenstand, Temp-Dateien) – das
+                // Ziel schreibt der Lauf nur über rclone. Eigener Text, Ergebnis bleibt „Fehlgeschlagen“ (nicht „Ziel voll“)
+                rep.Errors.Add(IsDiskFull(ex)
+                    ? L.F("Auf dem eigenen Laufwerk ist kein Platz für den Zwischenstand der Sicherung (Datenordner oder Temp-Ordner): {0}", ex.Message)
+                    : ex.Message);
             }
             finally
             {
@@ -419,7 +435,8 @@ namespace Aitri.Resilienz
             }
 
             // F3: Ziel voll, sprachunabhängig – gescheitert ohne erkannte Fehlerart, und am lokalen oder Netz-Ziel ist (fast) kein Platz mehr frei
-            if (rep.Errors.Count > 0 && problem == RcloneProblem.None && !rep.Cancelled && !rep.Unclaimed)
+            // Nur, wenn der Lauf das Ziel schon änderte (Vorabprüfung bestanden): nie bei Ablehnungen der Zielbindung, Probeläufen, Spiegeln
+            if (rep.Errors.Count > 0 && problem == RcloneProblem.None && !rep.Cancelled && !rep.Unclaimed && d.Changing)
             {
                 long? free = FreeAt(d);
                 if (free != null && free.Value < FreeReserve) problem = RcloneProblem.QuotaFull;
@@ -427,8 +444,19 @@ namespace Aitri.Resilienz
             // Ziel voll am lokalen oder Netz-Ziel: der Hinweis (bei Zeitreise: ältere Fassungen in „versionen“) als erste Meldung
             if (problem == RcloneProblem.QuotaFull && d.Fs.IsLocal)
             {
-                string full = BackupLog.TargetFullText(target.Mode);
-                if (!rep.Errors.Exists(e => e.StartsWith(full, StringComparison.Ordinal))) rep.Errors.Insert(0, full);
+                string full = BackupLog.TargetFullText(target.Mode), first = BackupLog.TargetFullText(StoreMode.Mirror);
+                if (!rep.Errors.Exists(e => e.StartsWith(full, StringComparison.Ordinal)))
+                {
+                    // die Meldung von rclone beginnt schon mit dem ersten Satz („Am Ziel ist kein Platz mehr frei.“): einmal, mit dem Hinweis
+                    int i = rep.Errors.FindIndex(e => e.StartsWith(first, StringComparison.Ordinal));
+                    if (i < 0) rep.Errors.Insert(0, full);
+                    else
+                    {
+                        string rest = rep.Errors[i].Substring(first.Length);
+                        rep.Errors.RemoveAt(i);
+                        rep.Errors.Insert(0, full + rest);
+                    }
+                }
             }
 
             rep.End = DateTime.Now;
@@ -648,6 +676,7 @@ namespace Aitri.Resilienz
             CheckFreeSpace(d, need);
 
             // 5. Verschiebeliste sichern, dann versionieren
+            if (o.FailAfter == @"localfull") throw DiskFullForTest();   // Testhaken: eigenes Laufwerk voll (Datenordner)
             if (planned.Count > 0) WriteLocalAtomic(openPath, s => MoveJournal.Write(s, planned));
             var moveFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             p.Text = L.T("Versioniere geänderte und gelöschte Dateien …");
@@ -694,7 +723,7 @@ namespace Aitri.Resilienz
                 args.AddRange(PartialArgs(d));
                 var r = Transfer(d, state, PartialRules(dest, lines), () =>
                 {
-                    if (o.FailAfter == @"diskfull") throw DiskFullForTest();
+                    if (o.FailAfter == @"diskfull") throw TargetDiskFull();
                     return Counted(p, SizeOf(grp.Value), false, () => RunWithList(d, p, listPath, lines, args, rep));
                 });
                 var failed = new HashSet<string>(r.FailedRel, StringComparer.OrdinalIgnoreCase);
@@ -910,7 +939,7 @@ namespace Aitri.Resilienz
                     args.AddRange(PartialArgs(d));
                     r = Transfer(d, state, PartialRules(dest, null), () =>
                     {
-                        if (o.FailAfter == @"diskfull") throw DiskFullForTest();
+                        if (o.FailAfter == @"diskfull") throw TargetDiskFull();
                         return Counted(p, estimate[src.Name], true, () => Call(d, p, args, rep));
                     });
                 }
@@ -1456,13 +1485,13 @@ namespace Aitri.Resilienz
                 // sofort, ohne abzuschließen; der nächste setzt fort.
                 var problem = RcloneErrors.Classify(r);
                 // F3: Ziel voll, auch wenn rclone den Fehler einer Datei zuordnet und der Text unbekannt ist (Sprache): am lokalen oder
-                // Netz-Ziel ist (fast) kein Platz mehr frei
-                if (problem == RcloneProblem.None)
+                // Netz-Ziel ist (fast) kein Platz mehr frei. Nur, wenn der Lauf das Ziel schon ändert (Vorabprüfung bestanden; Dest.Changing)
+                if (problem == RcloneProblem.None && d.Changing)
                 {
                     long? free = FreeAt(d);
                     if (free != null && free.Value < FreeReserve) problem = RcloneProblem.QuotaFull;
                 }
-                bool account =problem == RcloneProblem.AuthExpired || problem == RcloneProblem.QuotaFull || problem == RcloneProblem.Blocked;
+                bool account = problem == RcloneProblem.AuthExpired || problem == RcloneProblem.QuotaFull || problem == RcloneProblem.Blocked;
                 if (unexplained || account)
                     throw new RunFailed(RcloneErrors.Describe(r, problem, d.Kind), problem, r);
             }
