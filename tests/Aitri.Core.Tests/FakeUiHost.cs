@@ -326,6 +326,12 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        public Task OpenBackupAsync(bool newJob = false)
+        {
+            Calls.Add(nameof(OpenBackupAsync) + (newJob ? ":neu" : ""));
+            return Task.CompletedTask;
+        }
+
         public Task OpenTasksAsync()
         {
             Calls.Add(nameof(OpenTasksAsync));

@@ -818,17 +818,17 @@ namespace Aitri.Tests
         }
 
         [AvaloniaFact]
-        public void PlannedItems_Disabled()
+        public void MenuItems_Verteilen_Resilienz_NoPlaceholder()
         {
             using var env = new TestEnv();
             var (w, _) = Open(env);
             MenuItem[] verteilen = Entries(Tops(w)[4]);
             Assert.Equal(new object?[] { "mirror.open", "mirror.new" }, verteilen.Select(m => m.Tag).ToArray());   // U4: Spiegeln ist da
+            // Stand 8: „Daten sichern“ ist da, kein Platzhalter mehr (Trennlinie zwischen Prüfen und Sichern)
             MenuItem[] resilienz = Entries(Tops(w)[5]);
-            Assert.Equal(new object?[] { "check.audit", "check.auditFolder", null }, resilienz.Select(m => m.Tag).ToArray());
-            Assert.Equal(new[] { "Daten sichern (kommt noch)" }, resilienz.Where(m => m.Tag == null).Select(m => (string)m.Header!).ToArray());
-            Assert.False(resilienz[2].IsEnabled);
-            Assert.True(resilienz[0].IsEnabled);
+            Assert.Equal(new object?[] { "check.audit", "check.auditFolder", "backup.open", "backup.new" }, resilienz.Select(m => m.Tag).ToArray());
+            Assert.Single(Tops(w)[5].Items.OfType<Separator>());
+            Assert.All(resilienz, m => Assert.True(m.IsEnabled, m.Tag as string));
             CloseMenus(w);
             w.Close();
         }

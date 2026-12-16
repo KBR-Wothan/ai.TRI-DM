@@ -29,6 +29,8 @@ namespace Aitri.Tests
         // ein leerer Einstellungsort für die Spiegel-Fenster (nur ihre Knöpfe zählen hier)
         static FakeTargetJobHost? _mirror;
         static FakeTargetJobHost Mirror => _mirror ??= new FakeTargetJobHost();
+        static FakeTargetJobHost? _backup;
+        static FakeTargetJobHost Backup => _backup ??= new FakeTargetJobHost(BackupJobDefinition.Art);
 
         static IEnumerable<Button> Buttons(Control root) => root.GetLogicalDescendants().OfType<Button>();
 
@@ -95,6 +97,9 @@ namespace Aitri.Tests
                 ("TargetJobDialog", new TargetJobDialog(null, Mirror)),
                 ("AccountDialog", new AccountDialog(Mirror, null, [])),
                 ("AccountsWindow", new AccountsWindow(Mirror)),
+                // Stand 8: dieselben Fenster nach Art „sichern“
+                ("TargetJobWindow sichern", new TargetJobWindow(Backup)),
+                ("TargetJobDialog sichern", new TargetJobDialog(null, Backup)),
                 // R4: Bestätigung vor dem ersten Lauf (ein Ziel bestätigbar, eines nicht)
                 ("TargetConfirmDialog", new TargetConfirmDialog("NAS", [
                     new TargetPreview("a", "Platte", "0123456789abcdef", "in Ordnung", true, 1, 2, 1, ["Docs/alt.txt"], []),

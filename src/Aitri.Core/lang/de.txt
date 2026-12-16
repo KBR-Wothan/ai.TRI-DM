@@ -2781,7 +2781,6 @@
 2852	Ziele & Aufgaben
 2853	Daten verteilen
 2855	Resilienz
-2857	Daten sichern (kommt noch)
 2859	Abkuerzungen
 2860	AbkuerzungenAus
 2861	AbkuerzungenIdeen
@@ -4985,3 +4984,57 @@
 5152	Das Kennwort ist geändert. Bitte jetzt das neue Notfallblatt speichern und bestätigen – das alte gilt nicht mehr.
 5153	Das neue Kennwort ist abgelegt. An {0} öffnet das alte Kennwort die Sicherung weiter, und das ließ sich nicht vermerken – kein Lauf entfernt es von selbst. Sobald das neue Notfallblatt gespeichert und bestätigt ist, lässt es sich mit restic und dem neuen Kennwort entfernen (Befehle wie auf dem Notfallblatt): {1}.
 5154	Das Kennwort ist geändert. Am Ziel {0} öffnet auch das alte Kennwort die Sicherung weiter, bis das neue Notfallblatt bestätigt ist und der nächste Lauf dort den alten Schlüssel entfernt.
+5155	backup.open
+5156	backup.new
+5157	{0} Stände, letzter {1}
+5158	{0} Stände
+5159	Prüfsumme wirkt bei verschlüsselten Zielen nicht (restic vergleicht Inhalte ohnehin).
+5160	Beim Anstecken des Laufwerks s_ichern
+5161	Dafür muss ai.TRI im Infobereich laufen.
+5162	mi_t Zeitreise
+5163	vers_chlüsselt
+5164	Neues Ziel mit anderer Abla_ge …
+5165	Ort des Ziels ände_rn …
+5166	Ablage neuer Ziele:
+5167	Mit Zeitreise: am Ziel lesbar; was ersetzt oder gelöscht wird, wandert nach „versionen“.
+5168	Verschlüsselt: am Ziel nur mit dem Kennwort des Jobs lesbar; der Anbieter sieht weder Datei- noch Ordnernamen.
+5169	Verschlüsselt – kommt mit dem nächsten Schritt.
+5170	Ordnerziel: einen anderen Ordner wählen. Cloud-Ziel: Konto und Ordner beim Anbieter unten eintragen.
+5171	Die Ablage eines vorhandenen Ziels lässt sich nicht umschalten – dafür ein neues Ziel mit der anderen Ablage anlegen.
+5172	Sobald das Laufwerk eines Ziels angesteckt wird, sichert ai.TRI in dieses Ziel – nur, wenn es das Ziel an seiner Kennzeichendatei wiedererkennt.
+5173	{0} – Notfallblatt nicht bestätigt
+5174	Den Ort eines verschlüsselten Ziels zu ändern kommt mit dem nächsten Schritt.
+5175	Bitte zuerst unten ein Cloud-Konto wählen und den Ordner beim Anbieter eintragen.
+5176	Ablage neuer Ziele: {0} – jetzt unten Konto und Ordner wählen und „Cloud-Ziel hinzufügen“.
+5177	Daten sichern (Resilienz)
+5178	Sicherungs-Jobs
+5179	Noch kein Sicherungs-Job – mit „Neu …“ anlegen.
+5180	{0}: noch nie gesichert
+5181	Den gewählten Job jetzt sichern (im Hintergrund)
+5182	Zeigt, was ein Lauf jetzt sichern würde – ohne etwas zu ändern
+5183	Jetzt sichern und dabei Quelle und Ziel vollständig vergleichen – findet auch, was am Ziel fehlt oder von Hand geändert wurde. Dauert länger.
+5184	Neuer Sicherungs-Job
+5185	Sicherungs-Job „{0}“
+5186	Den Sicherungs-Job „{0}“ löschen? Die Sicherungen an den Zielen bleiben unverändert.
+5187	Jeder Ordner kommt als eigener Unterordner ins Ziel. Was in der Quelle ersetzt wird oder verschwindet, bleibt am Ziel als ältere Fassung erhalten.
+5188	Ein Zielordner gehört genau einem Job. Mit Zeitreise bleibt die Sicherung lesbar; Ersetztes und Gelöschtes wandert nach „versionen“.
+5189	Ein neues Ziel richtet der erste Lauf von Hand („Jetzt ausführen“) ein – ein Lauf nach Zeitplan übernimmt nie einen fremden Ordner.
+5190	z. B. Sicherung/Archiv
+5191	Je Zeile ein Name, Muster (* und ?) oder Teilpfad, der nicht gesichert wird
+5192	Dateien, die OneDrive „bei Bedarf“ nur online hält, zum Sichern herunterladen; sonst werden sie übergangen.
+5193	Bei jedem Start von ai.TRI einmal sichern.
+5194	Name: am Ziel ändert sich nichts. Das Notfallblatt bleibt bestätigt; mit dem neuen Namen lässt es sich neu erzeugen.
+5195	Name: am Ziel ändert sich nichts.
+5196	Quellen: gilt ab dem nächsten Lauf. Eine entfernte Quelle bleibt am Ziel in „aktuell“ bzw. in den älteren Ständen.
+5197	Ausschlüsse, Ballast, Online-Dateien: gilt ab dem nächsten Lauf; schon Gesichertes bleibt.
+5198	Neues Ziel „{0}“: einmal von Hand mit „Jetzt ausführen“ starten – erst danach sichert es auch nach Zeitplan.
+5199	Ziel „{0}“: der neue Ort muss dieselbe Sicherung enthalten; danach das Notfallblatt neu bestätigen.
+5200	Ziel „{0}“: neuer Ordner, neue Bindung beim nächsten Lauf von Hand – die bisherige Sicherung bleibt am alten Ort.
+5201	Ziel „{0}“ entfernt: die Sicherung dort bleibt unverändert.
+5202	Zeitplan, Anstecken, Prüfsumme: gilt ab dem nächsten Lauf.
+5203	{0}: Notfallblatt nicht bestätigt
+5204	Die Sicherung am Ziel bleibt und ist nur noch mit dem Notfallblatt lesbar.
+5205	Sichern gibt es bisher nur unter Windows.
+5206	sichern sicherung backup zeitreise versionen verschlüsselt restic usb platte laufwerk anstecken resilienz archiv
+5207	Daten sichern …
+5208	Daten sichern: neuer Job …

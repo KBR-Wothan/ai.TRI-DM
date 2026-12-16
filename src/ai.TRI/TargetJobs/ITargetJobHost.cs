@@ -6,8 +6,17 @@ using Avalonia.Controls;
 
 namespace Aitri.Views
 {
-    /// <summary>Stand eines Ziels nach dem letzten echten Lauf (ohne Probeläufe): Ergebnis übersetzt, Zeitpunkt, ausführliches Protokoll.</summary>
-    public sealed record TargetRunState(string TargetId, string Result, DateTime? When, string? LogPath, bool Ok);
+    /// <summary>
+    /// Stand eines Ziels nach dem letzten echten Lauf (ohne Probeläufe): Ergebnis übersetzt, Zeitpunkt, ausführliches Protokoll. <see cref="Stands"/>:
+    /// nur bei verschlüsselten Zielen, Zahl der Stände und letzter Stand (<see cref="StandsText"/>), wie der letzte gelungene Lauf sie vorfand.
+    /// </summary>
+    public sealed record TargetRunState(string TargetId, string Result, DateTime? When, string? LogPath, bool Ok, string? Stands = null)
+    {
+        /// <summary>„12 Stände, letzter 2026-12-16 10:00“ (Ortszeit); ohne Zeitpunkt nur die Zahl.</summary>
+        public static string StandsText(int count, DateTime? last) => last is DateTime t
+            ? L.F("{0} Stände, letzter {1}", count, t.ToString(@"yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture))
+            : L.F("{0} Stände", count);
+    }
 
     /// <summary>
     /// Ergebnis des Probelaufs eines Ziels (R4): Fingerabdruck, den der Probelauf las (<see cref="TargetJob.Fingerprint"/>; bestätigt wird nur,
@@ -25,11 +34,23 @@ namespace Aitri.Views
     public sealed record CloudAccount(string Name, JobTargetKind Kind, string Remote);
 
     /// <summary>
-    /// Was die Fenster von „Daten verteilen › Spiegeln“ (Plan U4) von ai.TRI brauchen: Jobs, Läufe, Probelauf, Verlauf, Konten, Prüfungen
+    /// Was die Fenster der Jobs mit Zielen – „Daten verteilen › Spiegeln“ (Plan U4) und „Resilienz › Daten sichern“, eines je Art – von ai.TRI brauchen: Jobs, Läufe, Probelauf, Verlauf, Konten, Prüfungen
     /// des Sicherungskerns. Die Fenster selbst kennen den Kern nicht (testbar ohne Windows).
     /// </summary>
     public interface ITargetJobHost
     {
+        /// <summary>Die Art der Jobs dieses Fensters: „spiegeln“ oder „sichern“ (<see cref="TargetJobTexts.Mirror"/>, <see cref="TargetJobTexts.Backup"/>).</summary>
+        string Kind { get; }
+
+        /// <summary>Ein neuer, leerer Job dieser Art (<see cref="MirrorJob"/> bzw. <see cref="BackupJobDefinition"/>).</summary>
+        TargetJob NewJob();
+
+        /// <summary>
+        /// Warum ein echter Lauf das Ziel auslässt (nicht bestätigt; bei „sichern“: Notfallblatt nicht bestätigt), mit dem Weg dorthin – derselbe
+        /// Text wie im Lauf.
+        /// </summary>
+        string NotConfirmedText(TargetJob job, JobTarget target);
+
         JobStore Jobs { get; }
 
         /// <summary>Läuft (oder wartet) der Job hier gerade?</summary>

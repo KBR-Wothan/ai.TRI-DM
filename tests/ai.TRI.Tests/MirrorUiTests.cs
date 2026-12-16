@@ -29,11 +29,17 @@ namespace Aitri.Tests
         /// <summary>Wird nach dem Probelauf aufgerufen (z. B. um den Job inzwischen zu ändern).</summary>
         public Action? AfterDry;
 
-        public FakeTargetJobHost()
+        /// <summary><paramref name="kind"/>: „spiegeln“ (Vorgabe) oder „sichern“ – welche Jobs die Fenster zeigen und anlegen.</summary>
+        public FakeTargetJobHost(string kind = "spiegeln")
         {
+            Kind = kind;
             Directory.CreateDirectory(Root);
             Jobs = new JobStore(Root);
         }
+
+        public string Kind { get; }
+        public TargetJob NewJob() => Kind == BackupJobDefinition.Art ? new BackupJobDefinition() : new MirrorJob();
+        public string NotConfirmedText(TargetJob job, JobTarget t) => "Grund " + t.Name;
 
         public void Dispose()
         {
@@ -123,6 +129,17 @@ namespace Aitri.Tests
         }
 
         public MirrorJob Load(string name) => (MirrorJob)Jobs.Get(name)!;
+
+        /// <summary>Ein gespeicherter Job „sichern“ mit Zeitreise-Zielen (Ordner) und einer Quelle.</summary>
+        public BackupJobDefinition SaveBackup(string name, params string[] targets)
+        {
+            var j = new BackupJobDefinition { Name = name, Sources = [new JobSource { Path = Path.Combine(Root, "Quelle"), Name = "Quelle" }] };
+            foreach (string t in targets) j.Targets.Add(new JobTarget { Name = Path.GetFileName(t), Path = t });
+            Jobs.Save(j, null);
+            return j;
+        }
+
+        public BackupJobDefinition LoadBackup(string name) => (BackupJobDefinition)Jobs.Get(name)!;
     }
 
     /// <summary>Anmeldung nach Drehbuch: jeder Start/Send geht zum nächsten Schritt (Phase, Auswahl); merkt Antworten, Abbruch, Aufräumen.</summary>

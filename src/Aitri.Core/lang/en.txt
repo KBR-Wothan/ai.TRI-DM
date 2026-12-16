@@ -2433,7 +2433,6 @@
 2852	Goals & tasks
 2853	Distribute data
 2855	Resilience
-2857	Back up data (coming soon)
 2865	The long form must not start with #.
 2866	Long and short form must not contain any of these characters: \\ / : * ? \" < > | =
 2867	The short form must be shorter than the long form.
@@ -4263,3 +4262,55 @@
 5152	The password has been changed. Please save and confirm the new emergency sheet now – the old one is no longer valid.
 5153	The new password has been stored. At {0}, the old password still opens the backup, and this could not be recorded – no run removes it by itself. Once the new emergency sheet has been saved and confirmed, it can be removed with restic and the new password (commands as on the emergency sheet): {1}.
 5154	The password has been changed. At the target {0} the old password also still opens the backup until the new emergency sheet is confirmed and the next run removes the old key there.
+5157	{0} snapshots, latest {1}
+5158	{0} snapshots
+5159	Checksum has no effect on encrypted targets (restic compares contents anyway).
+5160	Back up when the dr_ive is connected
+5161	For this, ai.TRI must be running in the notification area.
+5162	wit_h time travel
+5163	encr_ypted
+5164	New target with other stora_ge …
+5165	Change target _location …
+5166	Storage for new targets:
+5167	With time travel: readable at the target; whatever is replaced or deleted moves to “versionen”.
+5168	Encrypted: readable at the target only with the job's password; the provider sees neither file nor folder names.
+5169	Encrypted – coming with the next step.
+5170	Folder target: choose another folder. Cloud target: enter account and folder at the provider below.
+5171	The storage of an existing target cannot be switched – add a new target with the other storage instead.
+5172	As soon as the drive of a target is connected, ai.TRI backs up into this target – only if it recognizes the target by its marker file.
+5173	{0} – emergency sheet not confirmed
+5174	Changing the location of an encrypted target is coming with the next step.
+5175	Please first choose a cloud account below and enter the folder at the provider.
+5176	Storage for new targets: {0} – now choose account and folder below and “Add cloud target”.
+5177	Back up data (Resilience)
+5178	Backup jobs
+5179	No backup job yet – create one with “New …”.
+5180	{0}: never backed up
+5181	Back up the selected job now (in the background)
+5182	Shows what a run would back up now – without changing anything
+5183	Back up now and compare source and target completely – also finds what is missing at the target or was changed by hand. Takes longer.
+5184	New backup job
+5185	Backup job “{0}”
+5186	Delete the backup job “{0}”? The backups at the targets remain unchanged.
+5187	Each folder becomes its own subfolder in the target. Whatever is replaced or disappears in the source is kept at the target as an older version.
+5188	A target folder belongs to exactly one job. With time travel the backup stays readable; replaced and deleted files move to “versionen”.
+5189	The first manual run (“Run now”) sets up a new target – a scheduled run never takes over a foreign folder.
+5190	e.g. Backup/Archive
+5191	One name, pattern (* and ?) or partial path per line that is not backed up
+5192	Download files that OneDrive keeps online only (“on demand”) for the backup; otherwise they are skipped.
+5193	Back up once every time ai.TRI starts.
+5194	Name: nothing changes at the target. The emergency sheet stays confirmed; it can be recreated with the new name.
+5195	Name: nothing changes at the target.
+5196	Sources: applies from the next run. A removed source stays at the target in “aktuell” or in the older snapshots.
+5197	Exclusions, clutter, online files: apply from the next run; what is already backed up stays.
+5198	New target “{0}”: start it once by hand with “Run now” – only then does it also back up on schedule.
+5199	Target “{0}”: the new location must contain the same backup; then confirm the emergency sheet again.
+5200	Target “{0}”: new folder, new binding at the next manual run – the previous backup stays at the old location.
+5201	Target “{0}” removed: the backup there remains unchanged.
+5202	Schedule, drive connection, checksum: apply from the next run.
+5203	{0}: emergency sheet not confirmed
+5204	The backup at the target remains and can then only be read with the emergency sheet.
+5205	Backing up is only available on Windows so far.
+5206	back up backup time travel versions encrypted restic usb disk drive connect resilience archive
+5207	Back up data …
+5208	Back up data: new job …

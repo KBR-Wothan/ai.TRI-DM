@@ -14,17 +14,28 @@ namespace Aitri
 {
     public sealed partial class UiHost
     {
-        TargetJobWindow? _mirror;
+        // ein Fenster je Art („spiegeln“, „sichern“)
+        readonly Dictionary<string, TargetJobWindow> _targetJobWindows = new(StringComparer.Ordinal);
 
         /// <summary>
-        /// „Daten verteilen › Spiegeln“ (Plan U4): das Fenster der Spiegel-Jobs; ist es offen, kommt es nach vorn. <paramref name="newJob"/>
-        /// (<c>mirror.new</c>): danach gleich einen neuen Job anlegen. Nur unter Windows (der Spiegel-Lauf ruft Windows direkt auf).
+        /// „Daten verteilen › Spiegeln“ (Plan U4) – leitet an <see cref="OpenTargetJobsAsync"/> weiter. <paramref name="newJob"/> (<c>mirror.new</c>):
+        /// danach gleich einen neuen Job anlegen.
         /// </summary>
-        public async Task OpenMirrorAsync(bool newJob = false)
+        public Task OpenMirrorAsync(bool newJob = false) => OpenTargetJobsAsync(TargetJobTexts.Mirror, newJob);
+
+        /// <summary>„Resilienz › Daten sichern“ (Spec 4.12) – leitet an <see cref="OpenTargetJobsAsync"/> weiter (<c>backup.open</c>, <c>backup.new</c>).</summary>
+        public Task OpenBackupAsync(bool newJob = false) => OpenTargetJobsAsync(TargetJobTexts.Backup, newJob);
+
+        /// <summary>
+        /// Das Fenster der Jobs mit Zielen der Art <paramref name="kind"/> („spiegeln“ oder „sichern“), eines je Art; ist es offen, kommt es nach
+        /// vorn. <paramref name="newJob"/>: danach gleich einen neuen Job anlegen. Nur unter Windows (der Lauf ruft Windows direkt auf).
+        /// </summary>
+        public async Task OpenTargetJobsAsync(string kind, bool newJob = false)
         {
             if (!OperatingSystem.IsWindows())
             {
-                Notify(L.T("Spiegeln gibt es bisher nur unter Windows."), error: true);
+                Notify(kind == TargetJobTexts.Backup ? L.T("Sichern gibt es bisher nur unter Windows.") : L.T("Spiegeln gibt es bisher nur unter Windows."),
+                    error: true);
                 return;
             }
             if (_rt.Services.Jobs is not { } jobs)
@@ -32,14 +43,14 @@ namespace Aitri
                 Notify(L.T("Jobs lassen sich hier nicht einrichten."), error: true);
                 return;
             }
-            if (_mirror is not { IsVisible: true } w)
+            if (!_targetJobWindows.TryGetValue(kind, out TargetJobWindow? w) || !w.IsVisible)
             {
-                w = new TargetJobWindow(new TargetJobHost(this, jobs));
-                w.Closed += (_, _) =>
+                var created = new TargetJobWindow(new TargetJobHost(this, jobs, kind));
+                created.Closed += (_, _) =>
                 {
-                    if (ReferenceEquals(_mirror, w)) _mirror = null;
+                    if (_targetJobWindows.TryGetValue(kind, out TargetJobWindow? open) && ReferenceEquals(open, created)) _targetJobWindows.Remove(kind);
                 };
-                _mirror = w;
+                _targetJobWindows[kind] = w = created;
                 w.Show();
             }
             else
@@ -50,28 +61,35 @@ namespace Aitri
             if (newJob) await w.NewAsync();
         }
 
-        /// <summary>Das offene Spiegel-Fenster, sonst null (für Tests).</summary>
-        internal TargetJobWindow? TargetJobWindow => _mirror is { IsVisible: true } w ? w : null;
+        /// <summary>Das offene Fenster der Art <paramref name="kind"/>, sonst null (für Tests).</summary>
+        internal TargetJobWindow? TargetJobWindowOf(string kind) => _targetJobWindows.TryGetValue(kind, out TargetJobWindow? w) && w.IsVisible ? w : null;
 
         /// <summary>
-        /// Was das Spiegel-Fenster von ai.TRI bekommt: Jobs, Läufe und Probeläufe mit Laufoptionen in diesem Prozess (Warteschlange, E18), Verlauf
-        /// über den Sicherungskern.
+        /// Was das Fenster der Jobs mit Zielen einer Art („spiegeln“, „sichern“) von ai.TRI bekommt: Jobs, Läufe und Probeläufe mit Laufoptionen in
+        /// diesem Prozess (Warteschlange, E18; von Hand gestartet, also <see cref="RunReason.Manual"/>), Verlauf über den Sicherungskern.
         /// </summary>
         [SupportedOSPlatform("windows")]
         sealed class TargetJobHost : ITargetJobHost
         {
             readonly UiHost _ui;
 
-            public TargetJobHost(UiHost ui, JobStore jobs)
+            public TargetJobHost(UiHost ui, JobStore jobs, string kind)
             {
                 _ui = ui;
                 Jobs = jobs;
+                Kind = kind;
                 if (ui._rt.Services.Host is { } host)
                 {
                     host.Started += name => RunChanged?.Invoke(name);
                     host.Finished += (name, _) => RunChanged?.Invoke(name);
                 }
             }
+
+            public string Kind { get; }
+
+            public TargetJob NewJob() => Kind == TargetJobTexts.Backup ? new BackupJobDefinition() : new MirrorJob();
+
+            public string NotConfirmedText(TargetJob job, JobTarget target) => TargetJobRunner.NotConfirmedText(job, target);
 
             public JobStore Jobs { get; }
 
@@ -124,8 +142,16 @@ namespace Aitri
                 foreach (JobTarget t in job.Targets)
                     if (RunHistory.LastReal(id, t.Id) is { } e)
                         list.Add(new TargetRunState(t.Id, BackupLog.ResultText(e.Result), e.End.Year > 1 ? e.End : e.Start,
-                            string.IsNullOrEmpty(e.LogPath) ? null : e.LogPath, e.Result is BackupResult.Ok or BackupResult.Warnings));
+                            string.IsNullOrEmpty(e.LogPath) ? null : e.LogPath, e.Result is BackupResult.Ok or BackupResult.Warnings, Stands(job, t)));
                 return list;
+            }
+
+            /// <summary>Verschlüsseltes Ziel: Zahl und letzter Stand, wie der letzte gelungene Lauf sie vorfand (staende.txt, ohne restic).</summary>
+            static string? Stands(TargetJob job, JobTarget t)
+            {
+                if (t.Store != TargetStore.Encrypted || ResticRunner.LastInfo(job.Id.ToString(@"N"), t.Id) is not { } info) return null;
+                DateTime? last = info.Last is DateTime d ? (d.Kind == DateTimeKind.Utc ? d.ToLocalTime() : d) : null;
+                return TargetRunState.StandsText(info.Snapshots, last);
             }
 
             public IReadOnlyList<CloudAccount> Accounts() =>
@@ -147,7 +173,13 @@ namespace Aitri
             {
                 string state = Path.Combine(BackupPaths.DataDir, @"stand", job.Id.ToString(@"N"));
                 try { if (Directory.Exists(state)) Directory.Delete(state, recursive: true); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { AppLog.Warn(@"Spiegel: Stand nicht entfernt: " + e.Message); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { AppLog.Warn(@"Job mit Zielen: Stand nicht entfernt: " + e.Message); }
+                // „sichern“: das Kennwort geht mit dem Job (Spec 4.5; die Frage vor dem Löschen sagt es)
+                if (job is BackupJobDefinition && _ui._rt.Services.JobSecrets is { } secrets)
+                {
+                    try { secrets.Delete(job.Id); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { AppLog.Warn(@"Job mit Zielen: Kennwort nicht entfernt: " + e.Message); }
+                }
             }
 
             public async Task<string?> PickFolderAsync(Window owner, string title)

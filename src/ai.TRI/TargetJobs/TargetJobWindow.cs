@@ -16,12 +16,20 @@ using Avalonia.Threading;
 
 namespace Aitri.Views
 {
-    /// <summary>Eine Zeile der Liste: der Job, sein Zustand, Stand je Ziel, läuft er gerade.</summary>
-    public sealed record TargetJobRow(TargetJob Job, JobStatus? Status, IReadOnlyList<TargetRunState> Targets, bool Busy, bool FullPending = false)
+    /// <summary>
+    /// Eine Zeile der Liste: der Job, sein Zustand, Stand je Ziel, läuft er gerade. <paramref name="Reasons"/>: je nicht bestätigtem Ziel (Id) der
+    /// Grund, wie ihn der Lauf nennt (bei „sichern“; ein Spiegel erklärt die Bestätigung selbst).
+    /// </summary>
+    public sealed record TargetJobRow(TargetJob Job, JobStatus? Status, IReadOnlyList<TargetRunState> Targets, bool Busy, bool FullPending = false,
+        IReadOnlyDictionary<string, string>? Reasons = null)
     {
-        /// <summary>Die Ziele, die vor dem nächsten echten Lauf bestätigt werden müssen (R4) – ein Lauf ohne Fenster lässt sie aus.</summary>
+        /// <summary>
+        /// Die Ziele, die vor dem nächsten echten Lauf bestätigt werden müssen (R4; bei „sichern“ nur verschlüsselte: Notfallblatt) – ein Lauf
+        /// ohne Fenster lässt sie aus.
+        /// </summary>
         public IReadOnlyList<TargetUnconfirmed> Unconfirmed { get; } = Job.Targets.Where(t => !Job.IsConfirmed(t))
-            .Select(t => new TargetUnconfirmed(t.Id, TargetJob.DisplayName(t), t.Confirmed.Length > 0)).ToList();
+            .Select(t => new TargetUnconfirmed(t.Id, TargetJob.DisplayName(t), t.Confirmed.Length > 0, Job is BackupJobDefinition,
+                Reasons != null && Reasons.TryGetValue(t.Id, out string? why) ? why : null)).ToList();
 
         /// <summary>Kopfzeile: Name, bei einem Lauf „läuft …“.</summary>
         public string Head => Busy ? L.F("{0} – läuft …", Job.Name) : Job.Name;
@@ -54,31 +62,40 @@ namespace Aitri.Views
         };
     }
 
-    /// <summary>Ein noch nicht bestätigtes Ziel (R4): neu (nie bestätigt) oder seit der Bestätigung an Ort bzw. Quellen geändert.</summary>
-    public sealed record TargetUnconfirmed(string TargetId, string Name, bool Changed)
+    /// <summary>
+    /// Ein noch nicht bestätigtes Ziel (R4): neu (nie bestätigt) oder seit der Bestätigung an Ort bzw. Quellen geändert. <paramref name="Sheet"/>:
+    /// verschlüsseltes Ziel von „sichern“ – bestätigt wird das Notfallblatt. <paramref name="Reason"/>: Grund vom Lauf (null = der des Spiegels).
+    /// </summary>
+    public sealed record TargetUnconfirmed(string TargetId, string Name, bool Changed, bool Sheet = false, string? Reason = null)
     {
         /// <summary>Kurz für die Liste.</summary>
-        public string Text => L.F("{0}: nicht bestätigt", Name);
+        public string Text => Sheet ? L.F("{0}: Notfallblatt nicht bestätigt", Name) : L.F("{0}: nicht bestätigt", Name);
 
         /// <summary>Warum, und was zu tun ist (Tooltip, Detail, Bildschirmleser).</summary>
-        public string Why => (Changed
+        public string Why => Reason ?? ((Changed
             ? L.T("Ort oder Quellen haben sich seit der Bestätigung geändert.")
             : L.T("Neues Ziel – noch nie bestätigt."))
-            + " " + L.T("Ein Spiegel löscht am Ziel, was nicht in der Quelle ist: Ein echter Lauf (auch nach Zeitplan) lässt dieses Ziel aus, bis „Jetzt ausführen“ einen Probelauf gezeigt hat und er bestätigt ist.");
+            + " " + L.T("Ein Spiegel löscht am Ziel, was nicht in der Quelle ist: Ein echter Lauf (auch nach Zeitplan) lässt dieses Ziel aus, bis „Jetzt ausführen“ einen Probelauf gezeigt hat und er bestätigt ist."));
     }
 
     /// <summary>
-    /// „Daten verteilen › Spiegeln“ (Plan U4): die Spiegel-Jobs mit letztem Lauf und Zeitplan, darunter der Stand je Ziel. Neu, Bearbeiten
+    /// Fenster der Jobs mit Zielen, eines je Art (<see cref="ITargetJobHost.Kind"/>; Texte aus <see cref="TargetJobTexts"/>): „Daten verteilen ›
+    /// Spiegeln“ (Plan U4) bzw. „Resilienz › Daten sichern“ (Spec 4.12). Die Jobs der Art mit letztem Lauf und Zeitplan, darunter der Stand je
+    /// Ziel. Neu, Bearbeiten
     /// (<see cref="TargetJobDialog"/>), Jetzt ausführen und Abgleichlauf (Lauf mit Laufoptionen in diesem Prozess über die Warteschlange, E18:
     /// Fortschritt dort, „Abbrechen“ bricht ihn ab), Probelauf (zeigt, was ein Lauf täte, ohne etwas zu ändern; abbrechbar), Löschen, Protokoll und
     /// Zielordner öffnen. Die Liste folgt den Läufen von selbst.
     /// Erstlauf-Bestätigung (R4): Hat der Job unbestätigte Ziele, starten „Jetzt ausführen“ und „Abgleichlauf“ zuerst einen Probelauf für sie
     /// und zeigen <see cref="TargetConfirmDialog"/>; erst nach „Bestätigen“ wird der Fingerabdruck gespeichert (nur wenn er noch dem des
     /// Probelaufs entspricht) und der Lauf gestartet. Die Liste nennt unbestätigte Ziele mit Grund.
+    /// „sichern“: Zeitreise-Ziele laufen ohne Probelauf und ohne Bestätigung (U10; der Lauf von Hand richtet ein neues Ziel ein, F1); ein
+    /// verschlüsseltes Ziel ohne bestätigtes Notfallblatt lässt der Lauf aus (Grund vom Host). Die Zielzeile nennt die Ablage, bei
+    /// verschlüsselten Zielen Zahl und letzten Stand.
     /// </summary>
     public sealed class TargetJobWindow : Window
     {
         readonly ITargetJobHost _host;
+        readonly TargetJobTexts _texts;
         readonly ListBox _list = new();
         readonly TextBlock _detail = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 36 };
         readonly TextBox _dry = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, FontFamily = new FontFamily(@"Consolas, Menlo, monospace"), IsVisible = false, Height = 220 };
@@ -105,7 +122,8 @@ namespace Aitri.Views
         public TargetJobWindow(ITargetJobHost host)
         {
             _host = host ?? throw new ArgumentNullException(nameof(host));
-            Title = L.T("Spiegeln (Daten verteilen)");
+            _texts = TargetJobTexts.For(host.Kind);
+            Title = _texts.WindowTitle;
             Width = 980;
             Height = 680;
             MinWidth = 640;
@@ -113,7 +131,8 @@ namespace Aitri.Views
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             if (Application.Current?.TryFindResource(@"AitriWindowBackground", out object? bg) == true && bg is IBrush b) Background = b;
 
-            AutomationProperties.SetName(_list, L.T("Spiegel-Jobs"));
+            AutomationProperties.SetName(_list, _texts.ListName);
+            AutomationProperties.SetName(_dry, L.T("Probelauf"));
             _list.ItemTemplate = new FuncDataTemplate<TargetJobRow>((r, _) =>
             {
                 var s = new StackPanel { Margin = new Thickness(2, 3) };
@@ -133,9 +152,9 @@ namespace Aitri.Views
             _list.SelectionChanged += (_, _) => ShowDetail();
             _list.DoubleTapped += async (_, _) => await EditAsync();
 
-            ToolTip.SetTip(_run, L.T("Den gewählten Job jetzt spiegeln (im Hintergrund)"));
-            ToolTip.SetTip(_dryRun, L.T("Zeigt, was ein Lauf jetzt kopieren und löschen würde – ohne etwas zu ändern"));
-            ToolTip.SetTip(_full, L.T("Jetzt spiegeln und dabei Quelle und Ziel vollständig vergleichen – findet auch, was am Ziel von Hand geändert oder gelöscht wurde. Dauert länger."));
+            ToolTip.SetTip(_run, _texts.RunTip);
+            ToolTip.SetTip(_dryRun, _texts.DryRunTip);
+            ToolTip.SetTip(_full, _texts.FullTip);
             ToolTip.SetTip(_accounts, L.T("Cloud-Konten einrichten, neu anmelden oder abmelden"));
             ToolTip.SetTip(_log, L.T("Das ausführliche Protokoll des letzten Laufs zum gewählten Ziel"));
             _new.Click += async (_, _) => await NewAsync();
@@ -214,7 +233,8 @@ namespace Aitri.Views
                     IReadOnlyList<TargetJobRow> rows;
                     try
                     {
-                        rows = await Task.Run(() => store.All().OfType<MirrorJob>().Select(j => new TargetJobRow(j, Status(store, j), History(j), _host.IsBusy(j.Name), FullPending(j))).ToList());
+                        rows = await Task.Run(() => store.All().OfType<TargetJob>().Where(Mine)
+                            .Select(j => new TargetJobRow(j, Status(store, j), History(j), _host.IsBusy(j.Name), FullPending(j), Reasons(j))).ToList());
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
@@ -226,7 +246,7 @@ namespace Aitri.Views
                     _list.ItemsSource = rows;
                     int i = keep is Guid id ? rows.ToList().FindIndex(r => r.Job.Id == id) : -1;
                     _list.SelectedIndex = i >= 0 ? i : rows.Count > 0 ? 0 : -1;
-                    if (rows.Count == 0) ShowStatus(L.T("Noch kein Spiegel-Job – mit „Neu …“ anlegen."), false);
+                    if (rows.Count == 0) ShowStatus(_texts.Empty, false);
                     ShowDetail();
                 }
                 while (_reload && !_closed);
@@ -236,6 +256,18 @@ namespace Aitri.Views
                 _loading = false;
                 UpdateButtons();
             }
+        }
+
+        /// <summary>Ein Job der Art dieses Fensters?</summary>
+        bool Mine(TargetJob j) => TargetJobTexts.KindOf(j) == _texts.Kind;
+
+        /// <summary>Bei „sichern“: je nicht bestätigtem Ziel der Grund, wie ihn der Lauf nennt; sonst null (der Spiegel erklärt es selbst).</summary>
+        IReadOnlyDictionary<string, string>? Reasons(TargetJob j)
+        {
+            if (j is not BackupJobDefinition) return null;
+            var reasons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (JobTarget t in j.Unconfirmed()) reasons[t.Id] = _host.NotConfirmedText(j, t);
+            return reasons;
         }
 
         static JobStatus? Status(JobStore store, TargetJob j)
@@ -268,10 +300,15 @@ namespace Aitri.Views
             foreach (JobTarget t in r.Job.Targets)
             {
                 TargetRunState? s = r.Targets.FirstOrDefault(x => x.TargetId == t.Id);
+                // bei „sichern“ mit der Ablage (Spec 4.12), bei verschlüsselten Zielen dazu Zahl und letzter Stand
+                string target = _texts.IsBackup
+                    ? L.F("{0} – {1}", TargetJobDialog.TargetText(t), TargetJobTexts.StoreText(t.Store))
+                    : TargetJobDialog.TargetText(t);
                 string line = s == null
-                    ? L.F("{0}: noch nie gespiegelt", TargetJobDialog.TargetText(t))
-                    : L.F("{0}: {1} ({2})", TargetJobDialog.TargetText(t), s.Result,
+                    ? string.Format(CultureInfo.CurrentCulture, _texts.NeverRun, target)
+                    : L.F("{0}: {1} ({2})", target, s.Result,
                         s.When is DateTime w ? w.ToString("g", CultureInfo.CurrentCulture) : "–");
+                if (s?.Stands is { Length: > 0 } stands) line = L.F("{0} – {1}", line, stands);
                 if (r.Unconfirmed.FirstOrDefault(u => u.TargetId == t.Id) is { } open) line = L.F("{0} – nicht bestätigt: {1}", line, open.Why);
                 lines.Add(line);
             }
@@ -298,22 +335,54 @@ namespace Aitri.Views
             _status.Foreground = error ? Brushes.Firebrick : null;
         }
 
-        /// <summary>Neuer Job (auch über <c>mirror.new</c>): Dialog, danach die Liste mit ihm gewählt.</summary>
+        /// <summary>Neuer Job (auch über <c>mirror.new</c> bzw. <c>backup.new</c>): Dialog, danach die Liste mit ihm gewählt.</summary>
         public async Task NewAsync()
         {
-            TargetJob? j = await new TargetJobDialog(null, _host).ShowDialog<TargetJob?>(this);
+            var d = new TargetJobDialog(null, _host);
+            TargetJob? j = await d.ShowDialog<TargetJob?>(this);
             if (j == null) return;
-            ShowStatus(L.F("„{0}“ gespeichert.", j.Name), false);
+            Saved(j, d.SavedEffects);
             await ReloadAsync(j.Id);
         }
 
+        /// <summary>
+        /// Bearbeiten: auf dem gespeicherten Stand (frisch gelesen, nicht dem der Liste – z. B. nach einem Kennwortwechsel mit neuem Kennwortstand).
+        /// </summary>
         async Task EditAsync()
         {
             if (Selected is not { } r || r.Busy) return;
-            TargetJob? j = await new TargetJobDialog(r.Job, _host).ShowDialog<TargetJob?>(this);
+            TargetJob? job = await ReadAsync(r.Job.Name);
+            if (job == null || _closed) return;
+            var d = new TargetJobDialog(job, _host);
+            TargetJob? j = await d.ShowDialog<TargetJob?>(this);
             if (j == null) return;
-            ShowStatus(L.F("„{0}“ gespeichert.", j.Name), false);
+            Saved(j, d.SavedEffects);
             await ReloadAsync(j.Id);
+        }
+
+        /// <summary>Statuszeile nach dem Speichern: gespeichert, dazu was die Änderung mit Vorhandenem macht (Spec 4.2).</summary>
+        void Saved(TargetJob j, IReadOnlyList<string> effects) =>
+            ShowStatus(string.Join(" ", [L.F("„{0}“ gespeichert.", j.Name), .. effects]), false);
+
+        /// <summary>Liest den gespeicherten Job dieser Art (im Hintergrund); fehlt er oder ist er nicht lesbar: Grund in der Statuszeile, null.</summary>
+        async Task<TargetJob?> ReadAsync(string name)
+        {
+            JobStore store = _host.Jobs;
+            TargetJob? job;
+            try { job = await Task.Run(() => store.Get(name) as TargetJob); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                ShowStatus(L.F("Die Jobs ließen sich nicht lesen: {0}", e.Message), true);
+                return null;
+            }
+            if (_closed) return null;
+            if (job == null || !Mine(job))
+            {
+                ShowStatus(L.F("Den Job „{0}“ gibt es nicht mehr.", name), true);
+                await ReloadAsync();
+                return null;
+            }
+            return job;
         }
 
         /// <summary>Abbrechen: den Probelauf des Fensters, sonst die Läufe des gewählten Jobs in diesem Prozess (was erledigt ist, bleibt).</summary>
@@ -354,22 +423,25 @@ namespace Aitri.Views
         async Task StartCoreAsync(TargetJobRow r, bool full)
         {
             JobStore store = _host.Jobs;
-            MirrorJob? job;
-            try { job = await Task.Run(() => store.Get(r.Job.Name) as MirrorJob); }   // der gespeicherte Stand, nicht der der Liste
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                ShowStatus(L.F("Die Jobs ließen sich nicht lesen: {0}", e.Message), true);
-                return;
-            }
-            if (_closed) return;
-            if (job == null)
-            {
-                ShowStatus(L.F("Den Job „{0}“ gibt es nicht mehr.", r.Job.Name), true);
-                await ReloadAsync();
-                return;
-            }
+            TargetJob? job = await ReadAsync(r.Job.Name);   // der gespeicherte Stand, nicht der der Liste
+            if (job == null || _closed) return;
             IReadOnlyList<JobTarget> open = job.Problem() == null ? job.Unconfirmed() : [];
-            if (open.Count > 0 && !await ConfirmFirstRunAsync(store, job, open, full)) return;
+            if (job is BackupJobDefinition)
+            {
+                // „sichern“: Zeitreise-Ziele laufen ohne Probelauf und ohne Bestätigung (U10; der Lauf von Hand richtet ein neues Ziel ein, F1).
+                // Ein verschlüsseltes Ziel ohne bestätigtes Notfallblatt lässt der Lauf aus – läuft sonst keines, wird nichts gestartet.
+                if (open.Count > 0)
+                {
+                    string why = string.Join(" ", open.Select(t => _host.NotConfirmedText(job, t)));
+                    if (open.Count == job.Targets.Count)
+                    {
+                        ShowStatus(why, true);
+                        return;
+                    }
+                    ShowStatus(why, false);
+                }
+            }
+            else if (open.Count > 0 && !await ConfirmFirstRunAsync(store, job, open, full)) return;
             await _host.StartRunAsync(job.Name, full ? new JobRunOptions(Full: true) : JobRunOptions.Default);
             await ReloadAsync();
         }
@@ -470,9 +542,11 @@ namespace Aitri.Views
         async Task DeleteAsync()
         {
             if (Selected is not { } r || r.Busy) return;
-            bool yes = await ConfirmDialog.AskAsync(this,
-                L.F("Den Spiegel-Job „{0}“ löschen? Die Zielordner und ihre Dateien bleiben unverändert.", r.Job.Name),
-                L.T("_Löschen"), L.T("B_ehalten"), yesIsDefault: false);
+            string question = string.Format(CultureInfo.CurrentCulture, _texts.DeleteQuestion, r.Job.Name);
+            // mit dem Job geht sein Kennwort (Spec 4.5): das muss die Frage sagen
+            if (r.Job is BackupJobDefinition { HasEncrypted: true })
+                question += " " + L.T("Die Sicherung am Ziel bleibt und ist nur noch mit dem Notfallblatt lesbar.");
+            bool yes = await ConfirmDialog.AskAsync(this, question, L.T("_Löschen"), L.T("B_ehalten"), yesIsDefault: false);
             if (!yes) return;
             JobStore store = _host.Jobs;
             try

@@ -279,6 +279,12 @@ namespace Aitri
         /// </summary>
         Task OpenMirrorAsync(bool newJob = false);
 
+        /// <summary>
+        /// „Resilienz › Daten sichern“ (Spec 4.12) öffnen – oder, ist das Fenster schon offen, nach vorn holen. <paramref name="newJob"/>: danach gleich
+        /// einen neuen Sicherungs-Job anlegen.
+        /// </summary>
+        Task OpenBackupAsync(bool newJob = false);
+
         /// <summary>Wahl eines Jobs, wenn es mehrere gibt (Befehle des Belegeingangs); liefert den gewählten Namen, null = abgebrochen.</summary>
         Task<string?> PickJobAsync(IReadOnlyList<string> jobNames);
 
