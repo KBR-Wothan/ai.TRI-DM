@@ -96,6 +96,24 @@ namespace Aitri.Resilienz.Tests
             Assert.Contains(L.T("Abgleichlauf"), File.ReadAllText(r.LogPath));
         }
 
+        // Verlaufsart laut Kern: gleicht er ohne Option ab (erster Lauf, liegende Marke – auch eine alte Anforderung aus 0.7.0/0.7.1), steht
+        // der Lauf als Abgleichlauf im Verlauf
+        [Fact]
+        public void History_KindFromCore_FirstRunAndOldMarkAreFull()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel);
+            string id = j.Targets[0].Id;
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);   // erster Lauf: der Kern gleicht ab
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);   // danach regulär
+            string mark = Path.Combine(BackupPaths.DataDir, "stand", BackupId(j), id, "abgleich.txt");
+            File.WriteAllText(mark, "angefordert");            // Anforderung, wie sie 0.7.0/0.7.1 schrieb
+            Assert.True(MirrorJobRunner.FullPending(j));
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);
+            Assert.Equal([RunKind.Full, RunKind.Regular, RunKind.Full], RunHistory.Read(BackupId(j), id).Select(e => e.Kind));
+            Assert.False(MirrorJobRunner.FullPending(j));
+        }
+
         [Fact]
         public void DryRun_ChangesNothing_NoStatus()
         {

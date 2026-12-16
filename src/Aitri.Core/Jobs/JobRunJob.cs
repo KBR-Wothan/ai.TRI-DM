@@ -51,7 +51,16 @@ namespace Aitri
 
         protected internal override async Task RunAsync(JobContext ctx)
         {
-            RunResult r = await _host.RunAsync(_jobName, _reason, _options, new ToContext(ctx), ctx.Token).ConfigureAwait(false);
+            RunResult r;
+            try { r = await _host.RunAsync(_jobName, _reason, _options, new ToContext(ctx), ctx.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (!ctx.Token.IsCancellationRequested)
+            {
+                // der Lauf wurde am Host abgebrochen (JobHost.Cancel, z. B. „Abbrechen“ im Fenster): der Auftrag gilt als abgebrochen wie
+                // nach „Abbrechen“ in der Warteschlange, nicht als gescheitert
+                Owner?.Cancel(this);
+                ctx.Token.ThrowIfCancellationRequested();
+                throw;
+            }
             Volatile.Write(ref _result, r);
             if (r.Outcome == RunOutcome.Done) return;
             AddIssue(new JobIssue(r.LogPath ?? _jobName, r.Summary));

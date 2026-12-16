@@ -29,7 +29,9 @@ OneDrive oder Google Drive.
 - [ ] „Abgleichlauf“ → in der Warteschlange „Name: Abgleichlauf“ mit Ziel x/y, Datei und Bytes; danach ist die Datei am Ziel wieder da.
 - [ ] Großen Abgleichlauf starten, in der Warteschlange (oder mit „Abbrechen“ im Fenster) abbrechen → Verlauf „abgebrochen“, Detail
       „Der nächste Lauf ist ein Abgleichlauf“; der nächste „Jetzt ausführen“ gleicht ab, danach ist der Hinweis weg.
-- [ ] Während `… --cli job "Name"` läuft, im Fenster „Jetzt ausführen“ → Warteschlange zeigt „wartet auf anderen Lauf“, danach läuft er.
+- [ ] Während `… --cli job "Anderer"` (ein **anderer** Spiegel-Job) läuft, im Fenster „Jetzt ausführen“ für „Name“ → Warteschlange zeigt
+      „wartet auf anderen Lauf“, danach läuft er. Läuft dagegen **derselbe** Job über die Kommandozeile, entfällt der Lauf sofort
+      („Der Job … läuft gerade – dieser Lauf entfällt.“).
 
 ## D. Cloud-Konten
 

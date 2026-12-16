@@ -83,6 +83,25 @@ namespace Aitri.Core.Tests
             Assert.Equal(JobState.Cancelled, Assert.Single(s.Queue!.Jobs).State);
         }
 
+        // „Abbrechen“ im Fenster bricht den Lauf am Host ab (JobHost.Cancel): der Auftrag endet als abgebrochen, nicht als gescheitert
+        // mit einer Meldung von .NET
+        [Fact]
+        public async Task StartHere_HostCancel_JobCancelledNotFailed()
+        {
+            var (s, runner) = Services();
+            runner.Hold = true;
+            JobRuns.StartHere(s, "Belege", JobRunOptions.Default, (_, _) => { });
+            await runner.WaitForCallsAsync(1);
+            JobRunJob job = Assert.IsType<JobRunJob>(Assert.Single(s.Queue!.Jobs));
+
+            Assert.True(s.Host!.Cancel("Belege"));
+            await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            Assert.Equal(JobState.Cancelled, job.State);
+            Assert.Empty(job.Issues);
+            Assert.Null(job.Result);
+            await FakeJobRunner.Until(() => !s.Host.IsBusy("Belege"));
+        }
+
         [Fact]
         public async Task RunHere_WithoutHost_Throws()
         {

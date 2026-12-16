@@ -191,10 +191,12 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 (Daten verteilen)“ laufen jetzt in diesem Prozess als Auftrag in der **Warteschlange** von ai.TRI: Sie zeigt das Ziel („Ziel 2/3: NAS – …“), die
 gerade übertragene Datei und die Bytes samt Restzeit. Ein **echter Lauf lässt sich abbrechen** – in der Warteschlange oder mit
 „Abbrechen“ im Fenster; was erledigt ist, bleibt, das laufende Ziel steht im Verlauf als „abgebrochen“, die übrigen Ziele beginnen nicht,
-und alle Sperren werden frei. Läuft gerade ein anderer Spiegel- oder Sicherungslauf (z. B. über die Kommandozeile), **wartet** ein von Hand
-gestarteter Lauf sichtbar („wartet auf anderen Lauf“, abbrechbar) und beginnt, sobald der andere fertig ist. Läufe nach **Zeitplan**, beim
-Start von ai.TRI und über die Kommandozeile (`--job`, `--cli job`) warten nicht: Sie entfallen dann ohne Spuren (kein Verlauf, kein Protokoll, letzter Lauf
-unverändert) und werden vom Zeitplaner **bald wiederholt**. Lässt sich die Sperrdatei nicht öffnen, endet der Lauf mit einer klaren
+und alle Sperren werden frei. Läuft gerade ein **anderer** Spiegel-Job oder Sicherungsauftrag (z. B. über die Kommandozeile),
+**wartet** ein von Hand gestarteter Lauf sichtbar („wartet auf anderen Lauf“, abbrechbar) und beginnt, sobald der andere fertig ist; läuft
+**derselbe** Job schon in einem anderen Prozess, entfällt der Lauf sofort („Der Job … läuft gerade – dieser Lauf entfällt.“). Läufe nach
+**Zeitplan**, beim Start von ai.TRI und über die Kommandozeile warten nicht: Sie entfallen ohne Spuren (kein Verlauf, kein Protokoll,
+letzter Lauf unverändert). Nur Läufe nach Zeitplan versucht der Zeitplaner **bald erneut**; ein Lauf beim Start wird nicht wiederholt,
+`--job` endet mit 3 und `--cli job` mit 15 („läuft bereits“). Lässt sich die Sperrdatei nicht öffnen, endet der Lauf mit einer klaren
 Meldung, statt zu warten. Ein Lauf eines **einzelnen Ziels** (`--cli job … ziel=…`) zählt nicht als Termin des Jobs und ersetzt in der
 Meldung nur die Zeile dieses Ziels – Warnungen der anderen Ziele bleiben stehen. Der Probelauf schreibt Verlauf („Probelauf“) und
 Protokoll, ändert aber nie den Zustand des Jobs und zählt nie als Termin. Der Abgleichlauf ist jetzt eine Option des Laufs selbst statt
