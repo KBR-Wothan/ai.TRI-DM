@@ -43,7 +43,7 @@ namespace Aitri
     /// Ereignisse des Hosts kommen auf Threads des Pools und gehen über den Dispatcher auf den UI-Thread; Dateien, Kanal und Prozesse nie auf dem
     /// UI-Thread (außer der Endabwicklung in <see cref="Dispose"/>). Wird auf dem UI-Thread angelegt und bedient.
     /// </summary>
-    public sealed class TrayHost : IDisposable
+    public sealed partial class TrayHost : IDisposable
     {
         /// <summary>Sperrpfad im Einstellungsort (<see cref="FileLock"/> hängt „.lock“ an: tray.lock).</summary>
         public const string LockName = @"tray";
@@ -67,6 +67,7 @@ namespace Aitri
         readonly JobHost _host;
         readonly string _settingsDir;
         readonly JobScheduler _scheduler;
+        readonly IClock _clock;
         readonly Action<IReadOnlyList<string>> _startSelf;
         readonly Dispatcher _ui = Dispatcher.UIThread;   // beim Anlegen (UI-Thread) festgehalten
         readonly CancellationTokenSource _cts = new();
@@ -110,8 +111,10 @@ namespace Aitri
         /// <param name="instance">Die Sperre tray.lock (<see cref="TryAcquireInstance"/>); wird beim Beenden freigegeben.</param>
         /// <param name="mcp">Gastgeber des MCP-Servers (Konzept 5.6.2); ohne: <see cref="TrayMcp"/> des Einstellungsorts (baut nichts vor dem
         /// ersten Aufruf). Wird beim Beenden freigegeben.</param>
+        /// <param name="volumes">Meldet angesteckte Laufwerke (Sichern beim Anstecken, Spec 4.11); ohne: keine Meldungen.</param>
+        /// <param name="hasBinding">Hat ein verschlüsseltes Ziel (Job-Id, Ziel-Id) eine lokale Bindung? Ohne: <see cref="Resilienz.DriveArrival.HasBinding"/>.</param>
         public TrayHost(JobStore jobs, JobHost host, string settingsDir, IClock clock, Action<IReadOnlyList<string>> startSelf, IDisposable? instance,
-            IMcpHost? mcp = null)
+            IMcpHost? mcp = null, IVolumeWatcher? volumes = null, Func<Guid, string, bool>? hasBinding = null)
         {
             ArgumentNullException.ThrowIfNull(jobs);
             ArgumentNullException.ThrowIfNull(host);
@@ -124,6 +127,10 @@ namespace Aitri
             _startSelf = startSelf;
             _instance = instance;
             _mcp = mcp ?? new TrayMcp(settingsDir);
+            _clock = clock;
+            _volumes = volumes ?? NullVolumeWatcher.Instance;
+            _hasBinding = hasBinding ?? Resilienz.DriveArrival.HasBinding;
+            _retry = new ArrivalRetry(clock);
             _scheduler = new JobScheduler(jobs, clock, host);
             foreach (TrayState s in Enum.GetValues<TrayState>()) _icons[s] = LoadIcon(s);
             Icon = new TrayIcon { Icon = _icons[TrayState.Idle], ToolTipText = AppInfo.Name, IsVisible = false, Menu = new NativeMenu() };
@@ -148,7 +155,7 @@ namespace Aitri
             JobStore jobs = start.Runtime.Jobs;
             TrayMcp mcp = TrayMcp.ForTray(start.Runtime.SettingsDir, start.Runtime.Platform, jobs);
             return new(jobs, start.Runtime.Host, start.Runtime.SettingsDir, SystemClock.Instance, args => system.StartProgram(exe, args),
-                start.Instance, mcp);
+                start.Instance, mcp, start.Runtime.Platform.Volumes);
         }
 
         /// <summary>Das Symbol im Infobereich.</summary>
@@ -191,6 +198,7 @@ namespace Aitri
             Observe(_scheduler.RunAsync(ct));
             if (atLogon) Observe(Task.Run(() => RunAtLogon(ct), ct));
             Observe(Task.Run(() => RefreshLoopAsync(ct), ct));
+            StartArrivals(ct);
         }
 
         /// <summary>
@@ -266,13 +274,17 @@ namespace Aitri
 
         // ---------- Menü ----------
 
-        /// <summary>„Jetzt abarbeiten“ für einen Job (von Hand): sein Ergebnis kommt immer als Meldung.</summary>
+        /// <summary>
+        /// „Jetzt abarbeiten“ für einen Job (von Hand): sein Ergebnis kommt immer als Meldung. Der Infobereich hat kein Fenster, das nachfragen
+        /// könnte – darum übernimmt dieser Lauf keinen Zielordner, der noch nicht für den Job eingerichtet ist (<see cref="JobRunOptions.NoClaim"/>,
+        /// Ruling T3): ein fremdes Laufwerk mit demselben Buchstaben bleibt unberührt.
+        /// </summary>
         public void RunNow(string job)
         {
             ArgumentNullException.ThrowIfNull(job);
             if (_exiting || _disposed) return;
             lock (_sync) _manual.Add(job);
-            Observe(_host.RunAsync(job, RunReason.Manual, _cts.Token));
+            Observe(_host.RunAsync(job, RunReason.Manual, ManualOptions, null, _cts.Token));
         }
 
         /// <summary>
@@ -780,11 +792,23 @@ namespace Aitri
         }
 
         /// <summary>
-        /// In dieser Reihenfolge, jeder Schritt auch, wenn der vorige scheitert: MCP-Pipe zu (bricht die Aufrufe der KI-Programme ab) und der
+        /// In dieser Reihenfolge, jeder Schritt auch, wenn der vorige scheitert: Laufwerksmeldungen aus, MCP-Pipe zu (bricht die Aufrufe der KI-Programme ab) und der
         /// MCP-Gastgeber frei (einmal), Kanal zu (kein neuer Auftrag von außen), Zeitplaner aus (er startet nichts mehr), alle Läufe dieses Hosts
         /// abgebrochen.
         /// </summary>
         void Halt(JobChannelServer? server, McpPipeServer? mcp)
+        {
+            try
+            {
+                StopArrivals();   // kein Anstecken startet mehr etwas
+            }
+            finally
+            {
+                HaltRest(server, mcp);
+            }
+        }
+
+        void HaltRest(JobChannelServer? server, McpPipeServer? mcp)
         {
             try
             {

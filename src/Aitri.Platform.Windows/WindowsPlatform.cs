@@ -16,7 +16,14 @@ namespace Aitri.Platform.Windows
         /// <summary>Everything über sein IPC-Fenster (nichts von Everything ausgeliefert); der Hintergrund-Thread startet erst beim ersten Fragen.</summary>
         public IEverything? Everything { get; } = new EverythingClient();
 
-        /// <summary>M7: beendet, was im Hintergrund läuft (den Thread der Everything-Anbindung). Beim Beenden des Programms.</summary>
-        public void Dispose() => (Everything as IDisposable)?.Dispose();
+        /// <summary>Laufwerksmeldungen (Sichern beim Anstecken); der Hintergrund-Thread startet erst mit <see cref="IVolumeWatcher.Start"/>.</summary>
+        public IVolumeWatcher Volumes { get; } = new WinVolumeWatcher();
+
+        /// <summary>M7: beendet, was im Hintergrund läuft (die Threads der Everything-Anbindung und der Laufwerksmeldungen). Beim Beenden des Programms.</summary>
+        public void Dispose()
+        {
+            try { (Everything as IDisposable)?.Dispose(); }
+            finally { (Volumes as IDisposable)?.Dispose(); }
+        }
     }
 }

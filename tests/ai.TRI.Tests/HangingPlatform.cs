@@ -33,6 +33,7 @@ namespace Aitri.Tests
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
         public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
         public IEverything? Everything => null;
+        public IVolumeWatcher Volumes => NullVolumeWatcher.Instance;
 
         /// <summary>Gesetzt, sobald ein Stat unter dem hängenden Pfad wartet.</summary>
         public ManualResetEventSlim StatBlocked { get; } = new(false);

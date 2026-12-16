@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
+using Aitri.Core.Tests;
 using Aitri.Testing;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -520,6 +521,311 @@ namespace Aitri.Tests
             tray.Refresh();
             Pump.Until(() => !(tray.Icon.ToolTipText ?? "").Contains(".json"));
             Assert.Equal(TrayState.Idle, tray.State);
+        }
+
+        // ---------- Sichern beim Anstecken (Spec 4.11) ----------
+
+        /// <summary>Laufwerksmeldungen für Tests: <see cref="Raise"/> meldet eine Wurzel wie ein angestecktes Laufwerk; Start und Stop gezählt.</summary>
+        sealed class FakeVolumeWatcher : IVolumeWatcher
+        {
+            public event Action<string>? Arrived;
+            public int Starts, Stops;
+            public void Start() => Starts++;
+            public void Stop() => Stops++;
+            public bool HasListener => Arrived != null;
+            /// <summary>Wie der echte Beobachter: auf einem eigenen Thread, nicht auf dem UI-Thread.</summary>
+            public void Raise(string root) => Task.Run(() => Arrived?.Invoke(root)).Wait();
+        }
+
+        /// <summary>Wie <see cref="Start"/>, dazu Laufwerksmeldungen, Uhr und Bindungsprüfung.</summary>
+        TrayHost StartWith(JobStore store, IJobRunner runner, IVolumeWatcher volumes, IClock? clock = null, Func<Guid, string, bool>? hasBinding = null)
+        {
+            _host = new JobHost(store, [runner]);
+            var tray = new TrayHost(store, _host, _env.SettingsDir, clock ?? SystemClock.Instance, args => { lock (_started) _started.Add(args.ToList()); },
+                null, null, volumes, hasBinding);
+            _trays.Add(tray);
+            tray.Start(atLogon: false);
+            Pump.Until(() => tray.Loaded);
+            return tray;
+        }
+
+        /// <summary>Ein Sicherungs-Job mit „Beim Anstecken sichern“ und diesen Zielen (Ordner im Testordner).</summary>
+        BackupJobDefinition ArrivalJob(JobStore store, string name, params JobTarget[] targets)
+        {
+            var j = new BackupJobDefinition
+            {
+                Name = name, RunOnDriveArrival = true, SecretStamp = "0123456789abcdef",
+                Sources = [new JobSource { Path = _env.Folder(name + " Quelle"), Name = "Quelle" }],
+                Targets = targets.ToList(),
+            };
+            store.Save(j, null);
+            return j;
+        }
+
+        /// <summary>Die Job-Kennung eines Zeitreise-Ziels, wie sie der erste echte Lauf schreibt.</summary>
+        static void Marker(string targetDir, Guid jobId)
+        {
+            Directory.CreateDirectory(Path.Combine(targetDir, "_archivemanager"));
+            File.WriteAllText(Path.Combine(targetDir, "_archivemanager", "job.txt"), "#CSAM-JOB 1\r\n" + jobId.ToString("N") + "\r\nSicherung\r\n");
+        }
+
+        /// <summary>Wartet, bis die Prüfungen nach dem Anstecken (und ihre Läufe) fertig sind, und noch ein wenig.</summary>
+        static void Settle(TrayHost tray)
+        {
+            Pump.Until(() => tray.ArrivalChecks == 0);
+            var wait = Stopwatch.StartNew();
+            Pump.Until(() => wait.Elapsed > TimeSpan.FromMilliseconds(300));
+            Pump.Until(() => tray.ArrivalChecks == 0);
+        }
+
+        /// <summary>
+        /// Ein Laufwerk erscheint: nur das Ziel mit Kennzeichen läuft, mit Grund „beim Anstecken“ und nur dieses Ziel (<see cref="JobRunOptions.TargetId"/>,
+        /// ohne Übernahme); dasselbe Laufwerk gleich noch einmal löst nichts aus.
+        /// </summary>
+        [AvaloniaFact]
+        public void Tray_Arrival_RunsDriveArrivedSingleTarget()
+        {
+            JobStore store = Store();
+            string a = _env.Folder("Ziel A"), b = _env.Folder("Ziel B");
+            BackupJobDefinition j = ArrivalJob(store, "Sicherung", new JobTarget { Name = "A", Path = a }, new JobTarget { Name = "B", Path = b });
+            var ohne = new BackupJobDefinition
+            {
+                Name = "Ohne", Sources = [new JobSource { Path = _env.Folder("Ohne Quelle"), Name = "Quelle" }],
+                Targets = [new JobTarget { Name = "C", Path = _env.Folder("Ziel C") }],
+            };
+            store.Save(ohne, null);
+            Marker(a, j.Id);                 // A ist eingerichtet
+            Marker(_env.Folder("Ziel C"), ohne.Id);   // C auch, aber sein Job sichert nicht beim Anstecken
+            var runner = new FakeOptionsJobRunner(BackupJobDefinition.Art);
+            var volumes = new FakeVolumeWatcher();
+            TrayHost tray = StartWith(store, runner, volumes);
+            Assert.Equal(1, volumes.Starts);
+
+            string root = Path.GetPathRoot(a)!;
+            volumes.Raise(root);
+            Pump.Until(() => runner.Calls.Count == 1);
+            Settle(tray);
+            var call = Assert.Single(runner.Calls);
+            Assert.Equal(("Sicherung", RunReason.DriveArrived), (call.Job, call.Reason));
+            Assert.Equal(j.Targets[0].Id, call.Options.TargetId);
+            Assert.False(call.Options.DryRun || call.Options.Full);
+
+            // noch einmal (Windows meldet doppelt, oder schnell neu angesteckt): kein zweiter Lauf
+            volumes.Raise(root);
+            Settle(tray);
+            Assert.Single(runner.Calls);
+            Assert.Null(tray.Notification);   // ein Lauf ohne Zutun, der gelang: keine Meldung
+        }
+
+        /// <summary>
+        /// Ein Kennzeichen unter einem anderen Buchstaben als dem gespeicherten (U19): kein Lauf, Meldung „Ziel … jetzt unter …“. Der gespeicherte
+        /// Pfad liegt auf einem Buchstaben, den es nicht gibt – geschrieben wird dort nie.
+        /// </summary>
+        [AvaloniaFact]
+        public void Tray_Arrival_OtherLetter_NoRun_Notice()
+        {
+            JobStore store = Store();
+            string here = _env.Folder("Ziel");
+            string root = Path.GetPathRoot(here)!;
+            char other = char.ToUpperInvariant(root[0]) == 'Q' ? 'R' : 'Q';
+            BackupJobDefinition j = ArrivalJob(store, "Sicherung", new JobTarget { Name = "Platte", Path = other + here.Substring(1) });
+            Marker(here, j.Id);
+            var runner = new FakeOptionsJobRunner(BackupJobDefinition.Art);
+            var volumes = new FakeVolumeWatcher();
+            TrayHost tray = StartWith(store, runner, volumes);
+
+            volumes.Raise(root);
+            Pump.Until(() => tray.Notification is { IsVisible: true });
+            Settle(tray);
+            Assert.Empty(runner.Calls);
+            string line = Assert.Single(tray.Notification!.Lines);
+            Assert.Contains("Platte", line);
+            Assert.Contains(here, line);
+        }
+
+        /// <summary>
+        /// Verschlüsseltes Ziel mit Bindung und Repository am Laufwerk, aber das Notfallblatt ist nicht bestätigt: es startet gar kein Lauf, die
+        /// Meldung nennt den Weg („Notfallblatt bestätigen“). Bestätigt (und nach der Entprellung wieder angesteckt): es läuft.
+        /// </summary>
+        [AvaloniaFact]
+        public void Tray_Arrival_UnconfirmedEncrypted_NotRun_Notice()
+        {
+            JobStore store = Store();
+            string tresor = _env.Folder("Tresor");
+            File.WriteAllText(Path.Combine(tresor, "config"), "x");
+            Directory.CreateDirectory(Path.Combine(tresor, "keys"));
+            BackupJobDefinition j = ArrivalJob(store, "Tresor", new JobTarget { Name = "Geheim", Path = tresor, Store = TargetStore.Encrypted });
+            JobTarget t = j.Targets[0];
+            var runner = new FakeOptionsJobRunner(BackupJobDefinition.Art);
+            var volumes = new FakeVolumeWatcher();
+            var clock = new FakeClock(DateTime.UtcNow) { HoldDelays = true };
+            var bindings = new List<(Guid, string)>();
+            TrayHost tray = StartWith(store, runner, volumes, clock, (job, target) =>
+            {
+                lock (bindings) bindings.Add((job, target));
+                return true;
+            });
+            string root = Path.GetPathRoot(tresor)!;
+
+            volumes.Raise(root);
+            Pump.Until(() => tray.Notification is { IsVisible: true });
+            Settle(tray);
+            Assert.Empty(runner.Calls);
+            string line = Assert.Single(tray.Notification!.Lines);
+            Assert.Contains(Resilienz.TargetJobRunner.NotConfirmedText(j, t), line);
+            lock (bindings) Assert.Contains((j.Id, t.Id), bindings);
+            tray.Notification!.Close();
+
+            // bestätigt: das nächste Anstecken (nach der Entprellung) startet den Lauf nur dieses Ziels
+            Assert.True(j.Confirm(t.Id, j.Fingerprint(t)));
+            store.Save(j, j.Name);
+            clock.Advance(ArrivalRetry.Debounce);
+            volumes.Raise(root);
+            Pump.Until(() => runner.Calls.Count == 1);
+            Assert.Equal((RunReason.DriveArrived, t.Id), (runner.Calls[0].Reason, runner.Calls[0].Options.TargetId));
+        }
+
+        /// <summary>
+        /// Hält ein anderer Lauf die Sperre (Busy), versucht es der Infobereich nach einer Minute wieder – mit dem inzwischen umbenannten Job;
+        /// danach (frei) nicht mehr. Uhr: <see cref="FakeClock"/>, es wird nie echt gewartet.
+        /// </summary>
+        [AvaloniaFact]
+        public void Tray_Arrival_Busy_RetriedAfterMinute()
+        {
+            JobStore store = Store();
+            string a = _env.Folder("Ziel A");
+            BackupJobDefinition j = ArrivalJob(store, "Sicherung", new JobTarget { Name = "A", Path = a });
+            Marker(a, j.Id);
+            int n = 0;
+            var runner = new FakeOptionsJobRunner(BackupJobDefinition.Art)
+            {
+                Result = (job, _, _) => Interlocked.Increment(ref n) == 1
+                    ? new RunResult(RunOutcome.Busy, 0, 0, 0, 0, 0, 0, 0, null, "läuft gerade", null)
+                    : new RunResult(RunOutcome.Done, 0, 0, 0, 0, 0, 0, 0, null, "Testlauf: " + job.Name, null),
+            };
+            var volumes = new FakeVolumeWatcher();
+            var clock = new FakeClock(DateTime.UtcNow) { HoldDelays = true };
+            TrayHost tray = StartWith(store, runner, volumes, clock);
+            Pump.Until(() => clock.Waiting(ArrivalRetry.Every) == 1);
+
+            volumes.Raise(Path.GetPathRoot(a)!);
+            Pump.Until(() => runner.Calls.Count == 1);
+            Settle(tray);
+            Assert.Null(tray.Notification);   // „läuft gerade“ ohne Zutun: keine Meldung
+
+            // inzwischen umbenannt: der nächste Versuch nimmt den neuen Namen (Job neu gelesen, Kennzeichen neu geprüft)
+            j.Name = "Neu";
+            store.Save(j, "Sicherung");
+            clock.Advance(ArrivalRetry.Every);
+            Pump.Until(() => runner.Calls.Count == 2);
+            Settle(tray);
+            Assert.Equal(("Neu", RunReason.DriveArrived), (runner.Calls[1].Job, runner.Calls[1].Reason));
+            Assert.Equal(j.Targets[0].Id, runner.Calls[1].Options.TargetId);
+
+            // frei gewesen: kein weiterer Versuch
+            Pump.Until(() => clock.Waiting(ArrivalRetry.Every) == 1);
+            clock.Advance(ArrivalRetry.Every);
+            Pump.Until(() => clock.Waiting(ArrivalRetry.Every) == 1);
+            Settle(tray);
+            Assert.Equal(2, runner.Calls.Count);
+        }
+
+        /// <summary>„Beenden“ stoppt die Laufwerksmeldungen; danach startet ein Anstecken nichts mehr.</summary>
+        [AvaloniaFact]
+        public void Tray_Exit_StopsWatcher()
+        {
+            JobStore store = Store();
+            string a = _env.Folder("Ziel A");
+            BackupJobDefinition j = ArrivalJob(store, "Sicherung", new JobTarget { Name = "A", Path = a });
+            Marker(a, j.Id);
+            var runner = new FakeOptionsJobRunner(BackupJobDefinition.Art);
+            var volumes = new FakeVolumeWatcher();
+            TrayHost tray = StartWith(store, runner, volumes);
+            Assert.True(volumes.HasListener);
+            bool exited = false;
+            tray.Exited += () => exited = true;
+
+            tray.Exit();
+            Pump.Until(() => exited);
+            Assert.Equal(1, volumes.Stops);
+            Assert.False(volumes.HasListener);
+            volumes.Raise(Path.GetPathRoot(a)!);
+            Assert.Empty(runner.Calls);
+            tray.Dispose();
+            Assert.Equal(1, volumes.Stops);   // einmal
+        }
+
+        /// <summary>
+        /// Ruling T3: „Jetzt abarbeiten“ im Infobereich ist ein Lauf von Hand ohne Fenster – er übernimmt nie einen Zielordner ohne die
+        /// Job-Kennung dieses Jobs (<see cref="JobRunOptions.NoClaim"/>; dass der Lauf dann nichts schreibt, belegt
+        /// <c>Backup_TimeTravel_NewTarget_ManualNoClaim_Refused_ThenTargetClaimed</c> und <see cref="TrayRealRunTests"/>).
+        /// </summary>
+        [AvaloniaFact]
+        public void Tray_RunNow_NoClaim()
+        {
+            JobStore store = Store();
+            ArrivalJob(store, "Sicherung", new JobTarget { Name = "A", Path = _env.Folder("Ziel A") });
+            var runner = new FakeOptionsJobRunner(BackupJobDefinition.Art);
+            TrayHost tray = StartWith(store, runner, new FakeVolumeWatcher());
+            tray.RunNow("Sicherung");
+            Pump.Until(() => runner.Calls.Count == 1);
+            Assert.Equal(("Sicherung", RunReason.Manual, new JobRunOptions(NoClaim: true)), runner.Calls[0]);
+        }
+    }
+    /// <summary>
+    /// Ruling T3 mit dem echten Lauf (<see cref="Resilienz.TargetJobRunner"/>): „Jetzt abarbeiten“ im Infobereich übernimmt einen leeren
+    /// Zielordner ohne Job-Kennung nicht – am Ziel entsteht nichts. Datenordner der Sicherung umgelenkt (statisch), darum allein in der
+    /// Sammlung der Kommandozeile.
+    /// </summary>
+    [Collection(CommandLineCollection.Name)]
+    [SupportedOSPlatform("windows")]
+    public sealed class TrayRealRunTests : IDisposable
+    {
+        readonly TestEnv _env = new();
+        readonly string? _data = Resilienz.BackupPaths.DataDirOverride, _rclone = Resilienz.BackupPaths.RcloneOverride;
+        TrayHost? _tray;
+
+        public TrayRealRunTests()
+        {
+            string? root = AppContext.BaseDirectory;
+            while (root != null && !File.Exists(Path.Combine(root, "tools", "rclone.exe"))) root = Path.GetDirectoryName(root);
+            Assert.NotNull(root);
+            Resilienz.BackupPaths.RcloneOverride = Path.Combine(root!, "tools", "rclone.exe");
+            Resilienz.BackupPaths.DataDirOverride = _env.Folder("daten");
+        }
+
+        public void Dispose()
+        {
+            _tray?.Dispose();
+            Resilienz.BackupPaths.DataDirOverride = _data;
+            Resilienz.BackupPaths.RcloneOverride = _rclone;
+            _env.Dispose();
+        }
+
+        [AvaloniaFact]
+        public void Tray_RunNow_RealRunner_NewTargetNotClaimed()
+        {
+            var store = new JobStore(new SettingsPlace(_env.SettingsDir, true, true, null));
+            string target = _env.Folder("Ziel");
+            var j = new BackupJobDefinition
+            {
+                Name = "Sicherung",
+                Sources = [new JobSource { Path = _env.Folder("Quelle", "a.txt"), Name = "Quelle" }],
+                Targets = [new JobTarget { Name = "Platte", Path = target }],
+            };
+            store.Save(j, null);
+            var host = new JobHost(store, [new Resilienz.TargetJobRunner(store, BackupJobDefinition.Art)]);
+            RunResult? result = null;
+            host.Finished += (_, r) => result = r;
+            _tray = new TrayHost(store, host, _env.SettingsDir, SystemClock.Instance, _ => { }, null, null, NullVolumeWatcher.Instance);
+            _tray.Start(atLogon: false);
+            Pump.Until(() => _tray.Loaded);
+
+            _tray.RunNow("Sicherung");
+            Pump.Until(() => result != null, 60000);
+            Assert.NotEqual(RunOutcome.Done, result!.Outcome);
+            Assert.False(File.Exists(Path.Combine(target, "_archivemanager", "job.txt")));
+            Assert.Empty(Directory.GetFileSystemEntries(target));
         }
     }
 }

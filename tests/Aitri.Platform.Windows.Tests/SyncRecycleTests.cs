@@ -32,6 +32,7 @@ namespace Aitri.Platform.Windows.Tests
             public IProcessLauncher Processes => throw new NotSupportedException();
             public ISystemIntegration Integration => throw new NotSupportedException();
             public IEverything? Everything => null;
+            public IVolumeWatcher Volumes => NullVolumeWatcher.Instance;
         }
 
         [Fact]

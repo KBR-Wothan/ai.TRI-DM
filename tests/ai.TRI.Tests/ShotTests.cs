@@ -1483,6 +1483,7 @@ namespace Aitri.Tests
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
         public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
         public IEverything? Everything => null;
+        public IVolumeWatcher Volumes => NullVolumeWatcher.Instance;
 
         /// <summary>Die geschützten Werte (nur im Speicher, z. B. ein Beispielschlüssel für die KI-Ansichten).</summary>
         public MemorySecretStore Memory { get; } = new();

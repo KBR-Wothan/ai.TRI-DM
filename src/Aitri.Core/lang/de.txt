@@ -5216,3 +5216,5 @@
 5387	Quelle: nicht lesbar – nicht verglichen
 5388	Das Ziel gibt es nicht mehr.
 5389	Der Dialog „Kopie holen“ ist noch offen.
+5390	Ziel „{0}“ beim Anstecken nicht gesichert, weil {1} Minuten lang ein anderer Lauf lief.
+5391	Ziel „{0}“ jetzt unter {1} – nicht gesichert; bitte den Pfad im Fenster „Daten sichern“ ändern.

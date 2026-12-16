@@ -172,6 +172,7 @@ namespace Aitri.Core.Tests
         public IProcessLauncher Processes { get; } = new NoProcessLauncher();
         public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
         public IEverything? Everything => null;
+        public IVolumeWatcher Volumes => NullVolumeWatcher.Instance;
 
         /// <summary>Dateisystem und Shell von Windows, geschützte Werte nur im Speicher.</summary>
         [System.Runtime.Versioning.SupportedOSPlatform("windows")]

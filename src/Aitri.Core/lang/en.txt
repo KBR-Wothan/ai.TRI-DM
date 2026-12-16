@@ -4491,3 +4491,5 @@
 5387	Source: not readable – not compared
 5388	The target no longer exists.
 5389	The “Get copy” dialog is still open.
+5390	Target “{0}” was not backed up on plug-in because another run was active for {1} minutes.
+5391	Target “{0}” is now at {1} – not backed up; please change the path in the “Back up data” window.

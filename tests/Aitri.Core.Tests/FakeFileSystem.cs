@@ -270,6 +270,7 @@ namespace Aitri.Core.Tests
         public IProcessLauncher Processes { get; } = new NoProcessLauncher();
         public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
         public IEverything? Everything => null;
+        public IVolumeWatcher Volumes => NullVolumeWatcher.Instance;
     }
 
     /// <summary>
