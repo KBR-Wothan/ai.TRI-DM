@@ -12,7 +12,7 @@ namespace Aitri
     /// Ausnahme von „keine Einträge außerhalb des Einstellungsortes“). Ein Eintrag je Einstellungsort über die Plattform
     /// (<see cref="ISystemIntegration"/>; Windows: <c>HKCU\…\Run</c>): Name „ai.TRI (&lt;8 Hex-Ziffern aus SHA-256 des Einstellungsortes&gt;)“,
     /// Wert <c>"&lt;exe&gt;" --tray --autostart</c>. Es gibt ihn nur, wenn der Nutzer ihn will (Einstellung „Infobereich beim Anmelden
-    /// starten“) und ein Job einen Zeitplan hat; geprüft beim Speichern der Einstellungen und jedes Jobs – sonst wird er entfernt.
+    /// starten“) und ein Job einen Zeitplan hat (oder beim Anstecken sichert); geprüft beim Speichern der Einstellungen und jedes Jobs – sonst wird er entfernt.
     /// </summary>
     public static class AutostartPolicy
     {
@@ -39,11 +39,14 @@ namespace Aitri
             return '"' + exePath + '"' + ' ' + TrayOption + ' ' + AutostartOption;
         }
 
-        /// <summary>Soll es den Eintrag geben? Nur, wenn der Nutzer ihn will und mindestens ein Job einen Zeitplan hat (auch „beim Anmelden“).</summary>
+        /// <summary>
+        /// Soll es den Eintrag geben? Nur, wenn der Nutzer ihn will und mindestens ein Job einen Zeitplan hat (auch „beim Anmelden“) oder beim
+        /// Anstecken eines Laufwerks sichert (dafür muss der Infobereich laufen).
+        /// </summary>
         public static bool ShouldExist(bool userWants, IReadOnlyList<JobDefinition> jobs)
         {
             ArgumentNullException.ThrowIfNull(jobs);
-            return userWants && jobs.Any(j => j?.Schedule is { Kind: not ScheduleKind.Off });
+            return userWants && jobs.Any(j => j?.Schedule is { Kind: not ScheduleKind.Off } || j is BackupJobDefinition { RunOnDriveArrival: true });
         }
 
         /// <summary>

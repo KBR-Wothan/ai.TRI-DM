@@ -25,6 +25,7 @@ namespace Aitri
     [JsonPolymorphic(TypeDiscriminatorPropertyName = @"art")]
     [JsonDerivedType(typeof(InboxJob), @"belegeingang")]
     [JsonDerivedType(typeof(MirrorJob), @"spiegeln")]
+    [JsonDerivedType(typeof(BackupJobDefinition), @"sichern")]
     public abstract class JobDefinition
     {
         public Guid Id = Guid.NewGuid();

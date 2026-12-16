@@ -91,6 +91,33 @@ namespace Aitri.Core.Tests
             await FakeJobRunner.Until(() => !host.IsBusy("Belege"));
         }
 
+        /// <summary>Der Auslöser „beim Anstecken“ (Stand 8) geht über den Kanal hin und das Ergebnis zurück – mit und ohne Optionen.</summary>
+        [Fact]
+        public async Task Channel_DriveArrived_ReasonPassedThrough()
+        {
+            (JobHost host, FakeJobRunner runner) = Host("Belege");
+            string pipe = TestPipe();
+            using var server = new JobChannelServer(pipe, host);
+            server.Start();
+
+            RunResult? r = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.DriveArrived, wait: true, Ct);
+            Assert.NotNull(r);
+            Assert.Equal(("Belege", RunReason.DriveArrived), runner.Calls.Single());
+
+            // „runWith“ mit einem einzelnen Ziel (so löst das Anstecken aus)
+            var store = new JobStore(new SettingsPlace(_t.Dir("Einstellungen2"), false, true, null));
+            store.Save(new InboxJob { Name = "Belege", InputDir = _t.Dir("Belege2/Eingang"), ArchiveRoot = _t.Dir("Belege2/Archiv") }, null);
+            var optionsRunner = new FakeOptionsJobRunner();
+            var host2 = new JobHost(store, [optionsRunner]);
+            string pipe2 = TestPipe();
+            using var server2 = new JobChannelServer(pipe2, host2);
+            server2.Start();
+            var one = new JobRunOptions(TargetId: "a1b2c3d4");
+            r = await JobChannelClient.TryRunAsync(pipe2, "Belege", RunReason.DriveArrived, one, wait: true, Ct);
+            Assert.NotNull(r);
+            Assert.Equal(("Belege", RunReason.DriveArrived, one), optionsRunner.Calls.Single());
+        }
+
         [Fact]
         public async Task Channel_NoServer_NullWithin1s()
         {

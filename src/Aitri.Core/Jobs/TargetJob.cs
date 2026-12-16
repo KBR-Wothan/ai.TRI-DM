@@ -10,6 +10,12 @@ namespace Aitri
     /// <summary>Art eines Ziels: Ordner auf diesem Rechner, Netzordner (UNC oder Netzlaufwerk) oder Cloud über ein rclone-Konto.</summary>
     public enum JobTargetKind { Local, Network, Dropbox, OneDrive, GoogleDrive }
 
+    /// <summary>
+    /// Ablage eines Ziels eines Jobs „sichern“ (<see cref="BackupJobDefinition"/>): Zeitreise (lesbar; Ersetztes und Gelöschtes wandert nach
+    /// „versionen“) oder verschlüsselt (restic). Spiegel-Ziele haben immer die Vorgabe. Neue Werte nur am Ende.
+    /// </summary>
+    public enum TargetStore { TimeTravel, Encrypted }
+
     /// <summary>Eine Quelle eines Jobs mit Zielen. <see cref="Name"/>: Unterordner am Ziel, fest – er ändert sich nie von selbst (leer = beim Lauf aus dem Ordnernamen).</summary>
     public sealed class JobSource
     {
@@ -21,7 +27,8 @@ namespace Aitri
     /// Ein Ziel eines Jobs mit Zielen. <see cref="Id"/> bindet den Zielordner an diesen Job (Kennzeichendatei im Ziel) und benennt den lokalen
     /// Stand; sie bleibt beim Umbenennen gleich. <see cref="Path"/>: absoluter lokaler/UNC-Pfad, bei Cloud der Ordner beim Anbieter mit „/“ ohne
     /// führendes „/“. <see cref="Remote"/>: Name des rclone-Kontos (nur Cloud). <see cref="Confirmed"/>: der Fingerabdruck
-    /// (<see cref="TargetJob.Fingerprint"/>), mit dem der Nutzer den ersten Lauf bestätigt hat; leer = nie bestätigt (Spec 4.3).
+    /// (<see cref="TargetJob.Fingerprint"/>), mit dem der Nutzer das Ziel bestätigt hat (Spiegel: erster Lauf; verschlüsselt: Notfallblatt);
+    /// leer = nie bestätigt. <see cref="Store"/>: Ablage (nur bei „sichern“ von Belang; in der Datei nur, wenn nicht Zeitreise).
     /// </summary>
     public sealed class JobTarget
     {
@@ -30,17 +37,23 @@ namespace Aitri
         public JobTargetKind Kind = JobTargetKind.Local;
         public string Path = "";
         public string Remote = "";
-        /// <summary>Fingerabdruck bei der Bestätigung; leer = nie bestätigt. Ein Spiegel löscht am Ziel: ein echter Lauf nur, wenn er noch passt.</summary>
+        /// <summary>
+        /// Fingerabdruck bei der Bestätigung; leer = nie bestätigt. Braucht das Ziel eine Bestätigung (<see cref="TargetJob.NeedsConfirmation"/>),
+        /// läuft es echt nur, wenn er noch passt.
+        /// </summary>
         public string Confirmed = "";
+        /// <summary>Ablage des Ziels; Vorgabe Zeitreise – dann nicht in der Datei (Spiegel-Jobs schreiben es also nie).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public TargetStore Store;
 
         [JsonIgnore]
         public bool IsCloud => Kind is JobTargetKind.Dropbox or JobTargetKind.OneDrive or JobTargetKind.GoogleDrive;
     }
 
     /// <summary>
-    /// Gemeinsame Basis der Jobs mit Quellen und Zielen (Spiegeln, später Sichern): Quellen, Ziele, Ausschlüsse, Ballast, Prüfsumme,
+    /// Gemeinsame Basis der Jobs mit Quellen und Zielen (Spiegeln, Sichern): Quellen, Ziele, Ausschlüsse, Ballast, Prüfsumme,
     /// Online-Dateien, Prüfung der Pflichtangaben, Fingerabdruck und Bestätigung je Ziel. Die Feldnamen sind die der Job-Datei (seit 0.7.x);
-    /// was nur eine Art braucht, steht in ihrer Klasse (<see cref="MirrorJob"/>). Sendet nichts an eine KI.
+    /// was nur eine Art braucht, steht in ihrer Klasse (<see cref="MirrorJob"/>, <see cref="BackupJobDefinition"/>). Sendet nichts an eine KI.
     /// </summary>
     public abstract class TargetJob : JobDefinition
     {
@@ -77,6 +90,8 @@ namespace Aitri
                 if (string.IsNullOrWhiteSpace(t.Id)) return L.F("Das Ziel „{0}“ hat keine Kennung.", t.Name);
                 if (!t.IsCloud && string.IsNullOrWhiteSpace(t.Path)) return L.F("Das Ziel „{0}“ hat keinen Ordner.", t.Name);
                 if (t.IsCloud && string.IsNullOrWhiteSpace(t.Remote)) return L.F("Das Ziel „{0}“ hat kein Konto.", t.Name);
+                // von Hand eingetragene Zahl: nie still als Zeitreise (lesbar) behandeln
+                if (!Enum.IsDefined(t.Store)) return L.F("Das Ziel „{0}“ hat eine unbekannte Ablage.", t.Name);
             }
             // eindeutig: ein einzelnes Ziel wird über die Kennung gefunden, die Zeilen der Meldung des Zustands über den Namen
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -101,12 +116,12 @@ namespace Aitri
         /// „Pfad|Name“ (Quellen nach Pfad sortiert, je eine Zeile). Orte und Pfade ohne Rand-Leerraum und ohne Trenner am Ende, lokale und
         /// Netzpfade in Großbuchstaben, Cloud-Ordner mit „/“ und in ihrer Schreibweise; das Konto nur bei Cloud-Zielen. Name, Zeitplan,
         /// Ausschlüsse, Ballast, Prüfsumme und Online-Dateien zählen nicht – ändert sich, was gezählt wird, ist das Ziel wieder unbestätigt.
-        /// Eine Art kann mehr zählen lassen (überschreiben).
+        /// Eine Art kann es anders festlegen (überschreiben: <see cref="BackupJobDefinition"/> für verschlüsselte Ziele).
         /// </summary>
         public virtual string Fingerprint(JobTarget t)
         {
             ArgumentNullException.ThrowIfNull(t);
-            string place = t.IsCloud ? CloudFolder(t.Path) : LocalPath(t.Path);
+            string place = PlaceOf(t);
             var sb = new StringBuilder();
             sb.Append(t.Kind.ToString()).Append('|').Append(t.IsCloud ? (t.Remote ?? "").Trim() : "").Append('|').Append(place);
             foreach ((string path, string name) in Sources.Select(s => (LocalPath(s.Path), s.Name ?? ""))
@@ -116,11 +131,19 @@ namespace Aitri
             return Convert.ToHexStringLower(hash).Substring(0, 16);
         }
 
-        static string LocalPath(string? p) => (p ?? "").Trim().TrimEnd('\\', '/').ToUpperInvariant();
+        /// <summary>Der Ort eines Ziels für den Fingerabdruck, vereinheitlicht (Cloud-Ordner bzw. lokaler oder Netzpfad).</summary>
+        protected static string PlaceOf(JobTarget t) => t.IsCloud ? CloudFolder(t.Path) : LocalPath(t.Path);
 
-        static string CloudFolder(string? p) => (p ?? "").Trim().Replace('\\', '/').TrimEnd('/');
+        /// <summary>Lokaler oder Netzpfad für den Fingerabdruck: ohne Rand-Leerraum und Trenner am Ende, in Großbuchstaben.</summary>
+        protected static string LocalPath(string? p) => (p ?? "").Trim().TrimEnd('\\', '/').ToUpperInvariant();
 
-        /// <summary>Braucht das Ziel vor einem echten Lauf die Bestätigung des Nutzers? Hier (und bei <see cref="MirrorJob"/>) immer.</summary>
+        /// <summary>Cloud-Ordner für den Fingerabdruck: ohne Rand-Leerraum, mit „/“ und ohne „/“ am Ende, in seiner Schreibweise.</summary>
+        protected static string CloudFolder(string? p) => (p ?? "").Trim().Replace('\\', '/').TrimEnd('/');
+
+        /// <summary>
+        /// Braucht das Ziel vor einem echten Lauf die Bestätigung des Nutzers? Hier (und bei <see cref="MirrorJob"/>, ein Spiegel löscht am Ziel)
+        /// immer; <see cref="BackupJobDefinition"/> nur bei verschlüsselten Zielen.
+        /// </summary>
         public virtual bool NeedsConfirmation(JobTarget t)
         {
             ArgumentNullException.ThrowIfNull(t);

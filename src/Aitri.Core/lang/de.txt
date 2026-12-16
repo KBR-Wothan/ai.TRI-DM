@@ -4872,3 +4872,8 @@
 5035	Standardprofil
 5036	Zusätzliche Parameter (_5)
 5037	Gilt für „In Terminal öffnen“ und die Befehlszeile. Als Administrator: eigener Eintrag im Rechtsklickmenü, Windows fragt nach. In der Shell steht der Ordner des anderen Panels in AITRI_OTHER (nicht bei „Automatisch“ im Windows Terminal). PowerShell, pwsh, cmd, Git Bash.
+5038	Beim Anstecken sichern geht nur mit einem Ziel auf einem Laufwerk dieses Rechners.
+5039	Für die verschlüsselten Ziele fehlt das Kennwort des Jobs.
+5040	beim Anstecken
+5041	Spiegel-Ziele lassen sich nicht verschlüsseln.
+5042	Das Ziel „{0}“ hat eine unbekannte Ablage.

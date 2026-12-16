@@ -4150,3 +4150,8 @@
 5035	Default profile
 5036	Additional parameters (_5)
 5037	Applies to “Open in Terminal” and the command line. As administrator: separate entry in the context menu, Windows asks for confirmation. In the shell, AITRI_OTHER holds the folder of the other panel (not with “Automatic” in Windows Terminal). PowerShell, pwsh, cmd, Git Bash.
+5038	Backing up on drive connection only works with a target on a drive of this computer.
+5039	The job's password for the encrypted targets is missing.
+5040	on drive connection
+5041	Mirror targets cannot be encrypted.
+5042	The target “{0}” has an unknown storage type.
