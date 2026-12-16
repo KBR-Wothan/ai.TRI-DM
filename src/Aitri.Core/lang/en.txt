@@ -4170,3 +4170,21 @@
 5055	The password must not begin or end with a space.
 5056	The password must not contain control characters.
 5057	Please use only letters without umlauts, digits and common punctuation – otherwise the password cannot be typed in reliably in an emergency.
+5058	restic missing: {0}
+5059	restic could not be started ({0}): {1}
+5060	restic could not be attached to the child process management and was ended.
+5061	The password does not match the backup at the destination.
+5062	There is no encrypted backup at the destination.
+5063	The backup at the destination is locked: another run is still working there, or a run was cancelled.
+5064	Some files could not be backed up.
+5065	Encryption (restic) could not be started.
+5066	Encryption (restic) did not respond for too long and was ended.
+5067	The stored link between this target and its backup is damaged: {0}
+5068	Creating the encrypted backup in this folder was interrupted. Please empty the folder and start again.
+5069	The target folder already contains an unencrypted backup. Please choose an empty folder.
+5070	The target folder is not empty and does not contain an encrypted backup. Please choose an empty folder.
+5071	The backup has been created, but its key file at the target still names the Windows user and computer name in plain text: {0}
+5072	The reply from the backup at the target cannot be read: {0}
+5073	The new key was not found.
+5074	The key of the backup was not found.
+5075	restic reports an error ({0}): {1}

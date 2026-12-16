@@ -105,6 +105,7 @@ namespace Aitri.Resilienz
         public static string DataDirOverride;
         public static string RcloneOverride;
         public static string ResticOverride;
+        public static string ResticCacheOverride;
 
         public static string DataDir
         {
@@ -135,6 +136,18 @@ namespace Aitri.Resilienz
             {
                 if (!string.IsNullOrEmpty(ResticOverride)) return ResticOverride;
                 return System.IO.Path.Combine(AppContext.BaseDirectory, @"tools", @"restic.exe");
+            }
+        }
+
+        /// <summary>Zwischenspeicher von restic (--cache-dir): %LOCALAPPDATA%\ai.TRI\restic-cache – lokal, nicht im wandernden
+        /// Profil; sonst <see cref="ResticCacheOverride"/>.</summary>
+        public static string ResticCache
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(ResticCacheOverride)) return ResticCacheOverride;
+                return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    SettingsLocation.AppFolder, @"restic-cache");
             }
         }
 

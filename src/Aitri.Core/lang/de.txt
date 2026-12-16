@@ -4892,3 +4892,21 @@
 5055	Das Kennwort darf nicht mit einem Leerzeichen beginnen oder enden.
 5056	Das Kennwort darf keine Steuerzeichen enthalten.
 5057	Bitte nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen verwenden – sonst lässt sich das Kennwort im Notfall nicht sicher eintippen.
+5058	restic fehlt: {0}
+5059	restic konnte nicht gestartet werden ({0}): {1}
+5060	restic ließ sich nicht an die Verwaltung der Kindprozesse binden und wurde beendet.
+5061	Das Kennwort passt nicht zur Sicherung am Ziel.
+5062	Am Ziel gibt es keine verschlüsselte Sicherung.
+5063	Die Sicherung am Ziel ist gesperrt: Dort arbeitet noch ein anderer Lauf, oder ein Lauf wurde abgebrochen.
+5064	Einige Dateien konnten nicht gesichert werden.
+5065	Die Verschlüsselung (restic) konnte nicht gestartet werden.
+5066	Die Verschlüsselung (restic) hat zu lange nicht geantwortet und wurde beendet.
+5067	Die gemerkte Verbindung dieses Ziels zu seiner Sicherung ist beschädigt: {0}
+5068	Das Anlegen der verschlüsselten Sicherung in diesem Ordner wurde unterbrochen. Bitte den Ordner leeren und erneut starten.
+5069	Im Zielordner liegt schon eine Sicherung ohne Verschlüsselung. Bitte einen leeren Ordner wählen.
+5070	Der Zielordner ist nicht leer und enthält keine verschlüsselte Sicherung. Bitte einen leeren Ordner wählen.
+5071	Die Sicherung ist angelegt, aber ihre Schlüsseldatei am Ziel nennt noch Windows-Benutzer und Rechnername im Klartext: {0}
+5072	Die Antwort der Sicherung am Ziel ist nicht lesbar: {0}
+5073	Der neue Schlüssel wurde nicht gefunden.
+5074	Der Schlüssel der Sicherung wurde nicht gefunden.
+5075	restic meldet einen Fehler ({0}): {1}
