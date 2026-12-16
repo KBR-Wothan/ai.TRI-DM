@@ -19,12 +19,13 @@ namespace Aitri.Platform.Windows
             123 => FsError.InvalidName,
             145 => FsError.NotEmpty,
             206 => FsError.PathTooLong,
+            _ when FsErrors.IsNotSupportedCode(err) => FsError.NotSupported,
             _ => FsError.Other,
         };
 
-        public static string Message(int err) => L.T(Raw(err));
+        public static string Message(int err) => FsErrors.IsNotSupportedCode(err) ? FsErrors.NotSupportedMessage(err) : L.T(Raw(err));
 
-        public static FsException Make(int err, string path) => new(ToFsError(err), path, Message(err));
+        public static FsException Make(int err, string path) => new(ToFsError(err), path, Message(err)) { Code = err };
 
         // Deutsche Texte als Schlüssel für L.T (Fehlernummern ohne eigene Zeile: Text des Systems mit Code)
         static string Raw(int err)

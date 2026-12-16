@@ -606,6 +606,7 @@ namespace Aitri.Tests
                 Assert.Contains("gesperrt.txt", dlg.PathText);
                 Assert.Equal("Verwendet von: Beispielprogramm", dlg.LockedByText);
                 Assert.True(dlg.LockedByVisible);
+                Assert.Equal("Gescheitert beim Schritt: Lesen der Quelle", dlg.DetailText);   // welcher Schritt des Kopierens
                 Alt(w, Key.S, PhysicalKey.S);                                  // Überspringen
                 WaitFinished(job);
                 Assert.Equal(JobState.DoneWithIssues, job.State);

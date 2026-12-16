@@ -36,6 +36,8 @@ namespace Aitri
             FileNotFoundException or DirectoryNotFoundException => new FsException(FsError.NotFound, path, e.Message),
             PathTooLongException => new FsException(FsError.PathTooLong, path, e.Message),
             UnauthorizedAccessException => new FsException(FsError.AccessDenied, path, e.Message),
+            // z. B. FileStream.Flush(true) auf einem virtuellen Laufwerk: „Unzulässige Funktion“ (Code 1) lesbar und als NotSupported
+            IOException io when FsErrors.IsNotSupportedCode(FsErrors.Win32Code(io.HResult)) => FsErrors.NotSupported(path, FsErrors.Win32Code(io.HResult)),
             IOException => new FsException(FsError.Other, path, e.Message),
             _ => null,
         };
@@ -47,7 +49,7 @@ namespace Aitri
             if (!_skipAll)
             {
                 IReadOnlyList<string> lockedBy = ex.Error == FsError.InUse ? WhoLocks(ex.Path) : Array.Empty<string>();
-                answer = await ctx.Prompt.AskErrorAsync(job, new ErrorInfo(displayPath, ex.Error, ex.Message, lockedBy)).ConfigureAwait(false);
+                answer = await ctx.Prompt.AskErrorAsync(job, new ErrorInfo(displayPath, ex.Error, ex.Message, lockedBy, ex.Detail)).ConfigureAwait(false);
             }
             switch (answer)
             {

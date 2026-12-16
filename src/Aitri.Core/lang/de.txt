@@ -4872,3 +4872,20 @@
 5035	Standardprofil
 5036	Zusätzliche Parameter (_5)
 5037	Gilt für „In Terminal öffnen“ und die Befehlszeile. Als Administrator: eigener Eintrag im Rechtsklickmenü, Windows fragt nach. In der Shell steht der Ordner des anderen Panels in AITRI_OTHER (nicht bei „Automatisch“ im Windows Terminal). PowerShell, pwsh, cmd, Git Bash.
+5038	Lesen der Quelle
+5039	Anlegen der Teildatei
+5040	Verstecken der Teildatei
+5041	Schreiben
+5042	Schreiben auf den Datenträger
+5043	Zeiten und Attribute
+5044	Umbenennen auf den endgültigen Namen
+5045	Anlegen unter dem endgültigen Namen
+5046	Größenprüfung
+5047	Zeiten/Attribute auf diesem Laufwerk nicht übernommen
+5048	Gescheitert beim Schritt: {0}
+5049	Die Kopie am Ziel ist nicht vollständig.
+5053	Das Laufwerk unterstützt diesen Vorgang nicht (Code {0}) – etwa ein virtuelles oder Cloud-Laufwerk.
+5054	Vom Laufwerk nicht unterstützt
+5055	Zeiten auf diesem Laufwerk nicht übernommen
+5056	Attribute auf diesem Laufwerk nicht übernommen
+5057	Funktion wird von diesem Laufwerk nicht unterstützt (Code {0})
