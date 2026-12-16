@@ -77,6 +77,8 @@ namespace Aitri.Resilienz
         /// <summary>Das rclone dieses Zugriffs – für Übertragungen mit Address() als Wurzel (copy, sync), mit derselben
         /// Konfiguration und demselben Testhaken wie die Zugriffe hier.</summary>
         internal Rclone Rc { get { return rc; } }
+        /// <summary>Der Pfad des Ziels, wie im Auftrag (lokal, UNC; bei Cloud-Zielen der Ordner beim Anbieter) – für den freien Platz.</summary>
+        internal string TargetPath { get { return target.Path; } }
 
         /// <summary>rc: von Rclone.For(t) – die Konfiguration wählt der Aufrufer.</summary>
         public TargetFs(BackupTarget t, Rclone rc)

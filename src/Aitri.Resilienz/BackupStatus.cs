@@ -330,7 +330,7 @@ namespace Aitri.Resilienz
         /// <summary>Meldung, wenn ein Lauf starten soll, während im Bereich „Prüfen“ etwas läuft.</summary>
         public static string CheckRunningText { get { return L.T("Eine Prüfung läuft – bitte warten oder abbrechen."); } }
 
-        /// <summary>M5: Läuft eine Sicherung – ein Spiegel-Lauf in diesem Prozess (laufend oder auf einen anderen Lauf wartend,
+        /// <summary>M5: Läuft eine Sicherung – ein Lauf eines Jobs mit Zielen in diesem Prozess (laufend oder auf einen anderen Lauf wartend,
         /// TargetJobRunner.RunningHere) oder ein Lauf in einem anderen Prozess (BackupRunLock gehalten, z. B. --cli job)? Die eine
         /// Prüfung vor allem, was eine Anmeldung erneuern oder die gemeinsame rclone.conf schreiben kann (Verbundene Konten, Neu
         /// anmelden, ein neues Konto anmelden, Vergleichen): Zwei rclone-Prozesse dürfen dieselbe Anmeldung nicht gleichzeitig

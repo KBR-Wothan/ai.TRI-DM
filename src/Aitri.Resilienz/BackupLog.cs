@@ -103,7 +103,8 @@ namespace Aitri.Resilienz
         /// Rückgabe: Pfad zur Anzeige – bei Cloud-Zielen der Ordner beim Anbieter, ohne Remote-Namen.</summary>
         public static string WriteTarget(RunReport r, BackupTarget t)
         {
-            if (t.Mode == StoreMode.Mirror) return null;
+            // nur Zeitreise: ein Spiegel bleibt eine genaue Kopie, und an ein verschlüsseltes Ziel kommt nie etwas Lesbares (F8)
+            if (t.Mode != StoreMode.TimeTravel) return null;
             if (r.DryRun || r.Cancelled || string.IsNullOrEmpty(r.Stamp) || !TargetUsable(r.Result)) return null;
             var fs = new TargetFs(t, Rclone.For(t));
             const string dir = TargetLayout.Meta + "/" + TargetLayout.Logs;
@@ -119,6 +120,17 @@ namespace Aitri.Resilienz
             }
             fs.WriteAtomic(dir + "/" + name, data);
             return fs.Display(dir + "/" + name);
+        }
+
+        /// <summary>
+        /// Meldung „Ziel voll“ für ein lokales oder Netz-Ziel (U17): bei Zeitreise mit dem Hinweis, dass ältere Fassungen in „versionen“ liegen
+        /// und sich dort von Hand löschen lassen; sonst nur der erste Satz.
+        /// </summary>
+        public static string TargetFullText(StoreMode mode)
+        {
+            return mode == StoreMode.TimeTravel
+                ? L.T("Am Ziel ist kein Platz mehr frei. Ältere Fassungen liegen in „versionen“ und lassen sich dort von Hand löschen.")
+                : L.T("Am Ziel ist kein Platz mehr frei.");
         }
 
         static bool TargetUsable(BackupResult res)

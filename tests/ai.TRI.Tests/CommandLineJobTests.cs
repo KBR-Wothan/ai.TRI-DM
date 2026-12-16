@@ -131,6 +131,78 @@ namespace Aitri.Tests
             Assert.Equal("modell-2", Model());
         }
 
+        /// <summary>
+        /// Die Laufzeit ohne Fenster kennt beide Arten mit Zielen: <c>--job</c> startet einen Job „sichern“ und einen Job „spiegeln“. Einen neuen
+        /// Zielordner beansprucht ein Lauf ohne Fenster nie (F1) – erst nach einem Lauf von Hand sichert <c>--job</c>.
+        /// </summary>
+        [Fact]
+        public async Task Headless_RegistersBothKinds()
+        {
+            string? rclone = Resilienz.BackupPaths.RcloneOverride, data = Resilienz.BackupPaths.DataDirOverride;
+            Resilienz.BackupPaths.RcloneOverride = Rclone();
+            Resilienz.BackupPaths.DataDirOverride = _env.Folder("daten");
+            try
+            {
+                var store = new JobStore(new SettingsPlace(_env.SettingsDir, true, true, null));
+                string quelle = _env.Folder("Quelle");
+                File.WriteAllText(Path.Combine(quelle, "a.txt"), "eins");
+                string sicherung = _env.Folder("Sicherung"), spiegel = _env.Folder("Spiegel");
+                store.Save(new BackupJobDefinition
+                {
+                    Name = "Sichern",
+                    Sources = [new JobSource { Path = quelle, Name = "Quelle" }],
+                    Targets = [new JobTarget { Name = "Platte", Path = sicherung }],
+                }, null);
+                var mirror = new MirrorJob { Name = "Verteilen", Sources = [new JobSource { Path = quelle, Name = "Quelle" }], Targets = [new JobTarget { Name = "NAS", Path = spiegel }] };
+                Assert.True(mirror.Confirm(mirror.Targets[0].Id, mirror.Fingerprint(mirror.Targets[0])));
+                store.Save(mirror, null);
+                HeadlessRuntime rt = HeadlessRuntime.Create(_env.ExeDir);
+                CancellationToken ct = TestContext.Current.CancellationToken;
+
+                // ohne Fenster: der neue Zielordner wird nicht beansprucht
+                var output = new StringWriter();
+                var error = new StringWriter();
+                int exit = await CommandLineJob.RunAsync("Sichern", rt, output, error);
+                Assert.True(exit == 2, "Rückgabe " + exit + ": " + output + error);
+                Assert.Contains("noch nicht eingerichtet", output.ToString() + error);
+                Assert.Empty(Directory.GetFileSystemEntries(sicherung));
+
+                RunResult manual = await rt.Host.RunAsync("Sichern", RunReason.Manual, ct);
+                Assert.True(manual.Outcome == RunOutcome.Done, manual.Outcome + ": " + manual.Summary);
+
+                File.WriteAllText(Path.Combine(quelle, "a.txt"), "eins, geändert");
+                File.SetLastWriteTime(Path.Combine(quelle, "a.txt"), DateTime.Now.AddMinutes(1));
+                output = new StringWriter();
+                error = new StringWriter();
+                exit = await CommandLineJob.RunAsync("Sichern", rt, output, error);
+                Assert.True(exit == 0, "Rückgabe " + exit + ": " + output + error);
+                Assert.Equal("eins, geändert", File.ReadAllText(Path.Combine(sicherung, "aktuell", "Quelle", "a.txt")));
+                Assert.NotEmpty(Directory.GetFiles(Path.Combine(sicherung, "versionen"), "a.txt", SearchOption.AllDirectories));
+
+                output = new StringWriter();
+                error = new StringWriter();
+                exit = await CommandLineJob.RunAsync("Verteilen", rt, output, error);
+                Assert.True(exit == 0, "Rückgabe " + exit + ": " + output + error);
+                Assert.Equal("eins, geändert", File.ReadAllText(Path.Combine(spiegel, "Quelle", "a.txt")));
+            }
+            finally
+            {
+                Resilienz.BackupPaths.RcloneOverride = rclone;
+                Resilienz.BackupPaths.DataDirOverride = data;
+            }
+        }
+
+        /// <summary>Das rclone des Repos bzw. der Testkopie (tools\rclone.exe über dem Testordner).</summary>
+        static string Rclone()
+        {
+            for (string? d = AppContext.BaseDirectory; d != null; d = Path.GetDirectoryName(d))
+            {
+                string exe = Path.Combine(d, "tools", "rclone.exe");
+                if (File.Exists(exe)) return exe;
+            }
+            throw new InvalidOperationException("tools\\rclone.exe nicht gefunden");
+        }
+
         [Theory]
         [InlineData(RunOutcome.Done, 0)]
         [InlineData(RunOutcome.DoneWithErrors, 1)]

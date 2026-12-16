@@ -38,6 +38,8 @@ namespace Aitri.Resilienz.Tests
         public void Dispose()
         {
             BackupRunner.TestAfterCall = null;
+            BackupRunner.FreeBytes = BackupRunner.DefaultFreeBytes;
+            TargetJobRunner.BeforeTarget = null;
             TargetJobRunner.WaitPoll = TimeSpan.FromSeconds(2);
             TargetJobRunner.AcquireUserLock = BackupRunLock.TryAcquire;
             BackupJobStore.OtherJobs = null;
@@ -64,10 +66,10 @@ namespace Aitri.Resilienz.Tests
         }
 
         RunResult Run(MirrorJob j, CancellationToken ct = default) =>
-            new TargetJobRunner(store).RunAsync(j, RunReason.Manual, ct).GetAwaiter().GetResult();
+            new TargetJobRunner(store, TargetJobRunner.MirrorKind).RunAsync(j, RunReason.Manual, ct).GetAwaiter().GetResult();
 
         RunResult Run(MirrorJob j, JobRunOptions o, RunReason reason = RunReason.Manual, IProgress<JobRunProgress> p = null, CancellationToken ct = default) =>
-            new TargetJobRunner(store).RunAsync(j, reason, o, p, ct).GetAwaiter().GetResult();
+            new TargetJobRunner(store, TargetJobRunner.MirrorKind).RunAsync(j, reason, o, p, ct).GetAwaiter().GetResult();
 
         /// <summary>Fortschritt sofort auf dem Thread des Laufs (ohne Synchronisationskontext).</summary>
         sealed class ListProgress : IProgress<JobRunProgress>
@@ -388,7 +390,7 @@ namespace Aitri.Resilienz.Tests
             dir.Make("quelle/Docs/a.txt", "eins");
             MirrorJob j = Job("Spiegel", ziel);
             TargetJobRunner.WaitPoll = TimeSpan.FromMilliseconds(50);
-            var runner = new TargetJobRunner(store);
+            var runner = new TargetJobRunner(store, TargetJobRunner.MirrorKind);
             IDisposable held = BackupRunLock.TryAcquire();
             Assert.NotNull(held);
             string statusFile = Path.Combine(store.DirOf("Spiegel"), JobStatus.FileName);
@@ -485,7 +487,7 @@ namespace Aitri.Resilienz.Tests
             foreach (RunReason reason in new[] { RunReason.Manual, RunReason.Schedule })
             {
                 var p = new ListProgress();
-                Task<RunResult> t = new TargetJobRunner(store).RunAsync(j, reason, JobRunOptions.Default, p, default);
+                Task<RunResult> t = new TargetJobRunner(store, TargetJobRunner.MirrorKind).RunAsync(j, reason, JobRunOptions.Default, p, default);
                 Assert.True(t.Wait(10000), "Lauf wartet statt zu enden");
                 RunResult r = t.Result;
                 Assert.Equal(RunOutcome.Failed, r.Outcome);
@@ -563,7 +565,7 @@ namespace Aitri.Resilienz.Tests
             using var go = new ManualResetEventSlim();
             using var cts = new CancellationTokenSource();
             var p = new BlockingProgress(waiting, go);
-            var t = new TargetJobRunner(store).RunAsync(j, RunReason.Manual, JobRunOptions.Default, p, cts.Token);
+            var t = new TargetJobRunner(store, TargetJobRunner.MirrorKind).RunAsync(j, RunReason.Manual, JobRunOptions.Default, p, cts.Token);
             try
             {
                 Assert.True(waiting.Wait(10000));
@@ -619,7 +621,7 @@ namespace Aitri.Resilienz.Tests
             RunResult r = Run(j);
             Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
             Assert.Equal("Der Job braucht mindestens ein Ziel.", r.Summary);
-            Assert.Equal(RunOutcome.InvalidJob, new TargetJobRunner(store).RunAsync(new InboxJob { Name = "x" }, RunReason.Manual, default).Result.Outcome);
+            Assert.Equal(RunOutcome.InvalidJob, new TargetJobRunner(store, TargetJobRunner.MirrorKind).RunAsync(new InboxJob { Name = "x" }, RunReason.Manual, default).Result.Outcome);
         }
 
         [Fact]
@@ -685,7 +687,7 @@ namespace Aitri.Resilienz.Tests
                 string why = string.Format(NotConfirmedText, "Ziel");
                 foreach (RunReason reason in Enum.GetValues<RunReason>())
                 {
-                    RunResult r = new TargetJobRunner(store).RunAsync(j, reason, default).GetAwaiter().GetResult();
+                    RunResult r = new TargetJobRunner(store, TargetJobRunner.MirrorKind).RunAsync(j, reason, default).GetAwaiter().GetResult();
                     Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
                     Assert.Contains(why, r.Summary);
                     Assert.True(File.Exists(r.LogPath));
@@ -758,7 +760,7 @@ namespace Aitri.Resilienz.Tests
             dir.Make("quelle/Docs/a.txt", "eins");
             MirrorJob j = Job("Spiegel", ziel, confirmed: false);
             string jobDir = store.DirOf("Spiegel");
-            RunResult r = new TargetJobRunner(store).RunAsync(j, RunReason.Schedule, default).GetAwaiter().GetResult();
+            RunResult r = new TargetJobRunner(store, TargetJobRunner.MirrorKind).RunAsync(j, RunReason.Schedule, default).GetAwaiter().GetResult();
             Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
             JobStatus s = JobStatus.Load(jobDir);
             Assert.Equal("Ziel: " + string.Format(NotConfirmedText, "Ziel"), s.Notice);
@@ -766,7 +768,7 @@ namespace Aitri.Resilienz.Tests
             Assert.NotNull(s.LastRunUtc);   // zählt als Termin: der Zeitplaner versucht es nicht gleich wieder
 
             JobStatus.MarkNotified(jobDir, s.Notice);
-            r = new TargetJobRunner(store).RunAsync(j, RunReason.Schedule, default).GetAwaiter().GetResult();
+            r = new TargetJobRunner(store, TargetJobRunner.MirrorKind).RunAsync(j, RunReason.Schedule, default).GetAwaiter().GetResult();
             Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
             JobStatus again = JobStatus.Load(jobDir);
             Assert.Equal(s.Notice, again.Notice);
@@ -808,7 +810,7 @@ namespace Aitri.Resilienz.Tests
             Assert.NotNull(held);
             foreach (RunReason reason in new[] { RunReason.Schedule, RunReason.Manual })
             {
-                Task<RunResult> t = new TargetJobRunner(store).RunAsync(j, reason, JobRunOptions.Default, null, default);
+                Task<RunResult> t = new TargetJobRunner(store, TargetJobRunner.MirrorKind).RunAsync(j, reason, JobRunOptions.Default, null, default);
                 Assert.True(t.Wait(10000), "Lauf wartet, obwohl kein Ziel läuft");
                 Assert.Equal(RunOutcome.InvalidJob, t.Result.Outcome);
             }
@@ -876,6 +878,374 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(("abcd1234", TargetKind.OneDrive, "od", StoreMode.Mirror), (t.Id, t.Kind, t.Remote, t.Mode));
             Assert.Equal(["*.tmp"], b.Excludes);
             Assert.False(b.Hash);
+        }
+
+        // ---------- Job „sichern“: Zeitreise (Task 3) ----------
+
+        const string NotSetUpText = "Das Ziel „{0}“ ist noch nicht eingerichtet oder nicht wiedererkannt (z. B. ein anderes Laufwerk mit demselben Buchstaben). Einmal von Hand im Fenster „Daten sichern“ mit „Jetzt ausführen“ starten.";
+        const string FullText = "Am Ziel ist kein Platz mehr frei. Ältere Fassungen liegen in „versionen“ und lassen sich dort von Hand löschen.";
+
+        /// <summary>Ein Job „sichern“ mit einem Zeitreise-Ziel „Ziel“ in <paramref name="target"/>, gespeichert.</summary>
+        BackupJobDefinition Backup(string name, string target)
+        {
+            var j = new BackupJobDefinition { Name = name, Sources = [new JobSource { Path = src, Name = "Docs" }] };
+            j.Targets.Add(new JobTarget { Name = "Ziel", Path = target });
+            store.Save(j, null);
+            return j;
+        }
+
+        RunResult RunBackup(TargetJob j, RunReason reason = RunReason.Manual, JobRunOptions o = null, CancellationToken ct = default) =>
+            new TargetJobRunner(store, TargetJobRunner.BackupKind).RunAsync(j, reason, o ?? JobRunOptions.Default, null, ct).GetAwaiter().GetResult();
+
+        static string Show(RunResult r) => r.Outcome + ": " + r.Summary;
+
+        /// <summary>Alle Dateien unter <paramref name="root"/> mit Größe (relativ, sortiert) – „byte-gleich“ für Vorher/Nachher.</summary>
+        static string[] Sized(string root) => Directory.Exists(root)
+            ? [.. Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+                .Select(p => Path.GetRelativePath(root, p) + ":" + new FileInfo(p).Length + ":" + Convert.ToBase64String(File.ReadAllBytes(p)))
+                .Order(StringComparer.Ordinal)]
+            : [];
+
+        // F1: ein Lauf ohne Fenster beansprucht nie einen Zielordner ohne job.txt dieses Jobs – erst ein Lauf von Hand richtet ihn ein; danach
+        // läuft er auch ohne Fenster, und die alte Fassung geänderter und gelöschter Dateien liegt unter „versionen“
+        [Fact]
+        public void Backup_TimeTravel_NewTarget_UnattendedRefused_ManualClaims()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            dir.Make("quelle/Docs/b.txt", "zwei");
+            BackupJobDefinition j = Backup("Sicherung", ziel);
+            Assert.True(j.IsConfirmed(j.Targets[0]));   // im Modell immer bestätigt (U10)
+            string why = string.Format(NotSetUpText, "Ziel");
+            foreach (RunReason reason in Enum.GetValues<RunReason>().Where(r => r != RunReason.Manual))
+            {
+                RunResult r = RunBackup(j, reason);
+                Assert.True(r.Outcome == RunOutcome.InvalidJob, reason + " → " + Show(r));
+                TargetResult t = Assert.Single(r.Targets);
+                Assert.Equal(TargetOutcome.NotConfirmed, t.Outcome);
+                Assert.Equal(why, t.Detail);
+                Assert.Contains(why, r.Summary);
+                Assert.Empty(Tree(ziel));
+            }
+            Assert.Empty(RunHistory.Read(j.Id.ToString("N"), j.Targets[0].Id));
+            Assert.Equal("Ziel: " + why, JobStatus.Load(store.DirOf("Sicherung")).Notice);
+
+            // auch ein Probelauf ohne Fenster schreibt nichts (und darf laufen)
+            Assert.Equal(RunOutcome.Done, RunBackup(j, RunReason.Schedule, new JobRunOptions(DryRun: true)).Outcome);
+            Assert.Empty(Tree(ziel));
+
+            RunResult manual = RunBackup(j);
+            Assert.True(manual.Outcome == RunOutcome.Done, Show(manual));
+            Assert.Equal("eins", File.ReadAllText(Path.Combine(ziel, "aktuell", "Docs", "a.txt")));
+            Assert.True(File.Exists(Path.Combine(ziel, "_archivemanager", "job.txt")));
+
+            dir.Make("quelle/Docs/a.txt", "eins, geändert");
+            File.SetLastWriteTime(Path.Combine(src, "a.txt"), DateTime.Now.AddMinutes(1));
+            File.Delete(Path.Combine(src, "b.txt"));
+            RunResult scheduled = RunBackup(j, RunReason.Schedule);
+            Assert.True(scheduled.Outcome == RunOutcome.Done, Show(scheduled));
+            Assert.Equal("eins, geändert", File.ReadAllText(Path.Combine(ziel, "aktuell", "Docs", "a.txt")));
+            Assert.False(File.Exists(Path.Combine(ziel, "aktuell", "Docs", "b.txt")));
+            string[] versions = Directory.GetFiles(Path.Combine(ziel, "versionen"), "*", SearchOption.AllDirectories);
+            Assert.Contains(versions, p => p.EndsWith(Path.Combine("Docs", "a.txt")) && File.ReadAllText(p) == "eins");
+            Assert.Contains(versions, p => p.EndsWith(Path.Combine("Docs", "b.txt")) && File.ReadAllText(p) == "zwei");
+            Assert.Equal("", JobStatus.Load(store.DirOf("Sicherung")).Notice);
+        }
+
+        // F1: die Wurzel eines fremden Laufwerks mit demselben Buchstaben (hier: ein Ordner mit fremden Dateien, ohne job.txt) – ohne Fenster
+        // abgelehnt und unberührt
+        [Fact]
+        public void Backup_TimeTravel_ForeignDriveRoot_UnattendedRefused()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            dir.Make("ziel/Urlaub/bild.jpg", "fremd");
+            dir.Make("ziel/notizen.txt", "fremd");
+            BackupJobDefinition j = Backup("Sicherung", ziel);
+            string[] before = Sized(ziel);
+            foreach (RunReason reason in new[] { RunReason.Schedule, RunReason.DriveArrived, RunReason.CommandLine, RunReason.AppStart })
+            {
+                RunResult r = RunBackup(j, reason);
+                Assert.Equal(TargetOutcome.NotConfirmed, Assert.Single(r.Targets).Outcome);
+                Assert.Equal(before, Sized(ziel));
+            }
+            // ein Ziel, dessen job.txt zu einem anderen Job gehört: auch von Hand abgelehnt
+            BackupJobDefinition other = Backup("Andere", Path.Combine(dir.Path, "anderes"));
+            Directory.CreateDirectory(other.Targets[0].Path);
+            Assert.Equal(RunOutcome.Done, RunBackup(other).Outcome);
+            string marker = Path.Combine(other.Targets[0].Path, "_archivemanager", "job.txt");
+            Directory.CreateDirectory(Path.Combine(ziel, "_archivemanager"));
+            File.Copy(marker, Path.Combine(ziel, "_archivemanager", "job.txt"));
+            before = Sized(ziel);
+            foreach (RunReason reason in new[] { RunReason.Manual, RunReason.Schedule })
+            {
+                TargetResult t = Assert.Single(RunBackup(j, reason).Targets);
+                Assert.Equal(TargetOutcome.Failed, t.Outcome);
+                Assert.Contains("Andere", t.Detail);
+                Assert.Equal(before, Sized(ziel));
+            }
+        }
+
+        // Ein Ordner, der wie ein restic-Repository aussieht (config und keys), wird nie beansprucht – auch nicht von Hand
+        [Fact]
+        public void Backup_TimeTravel_ResticRepoFolder_Refused()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            dir.Make("ziel/config", "restic");
+            dir.Make("ziel/keys/0123", "schlüssel");
+            dir.Make("ziel/data/00/0011", "daten");
+            BackupJobDefinition j = Backup("Sicherung", ziel);
+            string[] before = Sized(ziel);
+            foreach (RunReason reason in new[] { RunReason.Manual, RunReason.Schedule })
+            {
+                TargetResult t = Assert.Single(RunBackup(j, reason).Targets);
+                Assert.Equal(TargetOutcome.Failed, t.Outcome);
+                Assert.Contains("restic", t.Detail);
+                Assert.Equal(before, Sized(ziel));
+            }
+        }
+
+        [Fact]
+        public void Backup_TimeTravel_WritesTargetLog()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            BackupJobDefinition j = Backup("Sicherung", ziel);
+            RunResult r = RunBackup(j);
+            Assert.True(r.Outcome == RunOutcome.Done, Show(r));
+            string logs = Path.Combine(ziel, "_archivemanager", "protokolle");
+            string log = Assert.Single(Directory.GetFiles(logs, "*.txt"));
+            Assert.Contains("Sicherung", File.ReadAllText(log));
+            // das ausführliche Protokoll liegt außerdem lokal (für Verlauf und Anzeige)
+            Assert.True(File.Exists(Assert.Single(r.Targets).LogPath));
+            Assert.StartsWith(BackupPaths.DataDir, Assert.Single(r.Targets).LogPath);
+        }
+
+        [Fact]
+        public void Mirror_WritesNoTargetLog()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel);
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);
+            Assert.False(Directory.Exists(Path.Combine(ziel, "_archivemanager")));
+            Assert.DoesNotContain(Tree(ziel), p => p.Contains("protokolle", StringComparison.OrdinalIgnoreCase));
+        }
+
+        [Fact]
+        public void Runner_WrongKind_InvalidJob()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob m = Job("Spiegel", ziel);
+            BackupJobDefinition b = Backup("Sicherung", Path.Combine(dir.Path, "sicherung"));
+            RunResult r = RunBackup(m);
+            Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
+            Assert.Equal("„Spiegel“ ist kein Job zum Sichern.", r.Summary);
+            r = new TargetJobRunner(store, TargetJobRunner.MirrorKind).RunAsync(b, RunReason.Manual, default).GetAwaiter().GetResult();
+            Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
+            Assert.Equal("„Sicherung“ ist kein Job zum Spiegeln.", r.Summary);
+            Assert.Empty(Tree(ziel));
+            Assert.Equal("spiegeln", new TargetJobRunner(store, TargetJobRunner.MirrorKind).Kind);
+            Assert.Equal("sichern", new TargetJobRunner(store, TargetJobRunner.BackupKind).Kind);
+            Assert.Throws<ArgumentException>(() => new TargetJobRunner(store, "belege"));
+        }
+
+        // Register: die Ziele aller Jobs mit Zielen (beider Arten) zählen für die Zielprüfung
+        [Fact]
+        public void Register_SeesTargetsOfBothKinds()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            Job("Spiegel", ziel);
+            BackupJobDefinition b = Backup("Sicherung", Path.Combine(ziel, "Unter"));
+            Directory.CreateDirectory(b.Targets[0].Path);
+            TargetResult t = Assert.Single(RunBackup(b).Targets);
+            Assert.Equal(TargetOutcome.Failed, t.Outcome);
+            Assert.Contains("Spiegel", t.Detail);
+            Assert.Empty(Tree(b.Targets[0].Path));
+
+            // umgekehrt: ein Spiegel im Ziel einer Sicherung
+            BackupJobDefinition outer = Backup("Außen", Path.Combine(dir.Path, "aussen"));
+            MirrorJob inner = Job("Innen", Path.Combine(outer.Targets[0].Path, "Spiegel"));
+            Directory.CreateDirectory(inner.Targets[0].Path);
+            Assert.Equal(TargetOutcome.Failed, Assert.Single(Run(inner).Targets).Outcome);
+            Assert.Empty(Tree(inner.Targets[0].Path));
+        }
+
+        // F8: bis die verschlüsselte Ablage kommt, lehnt der Lauf ein (bestätigtes) verschlüsseltes Ziel ab – nie als Zeitreise, nichts Lesbares am Ziel
+        [Fact]
+        public void Backup_Encrypted_RefusedUntilSupported_NothingWritten()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            var j = new BackupJobDefinition { Name = "Geheim", Sources = [new JobSource { Path = src, Name = "Docs" }], SecretStamp = BackupJobDefinition.NewSecretStamp() };
+            j.Targets.Add(new JobTarget { Name = "Ziel", Path = ziel, Store = TargetStore.Encrypted });
+            Assert.True(j.Confirm(j.Targets[0].Id, j.Fingerprint(j.Targets[0])));
+            store.Save(j, null);
+            int calls = 0;
+            BackupRunner.TestAfterCall = res => { Interlocked.Increment(ref calls); return res; };
+            try
+            {
+                foreach (RunReason reason in new[] { RunReason.Manual, RunReason.Schedule })
+                foreach (JobRunOptions o in new[] { JobRunOptions.Default, new JobRunOptions(DryRun: true) })
+                {
+                    TargetResult t = Assert.Single(RunBackup(j, reason, o).Targets);
+                    Assert.Equal(TargetOutcome.Failed, t.Outcome);
+                    Assert.Null(t.LogPath);
+                }
+            }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(0, calls);
+            Assert.Empty(Tree(ziel));
+            Assert.Empty(RunHistory.Read(j.Id.ToString("N"), j.Targets[0].Id));
+        }
+
+        /// <summary>Ein Job „sichern“, einmal von Hand gelaufen (Ziel gebunden); dann eine große neue Datei in der Quelle.</summary>
+        BackupJobDefinition BoundWithNewFile()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            BackupJobDefinition j = Backup("Sicherung", ziel);
+            RunResult first = RunBackup(j);
+            Assert.True(first.Outcome == RunOutcome.Done, Show(first));
+            dir.Make("quelle/Docs/a.txt", "eins, geändert");
+            File.SetLastWriteTime(Path.Combine(src, "a.txt"), DateTime.Now.AddMinutes(1));
+            dir.Make("quelle/Docs/neu/gross.bin", new string('x', 5000));
+            return j;
+        }
+
+        // Review 5 / F3: rclone meldet beim Kopieren „kein Platz“ (echter Weg: Fehlertext von rclone, nicht eine künstliche Ausnahme) –
+        // „Ziel voll“ mit Hinweis auf versionen, die halbe Datei ist weg; der nächste Lauf setzt fort
+        [Theory]
+        [InlineData("There is not enough space on the disk.", false)]
+        [InlineData("Auf dem Datenträger ist nicht genügend Speicherplatz vorhanden.", false)]
+        [InlineData("write error 112", true)]   // unbekannter Text: sprachunabhängig über den freien Platz
+        public void TimeTravel_DiskFull_QuotaFull_NextRunContinues(string message, bool viaFreeSpace)
+        {
+            BackupJobDefinition j = BoundWithNewFile();
+            string partial = Path.Combine(ziel, "aktuell", "Docs", "neu", "gross.bin.5eab9d55.csam-partial");
+            bool failed = false;
+            BackupRunner.TestAfterCall = res =>
+            {
+                if (failed || res.Args.Count < 3 || res.Args[0] != "copy" || !res.Args[2].EndsWith(@"aktuell\Docs", StringComparison.OrdinalIgnoreCase)) return res;
+                failed = true;
+                // wie rclone mitten im Kopieren: die halbe Datei bleibt, die ganze fehlt
+                File.Delete(Path.Combine(ziel, "aktuell", "Docs", "neu", "gross.bin"));
+                File.WriteAllText(partial, "halb");
+                var bad = new RcloneResult { ExitCode = 1, Args = res.Args };
+                string msg = "Failed to copy: write \\\\?\\" + partial + ": " + message;
+                bad.Errors.Add("neu/gross.bin: " + msg);
+                bad.ErrorEntries.Add(new KeyValuePair<string, string>("neu/gross.bin", msg));
+                bad.FailedRel.Add("neu/gross.bin");
+                return bad;
+            };
+            if (viaFreeSpace) BackupRunner.FreeBytes = path => failed ? 0 : null;
+            RunResult r;
+            try { r = RunBackup(j, RunReason.Schedule); }
+            finally
+            {
+                BackupRunner.TestAfterCall = null;
+                BackupRunner.FreeBytes = BackupRunner.DefaultFreeBytes;
+            }
+            Assert.True(failed);
+            TargetResult t = Assert.Single(r.Targets);
+            Assert.True(t.Outcome == TargetOutcome.QuotaFull, Show(r));
+            Assert.StartsWith(FullText, t.Detail.Split(" – ", 2)[1]);
+            Assert.Contains("versionen", r.Summary);
+            Assert.False(File.Exists(partial));
+            Assert.Empty(Directory.GetFiles(ziel, "*.csam-partial", SearchOption.AllDirectories));
+
+            RunResult next = RunBackup(j, RunReason.Schedule);
+            Assert.True(next.Outcome == RunOutcome.Done, Show(next));
+            Assert.Empty(Directory.GetFiles(ziel, "*.csam-partial", SearchOption.AllDirectories));
+            Assert.Equal(Sized(src), Sized(Path.Combine(ziel, "aktuell", "Docs")));
+        }
+
+        // Testhaken FailAfter = "diskfull": die Windows-Ausnahme 0x80070070 beim Kopieren ergibt ebenso „Ziel voll“
+        [Fact]
+        public void TimeTravel_DiskFullException_QuotaFull()
+        {
+            BackupJobDefinition j = BoundWithNewFile();
+            var job = TargetJobRunner.ToBackupJob(j);
+            RunReport rep = BackupRunner.Run(job, job.Targets[0], new RunOptions { FailAfter = "diskfull" }, new Progress());
+            Assert.Equal(BackupResult.QuotaFull, rep.Result);
+            Assert.Equal(FullText, rep.Errors[0]);
+            RunResult next = RunBackup(j);
+            Assert.True(next.Outcome == RunOutcome.Done, Show(next));
+            Assert.Equal(Sized(src), Sized(Path.Combine(ziel, "aktuell", "Docs")));
+        }
+
+        // Review 5: ist der freie Platz schon vorher zu klein, ändert der Lauf am Ziel nichts (F18: Ziel schon gebunden)
+        [Fact]
+        public void TimeTravel_FreeSpaceTooSmall_NothingChanged()
+        {
+            BackupJobDefinition j = BoundWithNewFile();
+            string[] before = Sized(ziel);
+            var asked = new List<string>();
+            BackupRunner.FreeBytes = path => { lock (asked) asked.Add(path); return 1; };
+            RunResult r;
+            try { r = RunBackup(j); }
+            finally { BackupRunner.FreeBytes = BackupRunner.DefaultFreeBytes; }
+            TargetResult t = Assert.Single(r.Targets);
+            Assert.True(t.Outcome == TargetOutcome.QuotaFull, Show(r));
+            Assert.Contains("versionen", t.Detail);
+            Assert.Equal(before, Sized(ziel));
+            Assert.Contains(ziel, asked);
+
+            // ein Abgleichlauf prüft ebenso vorher
+            BackupRunner.FreeBytes = path => 1;
+            try { r = RunBackup(j, RunReason.Manual, new JobRunOptions(Full: true)); }
+            finally { BackupRunner.FreeBytes = BackupRunner.DefaultFreeBytes; }
+            Assert.Equal(TargetOutcome.QuotaFull, Assert.Single(r.Targets).Outcome);
+            Assert.Equal(before, Sized(ziel));
+
+            // unbekannter freier Platz (null) hält nichts auf
+            BackupRunner.FreeBytes = path => null;
+            try { r = RunBackup(j); }
+            finally { BackupRunner.FreeBytes = BackupRunner.DefaultFreeBytes; }
+            Assert.True(r.Outcome == RunOutcome.Done, Show(r));
+        }
+
+        // Review 4 (Regressionstest, F17): das Ziel wird umbenannt, während der Lauf auf sein erstes Ziel wartet – der Lauf arbeitet auf seinem
+        // Stand; der Verlauf steht unter der Id des Ziels, die Job-Datei behält den neuen Namen
+        [Fact]
+        public void Run_TargetRenamedDuringRun_HistoryById()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            BackupJobDefinition j = Backup("Sicherung", ziel);
+            string id = j.Targets[0].Id;
+            int hooked = 0;
+            TargetJobRunner.BeforeTarget = (job, targetId) =>
+            {
+                if (Interlocked.Increment(ref hooked) != 1) return;
+                var copy = (BackupJobDefinition)store.Get("Sicherung")!;
+                copy.Targets[0].Name = "Neuer Name";
+                store.Save(copy, "Sicherung");
+            };
+            RunResult r;
+            try { r = RunBackup(j); }
+            finally { TargetJobRunner.BeforeTarget = null; }
+            Assert.Equal(1, hooked);
+            Assert.True(r.Outcome == RunOutcome.Done, Show(r));
+            Assert.Equal(id, Assert.Single(r.Targets).TargetId);
+            Assert.Single(RunHistory.Read(j.Id.ToString("N"), id));
+            var saved = (BackupJobDefinition)store.Get("Sicherung")!;
+            Assert.Equal(("Neuer Name", id), (saved.Targets[0].Name, saved.Targets[0].Id));
+        }
+
+        [Fact]
+        public void ToBackupJob_TimeTravel()
+        {
+            var j = new BackupJobDefinition { Name = "S", Sources = [new JobSource { Path = src, Name = "Docs" }] };
+            j.Targets.Add(new JobTarget { Id = "abcd1234", Path = ziel });
+            BackupTarget t = Assert.Single(TargetJobRunner.ToBackupJob(j).Targets);
+            Assert.Equal(("abcd1234", StoreMode.TimeTravel), (t.Id, t.Mode));
+        }
+
+        [Fact]
+        public void NotConfirmedText_PerKind()
+        {
+            MirrorJob m = Job("Spiegel", ziel, confirmed: false);
+            Assert.Equal(string.Format(NotConfirmedText, "Ziel"), TargetJobRunner.NotConfirmedText(m, m.Targets[0]));
+            var b = new BackupJobDefinition { Name = "S" };
+            b.Targets.Add(new JobTarget { Name = "", Path = ziel });
+            Assert.Equal(string.Format(NotSetUpText, ziel), TargetJobRunner.NotConfirmedText(b, b.Targets[0]));
+            b.Targets[0].Store = TargetStore.Encrypted;
+            Assert.Equal(string.Format("Das Notfallblatt für das Ziel „{0}“ ist noch nicht bestätigt. Im Fenster „Daten sichern“ das Notfallblatt erzeugen und bestätigen.", ziel),
+                TargetJobRunner.NotConfirmedText(b, b.Targets[0]));
         }
     }
 

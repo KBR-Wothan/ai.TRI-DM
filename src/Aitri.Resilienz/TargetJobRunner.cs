@@ -9,10 +9,16 @@ using System.Threading.Tasks;
 namespace Aitri.Resilienz
 {
     /// <summary>
-    /// Führt einen Job „Spiegeln“ (<see cref="MirrorJob"/>) aus – Daten verteilen, U4. Je Ziel ein Lauf des übernommenen Sicherungskerns in der
-    /// Ablageart „Spiegel“ (<see cref="BackupRunner"/> → MirrorRunner): Ziel prüfen und an den Job binden, erst löschen, dann kopieren, am Ziel
-    /// prüfen. Dazu wie jeder Job: Laufsperre und CSV-Protokoll im Job-Ordner, Zustand (letzter Lauf, Meldung). Das ausführliche Protokoll je
-    /// Ziel und der Verlauf liegen im Datenordner der Sicherung (&lt;Einstellungsort&gt;\Sicherung).
+    /// Führt einen Job mit Zielen aus – eine Fassung je Art (<see cref="Kind"/>): „spiegeln“ (<see cref="MirrorJob"/>, Daten verteilen, U4) oder
+    /// „sichern“ (<see cref="BackupJobDefinition"/>, Daten sichern, U5). Je Ziel ein Lauf des übernommenen Sicherungskerns
+    /// (<see cref="BackupRunner"/>): Spiegel-Ziele in der Ablageart „Spiegel“ (MirrorRunner: Ziel prüfen und an den Job binden, erst löschen, dann
+    /// kopieren, am Ziel prüfen), Sicherungsziele als Zeitreise (aktuell / versionen, Ersetztes und Gelöschtes wandert nach „versionen“; das
+    /// Protokoll kommt zusätzlich ans Ziel). Dazu wie jeder Job: Laufsperre und CSV-Protokoll im Job-Ordner, Zustand (letzter Lauf, Meldung). Das
+    /// ausführliche Protokoll je Ziel und der Verlauf liegen im Datenordner der Sicherung (&lt;Einstellungsort&gt;\Sicherung).
+    /// <para>Zeitreise ohne Fenster (F1): Einen Zielordner ohne Job-Kennung dieses Jobs übernimmt nur ein Lauf von Hand
+    /// (<see cref="RunReason.Manual"/>); jeder andere lässt das Ziel unberührt mit <see cref="TargetOutcome.NotConfirmed"/> und dem Weg
+    /// dorthin (<see cref="NotConfirmedText"/>) – so landen keine Daten auf einem fremden Laufwerk mit demselben Buchstaben. Verschlüsselte Ziele
+    /// lehnt dieser Stand noch ab (<see cref="TargetOutcome.Failed"/>, ohne Aufruf des Kerns).</para>
     /// <para>Laufoptionen (<see cref="JobRunOptions"/>, Spec 4.2): Probelauf (ändert nichts, auch nicht den Zustand des Jobs, und zählt nicht als
     /// Termin, E17), Abgleichlauf (vergleicht Quelle und Ziel vollständig; als Probelauf zählt er alles, was der Abgleich löschen würde, auch
     /// am Ziel von Hand Hinzugefügtes), ein einzelnes Ziel (Id oder Name; kein Termin des Jobs – nur die Zeilen seiner Ziele in der Meldung
@@ -28,10 +34,8 @@ namespace Aitri.Resilienz
     /// </summary>
     public sealed class TargetJobRunner : IJobRunner
     {
-        /// <summary>Die Art in der Job-Datei („art“).</summary>
-        public const string KindName = @"spiegeln";
-
-        const string Step = @"Spiegeln";
+        /// <summary>Die Arten in der Job-Datei („art“), die ein Lauf annehmen kann.</summary>
+        public const string MirrorKind = @"spiegeln", BackupKind = @"sichern";
 
         /// <summary>Höchstens so viele Einträge in <see cref="TargetResult.PlannedDeletes"/> (Probelauf).</summary>
         public const int MaxPlannedDeletes = 20;
@@ -51,40 +55,62 @@ namespace Aitri.Resilienz
         /// </summary>
         internal static Func<IDisposable?> AcquireUserLock = BackupRunLock.TryAcquire;
 
+        /// <summary>
+        /// Nur für Tests: wird auf dem Thread des Laufs vor jedem Ziel aufgerufen (Job, wie er dem Lauf übergeben wurde; Id des Ziels). Statisch:
+        /// Tests, die ihn setzen, gehören zur Sammlung „BackupPaths“.
+        /// </summary>
+        internal static Action<TargetJob, string>? BeforeTarget;
+
         static int _runningHere;
 
         /// <summary>
-        /// Spiegel-Läufe in diesem Prozess, die gerade laufen oder auf einen anderen Lauf warten (für <see cref="BackupStatus.BackupRunning"/>).
-        /// Statisch: Tests, die es berühren, gehören zur nicht parallelen xUnit-Sammlung „BackupPaths“.
+        /// Läufe mit Zielen (beider Arten) in diesem Prozess, die gerade laufen oder auf einen anderen Lauf warten (für
+        /// <see cref="BackupStatus.BackupRunning"/>). Statisch: Tests, die es berühren, gehören zur nicht parallelen xUnit-Sammlung „BackupPaths“.
         /// </summary>
         public static int RunningHere => Volatile.Read(ref _runningHere);
 
         readonly JobStore _store;
+        readonly string _kind;
         readonly Func<DateTime> _utcNow;
 
-        public TargetJobRunner(JobStore store, Func<DateTime>? utcNow = null)
+        /// <param name="store">Die Jobs (Ordner für Sperre, CSV-Protokoll und Zustand).</param>
+        /// <param name="kind"><see cref="MirrorKind"/> oder <see cref="BackupKind"/>: der Lauf nimmt nur Jobs dieser Art an.</param>
+        /// <param name="utcNow">Uhr für den Beginn des Laufs (Tests); null = Systemuhr. Immer benannt übergeben (Spec 4.3: vor ihm kommt noch
+        /// der Zugriff auf die Kennwörter).</param>
+        public TargetJobRunner(JobStore store, string kind, Func<DateTime>? utcNow = null)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
+            if (kind != MirrorKind && kind != BackupKind) throw new ArgumentException(@"kind: " + kind, nameof(kind));
+            _kind = kind;
             _utcNow = utcNow ?? (() => DateTime.UtcNow);
         }
 
-        public string Kind => KindName;
+        public string Kind => _kind;
+
+        bool Mirrors => _kind == MirrorKind;
+
+        /// <summary>Spalte „Schritt“ im CSV-Protokoll des Jobs.</summary>
+        string Step => Mirrors ? @"Spiegeln" : @"Sichern";
 
         /// <summary>
-        /// Macht die Spiegel-Jobs von <paramref name="store"/> für die Zielprüfung jedes Laufs sichtbar (<see cref="BackupJobStore.OtherJobs"/>):
-        /// kein Ziel darf im Ziel eines anderen Jobs liegen. Sind die Jobs nicht lesbar, zählen sie nicht.
+        /// Macht die Jobs mit Zielen (beider Arten) von <paramref name="store"/> für die Zielprüfung jedes Laufs sichtbar
+        /// (<see cref="BackupJobStore.OtherJobs"/>): kein Ziel darf im Ziel eines anderen Jobs liegen. Sind die Jobs nicht lesbar, zählen sie nicht.
         /// </summary>
         public static void Register(JobStore store)
         {
             ArgumentNullException.ThrowIfNull(store);
             BackupJobStore.OtherJobs = () =>
             {
-                try { return store.All().OfType<MirrorJob>().Select(ToBackupJob).ToList(); }
+                try { return store.All().OfType<TargetJob>().Select(ToBackupJob).ToList(); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
             };
         }
 
-        /// <summary>Der Auftrag des Sicherungskerns zu einem Spiegel-Job: dieselbe Id (ohne Bindestriche), alle Ziele als „Spiegel“.</summary>
+        /// <summary>
+        /// Der Auftrag des Sicherungskerns zu einem Job mit Zielen: dieselbe Id (ohne Bindestriche); die Ziele eines Spiegel-Jobs als „Spiegel“,
+        /// die eines Sicherungs-Jobs als Zeitreise. (Verschlüsselte Ziele erscheinen hier nur für die Zielprüfung als Zeitreise – der Lauf gibt sie
+        /// dem Kern nie, bis die verschlüsselte Ablage kommt.)
+        /// </summary>
         public static BackupJob ToBackupJob(TargetJob j)
         {
             ArgumentNullException.ThrowIfNull(j);
@@ -106,7 +132,7 @@ namespace Aitri.Resilienz
                     Path = t.Path,
                     Kind = (TargetKind)(int)t.Kind,
                     Remote = t.Remote,
-                    Mode = StoreMode.Mirror,
+                    Mode = j is MirrorJob ? StoreMode.Mirror : StoreMode.TimeTravel,
                 });
             BackupJobStore.Normalize(b);
             return b;
@@ -149,7 +175,10 @@ namespace Aitri.Resilienz
         {
             ArgumentNullException.ThrowIfNull(job);
             ArgumentNullException.ThrowIfNull(options);
-            if (job is not MirrorJob m) return Task.FromResult(NotRun(RunOutcome.InvalidJob, L.F("„{0}“ ist kein Job zum Spiegeln.", job.Name)));
+            TargetJob? m = Mirrors ? job as MirrorJob : job as BackupJobDefinition;
+            if (m == null)
+                return Task.FromResult(NotRun(RunOutcome.InvalidJob, Mirrors ? L.F("„{0}“ ist kein Job zum Spiegeln.", job.Name)
+                    : L.F("„{0}“ ist kein Job zum Sichern.", job.Name)));
             if (options.Problem() is { } bad) return Task.FromResult(NotRun(RunOutcome.InvalidJob, bad));
             // schon vor dem Start des Hintergrund-Threads zählen: wer gleich danach fragt (BackupStatus.BackupRunning), sieht den Lauf
             Interlocked.Increment(ref _runningHere);
@@ -181,13 +210,18 @@ namespace Aitri.Resilienz
             // R4: unbestätigte Ziele eines echten Laufs (Fingerabdruck aus dem Job, wie er diesem Lauf übergeben wurde)
             var prints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var refusedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // F8: verschlüsselte Ziele gibt dieser Stand dem Kern nie (auch nicht im Probelauf) – sonst sicherte er sie lesbar als Zeitreise
+            var encryptedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var byId = new Dictionary<string, JobTarget>(StringComparer.OrdinalIgnoreCase);
             foreach (JobTarget mt in j.Targets)
             {
+                byId[mt.Id] = mt;
                 prints[mt.Id] = j.Fingerprint(mt);
                 if (!options.DryRun && !j.IsConfirmed(mt)) refusedIds.Add(mt.Id);
+                else if (j is BackupJobDefinition && mt.Store != TargetStore.TimeTravel) encryptedIds.Add(mt.Id);
             }
             // läuft kein Ziel (alle abgelehnt), braucht es die Sperre je Benutzer nicht
-            bool anyRuns = targets.Any(t => !refusedIds.Contains(t.Id));
+            bool anyRuns = targets.Any(t => !refusedIds.Contains(t.Id) && !encryptedIds.Contains(t.Id));
 
             string jobDir = _store.DirOf(j.Name);
             IDisposable? runLock;
@@ -260,19 +294,28 @@ namespace Aitri.Resilienz
                 var reports = new List<(BackupTarget Target, RunReport Report)>();
                 var refused = new List<(BackupTarget Target, string Text)>();
                 var results = new List<TargetResult>();
-                var o = new RunOptions { DryRun = options.DryRun, Full = options.Full };
+                // F1: nur ein Lauf von Hand übernimmt einen Zielordner ohne Job-Kennung (Zeitreise)
+                var o = new RunOptions { DryRun = options.DryRun, Full = options.Full, MayClaim = reason == RunReason.Manual };
                 for (int i = 0; i < targets.Count; i++)
                 {
                     BackupTarget t = targets[i];
                     if (ct.IsCancellationRequested) Cancelled(log, ct);
+                    BeforeTarget?.Invoke(j, t.Id);
                     string print = prints.TryGetValue(t.Id, out string? fp) ? fp : "";
                     if (refusedIds.Contains(t.Id))
                     {
-                        string why = NotConfirmedText(Display(t));
-                        log.Add(t.Name, Step, L.T("nicht bestätigt"), why);
-                        refused.Add((t, why));
-                        results.Add(new TargetResult(t.Id, Display(t), TargetOutcome.NotConfirmed, 0, 0, 0, 0, 0, why, null, Fingerprint: print));
-                        Report(progress, new JobRunProgress(Display(t), i + 1, targets.Count, L.T("nicht bestätigt"), 0, 0, null, false));
+                        Refuse(t, NotConfirmedText(j, byId[t.Id]), i, targets.Count, print, log, refused, results, progress);
+                        continue;
+                    }
+                    if (encryptedIds.Contains(t.Id))
+                    {
+                        // ohne Aufruf des Kerns, ohne Verlauf und ausführliches Protokoll: ein Fehler des Ziels
+                        var no = new RunReport { JobId = job.Id, JobName = job.Name, TargetId = t.Id, TargetName = t.Name, Result = BackupResult.Failed };
+                        no.Errors.Add(L.T("Verschlüsselte Ziele lassen sich mit diesem Stand von ai.TRI noch nicht sichern."));
+                        log.Add(t.Name, Step, BackupLog.ResultText(no.Result), Reason(no));
+                        Report(progress, new JobRunProgress(Display(t), i + 1, targets.Count, BackupLog.ResultText(no.Result), 0, 0, null, false));
+                        reports.Add((t, no));
+                        results.Add(ToResult(t, no, null, false, print));
                         continue;
                     }
                     var p = new Progress();
@@ -280,9 +323,25 @@ namespace Aitri.Resilienz
                     using (ct.Register(() => p.Cancel = true))
                     using (new Reporter(progress, p, Display(t), i + 1, targets.Count))
                         rep = BackupRunner.Run(job, t, o, p, heldLock);
+                    if (rep.Unclaimed)
+                    {
+                        // F1: Zielordner ohne Job-Kennung, Lauf ohne Fenster – wie ein unbestätigtes Ziel (nichts geändert, kein Verlauf)
+                        Refuse(t, NotConfirmedText(j, byId[t.Id]), i, targets.Count, print, log, refused, results, progress);
+                        continue;
+                    }
                     string? detail = null;
                     try { detail = BackupLog.WriteLocal(rep); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.Add(t.Name, Step, L.T("Protokoll nicht geschrieben"), e.Message); }
+                    // Zeitreise: das Protokoll auch ans Ziel (_archivemanager/protokolle); Spiegel und verschlüsselte Ziele nie (WriteTarget prüft
+                    // die Ablage selbst). Scheitert es, bleibt das Ergebnis – eine Zeile im CSV-Protokoll
+                    if (t.Mode == StoreMode.TimeTravel)
+                    {
+                        try { BackupLog.WriteTarget(rep, t); }
+                        catch (Exception e) when (e is not OutOfMemoryException)
+                        {
+                            log.Add(t.Name, Step, L.T("Protokoll am Ziel nicht geschrieben"), e.Message);
+                        }
+                    }
                     // Art laut Kern: er gleicht auch ohne Option ab (erster Lauf, Marke eines abgebrochenen oder angeforderten Abgleichs)
                     RunKind done = options.DryRun ? RunKind.DryRun : rep.Full ? RunKind.Full : RunKind.Regular;
                     try { RunHistory.Append(job.Id, t.Id, done, rep, detail); }
@@ -322,7 +381,7 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>Protokolliert den Abbruch und wirft <see cref="OperationCanceledException"/>.</summary>
-        static void Cancelled(RunLog log, CancellationToken ct)
+        void Cancelled(RunLog log, CancellationToken ct)
         {
             log.Add("", Step, L.T("abgebrochen"), L.T("Was erledigt ist, bleibt; der nächste Lauf setzt fort."));
             throw new OperationCanceledException(ct);
@@ -341,7 +400,7 @@ namespace Aitri.Resilienz
         /// versuchen, Fortschritt „wartet auf anderen Lauf“, abbrechbar (dann ohne Änderung abgebrochen, E19). Lässt sich die Sperrdatei nicht
         /// öffnen (kein anderer Lauf, sondern ein Fehler): IOException bzw. UnauthorizedAccessException statt endlos zu warten.
         /// </summary>
-        static IDisposable WaitForUserLock(int count, IProgress<JobRunProgress>? progress, CancellationToken ct, RunLog log)
+        IDisposable WaitForUserLock(int count, IProgress<JobRunProgress>? progress, CancellationToken ct, RunLog log)
         {
             log.Add("", Step, L.T("wartet auf anderen Lauf"), "");
             while (true)
@@ -456,9 +515,32 @@ namespace Aitri.Resilienz
             _ => BackupLog.ResultText(ToBackupResult(o)),
         };
 
-        /// <summary>Warum ein Ziel nicht lief (R4): noch nicht bestätigt, mit dem Weg dorthin.</summary>
-        public static string NotConfirmedText(string target) =>
-            L.F("Das Ziel „{0}“ ist noch nicht bestätigt. Einmal im Fenster „Spiegeln (Daten verteilen)“ mit „Jetzt ausführen“ starten und den Probelauf bestätigen.", target);
+        /// <summary>
+        /// Warum ein Ziel nicht lief (<see cref="TargetOutcome.NotConfirmed"/>), mit dem Weg dorthin: Spiegel – noch nicht bestätigt (R4);
+        /// verschlüsselt – Notfallblatt nicht bestätigt; Zeitreise – der Zielordner ist noch nicht für den Job eingerichtet oder nicht
+        /// wiedererkannt, ein Lauf ohne Fenster übernimmt ihn nicht (F1).
+        /// </summary>
+        public static string NotConfirmedText(TargetJob job, JobTarget t)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            ArgumentNullException.ThrowIfNull(t);
+            string name = TargetJob.DisplayName(t);
+            if (job is MirrorJob)
+                return L.F("Das Ziel „{0}“ ist noch nicht bestätigt. Einmal im Fenster „Spiegeln (Daten verteilen)“ mit „Jetzt ausführen“ starten und den Probelauf bestätigen.", name);
+            if (t.Store == TargetStore.Encrypted)
+                return L.F("Das Notfallblatt für das Ziel „{0}“ ist noch nicht bestätigt. Im Fenster „Daten sichern“ das Notfallblatt erzeugen und bestätigen.", name);
+            return L.F("Das Ziel „{0}“ ist noch nicht eingerichtet oder nicht wiedererkannt (z. B. ein anderes Laufwerk mit demselben Buchstaben). Einmal von Hand im Fenster „Daten sichern“ mit „Jetzt ausführen“ starten.", name);
+        }
+
+        /// <summary>Ein abgelehntes Ziel (<see cref="TargetOutcome.NotConfirmed"/>): Zeile im CSV-Protokoll, Meldung, Ergebnis, Fortschritt.</summary>
+        void Refuse(BackupTarget t, string why, int i, int count, string print, RunLog log, List<(BackupTarget Target, string Text)> refused,
+            List<TargetResult> results, IProgress<JobRunProgress>? progress)
+        {
+            log.Add(t.Name, Step, L.T("nicht bestätigt"), why);
+            refused.Add((t, why));
+            results.Add(new TargetResult(t.Id, Display(t), TargetOutcome.NotConfirmed, 0, 0, 0, 0, 0, why, null, Fingerprint: print));
+            Report(progress, new JobRunProgress(Display(t), i + 1, count, L.T("nicht bestätigt"), 0, 0, null, false));
+        }
 
         /// <summary>Grund einer Protokollzeile: Zahlen, dann die erste Fehlermeldung bzw. Warnung.</summary>
         static string Reason(RunReport r)
@@ -521,7 +603,7 @@ namespace Aitri.Resilienz
         static string Display(BackupTarget t) => TargetJob.DisplayName(t.Name ?? "", t.Path ?? "");
 
         /// <summary>Zustand des Jobs: letzter Lauf (nicht bei unerreichbarem Ziel), Ergebnis, Meldung bei Fehlern.</summary>
-        static void SaveStatus(string jobDir, DateTime start, RunResult r, string notice, RunLog log)
+        void SaveStatus(string jobDir, DateTime start, RunResult r, string notice, RunLog log)
         {
             try
             {
@@ -546,7 +628,7 @@ namespace Aitri.Resilienz
         /// Zustand des Jobs nach dem echten Lauf eines einzelnen Ziels: kein Termin – letzter Lauf, Ergebnis und Zusammenfassung des Jobs bleiben;
         /// in der Meldung ersetzt dieser Lauf nur die Zeilen seiner Ziele (<see cref="MergeNotice"/>), auch „nicht bestätigt“.
         /// </summary>
-        static void SaveTargetStatus(string jobDir, IReadOnlyList<(BackupTarget Target, RunReport Report)> reports,
+        void SaveTargetStatus(string jobDir, IReadOnlyList<(BackupTarget Target, RunReport Report)> reports,
             IReadOnlyList<(BackupTarget Target, string Text)> refused, RunLog log)
         {
             if (reports.Count == 0 && refused.Count == 0) return;

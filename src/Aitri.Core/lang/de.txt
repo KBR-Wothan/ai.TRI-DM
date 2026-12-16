@@ -4877,3 +4877,13 @@
 5040	beim Anstecken
 5041	Spiegel-Ziele lassen sich nicht verschlüsseln.
 5042	Das Ziel „{0}“ hat eine unbekannte Ablage.
+5043	Am Ziel ist kein Platz mehr frei. Ältere Fassungen liegen in „versionen“ und lassen sich dort von Hand löschen.
+5044	Am Ziel ist kein Platz mehr frei.
+5045	Frei: {0}, nötig: {1}.
+5046	Im Zielordner liegt eine verschlüsselte Sicherung (restic) – bitte einen eigenen Zielordner wählen.
+5047	Der Zielordner ist noch nicht für diesen Job eingerichtet – ein Lauf ohne Fenster übernimmt keinen Ordner.
+5048	„{0}“ ist kein Job zum Sichern.
+5049	Verschlüsselte Ziele lassen sich mit diesem Stand von ai.TRI noch nicht sichern.
+5050	Protokoll am Ziel nicht geschrieben
+5051	Das Notfallblatt für das Ziel „{0}“ ist noch nicht bestätigt. Im Fenster „Daten sichern“ das Notfallblatt erzeugen und bestätigen.
+5052	Das Ziel „{0}“ ist noch nicht eingerichtet oder nicht wiedererkannt (z. B. ein anderes Laufwerk mit demselben Buchstaben). Einmal von Hand im Fenster „Daten sichern“ mit „Jetzt ausführen“ starten.

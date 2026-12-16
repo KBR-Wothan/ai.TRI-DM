@@ -147,7 +147,7 @@ namespace Aitri.Resilienz
 
         static string FilePath { get { return System.IO.Path.Combine(BackupPaths.DataDir, "jobs.json"); } }
 
-        /// <summary>Weitere Aufträge außerhalb von jobs.json, die ein Lauf beim Prüfen der Ziele mit ansieht (ai.TRI: die Spiegel-Jobs,
+        /// <summary>Weitere Aufträge außerhalb von jobs.json, die ein Lauf beim Prüfen der Ziele mit ansieht (ai.TRI: die Jobs mit Zielen,
         /// TargetJobRunner.Register); null = keine. Nur gelesen, nie gespeichert.</summary>
         public static Func<IEnumerable<BackupJob>> OtherJobs;
 

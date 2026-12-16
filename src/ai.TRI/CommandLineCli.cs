@@ -131,7 +131,7 @@ namespace Aitri
             }
 
             // derselbe Lauf mit Optionen wie überall (Laufsperre, Protokoll, Zustand, Bestätigung); hier im eigenen Prozess
-            RunResult result = new Resilienz.TargetJobRunner(jobs).RunAsync(mirror, RunReason.CommandLine, run, null, CancellationToken.None)
+            RunResult result = new Resilienz.TargetJobRunner(jobs, Resilienz.TargetJobRunner.MirrorKind).RunAsync(mirror, RunReason.CommandLine, run, null, CancellationToken.None)
                 .GetAwaiter().GetResult();
             IReadOnlyList<TargetResult> targets = result.Targets ?? [];
             foreach (TargetResult t in targets)

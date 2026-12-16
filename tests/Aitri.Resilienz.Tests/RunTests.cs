@@ -1194,5 +1194,85 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(new[] { "Docs" }, Directory.GetFileSystemEntries(Path.Combine(dst, "aktuell")).Select(Path.GetFileName).ToArray());
             Assert.Equal(new[] { "Docs/a.txt" }, Stand(1).Files.Keys.ToArray());
         }
+
+        // ---------- Stand 8: Beanspruchen nur von Hand (F1), restic-Ordner, Ziel voll (U17) ----------
+
+        // Ohne MayClaim (Lauf ohne Fenster) übernimmt der Kern keinen Ordner ohne job.txt dieses Jobs: nichts geschrieben, kein Stempel
+        // (also auch kein Protokoll am Ziel); ein Probelauf darf; ein schon gebundener Ordner läuft
+        [Fact]
+        public void MayClaimOff_UnboundTarget_Unclaimed_NothingWritten()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            var r = BackupRunner.Run(job, target, new RunOptions { Now = T(1), MayClaim = false }, new Progress());
+            Assert.Equal(BackupResult.Failed, r.Result);
+            Assert.True(r.Unclaimed);
+            Assert.Null(r.Stamp);
+            Assert.Null(BackupLog.WriteTarget(r, target));
+            Assert.Empty(Directory.GetFileSystemEntries(dst));
+            AssertOk(BackupRunner.Run(job, target, new RunOptions { Now = T(2), MayClaim = false, DryRun = true }, new Progress()));
+            Assert.Empty(Directory.GetFileSystemEntries(dst));
+
+            AssertOk(Run(job, 3));
+            Src("a.txt", "zwei", M2);
+            var r2 = BackupRunner.Run(job, target, new RunOptions { Now = T(4), MayClaim = false }, new Progress());
+            AssertOk(r2);
+            Assert.False(r2.Unclaimed);
+            Assert.Equal("zwei", File.ReadAllText(Akt(@"Docs\a.txt")));
+        }
+
+        [Fact]
+        public void ResticRepoFolder_Refused_ChangesNothing()
+        {
+            Src("a.txt", "eins", M1);
+            File.WriteAllText(Path.Combine(dst, "config"), "restic");
+            Directory.CreateDirectory(Path.Combine(dst, "keys"));
+            File.WriteAllText(Path.Combine(dst, "keys", "0123"), "schlüssel");
+            var ziel = Bytes(dst);
+            var r = Run(Job(), 1);
+            Assert.Equal(BackupResult.Failed, r.Result);
+            Assert.Equal(new[] { L.T("Im Zielordner liegt eine verschlüsselte Sicherung (restic) – bitte einen eigenen Zielordner wählen.") }, r.Errors.ToArray());
+            Assert.Equal(ziel, Bytes(dst));
+            // nur „config“ ohne „keys“ ist kein Repository
+            Directory.Delete(Path.Combine(dst, "keys"), true);
+            AssertOk(Run(Job(), 2));
+        }
+
+        // U17: Windows-Fehler 0x70 (Datenträger voll) bzw. 0x27 (Datenträger voll, Handle) → „Ziel voll“ mit Hinweis auf versionen; der nächste
+        // Lauf setzt fort. Testhaken FailAfter = "diskfull" im regulären Lauf und im Abgleich
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void DiskFullException_QuotaFull_NextRunCompletes(bool full)
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "eins, geändert", M2);
+            Src("b.txt", "neu", M2);
+            var r = BackupRunner.Run(job, target, new RunOptions { Now = T(2), Full = full, FailAfter = "diskfull" }, new Progress());
+            Assert.Equal(BackupResult.QuotaFull, r.Result);
+            Assert.Equal(BackupLog.TargetFullText(StoreMode.TimeTravel), r.Errors[0]);
+            Assert.Empty(Partials());
+            AssertOk(Run(job, 3));
+            Assert.Equal("eins, geändert", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Equal("neu", File.ReadAllText(Akt(@"Docs\b.txt")));
+        }
+
+        [Fact]
+        public void QuotaFullTexts_LocalAndNetwork()
+        {
+            L.Init("de");
+            Assert.Equal("Am Ziel ist kein Platz mehr frei.", RcloneErrors.Text(RcloneProblem.QuotaFull, TargetKind.Local));
+            Assert.Equal("Am Ziel ist kein Platz mehr frei.", RcloneErrors.Text(RcloneProblem.QuotaFull, TargetKind.Network));
+            Assert.Equal("Der Speicher bei OneDrive ist voll.", RcloneErrors.Text(RcloneProblem.QuotaFull, TargetKind.OneDrive));
+            Assert.Equal("Am Ziel ist kein Platz mehr frei. Ältere Fassungen liegen in „versionen“ und lassen sich dort von Hand löschen.",
+                BackupLog.TargetFullText(StoreMode.TimeTravel));
+            Assert.Equal("Am Ziel ist kein Platz mehr frei.", BackupLog.TargetFullText(StoreMode.Mirror));
+            Assert.True(BackupRunner.IsDiskFull(new IOException("voll", unchecked((int)0x80070070))));
+            Assert.True(BackupRunner.IsDiskFull(new IOException("voll", unchecked((int)0x80070027))));
+            Assert.False(BackupRunner.IsDiskFull(new IOException("gesperrt", unchecked((int)0x80070020))));
+            Assert.False(BackupRunner.IsDiskFull(new InvalidOperationException("x")));
+        }
     }
 }

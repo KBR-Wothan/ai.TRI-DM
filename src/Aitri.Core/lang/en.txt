@@ -4155,3 +4155,13 @@
 5040	on drive connection
 5041	Mirror targets cannot be encrypted.
 5042	The target “{0}” has an unknown storage type.
+5043	There is no free space left at the target. Older versions are in “versionen” and can be deleted there by hand.
+5044	There is no free space left at the target.
+5045	Free: {0}, needed: {1}.
+5046	The target folder contains an encrypted backup (restic) – please choose a folder of its own.
+5047	The target folder has not been set up for this job yet – a run without a window does not take over a folder.
+5048	“{0}” is not a backup job.
+5049	Encrypted targets cannot be backed up with this version of ai.TRI yet.
+5050	Log not written at the target
+5051	The emergency sheet for the target “{0}” has not been confirmed yet. Create and confirm the emergency sheet in the “Back up data” window.
+5052	The target “{0}” has not been set up yet or was not recognized (e.g. a different drive with the same letter). Start it once by hand in the “Back up data” window with “Run now”.
