@@ -13,6 +13,9 @@ namespace Aitri.Resilienz
     /// Ablageart „Spiegel“ (<see cref="BackupRunner"/> → MirrorRunner): Sperre je Windows-Benutzer, Ziel prüfen und an den Job binden, erst
     /// löschen, dann kopieren, am Ziel prüfen. Dazu wie jeder Job: Laufsperre und CSV-Protokoll im Job-Ordner, Zustand (letzter Lauf, Meldung).
     /// Das ausführliche Protokoll je Ziel und der Verlauf liegen im Datenordner der Sicherung (&lt;Einstellungsort&gt;\Sicherung).
+    /// Erstlauf-Bestätigung (R4): Ein echter Lauf lehnt jedes Ziel ab, dessen Fingerabdruck nicht bestätigt ist
+    /// (<see cref="MirrorJob.IsConfirmed"/>) – gleich wer ihn auslöst, auch als Abgleich oder einzelnes Ziel: kein Aufruf des Sicherungskerns,
+    /// kein Verlauf, eine Zeile im CSV-Protokoll und je Ziel eine Zeile „Name: …“ in der Meldung. Ein Probelauf wird nie abgelehnt.
     /// </summary>
     public sealed class MirrorJobRunner : IJobRunner
     {
@@ -161,11 +164,27 @@ namespace Aitri.Resilienz
                 string kind = request.DryRun ? L.T("Probelauf") : request.Full ? L.T("Abgleichlauf") : "";
                 log.Add("", Step, L.T("gestartet"), kind.Length == 0 ? reason.Text() : reason.Text() + @" – " + kind);
                 BackupJob job = ToBackupJob(j);
+                // R4: unbestätigte Ziele eines echten Laufs (Fingerabdruck aus dem Job, wie er diesem Lauf übergeben wurde)
+                var refusedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (!request.DryRun)
+                    foreach (MirrorTarget mt in j.Targets)
+                        if (!j.IsConfirmed(mt)) refusedIds.Add(mt.Id);
                 var reports = new List<(BackupTarget Target, RunReport Report)>();
+                var refused = new List<(BackupTarget Target, string Text)>();
                 foreach (BackupTarget t in job.Targets)
                 {
                     if (!only.Contains(t.Id)) continue;
                     ct.ThrowIfCancellationRequested();
+                    if (refusedIds.Contains(t.Id))
+                    {
+                        string why = NotConfirmedText(Display(t));
+                        log.Add(t.Name, Step, L.T("nicht bestätigt"), why);
+                        var none = new RunReport { JobId = job.Id, JobName = job.Name, TargetId = t.Id, TargetName = t.Name, Result = BackupResult.Failed, Full = request.Full };
+                        none.Errors.Add(why);
+                        sink?.Add(new MirrorTargetReport(t, none, null, NotConfirmed: true));
+                        refused.Add((t, why));
+                        continue;
+                    }
                     var p = new Progress();
                     RunReport rep;
                     using (ct.Register(() => p.Cancel = true))
@@ -186,12 +205,16 @@ namespace Aitri.Resilienz
                     reports.Add((t, rep));
                 }
 
-                RunResult result = Result(reports, log.Path);
+                RunResult result = Result(reports, log.Path, refused);
                 log.Add("", Step, L.T("beendet"), result.Outcome.ToString());
-                if (!request.DryRun) SaveStatus(jobDir, start, result, Notice(reports), log);
+                if (!request.DryRun) SaveStatus(jobDir, start, result, Notice(reports, refused), log);
                 return result;
             }
         }
+
+        /// <summary>Warum ein Ziel nicht lief (R4): noch nicht bestätigt, mit dem Weg dorthin.</summary>
+        public static string NotConfirmedText(string target) =>
+            L.F("Das Ziel „{0}“ ist noch nicht bestätigt. Einmal im Fenster „Spiegeln (Daten verteilen)“ mit „Jetzt ausführen“ starten und den Probelauf bestätigen.", target);
 
         /// <summary>Grund einer Protokollzeile: Zahlen, dann die erste Fehlermeldung bzw. Warnung.</summary>
         static string Reason(RunReport r)
@@ -208,15 +231,21 @@ namespace Aitri.Resilienz
         /// <summary>
         /// Ergebnis über alle Ziele: alle in Ordnung → Done; alle gelungen, aber mit Warnungen, oder nur ein Teil gelungen → DoneWithErrors;
         /// keines gelungen → Busy (alle: Lauf läuft bereits), sonst Failed – nicht erreichbare Ziele (Netz noch nicht verbunden, Anmeldung)
-        /// zählen dann nicht als Termin (<see cref="RunResult.InputUnreachable"/>), der Zeitplaner versucht es bald erneut.
+        /// zählen dann nicht als Termin (<see cref="RunResult.InputUnreachable"/>), der Zeitplaner versucht es bald erneut. Abgelehnte Ziele
+        /// (<paramref name="refused"/>, R4, E16): alle betrachteten abgelehnt → InvalidJob; ein Teil → mindestens DoneWithErrors; je ein Fehler.
         /// </summary>
-        internal static RunResult Result(IReadOnlyList<(BackupTarget Target, RunReport Report)> reports, string? logPath)
+        internal static RunResult Result(IReadOnlyList<(BackupTarget Target, RunReport Report)> reports, string? logPath,
+            IReadOnlyList<(BackupTarget Target, string Text)>? refused = null)
         {
+            refused ??= [];
             int ok = reports.Count(x => Succeeded(x.Report.Result));
-            int errors = reports.Sum(x => x.Report.Errors.Count) + reports.Count(x => !Succeeded(x.Report.Result) && x.Report.Errors.Count == 0);
+            int errors = reports.Sum(x => x.Report.Errors.Count) + reports.Count(x => !Succeeded(x.Report.Result) && x.Report.Errors.Count == 0)
+                + refused.Count;
             RunOutcome outcome;
             bool unreachable = false;
-            if (ok == reports.Count) outcome = reports.All(x => x.Report.Result == BackupResult.Ok) ? RunOutcome.Done : RunOutcome.DoneWithErrors;
+            if (refused.Count > 0 && reports.Count == 0) outcome = RunOutcome.InvalidJob;
+            else if (ok == reports.Count)
+                outcome = refused.Count == 0 && reports.All(x => x.Report.Result == BackupResult.Ok) ? RunOutcome.Done : RunOutcome.DoneWithErrors;
             else if (ok > 0) outcome = RunOutcome.DoneWithErrors;
             else if (reports.All(x => x.Report.Result == BackupResult.AlreadyRunning)) outcome = RunOutcome.Busy;
             else
@@ -225,7 +254,7 @@ namespace Aitri.Resilienz
                 unreachable = reports.All(x => Unreachable(x.Report.Result));
             }
             var lines = reports.Select(x => L.F("{0}: {1} ({2})", Display(x.Target),
-                BackupLog.ResultText(x.Report.Result), Reason(x.Report)));
+                BackupLog.ResultText(x.Report.Result), Reason(x.Report))).Concat(refused.Select(x => NoticeLine(x.Target, x.Text)));
             return new RunResult(outcome, 0, 0, 0, errors, 0, 0, 0, null, string.Join(Environment.NewLine, lines), logPath, unreachable);
         }
 
@@ -233,9 +262,14 @@ namespace Aitri.Resilienz
         /// Meldung nach dem Lauf: je Ziel, das nicht ganz in Ordnung war, Name und Ergebnis – ohne Zahlen, damit dieselbe Lage nicht bei jedem
         /// Lauf (Zeitplan) neu gemeldet wird. Leer = nichts zu melden.
         /// </summary>
-        internal static string Notice(IReadOnlyList<(BackupTarget Target, RunReport Report)> reports) =>
+        internal static string Notice(IReadOnlyList<(BackupTarget Target, RunReport Report)> reports,
+            IReadOnlyList<(BackupTarget Target, string Text)>? refused = null) =>
             string.Join(Environment.NewLine, reports.Where(x => x.Report.Result != BackupResult.Ok)
-                .Select(x => L.F("{0}: {1}", Display(x.Target), BackupLog.ResultText(x.Report.Result))));
+                .Select(x => NoticeLine(x.Target, BackupLog.ResultText(x.Report.Result)))
+                .Concat((refused ?? []).Select(x => NoticeLine(x.Target, x.Text))));
+
+        /// <summary>Eine Zeile der Meldung: „Name: Text“.</summary>
+        static string NoticeLine(BackupTarget t, string text) => L.F("{0}: {1}", Display(t), text);
 
         static string Display(BackupTarget t) => t.Name.Length > 0 ? t.Name : t.Path;
 
@@ -272,6 +306,9 @@ namespace Aitri.Resilienz
         public string? Target { get; init; }
     }
 
-    /// <summary>Bericht eines Ziels nach einem Lauf mit Wahl, mit dem ausführlichen Protokoll (null = nicht geschrieben).</summary>
-    public sealed record MirrorTargetReport(BackupTarget Target, RunReport Report, string? LogPath);
+    /// <summary>
+    /// Bericht eines Ziels nach einem Lauf mit Wahl, mit dem ausführlichen Protokoll (null = nicht geschrieben). <paramref name="NotConfirmed"/>:
+    /// das Ziel lief nicht, weil es noch nicht bestätigt ist (R4); der Bericht trägt dann nur die Meldung (Ergebnis Failed).
+    /// </summary>
+    public sealed record MirrorTargetReport(BackupTarget Target, RunReport Report, string? LogPath, bool NotConfirmed = false);
 }
