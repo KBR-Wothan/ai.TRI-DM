@@ -4937,3 +4937,52 @@
 5101	Datei nicht gesichert – restic kann Namen mit Leerzeichen oder Punkt am Ende nicht lesen: {0}
 5102	Datei nicht gesichert: {0}
 5103	Das Kennwort des Jobs ließ sich gerade nicht lesen: {0}
+5104	C:\\Wiederherstellung
+5105	Notfallblatt der verschlüsselten Sicherung
+5106	Erstellt am
+5107	Kennwort
+5108	Genau so eintippen, wie es hier steht: Groß- und Kleinschreibung, Bindestriche und Leerzeichen gehören dazu. Ohne dieses Kennwort sind die gesicherten Daten unwiederbringlich verloren; es gibt keine Möglichkeit, es zurückzusetzen.
+5109	Dieses Blatt nicht nur in einem Ordner ablegen, der allein in diese verschlüsselte Sicherung geht: Das Kennwort wäre dann genau dort eingeschlossen, wo man es ohne Kennwort nie erreicht. Ausdrucken und sicher aufbewahren. Wer dieses Blatt hat, kann die Sicherung lesen: nicht weitergeben.
+5110	Wo die verschlüsselte Sicherung liegt
+5111	Befehle für dieses Ziel:
+5112	NAME steht für den Namen, den Sie beim Einrichten von rclone (Befehl „rclone config“) frei wählen; im Befehl muss derselbe Name stehen wie dort.
+5113	So holen Sie die Daten zurück
+5114	Die Sicherung wurde mit restic {0} angelegt. Verwenden Sie diese oder eine neuere Version.
+5115	restic laden: Auf {0} den Download für Windows wählen, die ZIP-Datei entpacken und die darin enthaltene Datei in „restic.exe“ umbenennen. Legen Sie sie in einen eigenen Ordner, zum Beispiel {1}. Öffnen Sie dann die Eingabeaufforderung (Windows-Taste, „cmd“ eintippen, Eingabetaste) und teilen Sie ihr den Ordner mit:
+5116	In PowerShell lautet die Zeile stattdessen:
+5117	Haben Sie einen anderen Ordner gewählt, tragen Sie in diesen Zeilen stattdessen diesen Ordner ein.
+5118	Nur bei einem Cloud-Ziel (Dropbox, OneDrive, Google Drive): rclone laden. Auf {0} den Download für Windows wählen, entpacken und „rclone.exe“ in denselben Ordner legen. Dann „rclone config“ eingeben, mit „n“ eine neue Verbindung anlegen, als Namen NAME (oder einen eigenen, dann überall im Befehl ersetzen) vergeben, den Dienst wählen und sich im Browser mit dem oben genannten Konto anmelden. Bei einem Ziel auf einem Laufwerk oder im Netz entfällt dieser Schritt.
+5119	Stände auflisten: Den Befehl „snapshots“ von oben eingeben. restic fragt nach dem Kennwort: das Kennwort von diesem Blatt eintippen (es wird beim Tippen nicht angezeigt) und die Eingabetaste drücken. Erscheint eine Liste, stimmen Ziel und Kennwort.
+5120	Letzten Stand zurückholen: Den Befehl „restore“ von oben eingeben, die Frage nach dem Kennwort wie im vorigen Schritt beantworten. Der Zielordner nach „--target“ soll leer sein oder noch nicht existieren (hier {0}); wählen Sie einen Ordner mit genug freiem Platz. restic legt darin den ursprünglichen Pfad der Dateien wieder an: Eine Datei {1} liegt danach in {2}.
+5121	Meldet restic am Ende „Fatal: There were 1 errors“ mit „failed to restore timestamp“ für einen Ordner wie C:\\Users, sind die Dateien trotzdem vollständig zurückgeholt: Windows erlaubt bei solchen schreibgeschützten Ordnern nur nicht, das Änderungsdatum zu setzen.
+5122	Gerade läuft dieser Job oder wartet auf seinen Lauf. Das Kennwort lässt sich ändern, sobald er beendet ist.
+5123	Gerade läuft eine Sicherung. Das Kennwort lässt sich ändern, sobald sie beendet ist.
+5124	Die Sperre der Sicherungsläufe ließ sich nicht prüfen: {0}
+5125	Das Kennwort ließ sich nicht ändern, nichts wurde geändert: {0}
+5126	Der Job wurde gerade umbenannt. Bitte das Kennwort noch einmal ändern.
+5127	Diesen Job gibt es nicht mehr.
+5128	Das bisherige Kennwort ließ sich gerade nicht lesen, nichts wurde geändert: {0}
+5129	Das bisherige Kennwort dieses Jobs ist auf diesem Rechner nicht verfügbar. Bitte zuerst im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5130	Das neue Kennwort ist das bisherige.
+5131	Ziel „{0}“: {1}
+5132	Prüfe das Ziel „{0}“ …
+5133	Am Ziel „{0}“ liegt nicht mehr die gemerkte Sicherung, nichts wurde geändert.
+5134	Das Ziel „{0}“ ist nicht erreichbar oder das Kennwort passt nicht, nichts wurde geändert: {1}
+5135	Füge dem Ziel „{0}“ das neue Kennwort hinzu …
+5136	Lege das neue Kennwort ab …
+5137	Das Ziel „{0}“ nahm das neue Kennwort nicht an, nichts wurde geändert: {1}
+5138	Entferne am Ziel „{0}“ das alte Kennwort …
+5139	Das neue Kennwort konnte nicht abgelegt werden, nichts wurde geändert: {0}
+5140	Der Job wurde inzwischen geändert.
+5141	Der Job ließ sich nicht speichern.
+5142	Das bisherige Kennwort und das bisherige Notfallblatt gelten weiter; das Notfallblatt muss aber neu bestätigt werden.
+5143	Entferne am Ziel „{0}“ den Schlüssel eines früheren Kennworts …
+5144	Am Ziel „{0}“ ließ sich der Schlüssel eines früheren Kennworts nicht entfernen, nichts wurde geändert: {1}
+5145	Am Ziel {0} blieb ein zusätzlicher Schlüssel zurück; er schadet nicht und wird beim nächsten Lauf entfernt.
+5146	Am Ziel „{0}“ blieb ein zusätzlicher Schlüssel zurück (Kennung {1}); mit ihm öffnet auch das verworfene neue Kennwort die Sicherung. Er wird nicht von selbst entfernt; entfernen lässt er sich mit „restic key remove {1}“.
+5147	Am Ziel {0} ließ sich nicht prüfen, ob ein Schlüssel mit dem verworfenen neuen Kennwort zurückblieb; „restic key list“ zeigt die Schlüssel.
+5148	Das neue Kennwort ist abgelegt. An {0} öffnet das alte Kennwort die Sicherung aber weiter, und das ließ sich nicht vermerken – kein Lauf entfernt es von selbst. Entfernen lässt es sich mit restic und dem neuen Kennwort (Befehle wie auf dem Notfallblatt): {1}.
+5149	Bitte jetzt das neue Notfallblatt speichern und bestätigen.
+5150	Das Kennwort ist geändert.
+5151	Das Kennwort ist geändert. Am Ziel {0} öffnet das alte Kennwort die Sicherung noch, bis der nächste Lauf dort den alten Schlüssel entfernt.
+5152	Das Kennwort ist geändert. Bitte jetzt das neue Notfallblatt speichern und bestätigen – das alte gilt nicht mehr.

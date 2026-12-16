@@ -41,6 +41,8 @@ namespace Aitri.Platform.Windows
                 byte[] blob = Convert.FromBase64String(Encoding.ASCII.GetString(raw).Trim());
                 if (blob.Length == 0) return new JobSecret(SecretState.Unreadable, null);
                 byte[] plain = ProtectedData.Unprotect(blob, Entropy(jobId), DataProtectionScope.CurrentUser);
+                // leer entschlüsselt: kein Kennwort, sondern eine beschädigte Datei – nie ein leeres Kennwort an restic
+                if (plain.Length == 0) return new JobSecret(SecretState.Unreadable, null);
                 try { return new JobSecret(SecretState.Ok, Encoding.UTF8.GetString(plain)); }
                 finally { CryptographicOperations.ZeroMemory(plain); }
             }
@@ -60,7 +62,12 @@ namespace Aitri.Platform.Windows
             try
             {
                 Directory.CreateDirectory(dir);
-                File.WriteAllText(tmp, text, new UTF8Encoding(false));
+                using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    byte[] b = new UTF8Encoding(false).GetBytes(text);
+                    fs.Write(b, 0, b.Length);
+                    fs.Flush(true);   // erst auf dem Datenträger, dann an ihren Platz (Stromausfall: alte oder neue Datei, nie eine leere)
+                }
                 File.Move(tmp, file, true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -71,9 +78,16 @@ namespace Aitri.Platform.Windows
             }
         }
 
+        /// <summary>Entfernt die Kennwortdatei und liegen gebliebene Zwischendateien dieses Jobs (abgebrochenes Schreiben).</summary>
         public void Delete(Guid jobId)
         {
-            try { File.Delete(FileOf(jobId)); }   // fehlt die Datei: nichts
+            string file = FileOf(jobId);
+            try
+            {
+                File.Delete(file);   // fehlt die Datei: nichts
+                foreach (string tmp in Directory.EnumerateFiles(dir, Path.GetFileName(file) + @".*.tmp"))
+                    File.Delete(tmp);
+            }
             catch (DirectoryNotFoundException) { }   // fehlt der Ordner: nichts
             catch (UnauthorizedAccessException ex) { throw new IOException(ex.Message, ex); }
         }

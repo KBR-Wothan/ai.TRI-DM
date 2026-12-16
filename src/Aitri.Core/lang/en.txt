@@ -4215,3 +4215,52 @@
 5101	File not backed up – restic cannot read names ending with a space or a dot: {0}
 5102	File not backed up: {0}
 5103	The job's password could not be read just now: {0}
+5104	C:\\Restore
+5105	Emergency sheet for the encrypted backup
+5106	Created on
+5107	Password
+5108	Type it exactly as shown here: upper and lower case, hyphens and spaces are part of it. Without this password the backed-up data is lost for good; there is no way to reset it.
+5109	Do not store this sheet only in a folder that goes solely into this encrypted backup: the password would then be locked away exactly where it cannot be reached without the password. Print it and keep it in a safe place. Whoever has this sheet can read the backup: do not pass it on.
+5110	Where the encrypted backup is stored
+5111	Commands for this target:
+5112	NAME stands for the name you freely choose when setting up rclone (command “rclone config”); the command must use the same name as there.
+5113	How to get your data back
+5114	The backup was created with restic {0}. Use this version or a newer one.
+5115	Get restic: on {0} choose the download for Windows, unzip the ZIP file and rename the file inside to “restic.exe”. Put it into a folder of its own, for example {1}. Then open the Command Prompt (Windows key, type “cmd”, press Enter) and tell it the folder:
+5116	In PowerShell the line reads instead:
+5117	If you chose a different folder, enter that folder in these lines instead.
+5118	Only for a cloud target (Dropbox, OneDrive, Google Drive): get rclone. On {0} choose the download for Windows, unzip it and put “rclone.exe” into the same folder. Then enter “rclone config”, create a new connection with “n”, give it the name NAME (or one of your own, then replace it everywhere in the command), choose the service and sign in in the browser with the account named above. For a target on a drive or on the network this step does not apply.
+5119	List the snapshots: enter the “snapshots” command from above. restic asks for the password: type the password from this sheet (it is not shown while you type) and press Enter. If a list appears, target and password are correct.
+5120	Get the latest snapshot back: enter the “restore” command from above and answer the password question as in the previous step. The folder after “--target” should be empty or not exist yet (here {0}); choose a folder with enough free space. restic recreates the original path of the files in it: a file {1} then ends up in {2}.
+5121	If restic ends with “Fatal: There were 1 errors” and “failed to restore timestamp” for a folder such as C:\\Users, the files have still been restored completely: Windows merely does not allow setting the modification date of such write-protected folders.
+5122	This job is running right now or waiting for its run. The password can be changed as soon as it has finished.
+5123	A backup is running right now. The password can be changed as soon as it has finished.
+5124	The lock of the backup runs could not be checked: {0}
+5125	The password could not be changed; nothing was changed: {0}
+5126	The job has just been renamed. Please change the password again.
+5127	This job no longer exists.
+5128	The current password could not be read just now; nothing was changed: {0}
+5129	The current password of this job is not available on this computer. In the “Back up data” window, first use “Enter password …” to enter the password from the emergency sheet.
+5130	The new password is the current one.
+5131	Target “{0}”: {1}
+5132	Checking the target “{0}” …
+5133	The target “{0}” no longer holds the remembered backup; nothing was changed.
+5134	The target “{0}” cannot be reached or the password does not fit; nothing was changed: {1}
+5135	Adding the new password to the target “{0}” …
+5136	Storing the new password …
+5137	The target “{0}” did not accept the new password; nothing was changed: {1}
+5138	Removing the old password at the target “{0}” …
+5139	The new password could not be stored; nothing was changed: {0}
+5140	The job has been changed in the meantime.
+5141	The job could not be saved.
+5142	The current password and the current emergency sheet remain valid; the emergency sheet must be confirmed again, though.
+5143	Removing the key of an earlier password at the target “{0}” …
+5144	At the target “{0}” the key of an earlier password could not be removed; nothing was changed: {1}
+5145	An extra key was left at the target {0}; it does no harm and is removed at the next run.
+5146	An extra key was left at the target “{0}” (ID {1}); with it, the discarded new password also opens the backup. It is not removed automatically; it can be removed with “restic key remove {1}”.
+5147	At the target {0} it could not be checked whether a key with the discarded new password was left; “restic key list” shows the keys.
+5148	The new password has been stored. At {0}, however, the old password still opens the backup, and this could not be recorded – no run removes it by itself. It can be removed with restic and the new password (commands as on the emergency sheet): {1}.
+5149	Please save and confirm the new emergency sheet now.
+5150	The password has been changed.
+5151	The password has been changed. At the target {0} the old password still opens the backup until the next run removes the old key there.
+5152	The password has been changed. Please save and confirm the new emergency sheet now – the old one is no longer valid.

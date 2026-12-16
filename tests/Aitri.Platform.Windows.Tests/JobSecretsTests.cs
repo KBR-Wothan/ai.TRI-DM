@@ -136,6 +136,48 @@ namespace Aitri.Platform.Windows.Tests
             Assert.DoesNotContain(Convert.ToBase64String(Encoding.UTF8.GetBytes(Password)), Encoding.UTF8.GetString(content));
         }
 
+        /// <summary>Ein Blob, der zu einem leeren Text entschlüsselt (die richtige Entropie, aber kein Kennwort), ist „nicht lesbar“, nie
+        /// ein leeres Kennwort.</summary>
+        [Fact]
+        public void Secrets_EmptyPlaintext_Unreadable()
+        {
+            using var t = new TempDir();
+            var id = Guid.NewGuid();
+            byte[] blob = ProtectedData.Protect(Array.Empty<byte>(), Encoding.UTF8.GetBytes("ai.TRI job password:" + id.ToString("N")),
+                DataProtectionScope.CurrentUser);
+            File.WriteAllText(PassFile(t.Path, id), Convert.ToBase64String(blob), new UTF8Encoding(false));
+            JobSecret s = new WinJobSecrets(t.Path).Read(id);
+            Assert.Equal(SecretState.Unreadable, s.State);
+            Assert.Null(s.Value);
+        }
+
+        /// <summary>Delete entfernt auch liegen gebliebene Zwischendateien dieses Jobs (abgebrochenes Schreiben), nicht die eines anderen.</summary>
+        [Fact]
+        public void Secrets_Delete_RemovesLeftoverTemp()
+        {
+            using var t = new TempDir();
+            var id = Guid.NewGuid();
+            var other = Guid.NewGuid();
+            var secrets = new WinJobSecrets(t.Path);
+            secrets.Write(id, Password);
+            secrets.Write(other, Password);
+            string leftover = PassFile(t.Path, id) + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string otherLeftover = PassFile(t.Path, other) + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            File.WriteAllText(leftover, "rest");
+            File.WriteAllText(otherLeftover, "rest");
+
+            secrets.Delete(id);
+            Assert.False(File.Exists(PassFile(t.Path, id)));
+            Assert.False(File.Exists(leftover));
+            Assert.True(File.Exists(otherLeftover));
+            Assert.True(File.Exists(PassFile(t.Path, other)));
+
+            // nur noch eine Zwischendatei, keine Kennwortdatei: auch sie verschwindet
+            File.WriteAllText(leftover, "rest");
+            secrets.Delete(id);
+            Assert.False(File.Exists(leftover));
+        }
+
         [Fact]
         public void Secrets_Write_EmptyPassword_Refused_NothingWritten()
         {
