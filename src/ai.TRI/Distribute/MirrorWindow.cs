@@ -98,6 +98,8 @@ namespace Aitri.Views
         // Läufe im Infobereich-Prozess melden sich hier nicht: die Liste liest sich deshalb auch regelmäßig neu
         readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(15) };
         bool _closed, _loading, _reload;
+        // ein Start von Hand läuft (Laden, Probelauf, Bestätigung, Speichern, Starten): kein zweiter Klick dazwischen
+        bool _starting;
 
         public MirrorWindow(IMirrorHost host)
         {
@@ -279,11 +281,11 @@ namespace Aitri.Views
 
         void UpdateButtons()
         {
-            bool one = Selected != null, dry = _dryCts != null;
+            bool one = Selected != null, dry = _dryCts != null || _starting;
             _edit.IsEnabled = _delete.IsEnabled = one && !dry && Selected?.Busy != true;
             _run.IsEnabled = one && !dry && Selected?.Busy != true;
             _dryRun.IsEnabled = _full.IsEnabled = one && !dry && Selected?.Busy != true;
-            _cancel.IsEnabled = dry;
+            _cancel.IsEnabled = _dryCts != null;
             _log.IsEnabled = one && Selected!.Targets.Any(t => t.LogPath != null);
             _target.IsEnabled = one && Selected!.Job.Targets.Any(t => !t.IsCloud);
             _new.IsEnabled = !dry;
@@ -324,7 +326,19 @@ namespace Aitri.Views
         /// </summary>
         async Task StartAsync(bool full)
         {
-            if (Selected is not { } r || r.Busy || _dryCts != null) return;
+            if (Selected is not { } r || r.Busy || _dryCts != null || _starting) return;
+            _starting = true;
+            UpdateButtons();
+            try { await StartCoreAsync(r, full); }
+            finally
+            {
+                _starting = false;
+                UpdateButtons();
+            }
+        }
+
+        async Task StartCoreAsync(MirrorRow r, bool full)
+        {
             JobStore store = _host.Jobs;
             MirrorJob? job;
             try { job = await Task.Run(() => store.Get(r.Job.Name) as MirrorJob); }   // der gespeicherte Stand, nicht der der Liste

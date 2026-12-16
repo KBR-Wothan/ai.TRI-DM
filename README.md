@@ -190,19 +190,22 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 jetzt erst, wenn es **bestätigt** ist: „Jetzt ausführen“ bzw. „Abgleichlauf“ im Fenster „Spiegeln (Daten verteilen)“ macht für jedes
 noch nicht bestätigte Ziel zuerst einen **Probelauf** und zeigt dann je Ziel, wie viele Dateien kopiert, geändert und **gelöscht** würden
 (gezählt wird jede Löschung des echten Laufs, auch die alte Schreibweise umbenannter Dateien und beim Abgleichlauf, was am Ziel von Hand
-dazukam), mit den ersten 20 zu löschenden Pfaden. „Bestätigen und spiegeln“ speichert die Bestätigung und startet den Lauf; „Abbrechen“
+dazukam – bei Google Drive, das Groß-/Kleinschreibung unterscheidet, auch eine Datei, die es in der Quelle nur in anderer Schreibweise
+gibt), mit den ersten 20 zu löschenden Pfaden. „Bestätigen und spiegeln“ speichert die Bestätigung und startet den Lauf; „Abbrechen“
 speichert nichts und startet nichts. Bestätigen lassen sich nur Ziele, deren Probelauf gelang; hat sich der Job seit dem Probelauf
 geändert, wird nichts bestätigt. Die Bestätigung gilt für Art, Konto und Ort des Ziels und die Quellen des Jobs: **Ändert sich etwas
 davon** – auch in der Job-Datei von Hand –, ist das Ziel wieder unbestätigt. Ein echter Lauf ohne Fenster (Zeitplan, Start von ai.TRI,
 Infobereich, `--job`, `--cli job`) **lässt unbestätigte Ziele aus** und meldet je Ziel „Name: Das Ziel … ist noch nicht bestätigt …“;
 die Liste im Fenster zeigt „nicht bestätigt“ mit dem Grund (neues Ziel bzw. Ort oder Quellen geändert). Ein Probelauf braucht keine
 Bestätigung und bestätigt nichts. Rückgabewerte: Bei `--job` ergibt „alle Ziele unbestätigt“ 2, „ein Teil unbestätigt“ 1; bei
-`--cli job` gibt es den neuen Wert **19** („Ziel nicht bestätigt“, Vorrang 16 > 17 > 18 > 19 > 14 > 15 > 13 > 0). Der Job-Editor
-lehnt außerdem zwei Ziele mit derselben Kennung oder demselben Namen ab. **Wichtig beim Update:** Spiegel-Jobs aus Version 0.7.0 sind
+`--cli job` gibt es den neuen Wert **19** („Ziel nicht bestätigt“, Vorrang 16 > 17 > 18 > 19 > 14 > 15 > 13 > 0); ein Spiegelziel aus
+einer alten `jobs.json` des ArchiveManagers lässt sich nicht bestätigen und läuft über `--cli job` nur noch als Probelauf (sonst 19). Der
+Job-Editor zeigt je Ziel „bestätigt“ bzw. „nicht bestätigt“ und lehnt zwei Ziele mit derselben Kennung oder demselben Namen ab; ein von
+Hand so bearbeiteter Job läuft gar nicht (ungültig, `--job` 2). **Wichtig beim Update:** Spiegel-Jobs aus Version 0.7.0 sind
 noch nicht bestätigt – jedes Ziel braucht **einmal** „Jetzt ausführen“ und die Bestätigung, sonst lassen geplante Läufe es aus.
 
 **Version 0.7.0 – Daten verteilen: Spiegeln:** Ein Ordner lässt sich jetzt als **Job** spiegeln. Menü „Daten verteilen“ › „Spiegeln …“
-öffnet das Fenster **„Daten verteilen › Spiegeln“** mit allen Spiegel-Jobs, ihrem letzten Lauf und dem Ergebnis je Ziel; der Job-Editor
+öffnet das Fenster **„Spiegeln (Daten verteilen)“** mit allen Spiegel-Jobs, ihrem letzten Lauf und dem Ergebnis je Ziel; der Job-Editor
 legt Name, Quelle, Ziele und Zeitplan fest. Ziele sind **lokale Ordner, Netzordner, Dropbox,
 OneDrive und Google Drive**; die Cloud-Konten verwaltet das Fenster **„Cloud-Konten“** (anmelden, neu anmelden bei abgelaufener
 Anmeldung, abmelden, solange kein Ziel das Konto nutzt). Der **Probelauf** zeigt, was ein Lauf ändern würde, ohne am Ziel etwas zu

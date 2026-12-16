@@ -171,6 +171,31 @@ namespace Aitri.Resilienz
             return NotOk(p, RcloneErrors.Text(p, target.Kind) + " " + msg);
         }
 
+        /// <summary>
+        /// Vergleicht rclone am Ziel Namen ohne Groß-/Kleinschreibung (Funktion „CaseInsensitive“ des Backends)? Davon hängt ab, ob ein
+        /// Abgleich eine Datei, die es in der Quelle nur in anderer Schreibweise gibt, umbenennt (--fix-case) oder löscht. Lokal und im Netz
+        /// (rclones lokales Backend unter Windows) ja, ohne Aufruf; sonst fragt ein rclone-Aufruf das Backend (Google Drive: nein, OneDrive und
+        /// Dropbox: ja). Lässt es sich nicht feststellen: nein – dann zählt ein Probelauf eher zu viel als zu wenig.
+        /// </summary>
+        public bool CaseInsensitive()
+        {
+            RequireValid();
+            if (IsLocal) return true;
+            try
+            {
+                var r = Call(new List<string> { @"backend", @"features", Root });
+                if (r.ExitCode != 0) return false;
+                using (var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(r.StdOut) ? "{}" : r.StdOut))
+                {
+                    JsonElement f, ci;
+                    return doc.RootElement.ValueKind == JsonValueKind.Object
+                        && doc.RootElement.TryGetProperty(@"Features", out f) && f.ValueKind == JsonValueKind.Object
+                        && f.TryGetProperty(@"CaseInsensitive", out ci) && ci.ValueKind == JsonValueKind.True;
+                }
+            }
+            catch (JsonException) { return false; }
+        }
+
         // ---------- Auflisten ----------
 
         /// <summary>Einträge (Dateien und Ordner) in relDir, mit recursive auch darunter. Schlüssel relativ zu relDir,

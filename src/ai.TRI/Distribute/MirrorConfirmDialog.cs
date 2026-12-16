@@ -18,8 +18,8 @@ namespace Aitri.Views
     /// </summary>
     public sealed class MirrorConfirmDialog : Window
     {
-        readonly Button _confirm = new() { Content = L.T("_Bestätigen und spiegeln") };
-        readonly Button _cancel = new() { Content = L.T("Abbrechen"), IsCancel = true, IsDefault = true };
+        readonly Button _confirm = new() { Content = L.T("Bestätigen und _spiegeln") };
+        readonly Button _cancel = new() { Content = L.T("Ab_brechen"), IsCancel = true, IsDefault = true };
         readonly List<Control> _texts = [];
 
         public MirrorConfirmDialog(string jobName, IReadOnlyList<MirrorPreview> previews)

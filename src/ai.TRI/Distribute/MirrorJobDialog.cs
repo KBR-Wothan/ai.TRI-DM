@@ -170,7 +170,7 @@ namespace Aitri.Views
         {
             _sources.ItemsSource = _draft.Sources.Select(s => L.F("{0}  ←  {1}", s.Name, s.Path)).ToList();
             // R4: ein neues Ziel oder ein geänderter Ort bzw. geänderte Quellen brauchen vor dem nächsten echten Lauf eine Bestätigung
-            _targets.ItemsSource = _draft.Targets.Select(t => _draft.IsConfirmed(t) ? TargetText(t) : L.F("{0} – nicht bestätigt", TargetText(t))).ToList();
+            _targets.ItemsSource = _draft.Targets.Select(t => _draft.IsConfirmed(t) ? L.F("{0} – bestätigt", TargetText(t)) : L.F("{0} – nicht bestätigt", TargetText(t))).ToList();
         }
 
         /// <summary>Anzeige eines Ziels: Name, Art und Ort.</summary>
