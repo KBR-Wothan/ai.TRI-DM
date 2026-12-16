@@ -4093,7 +4093,6 @@
 4965	The full compare could not be requested: {0}
 4966	rclone: {0}
 4967	not confirmed
-4968	_Confirm and mirror
 4969	Confirm the first run of “{0}”
 4970	A mirror makes the target an exact copy of the sources: whatever is there but not (or no longer) in the source is deleted. These targets run for the first time, or their place or the sources have changed since they were confirmed. The dry run found:
 4971	No target can be confirmed – fix the cause first, then start again.
@@ -4119,3 +4118,6 @@
 4991	Two targets have the same ID “{0}”.
 4992	Two targets are named “{0}”. Each target needs a name of its own.
 4994	The target “{0}” has not been confirmed yet. Start it once with “Run now” in the “Mirror (Distribute data)” window and confirm the dry run.
+4995	Confirm and _mirror
+4996	{0} – confirmed
+4997	The target “{0}” is a mirror from jobs.json and cannot be confirmed – only a dry run (dryrun=1) is possible. To mirror, create a mirror job in ai.TRI.

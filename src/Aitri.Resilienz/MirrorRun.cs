@@ -311,19 +311,27 @@ namespace Aitri.Resilienz
             var del = new List<string>();
             foreach (var lo in cs.Deleted)
                 if (!lo.Online && !names.Contains(BackupRunner.Prefix(lo.Rel))) del.Add(lo.Rel);
-            var now = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // Wie rclone die Namen vergleicht, hängt vom Ziel ab: ohne Groß-/Kleinschreibung (lokal, Netz, OneDrive, Dropbox – eine
+            // andere Schreibweise passt --fix-case an) oder genau (Google Drive – die andere Schreibweise wird gelöscht)
+            bool ci = d.Fs.CaseInsensitive();
+            var now = new HashSet<string>(ci ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
             foreach (var n in sc.Now) now.Add(n.Rel);
             var scope = BackupRunner.SyncScope(job, sc);
             foreach (var src in sc.Sources)
             {
                 if (!src.Readable || src.Unreadable.Contains("")) continue;
                 var found = new List<string>();
+                var listed = new List<string>();
                 foreach (var kv in d.List(src.Name, true))
+                    if (!kv.Value.IsDir) listed.Add(string.IsNullOrEmpty(kv.Value.Rel) ? kv.Key : kv.Value.Rel);
+                // Die Auflistung führt Namen ohne Groß-/Kleinschreibung; Einträge, die sich nur darin unterscheiden, stehen in
+                // Duplicates – bei einem genau vergleichenden Ziel sind auch sie Kandidaten (im Zweifel eher zu viel gezählt)
+                if (!ci) listed.AddRange(d.Fs.Duplicates);
+                foreach (var key in listed)
                 {
-                    if (kv.Value.IsDir) continue;
-                    string rel = src.Name + "/" + (string.IsNullOrEmpty(kv.Value.Rel) ? kv.Key : kv.Value.Rel);
+                    string rel = src.Name + "/" + key;
                     if (d.Fs.IsLocal && rel.EndsWith(BackupRunner.PartialSuffix, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (!now.Contains(rel) && scope(rel)) found.Add(rel);
+                    if (!now.Contains(rel) && scope(rel) && !found.Contains(rel)) found.Add(rel);
                 }
                 found.Sort(StringComparer.Ordinal);
                 del.AddRange(found);

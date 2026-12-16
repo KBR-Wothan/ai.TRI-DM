@@ -712,6 +712,33 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal("eins", File.ReadAllText(Ziel(@"Docs\A.txt")));
         }
 
+        // Unterscheidet das Ziel die Schreibweise (wie Google Drive), gleicht rclone sync Namen genau ab: eine Datei, die es in der
+        // Quelle nur in anderer Schreibweise gibt, löscht der Abgleich – der Probelauf muss sie zählen (Erstlauf-Bestätigung).
+        // Nachgebildet mit einem alias-Remote auf das lokale Backend mit case_sensitive=true (meldet sich wie Drive als
+        // case-sensitiv); der echte Abgleich läuft hier nicht (NTFS selbst unterscheidet die Schreibweise nicht).
+        [Fact]
+        public void FullDryRun_CaseSensitiveTarget_CountsOtherSpellingAsDeletion()
+        {
+            if (remote) return;   // eigenes Remote, ein Durchlauf genügt
+            Src("Bericht.PDF", "eins", M1);
+            var cs = new BackupTarget { Name = "Drive", Kind = TargetKind.GoogleDrive, Remote = "testcs", Path = "ziel", Mode = StoreMode.Mirror };
+            TestRemote.Add("testcs", ":local,case_sensitive=true:" + dir.Path);
+            var job = new BackupJob { Name = "Test", Hash = true };
+            job.AddSource(src);
+            job.Targets.Add(cs);
+            Assert.False(new TargetFs(cs, Rclone.For(cs)).CaseInsensitive());
+            Assert.True(new TargetFs(target, Rclone.For(target)).CaseInsensitive());
+            AssertOk(BackupRunner.Run(job, cs, new RunOptions { Now = T(1) }, new Progress()));
+            Assert.True(File.Exists(Ziel(@"Docs\Bericht.PDF")));
+            File.Move(Path.Combine(src, "Bericht.PDF"), Path.Combine(src, "zw.pdf"));
+            File.Move(Path.Combine(src, "zw.pdf"), Path.Combine(src, "bericht.pdf"));
+
+            var rf = BackupRunner.Run(job, cs, new RunOptions { Now = T(2), Full = true, DryRun = true }, new Progress());
+            AssertOk(rf);
+            Assert.Contains("- Docs/Bericht.PDF", rf.Planned);
+            Assert.Equal(1, rf.Deleted);
+        }
+
         // Geänderte Datei in der Quelle gesperrt: Warnung, am Ziel bleibt die bisherige Fassung, der nächste Lauf holt es nach
         [Fact]
         public void Regular_LockedChangedFile_KeepsOldVersion_NextRunCopies()

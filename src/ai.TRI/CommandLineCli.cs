@@ -150,9 +150,7 @@ namespace Aitri
         /// </summary>
         internal static int ExitCode(IReadOnlyList<Resilienz.MirrorTargetReport> reports)
         {
-            int code = Resilienz.BackupCli.ExitCode(reports.Where(r => !r.NotConfirmed).Select(r => r.Report.Result));
-            if (!reports.Any(r => r.NotConfirmed) || code is 16 or 17 or 18) return code;
-            return NotConfirmedExit;
+            return Resilienz.BackupCli.ExitCode(reports.Where(r => !r.NotConfirmed).Select(r => r.Report.Result), reports.Any(r => r.NotConfirmed));
         }
     }
 }

@@ -4817,7 +4817,6 @@
 4965	Der Abgleich ließ sich nicht anfordern: {0}
 4966	rclone: {0}
 4967	nicht bestätigt
-4968	_Bestätigen und spiegeln
 4969	Erster Lauf von „{0}“ bestätigen
 4970	Ein Spiegel macht das Ziel zur genauen Kopie der Quellen: Was dort nicht (mehr) in der Quelle ist, wird gelöscht. Diese Ziele laufen zum ersten Mal, oder ihr Ort bzw. die Quellen haben sich seit der Bestätigung geändert. Der Probelauf ergab:
 4971	Kein Ziel lässt sich bestätigen – erst die Ursache beheben, dann noch einmal starten.
@@ -4843,3 +4842,6 @@
 4991	Zwei Ziele haben dieselbe Kennung „{0}“.
 4992	Zwei Ziele heißen „{0}“. Jedes Ziel braucht einen eigenen Namen.
 4994	Das Ziel „{0}“ ist noch nicht bestätigt. Einmal im Fenster „Spiegeln (Daten verteilen)“ mit „Jetzt ausführen“ starten und den Probelauf bestätigen.
+4995	Bestätigen und _spiegeln
+4996	{0} – bestätigt
+4997	Das Ziel „{0}“ ist ein Spiegel aus jobs.json und lässt sich nicht bestätigen – nur ein Probelauf (dryrun=1) ist möglich. Zum Spiegeln einen Spiegel-Job in ai.TRI anlegen.

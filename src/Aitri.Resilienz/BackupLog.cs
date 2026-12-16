@@ -161,7 +161,10 @@ namespace Aitri.Resilienz
         }
     }
 
-    /// <summary>Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1]. Rückgabe 0 / 3 / 4 / 5 / 13-18 (siehe ExitCode).</summary>
+    /// <summary>
+    /// Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1] für Aufträge alter Art (jobs.json). Rückgabe 0 / 3 / 4 / 5 /
+    /// 13-19 (siehe ExitCode). Spiegelziele haben hier keine Erstlauf-Bestätigung (R4): Ein echter Lauf lehnt sie ab (19), ein Probelauf geht.
+    /// </summary>
     public static class BackupCli
     {
         public static int Run(string jobName, IDictionary<string, string> kv)
@@ -204,6 +207,7 @@ namespace Aitri.Resilienz
 
             bool full = get("full") == "1", dry = get("dryrun") == "1";
             var results = new List<BackupResult>();
+            bool refused = false;
             // Läufe und Protokolle unter einer Sperre (ein Lauf je Benutzer): Kein anderer Lauf schreibt dazwischen ins
             // Ziel. Hält sie ein anderer, holt Run sie selbst erneut und meldet „Lauf läuft bereits“.
             IDisposable held = null;
@@ -213,6 +217,14 @@ namespace Aitri.Resilienz
             {
                 foreach (var t in targets)
                 {
+                    if (!dry && t.Mode == StoreMode.Mirror)
+                    {
+                        // Ein Spiegel löscht am Ziel; bestätigt wird nur ein Spiegel-Job von ai.TRI (Fenster „Spiegeln“)
+                        Console.WriteLine(L.F("{0} -> {1}: {2}", job.Name, t.Name, L.T("nicht bestätigt")));
+                        Console.WriteLine(L.F("Das Ziel „{0}“ ist ein Spiegel aus jobs.json und lässt sich nicht bestätigen – nur ein Probelauf (dryrun=1) ist möglich. Zum Spiegeln einen Spiegel-Job in ai.TRI anlegen.", t.Name));
+                        refused = true;
+                        continue;
+                    }
                     var rep = BackupRunner.Run(job, t, new RunOptions { Full = full, DryRun = dry }, new Progress(), held);
                     string local = null;
                     try { local = BackupLog.WriteLocal(rep); }
@@ -232,7 +244,17 @@ namespace Aitri.Resilienz
                 }
             }
             finally { if (held != null) held.Dispose(); }
-            return ExitCode(results);
+            return ExitCode(results, refused);
+        }
+
+        /// <summary>
+        /// Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 19 &gt; 14 &gt; 15 &gt; 13 &gt; 0 – 19, wenn ein Ziel nicht bestätigt war
+        /// (<paramref name="notConfirmed"/>, R4).
+        /// </summary>
+        public static int ExitCode(IEnumerable<BackupResult> results, bool notConfirmed)
+        {
+            int code = ExitCode(results);
+            return notConfirmed && code != 16 && code != 17 && code != 18 ? 19 : code;
         }
 
         /// <summary>Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 14 &gt; 15 &gt; 13 &gt; 0.</summary>

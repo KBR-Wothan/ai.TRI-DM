@@ -367,6 +367,9 @@ namespace Aitri.Tests
             Click(w.Parts.Run);
             MirrorConfirmDialog d = WaitConfirm(w);
             Assert.Equal(["dry:NAS:nas"], _host.Calls);   // nur das unbestätigte Ziel, kein Abgleich
+            Assert.False(w.Parts.Run.IsEnabled || w.Parts.Full.IsEnabled || w.Parts.DryRunButton.IsEnabled);   // kein zweiter Start dazwischen
+            Assert.Equal("Bestätigen und _spiegeln", d.Parts.Confirm.Content);
+            Assert.Equal("Ab_brechen", d.Parts.Cancel.Content);
             string text = string.Join("\n", d.Texts);
             Assert.Contains("nas", text);
             Assert.Contains("3 kopieren, 1 ändern, 25 löschen", text);
@@ -517,6 +520,21 @@ namespace Aitri.Tests
             d.Close();
         }
 
+        // Der Job-Editor zeigt je Ziel „bestätigt“ bzw. „nicht bestätigt“ – auch gleich nach einer Änderung der Quellen
+        [AvaloniaFact]
+        public void Dialog_ShowsConfirmationPerTarget()
+        {
+            MirrorJob j = _host.Save("NAS", Path.Combine(_host.Root, "nas"));
+            var d = new MirrorJobDialog(j, _host);
+            d.Show();
+            Assert.EndsWith("– bestätigt", Assert.Single(d.Parts.Targets.ItemsSource!.Cast<string>()));
+            _host.Folders.Enqueue(Path.Combine(_host.Root, "Mehr"));
+            Click(Find(d, "_Quelle hinzufügen …"));
+            Pump.Until(() => d.Draft.Sources.Count == 2);
+            Assert.EndsWith("– nicht bestätigt", Assert.Single(d.Parts.Targets.ItemsSource!.Cast<string>()));
+            d.Close();
+        }
+
         [AvaloniaFact]
         public void ConfirmDialog_TextsAndKeys_English()
         {
@@ -524,8 +542,8 @@ namespace Aitri.Tests
             var t = new MirrorTarget { Name = "NAS", Path = "x" };
             var job = new MirrorJob { Targets = [t] };
             var d = new MirrorConfirmDialog("Job", [FakeMirrorHost.Ok(job, t, 2, 0, ["Docs/x.txt"])]);
-            Assert.Equal("_Confirm and mirror", d.Parts.Confirm.Content);
-            Assert.Equal("Cancel", d.Parts.Cancel.Content);
+            Assert.Equal("Confirm and _mirror", d.Parts.Confirm.Content);
+            Assert.Equal("Can_cel", d.Parts.Cancel.Content);
             Assert.True(d.Parts.Cancel.IsCancel);
             Assert.Contains("2 to copy, 0 to change, 1 to delete", string.Join("\n", d.Texts));
             Assert.Contains("Docs/x.txt", string.Join("\n", d.Texts));
