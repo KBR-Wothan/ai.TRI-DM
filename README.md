@@ -6,9 +6,10 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Aktuell ist Version 0.7.2: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
+**Aktuell ist Version 0.7.3: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
 seit 0.7.1 mit **Bestätigung vor dem ersten Lauf** je Ziel (siehe *Version 0.7.1*), seit 0.7.2 mit **Fortschritt und Abbruch** in der
-Warteschlange (siehe *Version 0.7.2*).
+Warteschlange (siehe *Version 0.7.2*); 0.7.3 erweitert **„In Terminal öffnen“** um Ordnermenü, Shell-Wahl und Administrator und
+schließt eine Sicherheitslücke bei Ordnernamen mit Sonderzeichen (siehe *Version 0.7.3*).
 Davor kam **Stand 6 (Version 0.6.0, bis 0.6.1): KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0* und *Version 0.6.1*), davor **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
@@ -186,6 +187,15 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 - **Favoritenreiter** (0.4.2): Doppelklick auf einen Ordner-Reiter (oder „Favoritenreiter an/aus“) heftet ihn an – er steht links, öffnet
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
+
+**Version 0.7.3 – In Terminal öffnen: Ordnermenü, Shell-Wahl, Administrator:** „In Terminal öffnen“ steht jetzt auch im
+Rechtsklickmenü eines Ordners („Ordner im Terminal öffnen“), es gibt eigene Einträge „In Terminal öffnen (Administrator)“, und unter
+**Einstellungen › Terminal** lassen sich Shell (Windows PowerShell 5.1, PowerShell 7, Eingabeaufforderung, Git Bash), Windows Terminal ja/nein,
+dessen Profil und zusätzliche Parameter wählen; der Ordner des anderen Panels steht in der Shell als `AITRI_OTHER` (Einzelheiten unter
+*Terminal, Eigenschaften, Windows-Kontextmenü*). **Sicherheitskorrektur:** Bis 0.7.2 konnte ein Ordnername mit `;` (etwa „Fotos; calc“) im
+Windows Terminal einen weiteren Befehl starten. Jetzt wird kein Ordnername mehr als Befehl gelesen: ai.TRI übergibt Ordner und `AITRI_OTHER` ohne Administrator nur als
+Arbeitsordner und Umgebung des Prozesses, als Administrator als geschützten Text; `cmd.exe`, `powershell.exe` und Windows Terminal startet es
+immer mit vollem Pfad aus dem Systemordner bzw. den festen Installationsorten, nie aus dem geöffneten Ordner.
 
 **Version 0.7.2 – Fortschritt und Abbruch beim Spiegeln:** „Jetzt ausführen“, „Abgleichlauf“ und der Probelauf im Fenster „Spiegeln
 (Daten verteilen)“ laufen jetzt in diesem Prozess als Auftrag in der **Warteschlange** von ai.TRI: Sie zeigt das Ziel („Ziel 2/3: NAS – …“), die
@@ -832,8 +842,8 @@ Hand steht in `docs/Pruefliste-Pruefen.md`.
 
 ## Terminal, Eigenschaften, Windows-Kontextmenü
 
-- **In Terminal öffnen** (Strg+Umschalt+T; Mac-tauglich Cmd+Alt+T; auch im Menü der freien Fläche) öffnet Windows Terminal im Ordner des aktiven Panels, ohne Windows Terminal
-  PowerShell. Im Suchergebnis und in der flachen Ansicht gilt der Ordner der Cursorzeile, im zip der Ordner, in dem das zip liegt. (Ein
+- **In Terminal öffnen** (Strg+Umschalt+T; Mac-tauglich Cmd+Alt+T; auch im Menü der freien Fläche) öffnet im Ordner des aktiven Panels die unter
+  *Einstellungen › Terminal* gewählte Shell; bei „Automatisch“ (Vorgabe) Windows Terminal, ohne Windows Terminal Windows PowerShell. Im Suchergebnis und in der flachen Ansicht gilt der Ordner der Cursorzeile, im zip der Ordner, in dem das zip liegt. (Ein
   Befehl aus der Befehlszeile, Strg+K, läuft bei „Automatisch“ mit `cmd /k`, sonst in der gewählten Shell.)
 - Auf einem **Ordner** steht „In Terminal öffnen“ wie im Explorer auch im Rechtsklickmenü und öffnet diesen Ordner (Befehl „Ordner im
   Terminal öffnen“, per Taste belegbar).
@@ -842,7 +852,10 @@ Hand steht in `docs/Pruefliste-Pruefen.md`.
 - **Einstellungen › Terminal**: Shell (Automatisch, Windows PowerShell 5.1, PowerShell 7, Eingabeaufforderung, Git Bash – nur die
   installierten), im Windows Terminal öffnen ja/nein, Profil des Windows Terminals (leer: Standardprofil; Darstellung bleibt Sache des
   Profils), zusätzliche Parameter der Shell (etwa `-NoLogo -NoProfile`). In der Shell steht der Ordner des anderen Panels in der
-  Umgebungsvariablen `AITRI_OTHER` (nicht bei „Automatisch“ im Windows Terminal).
+  Umgebungsvariablen `AITRI_OTHER` (als Administrator nicht bei „Automatisch“ im Windows Terminal). PowerShell 7 und Git Bash findet
+  ai.TRI nur an ihren festen Installationsorten (Programme, Store); Programme startet es immer mit vollem Pfad, nie aus dem geöffneten
+  Ordner, und Ordnernamen nie als Befehl (auch nicht mit `&`, `;`, `%` oder Hochkommas im Namen). Als Administrator wird ein Ordner auf
+  einem Netz- oder `subst`-Laufwerk als echter Pfad geöffnet; enthält ein Pfad ein `;`, öffnet die Shell dann ohne Windows Terminal.
 - **Eigenschaften** (Alt+Eingabe; Mac-tauglich Cmd+I) öffnet das Eigenschaftenfenster von Windows für die Markierung bzw. die Cursorzeile –
   bei mehreren Einträgen das gemeinsame Fenster des Explorers. Im zip zeigt ai.TRI seine eigene Anzeige (siehe *zip-Archive*).
 - **Weitere Optionen (Windows)**: das echte Kontextmenü des Explorers mit „Öffnen mit“, „Senden an“ und den Einträgen anderer Programme
@@ -1667,6 +1680,8 @@ Umschalt+F5 / Umschalt+F6, Favoriten Strg+Umschalt+D, Ansehen Alt+V, Bearbeiten 
 | Weitere Optionen (Windows) – das Explorer-Kontextmenü | Strg+Umschalt+F10, Umschalt+Rechtsklick |
 | Eigenschaften | Alt+Eingabe |
 | In Terminal öffnen | Strg+Umschalt+T |
+| Ordner im Terminal öffnen | – |
+| In Terminal öffnen (Administrator) / Ordner im Terminal öffnen (Administrator) | – |
 | Eigenschaften des Ordners | – |
 | Öffnen mit … | – |
 | In neuem Tab öffnen | – |
