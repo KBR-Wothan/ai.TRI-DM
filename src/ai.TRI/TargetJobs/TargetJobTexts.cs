@@ -97,6 +97,15 @@ namespace Aitri.Views
         public static string StoreText(TargetStore store) => store == TargetStore.Encrypted ? L.T("verschlüsselt") : L.T("mit Zeitreise");
 
         /// <summary>
+        /// Warum ein verschlüsseltes Ziel nicht verglichen wird (Spec 4.10), mit dem Weg zum Zurückholen – dieselben Worte wie im Sicherungskern
+        /// (<c>TargetCompareSource.EncryptedText</c>).
+        /// </summary>
+        public static string CompareEncrypted => L.T("Verschlüsselte Ziele lassen sich nicht vergleichen – Wiederherstellen … holt einen Stand in einen eigenen Ordner.");
+
+        /// <summary>Lässt sich das Ziel in der Vergleichsansicht vergleichen? Verschlüsselte Ziele nicht (nur „Wiederherstellen …“).</summary>
+        public static bool Comparable(JobTarget t) => t.Store != TargetStore.Encrypted;
+
+        /// <summary>
         /// Was das Speichern mit Vorhandenem macht (Spec 4.2, Tabelle): Vergleich des gespeicherten Jobs <paramref name="before"/> mit dem
         /// Entwurf <paramref name="after"/>; je Änderung ein Satz, leer = nichts zu sagen. Nur bei „sichern“ (ein Spiegel sagt es über die
         /// Bestätigung vor dem nächsten Lauf); bei einem neuen Job (<paramref name="before"/> null) gibt es nichts Vorhandenes.

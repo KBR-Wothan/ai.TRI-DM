@@ -5182,3 +5182,36 @@
 5353	Der Stand enthält nichts von „{0}“ – vermutlich kam diese Quelle erst später zum Job.
 5354	Der gewählte Stand enthält keine Dateien der Quelle „{0}“ – es wurde nichts wiederhergestellt. Vielleicht kam die Quelle erst nach diesem Stand zum Job.
 5355	„{0}“ wurde nicht wiederhergestellt: {1}
+5356	_Holen
+5357	Kopie holen
+5358	Holt die Kopie als Auftrag der Warteschlange (Fortschritt und Abbruch dort).
+5359	Einen Ordner wählen
+5360	Holt „{0}“ vom Ziel „{1}“ in einen eigenen Ordner.
+5361	Vorhandene Dateien werden nie überschrieben – eine Kopie heißt dann z. B. „a (2).txt“. An den Quellen und am Ziel ändert sich nichts.
+5362	Zielordner für die Kopie
+5363	Bitte einen Zielordner wählen.
+5364	Der Ordner passt.
+5365	Kopie holen: {0} nach {1}
+5366	Kopie geholt: {0} Dateien von {1} in {2}.
+5367	Kopie holen abgebrochen – es wurde nichts abgelegt.
+5368	Kopie holen gescheitert: {0}
+5369	Lese das Ziel …
+5370	Verschlüsselte Ziele lassen sich nicht vergleichen – Wiederherstellen … holt einen Stand in einen eigenen Ordner.
+5371	_Vergleichen
+5372	Quellen und Ziel nebeneinander vergleichen (nur lesen); mit F5 auf der Zielseite eine Kopie in einen eigenen Ordner holen.
+5373	Welches Ziel vergleichen?
+5374	Das Ziel lässt sich nicht vergleichen.
+5375	Vergleich mit „{0}“ im Hauptfenster geöffnet (nur lesen; F5 auf der Zielseite holt eine Kopie).
+5376	Vergleich {0} ↔ {1} (nur lesen)
+5377	liest Quellen und Ziel …
+5378	Nur lesen · ↑ ↓ Bild↑ Bild↓ Pos1 Ende: wählen · → ← Eingabe: Ordner auf/zu · Tab: Seite wechseln · {0} auf der Zielseite: Kopie holen … · {1}: kopieren · {2}: als CSV speichern · {3} … {4}: Filter · Esc: abbrechen bzw. schließen
+5379	Der Zielvergleich ist nur zum Lesen – angeglichen wird mit einem Lauf des Jobs, zurückgeholt mit „Kopie holen“ (F5).
+5380	Im Zielvergleich lässt sich nichts ansehen – mit „Kopie holen“ (F5) eine Kopie in einen eigenen Ordner holen.
+5381	„Kopie holen“ geht von der Zielseite: mit Tab dorthin wechseln und eine Zeile wählen.
+5382	Auf der Zielseite gibt es den Eintrag nicht – nichts zu holen.
+5383	Aufträge lassen sich hier nicht abarbeiten.
+5384	„{0}“ gestartet – Fortschritt und Abbruch in der Warteschlange.
+5385	ausgeschlossen – bleibt am Ziel
+5386	nur online – nicht gelesen
+5387	Quelle: nicht lesbar – nicht verglichen
+5388	Das Ziel gibt es nicht mehr.

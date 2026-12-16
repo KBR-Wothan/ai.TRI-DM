@@ -125,6 +125,26 @@ namespace Aitri.Tests
 
         public string LoginHint(JobTargetKind kind) => "Hinweis " + kind;
 
+        /// <summary>Zielvergleich: diese Quelle (null = keine, Grund „nicht vergleichbar“); verschlüsselt immer null mit dem Grund des Fensters.</summary>
+        public Func<TargetJob, JobTarget, ITargetCompareSource?>? Compare;
+        /// <summary>Geöffnete Zielvergleiche.</summary>
+        public readonly List<ITargetCompareSource> Opened = [];
+
+        public ITargetCompareSource? CompareSource(TargetJob job, JobTarget t, out string? whyNot)
+        {
+            Calls.Add("compare:" + job.Name + ":" + t.Name);
+            if (!TargetJobTexts.Comparable(t))
+            {
+                whyNot = TargetJobTexts.CompareEncrypted;
+                return null;
+            }
+            ITargetCompareSource? s = Compare?.Invoke(job, t);
+            whyNot = s == null ? "nicht vergleichbar" : null;
+            return s;
+        }
+
+        public void OpenCompare(ITargetCompareSource source) => Opened.Add(source);
+
         /// <summary>Ein gespeicherter Job, alle Ziele bestätigt.</summary>
         public MirrorJob Save(string name, params string[] targets) => Save(name, true, targets);
 

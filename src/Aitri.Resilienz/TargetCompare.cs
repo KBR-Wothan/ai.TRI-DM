@@ -215,20 +215,19 @@ namespace Aitri.Resilienz
             return fs;
         }
 
-        /// <summary>I3: Auftrag und Ziel, wie sie jetzt gespeichert sind (BackupJobStore), per Id. Die Vergleichsansicht ist nicht modal
-        /// – der Auftrag kann inzwischen bearbeitet oder gelöscht sein; sie schlägt ihn deshalb vor jedem Einlesen, Holen und
-        /// Einreihen hier neu nach. null (und target null), wenn es den Auftrag oder das Ziel nicht mehr gibt; sind die
-        /// Aufträge nicht lesbar, die Ausnahme von BackupJobStore.Load.</summary>
-        public static BackupJob Stored(string jobId, string targetId, out BackupTarget target)
+        /// <summary>I3: Auftrag und Ziel, wie sie jetzt gespeichert sind, per Id – nachgeschlagen über <paramref name="lookup"/> (Id des
+        /// Auftrags → der gespeicherte Auftrag im Kern oder null; ai.TRI: aus dem JobStore, nie aus jobs.json). Die Vergleichsansicht ist
+        /// nicht modal – der Auftrag kann inzwischen bearbeitet oder gelöscht sein; sie schlägt ihn deshalb vor jedem Einlesen, Holen und
+        /// Einreihen hier neu nach. null (und target null), wenn es den Auftrag oder das Ziel nicht mehr gibt; sind die Aufträge nicht
+        /// lesbar, die Ausnahme des Nachschlagens.</summary>
+        public static BackupJob Stored(Func<string, BackupJob> lookup, string jobId, string targetId, out BackupTarget target)
         {
+            if (lookup == null) throw new ArgumentNullException(nameof(lookup));
             target = null;
-            foreach (var j in BackupJobStore.Load())
-            {
-                if (!string.Equals(j.Id, jobId, StringComparison.OrdinalIgnoreCase)) continue;
-                target = j.Targets.Find(x => string.Equals(x.Id, targetId, StringComparison.OrdinalIgnoreCase));
-                return target == null ? null : j;
-            }
-            return null;
+            var j = lookup(jobId);
+            if (j == null || !string.Equals(j.Id, jobId, StringComparison.OrdinalIgnoreCase)) return null;
+            target = j.Targets.Find(x => string.Equals(x.Id, targetId, StringComparison.OrdinalIgnoreCase));
+            return target == null ? null : j;
         }
 
         // Quelle ohne Namen (von Hand angelegter Auftrag): Namen wie beim Laden vergeben, an einer Kopie

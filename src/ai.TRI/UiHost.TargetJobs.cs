@@ -239,7 +239,42 @@ namespace Aitri
 
             public string LoginHint(JobTargetKind kind) =>
                 kind == JobTargetKind.GoogleDrive ? TargetSetup.GoogleGuide() : TargetSetup.RcloneHint((TargetKind)(int)kind);
+
+            public ITargetCompareSource? CompareSource(TargetJob job, JobTarget t, out string? whyNot)
+            {
+                ArgumentNullException.ThrowIfNull(job);
+                ArgumentNullException.ThrowIfNull(t);
+                // verschlüsselt: ablehnen, bevor etwas gelesen wird (der Vergleich ginge Datei für Datei und kann es nicht)
+                if (!TargetJobTexts.Comparable(t))
+                {
+                    whyNot = TargetJobTexts.CompareEncrypted;
+                    return null;
+                }
+                try
+                {
+                    whyNot = null;
+                    return new TargetCompareSource(Jobs, job.Id, t.Id);
+                }
+                catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException
+                    or NotSupportedException)
+                {
+                    whyNot = e.Message;
+                    return null;
+                }
+            }
+
+            public void OpenCompare(ITargetCompareSource source)
+            {
+                ArgumentNullException.ThrowIfNull(source);
+                _ui._window.BringToFront();
+                _ui._window.ShowCompareTarget(source);
+            }
         }
+
+        /// <summary>Nur für Tests: ein Host für die Fenster der Art <paramref name="kind"/> (ohne Anmeldung an die Läufe).</summary>
+        [SupportedOSPlatform("windows")]
+        internal ITargetJobHost? TargetJobHostFor(string kind) =>
+            _rt.Services.Jobs is { } jobs ? new TargetJobHost(this, jobs, kind, followRuns: false) : null;
 
         /// <summary>Die Anmeldung des Sicherungskerns (<see cref="CloudLogin"/>) für das Kontofenster; fängt auch einen fehlenden rclone ab.</summary>
         [SupportedOSPlatform("windows")]

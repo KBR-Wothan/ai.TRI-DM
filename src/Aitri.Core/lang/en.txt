@@ -4457,3 +4457,36 @@
 5353	The snapshot contains nothing from “{0}” – this source was probably added to the job later.
 5354	The chosen snapshot contains no files of the source “{0}” – nothing was restored. Perhaps the source was added to the job after this snapshot.
 5355	“{0}” was not restored: {1}
+5356	_Get
+5357	Get copy
+5358	Gets the copy as a queue job (progress and cancel there).
+5359	Choose a folder
+5360	Gets “{0}” from the target “{1}” into a folder of your own.
+5361	Existing files are never overwritten – a copy is then named e.g. “a (2).txt”. Nothing changes at the sources or at the target.
+5362	Folder for the copy
+5363	Please choose a folder for the copy.
+5364	The folder is fine.
+5365	Get copy: {0} to {1}
+5366	Copy done: {0} files from {1} into {2}.
+5367	Get copy cancelled – nothing was placed.
+5368	Get copy failed: {0}
+5369	Reading the target …
+5370	Encrypted targets cannot be compared – Restore … gets a snapshot into a folder of your own.
+5371	Co_mpare
+5372	Compare sources and target side by side (read only); press F5 on the target side to get a copy into a folder of your own.
+5373	Which target to compare?
+5374	This target cannot be compared.
+5375	Comparison with “{0}” opened in the main window (read only; F5 on the target side gets a copy).
+5376	Compare {0} ↔ {1} (read only)
+5377	reading sources and target …
+5378	Read only · ↑ ↓ PgUp PgDn Home End: select · → ← Enter: expand/collapse folder · Tab: switch side · {0} on the target side: get copy … · {1}: copy · {2}: save as CSV · {3} … {4}: filter · Esc: cancel or close
+5379	The target comparison is read only – a run of the job brings the target in line, “Get copy” (F5) gets files back.
+5380	Nothing can be viewed in the target comparison – use “Get copy” (F5) to get a copy into a folder of your own.
+5381	“Get copy” works from the target side: press Tab to switch there and select a row.
+5382	This entry does not exist on the target side – nothing to get.
+5383	Jobs cannot be processed here.
+5384	“{0}” started – progress and cancel in the queue.
+5385	excluded – stays at the target
+5386	online only – not read
+5387	Source: not readable – not compared
+5388	The target no longer exists.

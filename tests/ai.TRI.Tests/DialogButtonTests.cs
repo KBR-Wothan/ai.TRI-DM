@@ -109,6 +109,8 @@ namespace Aitri.Tests
                 ("PasswordEntryDialog", new PasswordEntryDialog(Backup.BackupFake!, new BackupJobDefinition { Name = "x" })),
                 // Stand 8, Task 11: Wiederherstellen
                 ("RestoreDialog", new RestoreDialog(Backup)),
+                // Stand 8, Task 12: Kopie holen aus dem Zielvergleich
+                ("FetchDialog", new FetchDialog(new TargetCompareUiTests.FakeSource(Path.Combine(Path.GetTempPath(), "Quelle")), "Docs/a.txt", "")),
                 // R4: Bestätigung vor dem ersten Lauf (ein Ziel bestätigbar, eines nicht)
                 ("TargetConfirmDialog", new TargetConfirmDialog("NAS", [
                     new TargetPreview("a", "Platte", "0123456789abcdef", "in Ordnung", true, 1, 2, 1, ["Docs/alt.txt"], []),

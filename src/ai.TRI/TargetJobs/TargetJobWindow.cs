@@ -183,9 +183,10 @@ namespace Aitri.Views
             _close.Click += (_, _) => Close();
 
             var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 };
-            foreach (Button x in new[] { _new, _edit, _run, _dryRun, _full, _cancel, _delete, _log, _target, _accounts, _sheetButton, _restoreButton, _enterPassword, _close })
+            foreach (Button x in new[] { _new, _edit, _run, _dryRun, _full, _cancel, _delete, _log, _target, _compare, _accounts, _sheetButton, _restoreButton, _enterPassword, _close })
                 buttons.Children.Add(x);
             WireBackup();
+            WireCompare();
 
             var grid = new Grid { RowDefinitions = new RowDefinitions(@"*,Auto,Auto,Auto,Auto"), Margin = new Thickness(16), RowSpacing = 8 };
             grid.Children.Add(_list);
@@ -343,6 +344,7 @@ namespace Aitri.Views
             _target.IsEnabled = one && Selected!.Job.Targets.Any(t => !t.IsCloud);
             _new.IsEnabled = !dry;
             UpdateBackupButtons(one, dry);
+            UpdateCompareButton(one, dry);
         }
 
         void ShowStatus(string text, bool error)

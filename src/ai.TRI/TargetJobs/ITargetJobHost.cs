@@ -119,6 +119,17 @@ namespace Aitri.Views
 
         /// <summary>Hinweis vor der Anmeldung bei einem Anbieter (bei Google mit der Anleitung zur eigenen Client-ID).</summary>
         string LoginHint(JobTargetKind kind);
+
+        /// <summary>
+        /// Zielvergleich (Spec 4.10, U16): die Quelle für die Vergleichsansicht zu Ziel <paramref name="t"/> des gespeicherten Jobs
+        /// <paramref name="job"/> (per Id). Verschlüsselt, entfernt oder nicht lesbar: null und <paramref name="whyNot"/> mit Grund (bei
+        /// verschlüsselten Zielen der Weg „Wiederherstellen …“, <see cref="TargetJobTexts.CompareEncrypted"/>) – ein verschlüsseltes Ziel wird
+        /// abgelehnt, bevor irgendetwas gelesen wird. Liest sonst den Job: nicht auf dem UI-Thread.
+        /// </summary>
+        ITargetCompareSource? CompareSource(TargetJob job, JobTarget t, out string? whyNot);
+
+        /// <summary>Zeigt den Zielvergleich in der Vergleichsansicht des Hauptfensters (nur lesen; F5 auf der Zielseite: „Kopie holen“). UI-Thread.</summary>
+        void OpenCompare(ITargetCompareSource source);
     }
 
     /// <summary>Wo eine Anmeldung steht: Frage an den Nutzer, Programm antwortet selbst, fertig, gescheitert, abgebrochen.</summary>
