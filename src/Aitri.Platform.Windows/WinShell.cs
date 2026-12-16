@@ -172,7 +172,7 @@ namespace Aitri.Platform.Windows
         [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
         static extern int WNetGetConnection(string localName, System.Text.StringBuilder remoteName, ref int length);
 
-        /// <summary>„V:\Ordner“ auf einem Netzlaufwerk → „\\Server\Freigabe\Ordner“; jeder andere Pfad bleibt.</summary>
+        /// <summary>„X:\Ordner“ auf einem Netzlaufwerk → „\\Server\Freigabe\Ordner“; jeder andere Pfad bleibt.</summary>
         static string ToUnc(string path)
         {
             if (path.Length < 3 || path[1] != ':' || path[2] != '\\' || !char.IsAsciiLetter(path[0])) return path;

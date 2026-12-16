@@ -51,7 +51,7 @@ namespace Aitri.Core.Tests
         public void OpenWith(string program, string arguments, string path, string workingDir) => Inner.OpenWith(program, arguments, path, workingDir);
         public void RunInTerminal(string? command, string workingDir) => Inner.RunInTerminal(command, workingDir);
         public void RunInTerminal(string? command, string workingDir, TerminalOptions options) => Inner.RunInTerminal(command, workingDir, options);
-        public bool CanRunAsAdmin => Inner.CanRunAsAdmin;
+        public bool CanRunAsAdmin => inner?.CanRunAsAdmin ?? false;
         public byte[]? IconPng(string path, bool isDir, int size) => Inner.IconPng(path, isDir, size);
         public IReadOnlyList<string> WhoLocks(string path) => Inner.WhoLocks(path);
         public IDirWatcher Watch(string dir) => Inner.Watch(dir);
