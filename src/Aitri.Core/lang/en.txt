@@ -4092,3 +4092,32 @@
 4964	The next run is a full compare run.
 4965	The full compare could not be requested: {0}
 4966	rclone: {0}
+4967	not confirmed
+4969	Confirm the first run of “{0}”
+4970	A mirror makes the target an exact copy of the sources: whatever is there but not (or no longer) in the source is deleted. These targets run for the first time, or their place or the sources have changed since they were confirmed. The dry run found:
+4971	No target can be confirmed – fix the cause first, then start again.
+4972	Targets whose dry run failed stay unconfirmed; the run skips them.
+4973	Saves the confirmation for these targets and starts the run. If the place or the sources change later, you will be asked again.
+4974	Cannot be confirmed – the dry run found: {0}
+4975	{0} to copy, {1} to change, {2} to delete
+4976	To be deleted at target “{0}”
+4977	Would be deleted at the target (the first {0}):
+4978	Would be deleted at the target:
+4979	A new target – or a target whose place or sources change – only runs after a confirmation: “Run now” then shows a dry run first.
+4980	{0} – not confirmed
+4981	{0}: not confirmed
+4982	The place or the sources have changed since the confirmation.
+4983	New target – never confirmed.
+4984	A mirror deletes at the target whatever is not in the source: a real run (also by schedule) skips this target until “Run now” has shown a dry run and it has been confirmed.
+4985	{0} – not confirmed: {1}
+4986	Dry run finished – please confirm.
+4987	Not confirmed – nothing was mirrored.
+4988	The place or the sources have changed since the dry run – nothing confirmed, nothing mirrored. Please start again.
+4989	The confirmation could not be saved – nothing mirrored.
+4990	The confirmation could not be saved: {0}
+4991	Two targets have the same ID “{0}”.
+4992	Two targets are named “{0}”. Each target needs a name of its own.
+4994	The target “{0}” has not been confirmed yet. Start it once with “Run now” in the “Mirror (Distribute data)” window and confirm the dry run.
+4995	Confirm and _mirror
+4996	{0} – confirmed
+4997	The target “{0}” is a mirror from jobs.json and cannot be confirmed – only a dry run (dryrun=1) is possible. To mirror, create a mirror job in ai.TRI.

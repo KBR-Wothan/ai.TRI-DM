@@ -79,5 +79,56 @@ namespace Aitri.Tests
             Assert.Equal(3, CommandLineCli.Run("NAS", new() { ["ziel"] = "fehlt" }, store, new StringWriter(), err));
             Assert.Contains("Ziel nicht gefunden: fehlt", err.ToString());
         }
+
+        static Resilienz.MirrorTargetReport Rep(Resilienz.BackupResult r, bool notConfirmed = false) =>
+            new(new Resilienz.BackupTarget { Name = "Z" }, new Resilienz.RunReport { Result = r }, null, notConfirmed);
+
+        // E16: 19 = Ziel nicht bestätigt; Vorrang 16 > 17 > 18 > 19 > 14 > 15 > 13 > 0, Warnungen bleiben 13
+        [Fact]
+        public void ExitCode_NotConfirmed19_Precedence()
+        {
+            var nc = Rep(Resilienz.BackupResult.Failed, notConfirmed: true);
+            Assert.Equal(19, CommandLineCli.ExitCode([nc]));
+            Assert.Equal(19, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.Ok), nc]));
+            Assert.Equal(19, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.TargetUnreachable), nc]));
+            Assert.Equal(19, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.AlreadyRunning), nc]));
+            Assert.Equal(19, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.Warnings), nc]));
+            Assert.Equal(16, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.AuthExpired), nc]));
+            Assert.Equal(17, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.QuotaFull), nc]));
+            Assert.Equal(18, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.Blocked), nc]));
+            Assert.Equal(13, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.Warnings)]));
+            Assert.Equal(14, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.TargetUnreachable), Rep(Resilienz.BackupResult.AlreadyRunning)]));
+            Assert.Equal(0, CommandLineCli.ExitCode([Rep(Resilienz.BackupResult.Ok)]));
+        }
+
+        // R4 über --cli job: ein unbestätigtes Ziel läuft nicht (rclone wird nie aufgerufen), Rückgabe 19 – auch als Abgleich
+        [Fact]
+        public void Run_UnconfirmedTarget_19()
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            var store = new JobStore(new SettingsPlace(_env.SettingsDir, true, true, null));
+            string zielDir = _env.Folder("Z");
+            File.WriteAllText(Path.Combine(_env.Folder("Q"), "a.txt"), "eins");
+            store.Save(new MirrorJob { Name = "NAS", Sources = [new MirrorSource { Path = _env.Folder("Q"), Name = "Q" }], Targets = [new MirrorTarget { Name = "Z", Path = zielDir }] }, null);
+            string? rclone = Resilienz.BackupPaths.RcloneOverride, data = Resilienz.BackupPaths.DataDirOverride;
+            // rclone muss nur vorhanden sein: ein abgelehntes Ziel ruft ihn nie auf
+            string fake = Path.Combine(_env.Folder("werkzeug"), "rclone.exe");
+            File.WriteAllText(fake, "");
+            Resilienz.BackupPaths.RcloneOverride = fake;
+            Resilienz.BackupPaths.DataDirOverride = _env.Folder("daten");
+            try
+            {
+                var output = new StringWriter();
+                Assert.Equal(19, CommandLineCli.Run("NAS", [], store, output, new StringWriter()));
+                Assert.Contains("NAS -> Z: " + L.T("nicht bestätigt"), output.ToString());
+                Assert.Equal(19, CommandLineCli.Run("NAS", new() { ["full"] = "1" }, store, new StringWriter(), new StringWriter()));
+                Assert.Empty(Directory.GetFileSystemEntries(zielDir));
+            }
+            finally
+            {
+                Resilienz.BackupPaths.RcloneOverride = rclone;
+                Resilienz.BackupPaths.DataDirOverride = data;
+            }
+        }
     }
 }

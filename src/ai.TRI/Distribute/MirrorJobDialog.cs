@@ -80,6 +80,7 @@ namespace Aitri.Views
             // Ziele
             p.Children.Add(Group(L.T("Ziele")));
             p.Children.Add(Hint(L.T("Ein Zielordner gehört genau einem Spiegel-Job; er wird eine genaue Kopie der Quellen.")));
+            p.Children.Add(Hint(L.T("Ein neues Ziel – oder ein Ziel, dessen Ort oder Quellen sich ändern – läuft erst nach einer Bestätigung: „Jetzt ausführen“ zeigt dann zuerst einen Probelauf.")));
             p.Children.Add(_targets);
             AutomationProperties.SetName(_targets, L.T("Ziele"));
             var addFolder = new Button { Content = L.T("_Ordner als Ziel …") };
@@ -168,7 +169,8 @@ namespace Aitri.Views
         void ShowLists()
         {
             _sources.ItemsSource = _draft.Sources.Select(s => L.F("{0}  ←  {1}", s.Name, s.Path)).ToList();
-            _targets.ItemsSource = _draft.Targets.Select(TargetText).ToList();
+            // R4: ein neues Ziel oder ein geänderter Ort bzw. geänderte Quellen brauchen vor dem nächsten echten Lauf eine Bestätigung
+            _targets.ItemsSource = _draft.Targets.Select(t => _draft.IsConfirmed(t) ? L.F("{0} – bestätigt", TargetText(t)) : L.F("{0} – nicht bestätigt", TargetText(t))).ToList();
         }
 
         /// <summary>Anzeige eines Ziels: Name, Art und Ort.</summary>

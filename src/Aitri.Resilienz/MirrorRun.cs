@@ -107,7 +107,7 @@ namespace Aitri.Resilienz
             rep.Stamp = stamp;
             if (o.DryRun)
             {
-                BackupRunner.Plan(cs, rep);
+                Plan(cs, Deletes(cs), rep);
                 return;
             }
             string listPath = Path.Combine(state, BackupRunner.ListFile);
@@ -115,14 +115,7 @@ namespace Aitri.Resilienz
             // 1. Erst löschen: in der Quelle gelöschte Dateien (auch die entfernter Quellen) und die alte Schreibweise
             // umbenannter. Sonst behielte ein Ziel ohne Unterscheidung der Schreibweise (Windows, Dropbox, OneDrive) beim
             // Kopieren den alten Namen, und Google Drive hätte beide.
-            var del = new List<string>();
-            foreach (var lo in cs.Deleted) if (!lo.Online) del.Add(lo.Rel);
-            foreach (var n in cs.Changed)
-            {
-                var old = cs.LastOf(n.Rel);
-                if (!string.Equals(old.Rel, n.Rel, StringComparison.Ordinal)) del.Add(old.Rel);
-            }
-            var notDeleted = Delete(d, p, listPath, del, rep);
+            var notDeleted = Delete(d, p, listPath, Deletes(cs), rep);
             RemoveSourceFolders(d, p, sc, last.Files, rep);
 
             // 2. Neue und geänderte Dateien kopieren, Erfolg am Ziel prüfen
@@ -165,7 +158,7 @@ namespace Aitri.Resilienz
             rep.Stamp = stamp;
             if (o.DryRun)
             {
-                BackupRunner.Plan(cs, rep);
+                Plan(cs, FullDeletes(job, d, sc, cs), rep);
                 return;
             }
 
@@ -281,6 +274,69 @@ namespace Aitri.Resilienz
 
             Finish(d, job, state, newIdx, m, p, rep);
             if (File.Exists(markPath)) File.Delete(markPath);
+        }
+
+        // Probelauf: geplante Änderungen ("+ " neu, "* " geändert, "- " gelöscht). Gelöscht wird, was der echte Lauf löschte
+        // (Deletes bzw. FullDeletes) – die Erstlauf-Bestätigung zeigt diese Zahl, sie darf nicht zu klein sein. rep.Deleted
+        // zählt im Probelauf genau diese Pfade.
+        static void Plan(ChangeSet cs, List<string> deletes, RunReport rep)
+        {
+            foreach (var n in cs.New) rep.Planned.Add("+ " + n.Rel);
+            foreach (var n in cs.Changed) rep.Planned.Add("* " + n.Rel);
+            foreach (var rel in deletes) rep.Planned.Add("- " + rel);
+            rep.Deleted = deletes.Count;
+        }
+
+        // Was der reguläre Lauf am Ziel löscht: in der Quelle gelöschte Dateien (ohne frühere Platzhalter, die nie am Ziel
+        // lagen) und die alte Schreibweise umbenannter Dateien.
+        static List<string> Deletes(ChangeSet cs)
+        {
+            var del = new List<string>();
+            foreach (var lo in cs.Deleted) if (!lo.Online) del.Add(lo.Rel);
+            foreach (var n in cs.Changed)
+            {
+                var old = cs.LastOf(n.Rel);
+                if (!string.Equals(old.Rel, n.Rel, StringComparison.Ordinal)) del.Add(old.Rel);
+            }
+            return del;
+        }
+
+        // Was der Abgleich am Ziel löscht: die Dateien entfernter Quellen aus dem letzten Stand und je abgeglichener Quelle
+        // jede Datei in ihrem Ordner am Ziel, die es in der Quelle nicht gibt (auch nicht in anderer Schreibweise – die passt
+        // rclone mit --fix-case an) und die die Filterdatei nicht schützt (SyncScope; halbe Dateien räumt der Lauf ohnehin
+        // weg). Liest dafür je Quelle ihren Ordner am Ziel (fehlt er, ist dort nichts zu löschen) – wie rclone sync auch.
+        static List<string> FullDeletes(BackupJob job, BackupRunner.Dest d, BackupRunner.Scanned sc, ChangeSet cs)
+        {
+            var names = Names(sc);
+            var del = new List<string>();
+            foreach (var lo in cs.Deleted)
+                if (!lo.Online && !names.Contains(BackupRunner.Prefix(lo.Rel))) del.Add(lo.Rel);
+            // Wie rclone die Namen vergleicht, hängt vom Ziel ab: ohne Groß-/Kleinschreibung (lokal, Netz, OneDrive, Dropbox – eine
+            // andere Schreibweise passt --fix-case an) oder genau (Google Drive – die andere Schreibweise wird gelöscht)
+            bool ci = d.Fs.CaseInsensitive();
+            var now = new HashSet<string>(ci ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            foreach (var n in sc.Now) now.Add(n.Rel);
+            var scope = BackupRunner.SyncScope(job, sc);
+            foreach (var src in sc.Sources)
+            {
+                if (!src.Readable || src.Unreadable.Contains("")) continue;
+                var found = new List<string>();
+                var listed = new List<string>();
+                foreach (var kv in d.List(src.Name, true))
+                    if (!kv.Value.IsDir) listed.Add(string.IsNullOrEmpty(kv.Value.Rel) ? kv.Key : kv.Value.Rel);
+                // Die Auflistung führt Namen ohne Groß-/Kleinschreibung; Einträge, die sich nur darin unterscheiden, stehen in
+                // Duplicates – bei einem genau vergleichenden Ziel sind auch sie Kandidaten (im Zweifel eher zu viel gezählt)
+                if (!ci) listed.AddRange(d.Fs.Duplicates);
+                foreach (var key in listed)
+                {
+                    string rel = src.Name + "/" + key;
+                    if (d.Fs.IsLocal && rel.EndsWith(BackupRunner.PartialSuffix, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!now.Contains(rel) && scope(rel) && !found.Contains(rel)) found.Add(rel);
+                }
+                found.Sort(StringComparer.Ordinal);
+                del.AddRange(found);
+            }
+            return del;
         }
 
         // Korrekturen eines Abgleichs (einer Quelle) in den Bericht: Dateien, die rclone ändert, obwohl sie laut lokalem Stand

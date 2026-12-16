@@ -474,7 +474,10 @@ namespace Aitri.Resilienz.Tests
                 var rd = Run(job, 3, full: full, dry: true);
                 AssertOk(rd);
                 Assert.Equal(full, rd.Full);
-                Assert.Equal(new[] { "* Docs/a.txt", "+ Docs/c.txt", "- Docs/sub/b.txt" }, Sorted(rd.Planned));
+                // der Abgleich löscht auch, was am Ziel von Hand dazukam – der Probelauf sagt es (Erstlauf-Bestätigung)
+                Assert.Equal(full ? new[] { "* Docs/a.txt", "+ Docs/c.txt", "- Docs/sub/b.txt", "- Docs/x.txt" }
+                    : new[] { "* Docs/a.txt", "+ Docs/c.txt", "- Docs/sub/b.txt" }, Sorted(rd.Planned));
+                Assert.Equal(full ? 2 : 1, rd.Deleted);
                 Assert.Equal(ziel, Bytes(zielDir));
                 Assert.Equal(lokal, Bytes(Path.Combine(data, "stand")));
             }
@@ -673,6 +676,67 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal("eins", File.ReadAllText(Ziel(@"Docs\A.txt")));
             Assert.Equal(new[] { "Docs/A.txt", "Docs/sub/b.txt" }, Keys(Letzter(job)));
             Assert.Equal("Docs/A.txt", Letzter(job).Files["docs/a.txt"].Rel);
+        }
+
+        // Der Probelauf nennt jede Löschung des echten Laufs, auch die alte Schreibweise einer umbenannten Datei; Dateien, die nur
+        // als Platzhalter bekannt waren, lagen nie am Ziel und zählen nicht. Danach löscht der echte Abgleich genau das Geplante.
+        [Fact]
+        public void DryRun_PlansEveryDeletion_OldSpelling_AndFullRunExtras()
+        {
+            Src("a.txt", "eins", M1);
+            Src(@"sub\b.txt", "zwei", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            File.Move(Path.Combine(src, "a.txt"), Path.Combine(src, "zw.txt"));
+            File.Move(Path.Combine(src, "zw.txt"), Path.Combine(src, "A.txt"));
+            File.Delete(Path.Combine(src, @"sub\b.txt"));
+
+            var rd = Run(job, 2, dry: true);
+            AssertOk(rd);
+            Assert.False(rd.Full);
+            Assert.Equal(new[] { "* Docs/A.txt", "- Docs/a.txt", "- Docs/sub/b.txt" }, Sorted(rd.Planned));
+            Assert.Equal(2, rd.Deleted);
+
+            // Abgleich: auch von Hand am Ziel Hinzugefügtes; die neue Schreibweise ist dort keine Löschung (rclone passt sie an)
+            AssertOk(Run(job, 3));
+            File.WriteAllText(Ziel(@"Docs\x.txt"), "von Hand dazu");
+            Directory.CreateDirectory(Ziel(@"Docs\leer\tiefer"));
+            File.WriteAllText(Ziel(@"Docs\leer\tiefer\y.txt"), "auch von Hand");
+            var rf = Run(job, 4, full: true, dry: true);
+            AssertOk(rf);
+            Assert.Equal(new[] { "- Docs/leer/tiefer/y.txt", "- Docs/x.txt" }, Sorted(rf.Planned));
+            Assert.Equal(2, rf.Deleted);
+            AssertOk(Run(job, 5, full: true));
+            Assert.False(File.Exists(Ziel(@"Docs\x.txt")));
+            Assert.False(File.Exists(Ziel(@"Docs\leer\tiefer\y.txt")));
+            Assert.Equal("eins", File.ReadAllText(Ziel(@"Docs\A.txt")));
+        }
+
+        // Unterscheidet das Ziel die Schreibweise (wie Google Drive), gleicht rclone sync Namen genau ab: eine Datei, die es in der
+        // Quelle nur in anderer Schreibweise gibt, löscht der Abgleich – der Probelauf muss sie zählen (Erstlauf-Bestätigung).
+        // Nachgebildet mit einem alias-Remote auf das lokale Backend mit case_sensitive=true (meldet sich wie Drive als
+        // case-sensitiv); der echte Abgleich läuft hier nicht (NTFS selbst unterscheidet die Schreibweise nicht).
+        [Fact]
+        public void FullDryRun_CaseSensitiveTarget_CountsOtherSpellingAsDeletion()
+        {
+            if (remote) return;   // eigenes Remote, ein Durchlauf genügt
+            Src("Bericht.PDF", "eins", M1);
+            var cs = new BackupTarget { Name = "Drive", Kind = TargetKind.GoogleDrive, Remote = "testcs", Path = "ziel", Mode = StoreMode.Mirror };
+            TestRemote.Add("testcs", ":local,case_sensitive=true:" + dir.Path);
+            var job = new BackupJob { Name = "Test", Hash = true };
+            job.AddSource(src);
+            job.Targets.Add(cs);
+            Assert.False(new TargetFs(cs, Rclone.For(cs)).CaseInsensitive());
+            Assert.True(new TargetFs(target, Rclone.For(target)).CaseInsensitive());
+            AssertOk(BackupRunner.Run(job, cs, new RunOptions { Now = T(1) }, new Progress()));
+            Assert.True(File.Exists(Ziel(@"Docs\Bericht.PDF")));
+            File.Move(Path.Combine(src, "Bericht.PDF"), Path.Combine(src, "zw.pdf"));
+            File.Move(Path.Combine(src, "zw.pdf"), Path.Combine(src, "bericht.pdf"));
+
+            var rf = BackupRunner.Run(job, cs, new RunOptions { Now = T(2), Full = true, DryRun = true }, new Progress());
+            AssertOk(rf);
+            Assert.Contains("- Docs/Bericht.PDF", rf.Planned);
+            Assert.Equal(1, rf.Deleted);
         }
 
         // Geänderte Datei in der Quelle gesperrt: Warnung, am Ziel bleibt die bisherige Fassung, der nächste Lauf holt es nach
