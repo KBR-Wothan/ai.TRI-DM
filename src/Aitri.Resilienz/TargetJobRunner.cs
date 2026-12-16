@@ -71,19 +71,24 @@ namespace Aitri.Resilienz
 
         readonly JobStore _store;
         readonly string _kind;
+        readonly IJobSecrets? _secrets;
         readonly Func<DateTime> _utcNow;
 
         /// <param name="store">Die Jobs (Ordner für Sperre, CSV-Protokoll und Zustand).</param>
         /// <param name="kind"><see cref="MirrorKind"/> oder <see cref="BackupKind"/>: der Lauf nimmt nur Jobs dieser Art an.</param>
-        /// <param name="utcNow">Uhr für den Beginn des Laufs (Tests); null = Systemuhr. Immer benannt übergeben (Spec 4.3: vor ihm kommt noch
-        /// der Zugriff auf die Kennwörter).</param>
-        public TargetJobRunner(JobStore store, string kind, Func<DateTime>? utcNow = null)
+        /// <param name="secrets">Kennwort je Job für verschlüsselte Ziele: die Fassung „sichern“ bekommt die Instanz, „spiegeln“ null (Spec 4.3).</param>
+        /// <param name="utcNow">Uhr für den Beginn des Laufs (Tests); null = Systemuhr. Immer benannt übergeben.</param>
+        public TargetJobRunner(JobStore store, string kind, IJobSecrets? secrets = null, Func<DateTime>? utcNow = null)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
             if (kind != MirrorKind && kind != BackupKind) throw new ArgumentException(@"kind: " + kind, nameof(kind));
             _kind = kind;
+            _secrets = secrets;
             _utcNow = utcNow ?? (() => DateTime.UtcNow);
         }
+
+        /// <summary>Die Kennwörter verschlüsselter Ziele (Fassung „sichern“); null = ohne.</summary>
+        public IJobSecrets? Secrets => _secrets;
 
         public string Kind => _kind;
 

@@ -4888,3 +4888,7 @@
 5051	Das Notfallblatt für das Ziel „{0}“ ist noch nicht bestätigt. Im Fenster „Daten sichern“ das Notfallblatt erzeugen und bestätigen.
 5052	Das Ziel „{0}“ ist noch nicht eingerichtet oder nicht wiedererkannt (z. B. ein anderes Laufwerk mit demselben Buchstaben). Einmal von Hand im Fenster „Daten sichern“ mit „Jetzt ausführen“ starten.
 5053	Auf dem eigenen Laufwerk ist kein Platz für den Zwischenstand der Sicherung (Datenordner oder Temp-Ordner): {0}
+5054	Das Kennwort muss mindestens {0} Zeichen lang sein.
+5055	Das Kennwort darf nicht mit einem Leerzeichen beginnen oder enden.
+5056	Das Kennwort darf keine Steuerzeichen enthalten.
+5057	Bitte nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen verwenden – sonst lässt sich das Kennwort im Notfall nicht sicher eintippen.

@@ -1044,6 +1044,17 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal("spiegeln", new TargetJobRunner(store, TargetJobRunner.MirrorKind).Kind);
             Assert.Equal("sichern", new TargetJobRunner(store, TargetJobRunner.BackupKind).Kind);
             Assert.Throws<ArgumentException>(() => new TargetJobRunner(store, "belege"));
+            // Kennwörter (Task 5): nur die Fassung „sichern“ bekommt sie; die Uhr bleibt benannt übergebbar
+            var secrets = new NoSecrets();
+            Assert.Same(secrets, new TargetJobRunner(store, TargetJobRunner.BackupKind, secrets).Secrets);
+            Assert.Null(new TargetJobRunner(store, TargetJobRunner.MirrorKind, utcNow: () => DateTime.UtcNow).Secrets);
+        }
+
+        sealed class NoSecrets : IJobSecrets
+        {
+            public JobSecret Read(Guid jobId) => new(SecretState.Missing, null);
+            public void Write(Guid jobId, string password) => throw new NotSupportedException();
+            public void Delete(Guid jobId) { }
         }
 
         // Register: die Ziele aller Jobs mit Zielen (beider Arten) zählen für die Zielprüfung

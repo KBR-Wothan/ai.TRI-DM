@@ -134,7 +134,7 @@ namespace Aitri.Resilienz
             get
             {
                 if (!string.IsNullOrEmpty(ResticOverride)) return ResticOverride;
-                return System.IO.Path.Combine(AppContext.BaseDirectory, "tools", "restic.exe");
+                return System.IO.Path.Combine(AppContext.BaseDirectory, @"tools", @"restic.exe");
             }
         }
 

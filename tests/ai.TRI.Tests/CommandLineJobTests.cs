@@ -62,6 +62,20 @@ namespace Aitri.Tests
             Assert.False(Directory.Exists(LogDir(_env.SettingsDir, "Belege")));
         }
 
+        /// <summary>Kennwort je Job (Task 5): die Laufzeit ohne Fenster legt es unter Sicherung\kennwort im Einstellungsort ab.</summary>
+        [Fact]
+        public void Headless_JobSecrets_InSettingsBackupFolder()
+        {
+            HeadlessRuntime rt = HeadlessRuntime.Create(_env.ExeDir);
+            IJobSecrets secrets = Assert.IsType<Aitri.Platform.Windows.WinJobSecrets>(rt.JobSecrets);
+            var id = Guid.NewGuid();
+            secrets.Write(id, "TESTA-TESTB-TESTC-TESTD-TESTE-TESTF");
+            Assert.True(File.Exists(Path.Combine(_env.SettingsDir, "Sicherung", "kennwort", id.ToString("N") + ".pass")));
+            Assert.Equal(SecretState.Ok, secrets.Read(id).State);
+            secrets.Delete(id);
+            Assert.Equal(SecretState.Missing, secrets.Read(id).State);
+        }
+
         [Fact]
         public async Task CommandLine_EmptyInput_0_LogWritten()
         {

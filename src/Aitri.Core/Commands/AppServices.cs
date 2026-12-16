@@ -28,6 +28,11 @@ namespace Aitri
         /// <summary>Die Jobs des Einstellungsorts (Belegeingang); null = ohne (z. B. in Befehlstests).</summary>
         public JobStore? Jobs;
         /// <summary>
+        /// Kennwort je Job für verschlüsselte Ziele (Ordner <c>Sicherung\kennwort</c> im Einstellungsort); null = ohne (Befehlstests, außerhalb
+        /// Windows).
+        /// </summary>
+        public IJobSecrets? JobSecrets;
+        /// <summary>
         /// Führt Läufe in diesem Prozess aus, wenn kein Infobereich-Prozess sie übernimmt (als <see cref="JobRunJob"/> in der Warteschlange);
         /// null = ohne.
         /// </summary>

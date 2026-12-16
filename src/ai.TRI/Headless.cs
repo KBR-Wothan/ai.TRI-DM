@@ -45,6 +45,9 @@ namespace Aitri
 
         public JobStore Jobs { get; }
 
+        /// <summary>Kennwort je Job für verschlüsselte Ziele (<see cref="CreateSecrets"/>); null außerhalb Windows.</summary>
+        public IJobSecrets? JobSecrets { get; private init; }
+
         /// <summary>Führt die Läufe dieses Prozesses nacheinander aus.</summary>
         public JobHost Host { get; }
 
@@ -61,7 +64,18 @@ namespace Aitri
             ArgumentNullException.ThrowIfNull(exeDir);
             Startup.Basics b = Startup.CreateBasics(exeDir, platform, readOnlySettings: false, kiProviders);
             var jobs = new JobStore(b.Place);
-            return new HeadlessRuntime(b, jobs, CreateHost(b, jobs, freshKiSettings: true, CreatePdf(b.Platform)));
+            IJobSecrets? secrets = CreateSecrets();
+            return new HeadlessRuntime(b, jobs, CreateHost(b, jobs, freshKiSettings: true, CreatePdf(b.Platform), secrets)) { JobSecrets = secrets };
+        }
+
+        /// <summary>
+        /// Kennwort je Job für verschlüsselte Ziele: unter Windows <c>Sicherung\kennwort</c> im Einstellungsort (DPAPI, <see cref="global::Aitri.Platform.Windows.WinJobSecrets"/>),
+        /// sonst null. Erst nach <see cref="Startup.CreateBasics"/> aufrufen (setzt den Einstellungsort der Resilienz).
+        /// </summary>
+        internal static IJobSecrets? CreateSecrets()
+        {
+            if (!OperatingSystem.IsWindows()) return null;
+            return new global::Aitri.Platform.Windows.WinJobSecrets(System.IO.Path.Combine(Resilienz.ResilienzPaths.Backup, @"kennwort"));
         }
 
         /// <summary>Die PDF-Werkzeuge: der abgeschottete Hilfsprozess neben ai.TRI, Tesseract darunter in tools\tesseract.</summary>
@@ -75,9 +89,10 @@ namespace Aitri
         /// Der <see cref="JobHost"/> mit den Läufen von Belegeingang und (unter Windows) Spiegeln und Sichern – für Prozesse ohne Fenster und für das Hauptfenster gleich gebaut: PDFs über
         /// <paramref name="pdf"/> (<see cref="CreatePdf"/>), Dokumente über den abgeschotteten Leser. <paramref name="freshKiSettings"/>: vor jedem
         /// Lauf ki.json neu lesen (<see cref="FreshKiSettingsRunner"/>, für langlebige Prozesse ohne Fenster); das Hauptfenster hält die
-        /// KI-Einstellungen seines Dienstes selbst aktuell (ein Neuladen nähme dort ungespeicherte Änderungen zurück).
+        /// KI-Einstellungen seines Dienstes selbst aktuell (ein Neuladen nähme dort ungespeicherte Änderungen zurück). <paramref name="secrets"/>
+        /// (<see cref="CreateSecrets"/>) bekommt nur der Lauf „sichern“; „spiegeln“ kennt keine Kennwörter.
         /// </summary>
-        internal static JobHost CreateHost(Startup.Basics b, JobStore jobs, bool freshKiSettings, IPdfTools pdf)
+        internal static JobHost CreateHost(Startup.Basics b, JobStore jobs, bool freshKiSettings, IPdfTools pdf, IJobSecrets? secrets)
         {
             // ohne Speichern (schreibgeschützt) startet der Lauf nicht; der Verlauf wird dann nie geschrieben
             UndoJournal undo = b.Undo ?? new UndoJournal(b.Place.Dir);
@@ -88,7 +103,7 @@ namespace Aitri
             if (!OperatingSystem.IsWindows()) return new JobHost(jobs, [runner]);
             Resilienz.TargetJobRunner.Register(jobs);
             return new JobHost(jobs, [runner, new Resilienz.TargetJobRunner(jobs, Resilienz.TargetJobRunner.MirrorKind),
-                new Resilienz.TargetJobRunner(jobs, Resilienz.TargetJobRunner.BackupKind)]);
+                new Resilienz.TargetJobRunner(jobs, Resilienz.TargetJobRunner.BackupKind, secrets)]);
         }
     }
 }
