@@ -8,9 +8,10 @@ using System.Text;
 namespace Aitri.Resilienz
 {
     /// <summary>
-    /// Das neue Kennwort ist abgelegt und gilt (neuer Kennwortstand, alle Notfallblätter unbestätigt), aber ein alter Schlüssel ließ sich weder
-    /// entfernen noch im lokalen Stand des Ziels vermerken: die Meldung nennt die Ziele und den Befehl, mit dem er sich entfernen lässt. Die
-    /// einzige Ausnahme von <see cref="PasswordChange.Run"/>, nach der das Kennwort geändert ist.
+    /// Das neue Kennwort ist abgelegt und gilt (neuer Kennwortstand, alle Notfallblätter unbestätigt), aber der alte Schlüssel ließ sich an
+    /// mindestens einem Ziel nicht im lokalen Stand vermerken: er bleibt dort gültig (das bisherige Blatt öffnet weiter), kein Lauf entfernt ihn
+    /// von selbst; die Meldung nennt die Ziele und den Befehl. Die einzige Ausnahme von <see cref="PasswordChange.Run"/>, nach der das Kennwort
+    /// geändert ist.
     /// </summary>
     public sealed class PasswordStoredException : InvalidOperationException
     {
@@ -19,31 +20,34 @@ namespace Aitri.Resilienz
 
     /// <summary>
     /// Das Kennwort eines Jobs „sichern“ ändern (Spec 4.3, „Kennwort ändern …“), an allen seinen verschlüsselten Zielen mit Bindung, ohne dass
-    /// ein Ziel je mit einem Kennwort zurückbleibt, das sein Repository nicht kennt – und ohne dass je ein bestätigtes Notfallblatt gilt, das
-    /// nicht mehr öffnet. Übernommen aus ArchiveManager v1.9.0, Schritte:
+    /// ein Ziel je mit einem Kennwort zurückbleibt, das sein Repository nicht kennt – und ohne dass ein alter Schlüssel verschwindet, bevor das
+    /// neue Notfallblatt bestätigt ist (Controller-Entscheidung zu Review I1: das Papier, das der Benutzer besitzt, öffnet bis dahin weiter).
+    /// Übernommen aus ArchiveManager v1.9.0 (dort entfernte der Wechsel die alten Schlüssel sofort), Schritte:
     /// <list type="number">
-    /// <item>Schritt 0: jedes gebundene Ziel mit dem bisherigen Kennwort öffnen (gemerktes Repository?), Sperren abgebrochener Läufe abräumen,
-    /// noch vermerkte Schlüssel früherer Kennwörter (<see cref="ResticRunner.OldKeyFile"/>) entfernen. Ziele ohne Bindung werden übersprungen:
-    /// sie nehmen beim ersten Lauf das neue Kennwort.</item>
+    /// <item>Schritt 0: jedes gebundene Ziel mit dem bisherigen Kennwort öffnen (gemerktes Repository?), Sperren abgebrochener Läufe abräumen.
+    /// Noch vermerkte Schlüssel früherer Kennwörter (<see cref="ResticRunner.OldKeyFile"/>) werden nur entfernt, wenn das Notfallblatt des
+    /// Ziels zum jetzigen Kennwort bestätigt ist; sonst bleiben sie vermerkt. Ziele ohne Bindung werden übersprungen: sie nehmen beim ersten
+    /// Lauf das neue Kennwort.</item>
     /// <item>Schritt 1: an jedem Ziel einen Schlüssel mit dem neuen Kennwort ergänzen (das bisherige gilt weiter).</item>
     /// <item>Schritt 2 (Ruling F2): erst den neuen Kennwortstand (<see cref="BackupJobDefinition.SecretStamp"/>, <see cref="JobStore.Update"/>)
     /// speichern – damit ist jedes Notfallblatt unbestätigt –, dann das Kennwort ablegen (<see cref="IJobSecrets.Write"/>). Scheitert eines,
     /// werden die neuen Schlüssel entfernt und der bisherige Stand zurückgeschrieben; gelingt das nicht, bleibt der neue Stand: das bisherige
-    /// Blatt gilt weiter, ist aber unbestätigt (der sichere Fehlerzustand). Danach werden die alten Schlüssel im lokalen Stand des Ziels
-    /// vermerkt.</item>
-    /// <item>Schritt 3: die alten Schlüssel mit dem neuen Kennwort entfernen. Was nicht gelingt (oder abgebrochen wird), bleibt in
-    /// <see cref="ResticRunner.OldKeyFile"/>; der nächste gelungene Lauf entfernt es – und ein Lauf beginnt erst, wenn das neue Notfallblatt
-    /// bestätigt ist (der neue Kennwortstand steht im Fingerabdruck).</item>
+    /// Blatt gilt weiter, ist aber unbestätigt (der sichere Fehlerzustand).</item>
+    /// <item>Schritt 3: die alten Schlüssel je Ziel in <see cref="ResticRunner.OldKeyFile"/> vermerken – nicht entfernen. Der erste gelungene
+    /// Lauf entfernt sie (ResticRunner), und ein Lauf beginnt erst, wenn das neue Notfallblatt bestätigt ist (der neue Kennwortstand steht im
+    /// Fingerabdruck). Bis dahin öffnen altes und neues Kennwort.</item>
     /// </list>
     /// Wirft <see cref="Run"/> eine Ausnahme außer <see cref="PasswordStoredException"/>, ist das bisherige Kennwort noch das abgelegte und
-    /// öffnet jedes Ziel. Kehrt Run zurück, gilt das neue. Hält dabei die Laufsperre des Jobs und die Sperre je Benutzer (kein Lauf dieses oder
+    /// öffnet jedes Ziel. Kehrt Run zurück, gilt das neue, und das bisherige öffnet weiter, bis das neue Blatt bestätigt ist und ein Lauf
+    /// gelang. Kein Weg entfernt in Run einen Schlüssel eines unbestätigten Blatts. Hält dabei die Laufsperre des Jobs und die Sperre je Benutzer (kein Lauf dieses oder
     /// eines anderen Jobs gleichzeitig). Das Kennwort steht in keiner Meldung, keinem Argument und keinem Protokoll. Ohne Oberfläche; die
     /// Oberfläche fragt vorher <see cref="Blocker"/>. Dateien und restic: nicht auf dem UI-Thread.
     /// </summary>
     public static class PasswordChange
     {
         /// <summary>
-        /// Nur für Tests: wird vor jedem Zielschritt (Schritt 0, 1 und 3, mit dem Ziel) aufgerufen und darf werfen. Außerdem ohne Ziel: 2 vor dem
+        /// Nur für Tests: wird vor jedem Zielschritt (Schritt 0 und 1, mit dem Ziel) und mit 11 nach dem Hinzufügen des neuen Schlüssels
+        /// an einem Ziel aufgerufen und darf werfen. Außerdem ohne Ziel: 2 vor dem
         /// Speichern des Kennwortstands, 21 nach ihm (vor dem Ablegen des Kennworts), 22 nach dem Ablegen (vor dem Vermerken der alten
         /// Schlüssel). Statisch: Tests, die ihn setzen, gehören zur Sammlung „BackupPaths“.
         /// </summary>
@@ -82,15 +86,14 @@ namespace Aitri.Resilienz
             public BackupTarget Target = null!;
             public List<string> Before = [];   // Schlüssel des Ziels vor dem Hinzufügen
             public string OldKey = "", NewKey = "";
-            public bool Noted;                 // alter Schlüssel in alter-schluessel.txt vermerkt
         }
 
         /// <summary>
         /// Ändert das Kennwort des gespeicherten Jobs <paramref name="jobId"/> (siehe Klasse). Ungültiges oder unverändertes neues Kennwort:
         /// <see cref="ArgumentException"/>. Job läuft, Sperre belegt, bisheriges Kennwort nicht verfügbar, Ziel nicht erreichbar oder anderes
         /// Repository, Speichern gescheitert: <see cref="InvalidOperationException"/> mit Grund (nennt das Ziel), nichts geändert. Abbruch vor dem
-        /// Ablegen: <see cref="OperationCanceledException"/>, nichts geändert; ein Abbruch beim Entfernen der alten Schlüssel beendet nur dieses
-        /// Entfernen (der nächste Lauf holt es nach).
+        /// Ablegen: <see cref="OperationCanceledException"/>, nichts geändert. Nach dem Ablegen nur noch <see cref="PasswordStoredException"/>
+        /// (alter Schlüssel nicht vermerkbar – er bleibt gültig).
         /// </summary>
         public static void Run(JobStore store, IJobSecrets secrets, Guid jobId, string newPassword, Progress p)
         {
@@ -173,8 +176,8 @@ namespace Aitri.Resilienz
                     repoId = ResticRepo.Open(t, oldPw, p);
                     if (!string.Equals(repoId, b.RepoId, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException(L.F("Am Ziel „{0}“ liegt nicht mehr die gemerkte Sicherung, nichts wurde geändert.", Shown(t)));
-                    // Sperre eines abgebrochenen Laufs abräumen (beide Sperren sind gehalten, kein eigener Lauf ist aktiv): "key remove" in
-                    // Schritt 3 braucht eine exklusive Sperre und scheiterte sonst daran
+                    // Sperre eines abgebrochenen Laufs abräumen (beide Sperren sind gehalten, kein eigener Lauf ist aktiv): "key add" und
+                    // "key remove" scheiterten sonst daran
                     ResticRepo.Unlock(t, oldPw, p);
                 }
                 catch (ResticException e)
@@ -182,7 +185,10 @@ namespace Aitri.Resilienz
                     if (e.Problem == ResticProblem.Cancelled) throw new OperationCanceledException();
                     throw new InvalidOperationException(L.F("Das Ziel „{0}“ ist nicht erreichbar oder das Kennwort passt nicht, nichts wurde geändert: {1}", Shown(t), e.Message), e);
                 }
-                DropPendingKeys(core.Id, t, oldPw, p);
+                // vermerkte Schlüssel früherer Kennwörter nur entfernen, wenn das Blatt zum jetzigen Kennwort bestätigt ist – sonst kann das
+                // Papier des Benutzers noch eines dieser früheren Kennwörter sein
+                JobTarget? jt = j.Targets.FirstOrDefault(x => string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase));
+                if (jt != null && j.IsConfirmed(jt)) DropPendingKeys(core.Id, t, oldPw, p);
                 steps.Add(new Step { Target = t });
             }
 
@@ -205,6 +211,7 @@ namespace Aitri.Resilienz
                     s.OldKey = ResticRepo.CurrentKey(at, oldPw, p);
                     s.NewKey = ResticRepo.AddKey(at, oldPw, newPw, p);
                     added.Add(s);
+                    Hook(11, at);
                 }
                 at = null;
                 Check(p);
@@ -231,32 +238,10 @@ namespace Aitri.Resilienz
                 throw new InvalidOperationException(why + extra, e);
             }
 
-            // ab hier gilt das neue Kennwort: die alten Schlüssel vermerken (der nächste Lauf entfernt, was hier nicht gelingt)
+            // Schritt 3 – ab hier gilt das neue Kennwort: die alten Schlüssel nur vermerken, nie entfernen (Review I1). Der erste gelungene Lauf
+            // nach der Bestätigung des neuen Notfallblatts entfernt sie. Lässt sich einer nicht vermerken, bleibt er trotzdem gültig.
             Hook(22, null);
-            foreach (Step s in added) s.Noted = NoteOldKey(core.Id, s.Target.Id, s.OldKey);
-
-            // Schritt 3: die alten Schlüssel entfernen (mit dem neuen Kennwort: öffnet es nicht, wird nichts entfernt)
-            var unnoted = new List<Step>();
-            bool cancelled = false;
-            foreach (Step s in added)
-            {
-                bool removed = false;
-                if (!cancelled && !p.Cancel)
-                {
-                    try
-                    {
-                        Hook(3, s.Target);
-                        p.Text = L.F("Entferne am Ziel „{0}“ das alte Kennwort …", Shown(s.Target));
-                        ResticRepo.RemoveKey(s.Target, newPw, s.OldKey, p);
-                        removed = true;
-                    }
-                    catch (ResticException e) when (e.Problem == ResticProblem.Cancelled) { cancelled = true; }
-                    catch (Exception) { /* bleibt vermerkt; der nächste gelungene Lauf holt es nach */ }
-                }
-                else cancelled = true;
-                if (removed) ForgetOldKey(core.Id, s.Target.Id, s.OldKey);
-                else if (!s.Noted) unnoted.Add(s);
-            }
+            var unnoted = added.Where(s => !NoteOldKey(core.Id, s.Target.Id, s.OldKey)).ToList();
             if (unnoted.Count > 0) throw new PasswordStoredException(UnnotedText(unnoted));
         }
 
@@ -376,21 +361,6 @@ namespace Aitri.Resilienz
             }
         }
 
-        // Nimmt eine entfernte Schlüsselkennung aus alter-schluessel.txt (leer: Datei weg). Scheitert es, bleibt der Vermerk; der nächste Lauf
-        // findet den Schlüssel dann nicht mehr und gilt ihn als erledigt.
-        static void ForgetOldKey(string jobId, string targetId, string keyId)
-        {
-            try
-            {
-                string file = Path.Combine(BackupPaths.TargetStatePath(jobId, targetId), ResticRunner.OldKeyFile);
-                List<string> keys = ResticRunner.ReadOldKeys(file);
-                if (!keys.Remove(keyId)) return;
-                if (keys.Count == 0) File.Delete(file);
-                else WriteKeys(file, keys);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        }
-
         static void WriteKeys(string file, List<string> keys) =>
             BackupRunner.WriteLocalAtomic(file, s =>
             {
@@ -439,9 +409,9 @@ namespace Aitri.Resilienz
             return text;
         }
 
-        // Meldung, wenn das neue Kennwort gilt, ein alter Schlüssel aber weder entfernt noch vermerkt ist
+        // Meldung, wenn das neue Kennwort gilt, ein alter Schlüssel sich aber nicht vermerken ließ (er bleibt gültig, kein Lauf entfernt ihn)
         static string UnnotedText(List<Step> left) =>
-            L.F("Das neue Kennwort ist abgelegt. An {0} öffnet das alte Kennwort die Sicherung aber weiter, und das ließ sich nicht vermerken – kein Lauf entfernt es von selbst. Entfernen lässt es sich mit restic und dem neuen Kennwort (Befehle wie auf dem Notfallblatt): {1}.",
+            L.F("Das neue Kennwort ist abgelegt. An {0} öffnet das alte Kennwort die Sicherung weiter, und das ließ sich nicht vermerken – kein Lauf entfernt es von selbst. Sobald das neue Notfallblatt gespeichert und bestätigt ist, lässt es sich mit restic und dem neuen Kennwort entfernen (Befehle wie auf dem Notfallblatt): {1}.",
                 string.Join(", ", left.Select(s => "„" + Shown(s.Target) + "“")),
                 string.Join("; ", left.Select(s => "„" + Shown(s.Target) + "“: " + @"restic key remove " + ShortKey(s.OldKey))));
 
@@ -450,8 +420,9 @@ namespace Aitri.Resilienz
 
         /// <summary>
         /// Namen der verschlüsselten Ziele von <paramref name="job"/>, an denen noch ein alter Schlüssel vermerkt ist
-        /// (<see cref="ResticRunner.OldKeyFile"/> im lokalen Stand): dort öffnet das alte Kennwort die Sicherung, bis der nächste gelungene Lauf
-        /// den Schlüssel entfernt. Ein nicht lesbarer Vermerk zählt mit (nie fälschlich „das alte gilt nicht mehr“).
+        /// (<see cref="ResticRunner.OldKeyFile"/> im lokalen Stand): dort öffnet das alte Kennwort die Sicherung, bis das neue Notfallblatt
+        /// bestätigt ist und ein Lauf gelang, der den Schlüssel entfernt. Ein nicht lesbarer Vermerk zählt mit (nie fälschlich „das alte gilt
+        /// nicht mehr“).
         /// </summary>
         public static IReadOnlyList<string> PendingTargets(Guid jobId, BackupJobDefinition job)
         {
@@ -471,7 +442,8 @@ namespace Aitri.Resilienz
         /// <summary>
         /// Meldung nach einem Wechsel, bei dem das neue Kennwort abgelegt wurde: <paramref name="pending"/> = <see cref="PendingTargets"/> (null:
         /// unbekannt); <paramref name="error"/> = die <see cref="PasswordStoredException"/> von <see cref="Run"/> oder null. Sagt nur dann „das
-        /// alte gilt nicht mehr“, wenn das an allen Zielen stimmt, und immer, dass jetzt das neue Notfallblatt zu speichern und zu bestätigen ist.
+        /// alte gilt nicht mehr“, wenn an keinem Ziel ein alter Schlüssel aussteht (z. B. kein Ziel hatte schon eine Sicherung), und immer, dass
+        /// jetzt das neue Notfallblatt zu speichern und zu bestätigen ist.
         /// </summary>
         public static string DoneText(IReadOnlyList<string>? pending, Exception? error)
         {
@@ -479,7 +451,7 @@ namespace Aitri.Resilienz
             if (error is PasswordStoredException) return L.T("Das Kennwort ist geändert.") + " " + sheet + "\r\n\r\n" + error.Message;
             if (pending == null) return L.T("Das Kennwort ist geändert.") + " " + sheet;
             if (pending.Count > 0)
-                return L.F("Das Kennwort ist geändert. Am Ziel {0} öffnet das alte Kennwort die Sicherung noch, bis der nächste Lauf dort den alten Schlüssel entfernt.",
+                return L.F("Das Kennwort ist geändert. Am Ziel {0} öffnet auch das alte Kennwort die Sicherung weiter, bis das neue Notfallblatt bestätigt ist und der nächste Lauf dort den alten Schlüssel entfernt.",
                     string.Join(", ", pending.Select(n => "„" + n + "“"))) + " " + sheet;
             return L.T("Das Kennwort ist geändert. Bitte jetzt das neue Notfallblatt speichern und bestätigen – das alte gilt nicht mehr.");
         }

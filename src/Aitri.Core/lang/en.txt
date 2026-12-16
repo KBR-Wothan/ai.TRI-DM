@@ -4249,7 +4249,6 @@
 5135	Adding the new password to the target “{0}” …
 5136	Storing the new password …
 5137	The target “{0}” did not accept the new password; nothing was changed: {1}
-5138	Removing the old password at the target “{0}” …
 5139	The new password could not be stored; nothing was changed: {0}
 5140	The job has been changed in the meantime.
 5141	The job could not be saved.
@@ -4259,8 +4258,8 @@
 5145	An extra key was left at the target {0}; it does no harm and is removed at the next run.
 5146	An extra key was left at the target “{0}” (ID {1}); with it, the discarded new password also opens the backup. It is not removed automatically; it can be removed with “restic key remove {1}”.
 5147	At the target {0} it could not be checked whether a key with the discarded new password was left; “restic key list” shows the keys.
-5148	The new password has been stored. At {0}, however, the old password still opens the backup, and this could not be recorded – no run removes it by itself. It can be removed with restic and the new password (commands as on the emergency sheet): {1}.
 5149	Please save and confirm the new emergency sheet now.
 5150	The password has been changed.
-5151	The password has been changed. At the target {0} the old password still opens the backup until the next run removes the old key there.
 5152	The password has been changed. Please save and confirm the new emergency sheet now – the old one is no longer valid.
+5153	The new password has been stored. At {0}, the old password still opens the backup, and this could not be recorded – no run removes it by itself. Once the new emergency sheet has been saved and confirmed, it can be removed with restic and the new password (commands as on the emergency sheet): {1}.
+5154	The password has been changed. At the target {0} the old password also still opens the backup until the new emergency sheet is confirmed and the next run removes the old key there.

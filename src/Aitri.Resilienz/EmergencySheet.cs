@@ -109,12 +109,14 @@ li { margin-bottom: 8pt; }
 
         /// <summary>
         /// Das Blatt als HTML: Job, Datum, Kennwort, je verschlüsseltem Ziel Art, Konto (Anzeigename aus <paramref name="accounts"/>) und
-        /// Ordner, die restic-Version und die Kurzanleitung in vier Schritten. Alle Werte sind HTML-kodiert; Sprache wie die Oberfläche. Ohne
+        /// Ordner, die restic-Version und die Kurzanleitung in vier Schritten. Alle Werte sind HTML-kodiert; Sprache wie die Oberfläche. Ohne Kennwort oder ohne
         /// verschlüsseltes Ziel: ArgumentException. Startet restic (Version): nicht auf dem UI-Thread.
         /// </summary>
         public static string Html(BackupJobDefinition job, string password, IEnumerable<Account>? accounts, DateTime now)
         {
             ArgumentNullException.ThrowIfNull(job);
+            // ein Blatt ohne Kennwort ließe sich bestätigen und wäre wertlos (Review M4)
+            if (string.IsNullOrEmpty(password)) throw new ArgumentException(@"Kennwort fehlt", nameof(password));
             var accs = accounts == null ? new List<Account>() : accounts.Where(a => a != null).ToList();
             var targets = job.Targets.Where(t => t.Store == TargetStore.Encrypted).ToList();
             if (targets.Count == 0) throw new ArgumentException(@"Der Job hat kein verschlüsseltes Ziel", nameof(job));

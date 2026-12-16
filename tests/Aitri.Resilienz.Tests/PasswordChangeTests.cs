@@ -162,10 +162,22 @@ namespace Aitri.Resilienz.Tests
 
         // ---------- Erfolg ----------
 
+        /// <summary>Bestätigt die Notfallblätter aller Ziele zum jetzigen gespeicherten Stand und speichert den Job.</summary>
+        BackupJobDefinition ConfirmAll(BackupJobDefinition j)
+        {
+            BackupJobDefinition st = Stored(j);
+            foreach (JobTarget t in st.Targets) Assert.True(st.Confirm(t.Id, st.Fingerprint(t)));
+            store.Save(st, st.Name);
+            return st;
+        }
+
+        // Review I1 (Controller): der alte Schlüssel verschwindet nie, bevor das neue Notfallblatt bestätigt ist – nach Run öffnet das bisherige
+        // Kennwort (das Papier des Benutzers) jedes Ziel weiter, sein Schlüssel ist vermerkt
         [Fact]
-        public void PasswordChange_Success_NewStampAllUnconfirmed_OldKeyRemoved()
+        public void PasswordChange_Success_NewStampAllUnconfirmed_OldKeyKeptAndRecorded()
         {
             BackupJobDefinition j = NewJob(2, ziel1, ziel2);
+            var before = KeysOf(j, 2);
             Change(j);
 
             Assert.Equal(NewPw, Password(j));
@@ -175,22 +187,50 @@ namespace Aitri.Resilienz.Tests
             for (int i = 0; i < 2; i++)
             {
                 Assert.False(st.IsConfirmed(st.Targets[i]));
-                Assert.False(File.Exists(OldKeyFile(j, i)));
                 AssertOpens(Bt(st, i), NewPw);
-                AssertRejects(Bt(st, i), Pw);
-                Assert.Single(Keys(Bt(st, i), NewPw));
+                AssertOpens(Bt(st, i), Pw);
+                Assert.Equal(before[i], ResticRunner.ReadOldKeys(OldKeyFile(j, i)));   // genau der bisherige Schlüssel
+                Assert.Equal(2, Keys(Bt(st, i), NewPw).Count);
             }
-            Assert.Empty(PasswordChange.PendingTargets(j.Id, st));
-            string done = PasswordChange.DoneText(PasswordChange.PendingTargets(j.Id, st), null);
-            Assert.Contains("gilt nicht mehr", done);
+            IReadOnlyList<string> pending = PasswordChange.PendingTargets(j.Id, st);
+            Assert.Equal(new[] { "Tresor1", "Tresor2" }, pending.ToArray());
+            string done = PasswordChange.DoneText(pending, null);
+            Assert.Contains("öffnet auch das alte Kennwort", done);
+            Assert.Contains("Notfallblatt speichern und bestätigen", done);
+            Assert.DoesNotContain("gilt nicht mehr", done);
             // das Kennwort steht weder in der Job-Datei noch in einem Aufruf
             string json = File.ReadAllText(JobFile(j));
             Assert.DoesNotContain(NewPw, json);
             Assert.DoesNotContain(Pw, json);
             lock (calls) Assert.DoesNotContain(calls.SelectMany(c => c.CallLog), l => l.Contains(NewPw) || l.Contains(Pw));
-            // ohne neues Notfallblatt läuft kein Ziel
+            // ohne neues Notfallblatt läuft kein Ziel – und der alte Schlüssel bleibt
             RunResult r = RunJob(st);
             Assert.All(r.Targets, t => Assert.Equal(TargetOutcome.NotConfirmed, t.Outcome));
+            for (int i = 0; i < 2; i++) { AssertOpens(Bt(st, i), Pw); Assert.True(File.Exists(OldKeyFile(j, i))); }
+        }
+
+        // erst nach Bestätigung des neuen Blatts und einem gelungenen Lauf ist der alte Schlüssel weg
+        [Fact]
+        public void PasswordChange_OldKeyRemoved_OnlyAfterConfirmAndSuccessfulRun()
+        {
+            BackupJobDefinition j = NewJob(2, ziel1, ziel2);
+            Change(j);
+            BackupJobDefinition st = ConfirmAll(j);
+            // bestätigt, aber noch kein Lauf: alter Schlüssel noch da
+            AssertOpens(Bt(st, 0), Pw);
+            AssertRunOk(st, st.Targets[0].Id);
+            // Ziel 1 gelaufen: dort entfernt, Ziel 2 noch nicht
+            Assert.False(File.Exists(OldKeyFile(j, 0)));
+            AssertRejects(Bt(st, 0), Pw);
+            Assert.Single(Keys(Bt(st, 0), NewPw));
+            AssertOpens(Bt(st, 1), Pw);
+            Assert.Equal(new[] { "Tresor2" }, PasswordChange.PendingTargets(j.Id, Stored(j)).ToArray());
+            AssertRunOk(st, st.Targets[1].Id);
+            Assert.False(File.Exists(OldKeyFile(j, 1)));
+            AssertRejects(Bt(st, 1), Pw);
+            AssertOpens(Bt(st, 1), NewPw);
+            Assert.Empty(PasswordChange.PendingTargets(j.Id, Stored(j)));
+            Assert.Contains("gilt nicht mehr", PasswordChange.DoneText(PasswordChange.PendingTargets(j.Id, Stored(j)), null));
         }
 
         [Fact]
@@ -203,7 +243,8 @@ namespace Aitri.Resilienz.Tests
             BackupJobDefinition st = Stored(j);
             Assert.All(st.Targets, t => Assert.False(st.IsConfirmed(t)));
             AssertOpens(Bt(st, 0), NewPw);
-            AssertRejects(Bt(st, 0), Pw);
+            AssertOpens(Bt(st, 0), Pw);   // bis das neue Blatt bestätigt ist
+            Assert.False(File.Exists(OldKeyFile(j, 1)));
             Assert.Equal(NewPw, Password(j));
             // das ungebundene Ziel nimmt beim ersten Lauf (nach dem neuen Notfallblatt) das neue Kennwort
             Assert.True(st.Confirm(st.Targets[1].Id, st.Fingerprint(st.Targets[1])));
@@ -236,6 +277,11 @@ namespace Aitri.Resilienz.Tests
             string second = j.Targets[1].Id;
             PasswordChange.TestHook = (step, t) => { if (step == 1 && t?.Id == second) throw new InvalidOperationException("Testfehler"); };
 
+            Assert.Throws<InvalidOperationException>(() => Change(j));
+            AssertNothingChanged(j, before);
+
+            // Review M6: am zweiten Ziel ist der neue Schlüssel schon angelegt, dann der Fehler – auch dort zurückgenommen
+            PasswordChange.TestHook = (step, t) => { if (step == 11 && t?.Id == second) throw new InvalidOperationException("Testfehler"); };
             Assert.Throws<InvalidOperationException>(() => Change(j));
             AssertNothingChanged(j, before);
         }
@@ -354,64 +400,18 @@ namespace Aitri.Resilienz.Tests
             }
         }
 
-        // ---------- Schritt 3: alte Schlüssel entfernen ----------
+        // ---------- Schritt 3: alte Schlüssel nur vermerken ----------
 
+        // Am zweiten Ziel scheitert das Vermerken: das neue Kennwort gilt (PasswordStoredException), der alte Schlüssel bleibt gültig (das Papier
+        // öffnet weiter); die Meldung nennt das Ziel und den Befehl – kein Versprechen, dass ein Lauf ihn entfernt
         [Fact]
-        public void PasswordChange_Step3Fails_NewValid_OldKeyPending_NextRunRemoves()
+        public void Record_Fails_NewValid_OldKeyKept_MessageNamesTargetAndCommand()
         {
             BackupJobDefinition j = NewJob(2, ziel1, ziel2);
-            string second = j.Targets[1].Id;
-            PasswordChange.TestHook = (step, t) => { if (step == 3 && t?.Id == second) throw new InvalidOperationException("Testfehler"); };
-
-            Change(j);
-
-            Assert.Equal(NewPw, Password(j));
-            BackupJobDefinition st = Stored(j);
-            Assert.All(st.Targets, t => Assert.False(st.IsConfirmed(t)));
-            Assert.False(File.Exists(OldKeyFile(j, 0)));
-            AssertRejects(Bt(st, 0), Pw);
-            AssertOpens(Bt(st, 1), NewPw);
-            AssertOpens(Bt(st, 1), Pw);   // am zweiten Ziel öffnet das alte Kennwort noch
-            List<string> pendingKeys = ResticRunner.ReadOldKeys(OldKeyFile(j, 1));
-            Assert.Single(pendingKeys);
-            Assert.True(ResticRepo.HasKey(Bt(st, 1), NewPw, pendingKeys[0], new Progress()));
-            Assert.Equal(ResticRepo.CurrentKey(Bt(st, 1), Pw, new Progress()), pendingKeys[0]);
-
-            IReadOnlyList<string> pending = PasswordChange.PendingTargets(j.Id, st);
-            Assert.Equal(new[] { "Tresor2" }, pending.ToArray());
-            string text = PasswordChange.DoneText(pending, null);
-            Assert.Contains("„Tresor2“", text);
-            Assert.Contains("öffnet das alte Kennwort", text);
-            Assert.DoesNotContain("gilt nicht mehr", text);
-
-            // bis das neue Notfallblatt bestätigt ist, läuft das Ziel nicht – der alte Schlüssel bleibt
-            PasswordChange.TestHook = null;
-            RunResult refused = RunJob(st, second);
-            Assert.Equal(TargetOutcome.NotConfirmed, refused.Targets.Single().Outcome);
-            AssertOpens(Bt(st, 1), Pw);
-
-            // neues Notfallblatt bestätigt: der nächste Lauf entfernt den alten Schlüssel
-            Assert.True(st.Confirm(second, st.Fingerprint(st.Targets[1])));
-            store.Save(st, st.Name);
-            AssertRunOk(st, second);
-            Assert.False(File.Exists(OldKeyFile(j, 1)));
-            AssertRejects(Bt(st, 1), Pw);
-            AssertOpens(Bt(st, 1), NewPw);
-            Assert.Empty(PasswordChange.PendingTargets(j.Id, Stored(j)));
-        }
-
-        // Am zweiten Ziel scheitern Entfernen und Vermerken: das neue Kennwort gilt (PasswordStoredException), die Meldung nennt das Ziel und den
-        // Befehl – kein Versprechen, dass ein Lauf ihn entfernt
-        [Fact]
-        public void Step3_RemoveAndNoteFail_NewValid_MessageNamesTargetAndCommand()
-        {
-            BackupJobDefinition j = NewJob(2, ziel1, ziel2);
-            string second = j.Targets[1].Id;
             string file2 = OldKeyFile(j, 1);
             PasswordChange.TestHook = (step, t) =>
             {
                 if (step == 22) Directory.CreateDirectory(file2);   // an der Stelle der Datei liegt ein Ordner: Vermerken scheitert
-                if (step == 3 && t?.Id == second) throw new InvalidOperationException("Testfehler");
             };
 
             var ex = Assert.Throws<PasswordStoredException>(() => Change(j));
@@ -426,30 +426,38 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(NewPw, Password(j));
             BackupJobDefinition st = Stored(j);
             Assert.NotEqual(j.SecretStamp, st.SecretStamp);
-            AssertRejects(Bt(st, 0), Pw);
-            AssertOpens(Bt(st, 1), Pw);
-            AssertOpens(Bt(st, 1), NewPw);
+            Assert.Single(ResticRunner.ReadOldKeys(OldKeyFile(j, 0)));
+            for (int i = 0; i < 2; i++) { AssertOpens(Bt(st, i), Pw); AssertOpens(Bt(st, i), NewPw); }
             Directory.Delete(file2);
         }
 
+        // Zweiter Wechsel, während das Blatt des ersten noch unbestätigt ist: das Papier des Benutzers kann noch das erste Kennwort sein – beide
+        // früheren Schlüssel bleiben gültig und vermerkt, bis das neueste Blatt bestätigt ist und ein Lauf gelang
         [Fact]
-        public void SecondChange_AfterFailedRemoval_FirstPasswordRejected()
+        public void SecondChange_FirstSheetUnconfirmed_BothOldKeysKeptUntilConfirmed()
         {
             const string NewPw2 = "zwei \"$&^%PATH%\" anders 8";
             BackupJobDefinition j = NewJob(2, ziel1, ziel2);
-            string second = j.Targets[1].Id;
-            PasswordChange.TestHook = (step, t) => { if (step == 3 && t?.Id == second) throw new InvalidOperationException("Testfehler"); };
             Change(j);
-            Assert.True(File.Exists(OldKeyFile(j, 1)));
-            AssertOpens(Bt(j, 1), Pw);   // der erste Schlüssel steht noch
-
-            PasswordChange.TestHook = null;
             Change(j, NewPw2);
 
             Assert.Equal(NewPw2, Password(j));
             BackupJobDefinition st = Stored(j);
             for (int i = 0; i < 2; i++)
             {
+                AssertOpens(Bt(st, i), Pw);
+                AssertOpens(Bt(st, i), NewPw);
+                AssertOpens(Bt(st, i), NewPw2);
+                List<string> noted = ResticRunner.ReadOldKeys(OldKeyFile(j, i));
+                Assert.Equal(2, noted.Count);
+                Assert.Equal(noted.Distinct().Count(), noted.Count);
+                Assert.Equal(3, Keys(Bt(st, i), NewPw2).Count);
+            }
+
+            st = ConfirmAll(j);
+            for (int i = 0; i < 2; i++)
+            {
+                AssertRunOk(st, st.Targets[i].Id);
                 Assert.False(File.Exists(OldKeyFile(j, i)));
                 AssertOpens(Bt(st, i), NewPw2);
                 AssertRejects(Bt(st, i), NewPw);
@@ -458,19 +466,48 @@ namespace Aitri.Resilienz.Tests
             }
         }
 
-        // Eine liegengebliebene Sperre (Sicherung hart beendet) blockiert "key remove" (Rückgabewert 11). Schritt 0 räumt sie ab: Die alten
-        // Schlüssel sind danach überall entfernt, nichts bleibt vermerkt.
+        // Zweiter Wechsel, nachdem das Blatt des ersten bestätigt ist (aber noch kein Lauf): Schritt 0 entfernt den vermerkten Schlüssel des
+        // ersten Kennworts (das bestätigte Papier gehört zum zweiten); der Schlüssel des zweiten bleibt bis zur nächsten Bestätigung
         [Fact]
-        public void Run_StaleLockAtTarget_OldKeysRemovedAnyway()
+        public void SecondChange_FirstSheetConfirmed_EarlierKeyDropped_PreviousKept()
+        {
+            const string NewPw2 = "zwei \"$&^%PATH%\" anders 8";
+            BackupJobDefinition j = NewJob(2, ziel1, ziel2);
+            Change(j);
+            ConfirmAll(j);
+            Change(j, NewPw2);
+
+            BackupJobDefinition st = Stored(j);
+            Assert.All(st.Targets, t => Assert.False(st.IsConfirmed(t)));
+            for (int i = 0; i < 2; i++)
+            {
+                AssertRejects(Bt(st, i), Pw);
+                AssertOpens(Bt(st, i), NewPw);
+                AssertOpens(Bt(st, i), NewPw2);
+                List<string> noted = ResticRunner.ReadOldKeys(OldKeyFile(j, i));
+                Assert.Single(noted);
+                Assert.Equal(2, Keys(Bt(st, i), NewPw2).Count);
+                Assert.True(ResticRepo.HasKey(Bt(st, i), NewPw2, noted[0], new Progress()));
+            }
+        }
+
+        // Eine liegengebliebene Sperre (Sicherung hart beendet) blockiert "key add"/"key remove" (Rückgabewert 11). Schritt 0 räumt sie ab: Der
+        // Wechsel gelingt, und nach Bestätigung entfernt der Lauf den alten Schlüssel.
+        [Fact]
+        public void Run_StaleLockAtTarget_ChangeWorks_OldKeyRemovedAfterConfirm()
         {
             BackupJobDefinition j = NewJob(2, ziel1, ziel2);
             LeaveStaleLock(Bt(j, 1), Pw);
 
             Change(j);
 
-            Assert.Empty(PasswordChange.PendingTargets(j.Id, Stored(j)));
-            for (int i = 0; i < 2; i++) { AssertOpens(Bt(j, i), NewPw); AssertRejects(Bt(j, i), Pw); }
+            for (int i = 0; i < 2; i++) { AssertOpens(Bt(j, i), NewPw); AssertOpens(Bt(j, i), Pw); }
+            BackupJobDefinition st = ConfirmAll(j);
+            AssertRunOk(st, st.Targets[1].Id);
+            AssertRejects(Bt(st, 1), Pw);
+            Assert.Equal(new[] { "Tresor1" }, PasswordChange.PendingTargets(j.Id, Stored(j)).ToArray());
         }
+
 
         /// <summary>Hinterlässt am Ziel die Sperre einer hart beendeten Sicherung: restic sichert gebremst, Abbruch (Kill) sobald die Sperre
         /// liegt.</summary>

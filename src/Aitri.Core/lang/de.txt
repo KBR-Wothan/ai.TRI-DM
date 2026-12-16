@@ -4971,7 +4971,6 @@
 5135	Füge dem Ziel „{0}“ das neue Kennwort hinzu …
 5136	Lege das neue Kennwort ab …
 5137	Das Ziel „{0}“ nahm das neue Kennwort nicht an, nichts wurde geändert: {1}
-5138	Entferne am Ziel „{0}“ das alte Kennwort …
 5139	Das neue Kennwort konnte nicht abgelegt werden, nichts wurde geändert: {0}
 5140	Der Job wurde inzwischen geändert.
 5141	Der Job ließ sich nicht speichern.
@@ -4981,8 +4980,8 @@
 5145	Am Ziel {0} blieb ein zusätzlicher Schlüssel zurück; er schadet nicht und wird beim nächsten Lauf entfernt.
 5146	Am Ziel „{0}“ blieb ein zusätzlicher Schlüssel zurück (Kennung {1}); mit ihm öffnet auch das verworfene neue Kennwort die Sicherung. Er wird nicht von selbst entfernt; entfernen lässt er sich mit „restic key remove {1}“.
 5147	Am Ziel {0} ließ sich nicht prüfen, ob ein Schlüssel mit dem verworfenen neuen Kennwort zurückblieb; „restic key list“ zeigt die Schlüssel.
-5148	Das neue Kennwort ist abgelegt. An {0} öffnet das alte Kennwort die Sicherung aber weiter, und das ließ sich nicht vermerken – kein Lauf entfernt es von selbst. Entfernen lässt es sich mit restic und dem neuen Kennwort (Befehle wie auf dem Notfallblatt): {1}.
 5149	Bitte jetzt das neue Notfallblatt speichern und bestätigen.
 5150	Das Kennwort ist geändert.
-5151	Das Kennwort ist geändert. Am Ziel {0} öffnet das alte Kennwort die Sicherung noch, bis der nächste Lauf dort den alten Schlüssel entfernt.
 5152	Das Kennwort ist geändert. Bitte jetzt das neue Notfallblatt speichern und bestätigen – das alte gilt nicht mehr.
+5153	Das neue Kennwort ist abgelegt. An {0} öffnet das alte Kennwort die Sicherung weiter, und das ließ sich nicht vermerken – kein Lauf entfernt es von selbst. Sobald das neue Notfallblatt gespeichert und bestätigt ist, lässt es sich mit restic und dem neuen Kennwort entfernen (Befehle wie auf dem Notfallblatt): {1}.
+5154	Das Kennwort ist geändert. Am Ziel {0} öffnet auch das alte Kennwort die Sicherung weiter, bis das neue Notfallblatt bestätigt ist und der nächste Lauf dort den alten Schlüssel entfernt.

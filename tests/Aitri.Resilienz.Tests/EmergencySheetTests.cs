@@ -226,6 +226,9 @@ namespace Aitri.Resilienz.Tests
             var j = new BackupJobDefinition { Name = "x" };
             j.Targets.Add(new JobTarget { Kind = JobTargetKind.Local, Path = @"E:\z", Store = TargetStore.TimeTravel });
             Assert.Throws<ArgumentException>(() => EmergencySheet.Html(j, Pw, Accounts(), Now));
+            // ohne Kennwort (z. B. JobSecret.Value bei „fehlt“) kein Blatt
+            Assert.Throws<ArgumentException>(() => EmergencySheet.Html(SheetJob(), null, Accounts(), Now));
+            Assert.Throws<ArgumentException>(() => EmergencySheet.Html(SheetJob(), "", Accounts(), Now));
         }
 
         [Fact]
