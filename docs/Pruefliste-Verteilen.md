@@ -26,7 +26,12 @@ OneDrive oder Google Drive.
 ## C. Abgleichlauf
 
 - [ ] Am Ziel eine Datei **von Hand** löschen, „Jetzt ausführen“ → sie bleibt weg (regulärer Lauf vertraut dem lokalen Stand).
-- [ ] „Abgleichlauf“ → Detail zeigt kurz „Der nächste Lauf ist ein Abgleichlauf“; danach ist die Datei am Ziel wieder da, der Hinweis ist weg.
+- [ ] „Abgleichlauf“ → in der Warteschlange „Name: Abgleichlauf“ mit Ziel x/y, Datei und Bytes; danach ist die Datei am Ziel wieder da.
+- [ ] Großen Abgleichlauf starten, in der Warteschlange (oder mit „Abbrechen“ im Fenster) abbrechen → Verlauf „abgebrochen“, Detail
+      „Der nächste Lauf ist ein Abgleichlauf“; der nächste „Jetzt ausführen“ gleicht ab, danach ist der Hinweis weg.
+- [ ] Während `… --cli job "Anderer"` (ein **anderer** Spiegel-Job) läuft, im Fenster „Jetzt ausführen“ für „Name“ → Warteschlange zeigt
+      „wartet auf anderen Lauf“, danach läuft er. Läuft dagegen **derselbe** Job über die Kommandozeile, entfällt der Lauf sofort
+      („Der Job … läuft gerade – dieser Lauf entfällt.“).
 
 ## D. Cloud-Konten
 
@@ -50,6 +55,8 @@ In einer Eingabeaufforderung im Programmordner:
 - [ ] `ai.TRI.exe --cli job "Name"` → je Ziel „Name -> Ziel: in Ordnung“ und Protokollpfad; `echo %errorlevel%` = 0.
 - [ ] `… --cli job "Name" dryrun=1` → nichts geändert, „zuletzt“ in der Liste unverändert.
 - [ ] `… --cli job "Name" full=1` → Abgleichlauf (Verlauf „Abgleich“).
+- [ ] Am Ziel eine Datei von Hand anlegen, `… --cli job "Name" full=1 dryrun=1` → Probelauf des Abgleichs, Rückgabe 0; nichts geändert
+      (die Datei bleibt). Im Fenster zeigt die Bestätigung vor „Abgleichlauf“ eines unbestätigten Ziels sie als Löschung.
 - [ ] `… --cli job "Name" ziel=Gibtsnicht` → Meldung, Rückgabe 3. `… --cli job Gibtsnicht` → Rückgabe 3.
 - [ ] Belegeingangs-Job: `… --cli job "Belege"` → Hinweis auf `--job`, Rückgabe 3.
 - [ ] Zielordner gesperrt/Netz getrennt → Rückgabe 14; Cloud-Anmeldung abgelaufen → 16.

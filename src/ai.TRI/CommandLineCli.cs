@@ -10,7 +10,8 @@ namespace Aitri
     /// <summary>
     /// <c>ai.TRI.exe --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1] [data=…] [lang=de|en]</c>: die Kommandozeile des ArchiveManagers
     /// (Plan U4), damit Aufgabenplanung und Skripte weiterlaufen. Ein Spiegel-Job aus den Jobs von ai.TRI läuft über
-    /// <see cref="Resilienz.MirrorJobRunner"/> (Laufsperre, Protokoll, Zustand wie jeder Lauf); jeder andere Name geht an den Sicherungskern
+    /// <see cref="Resilienz.MirrorJobRunner"/> mit Laufoptionen (<see cref="JobRunOptions"/>: ziel, full, dryrun – beide zusammen ein Probelauf
+    /// des Abgleichs; Laufsperre, Protokoll, Zustand wie jeder Lauf, im eigenen Prozess); jeder andere Name geht an den Sicherungskern
     /// (<see cref="Resilienz.BackupCli"/>, Aufträge in jobs.json). Rückgabewerte wie beim ArchiveManager: 0 in Ordnung, 2 falscher Aufruf,
     /// 3 Job/Ziel nicht gefunden, 4 rclone fehlt, 5 Jobs nicht lesbar, 13 Fehler, 14 Ziel nicht erreichbar, 15 läuft bereits,
     /// 16 Anmeldung, 17 Speicher voll, 18 gesperrt, 19 Ziel nicht bestätigt (Erstlauf-Bestätigung, R4). Nur unter Windows.
@@ -109,10 +110,19 @@ namespace Aitri
             }
 
             options.TryGetValue(@"ziel", out string? target);
-            if (Resilienz.MirrorJobRunner.Pick(mirror, target).Count == 0)
+            if (!string.IsNullOrWhiteSpace(target) && Resilienz.MirrorJobRunner.FindTarget(mirror, target) == null)
             {
-                error.WriteLine(L.F("Ziel nicht gefunden: {0}", target ?? ""));
+                error.WriteLine(L.F("Ziel nicht gefunden: {0}", target));
                 return NotFoundExit;
+            }
+            var run = new JobRunOptions(
+                DryRun: options.TryGetValue(@"dryrun", out string? d) && d == @"1",
+                Full: options.TryGetValue(@"full", out string? f) && f == @"1",
+                TargetId: string.IsNullOrWhiteSpace(target) ? null : target);
+            if (run.Problem() is { } problem)
+            {
+                error.WriteLine(problem);
+                return UnreadableExit;
             }
             if (!File.Exists(Resilienz.BackupPaths.Rclone))
             {
@@ -120,37 +130,31 @@ namespace Aitri
                 return RcloneMissingExit;
             }
 
-            var request = new Resilienz.MirrorRunRequest
+            // derselbe Lauf mit Optionen wie überall (Laufsperre, Protokoll, Zustand, Bestätigung); hier im eigenen Prozess
+            RunResult result = new Resilienz.MirrorJobRunner(jobs).RunAsync(mirror, RunReason.CommandLine, run, null, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            IReadOnlyList<TargetResult> targets = result.Targets ?? [];
+            foreach (TargetResult t in targets)
             {
-                Full = options.TryGetValue(@"full", out string? f) && f == @"1",
-                DryRun = options.TryGetValue(@"dryrun", out string? d) && d == @"1",
-                Target = target,
-            };
-            var reports = new List<Resilienz.MirrorTargetReport>();
-            RunResult result = new Resilienz.MirrorJobRunner(jobs).Run(mirror, RunReason.CommandLine, request, reports, CancellationToken.None);
-            foreach (Resilienz.MirrorTargetReport r in reports)
-            {
-                string text = r.NotConfirmed ? L.T("nicht bestätigt") : Resilienz.BackupLog.ResultText(r.Report.Result);
-                output.WriteLine(L.F("{0} -> {1}: {2}", mirror.Name, r.Target.Name, text));
-                if (r.NotConfirmed) output.WriteLine(r.Report.Errors.FirstOrDefault() ?? "");
-                if (r.LogPath != null) output.WriteLine(r.LogPath);
+                output.WriteLine(L.F("{0} -> {1}: {2}", mirror.Name, t.TargetName, Resilienz.MirrorJobRunner.OutcomeText(t.Outcome)));
+                if (t.Outcome == TargetOutcome.NotConfirmed) output.WriteLine(t.Detail);
+                if (t.LogPath != null) output.WriteLine(t.LogPath);
             }
             if (result.LogPath != null) output.WriteLine(L.F("Protokoll: {0}", result.LogPath));
-            if (reports.Count == 0)
+            if (targets.Count == 0)
             {
                 error.WriteLine(result.Summary);
                 return result.Outcome == RunOutcome.Busy ? BusyExit : FailedExit;
             }
-            return ExitCode(reports);
+            return ExitCode(targets);
         }
 
         /// <summary>
         /// Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 19 &gt; 14 &gt; 15 &gt; 13 &gt; 0 (wie beim ArchiveManager; 19 = Ziel nicht bestätigt,
-        /// Warnungen 13).
+        /// Warnungen 13, abgebrochen 13).
         /// </summary>
-        internal static int ExitCode(IReadOnlyList<Resilienz.MirrorTargetReport> reports)
-        {
-            return Resilienz.BackupCli.ExitCode(reports.Where(r => !r.NotConfirmed).Select(r => r.Report.Result), reports.Any(r => r.NotConfirmed));
-        }
+        internal static int ExitCode(IReadOnlyList<TargetResult> targets) =>
+            Resilienz.BackupCli.ExitCode(targets.Where(t => t.Outcome != TargetOutcome.NotConfirmed).Select(t => Resilienz.MirrorJobRunner.ToBackupResult(t.Outcome)),
+                targets.Any(t => t.Outcome == TargetOutcome.NotConfirmed));
     }
 }

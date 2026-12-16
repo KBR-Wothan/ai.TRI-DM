@@ -10,12 +10,21 @@ namespace Aitri.Resilienz
 {
     /// <summary>
     /// Führt einen Job „Spiegeln“ (<see cref="MirrorJob"/>) aus – Daten verteilen, U4. Je Ziel ein Lauf des übernommenen Sicherungskerns in der
-    /// Ablageart „Spiegel“ (<see cref="BackupRunner"/> → MirrorRunner): Sperre je Windows-Benutzer, Ziel prüfen und an den Job binden, erst
-    /// löschen, dann kopieren, am Ziel prüfen. Dazu wie jeder Job: Laufsperre und CSV-Protokoll im Job-Ordner, Zustand (letzter Lauf, Meldung).
-    /// Das ausführliche Protokoll je Ziel und der Verlauf liegen im Datenordner der Sicherung (&lt;Einstellungsort&gt;\Sicherung).
-    /// Erstlauf-Bestätigung (R4): Ein echter Lauf lehnt jedes Ziel ab, dessen Fingerabdruck nicht bestätigt ist
+    /// Ablageart „Spiegel“ (<see cref="BackupRunner"/> → MirrorRunner): Ziel prüfen und an den Job binden, erst löschen, dann kopieren, am Ziel
+    /// prüfen. Dazu wie jeder Job: Laufsperre und CSV-Protokoll im Job-Ordner, Zustand (letzter Lauf, Meldung). Das ausführliche Protokoll je
+    /// Ziel und der Verlauf liegen im Datenordner der Sicherung (&lt;Einstellungsort&gt;\Sicherung).
+    /// <para>Laufoptionen (<see cref="JobRunOptions"/>, Spec 4.2): Probelauf (ändert nichts, auch nicht den Zustand des Jobs, und zählt nicht als
+    /// Termin, E17), Abgleichlauf (vergleicht Quelle und Ziel vollständig; als Probelauf zählt er alles, was der Abgleich löschen würde, auch
+    /// am Ziel von Hand Hinzugefügtes), ein einzelnes Ziel (Id oder Name; kein Termin des Jobs – nur die Zeilen seiner Ziele in der Meldung
+    /// ändern sich). Ergebnis je Ziel (<see cref="RunResult.Targets"/>), Fortschritt alle 500 ms, Abbruch
+    /// über das Token (das laufende Ziel bekommt „abgebrochen“, die übrigen beginnen nicht).</para>
+    /// <para>Die rclone-Sperre je Benutzer gilt für den ganzen Job. Hält sie ein anderer Prozess, wartet ein von Hand gestarteter Lauf sichtbar
+    /// (abbrechbar, E19); jeder andere endet sofort mit <see cref="RunOutcome.Busy"/> ohne Verlauf, Protokoll und Zustand – der Zeitplaner
+    /// versucht es bald erneut. Lässt sich die Sperrdatei nicht öffnen, endet der Lauf mit dem Fehler statt zu warten.</para>
+    /// <para>Erstlauf-Bestätigung (R4): Ein echter Lauf lehnt jedes Ziel ab, dessen Fingerabdruck nicht bestätigt ist
     /// (<see cref="MirrorJob.IsConfirmed"/>) – gleich wer ihn auslöst, auch als Abgleich oder einzelnes Ziel: kein Aufruf des Sicherungskerns,
-    /// kein Verlauf, eine Zeile im CSV-Protokoll und je Ziel eine Zeile „Name: …“ in der Meldung. Ein Probelauf wird nie abgelehnt.
+    /// kein Verlauf, eine Zeile im CSV-Protokoll, <see cref="TargetOutcome.NotConfirmed"/> und je Ziel eine Zeile „Name: …“ in der Meldung.
+    /// Ein Probelauf wird nie abgelehnt und bestätigt nie etwas.</para>
     /// </summary>
     public sealed class MirrorJobRunner : IJobRunner
     {
@@ -23,6 +32,32 @@ namespace Aitri.Resilienz
         public const string KindName = @"spiegeln";
 
         const string Step = @"Spiegeln";
+
+        /// <summary>Höchstens so viele Einträge in <see cref="TargetResult.PlannedDeletes"/> (Probelauf).</summary>
+        public const int MaxPlannedDeletes = 20;
+
+        /// <summary>Höchstens so viele geplante Änderungen in <see cref="TargetResult.Plan"/> (Probelauf).</summary>
+        const int MaxPlanLines = 5000;
+
+        /// <summary>Abstand der Fortschrittsmeldungen während eines Ziels.</summary>
+        static readonly TimeSpan ProgressEvery = TimeSpan.FromMilliseconds(500);
+
+        /// <summary>Abstand, in dem ein von Hand gestarteter Lauf erneut versucht, die Sperre je Benutzer zu bekommen (Tests: kürzer).</summary>
+        internal static TimeSpan WaitPoll = TimeSpan.FromSeconds(2);
+
+        /// <summary>
+        /// Holt die Sperre je Benutzer; null = ein anderer Lauf hält sie. Ein Fehler beim Öffnen der Sperrdatei (Datenordner nicht anlegbar,
+        /// Zugriff verweigert) kommt als Ausnahme – er heißt nicht „ein anderer Lauf läuft“. Tests: ersetzbar.
+        /// </summary>
+        internal static Func<IDisposable?> AcquireUserLock = BackupRunLock.TryAcquire;
+
+        static int _runningHere;
+
+        /// <summary>
+        /// Spiegel-Läufe in diesem Prozess, die gerade laufen oder auf einen anderen Lauf warten (für <see cref="BackupStatus.BackupRunning"/>).
+        /// Statisch: Tests, die es berühren, gehören zur nicht parallelen xUnit-Sammlung „BackupPaths“.
+        /// </summary>
+        public static int RunningHere => Volatile.Read(ref _runningHere);
 
         readonly JobStore _store;
         readonly Func<DateTime> _utcNow;
@@ -77,53 +112,23 @@ namespace Aitri.Resilienz
             return b;
         }
 
-        public Task<RunResult> RunAsync(JobDefinition job, RunReason reason, CancellationToken ct)
+        /// <summary>
+        /// Das Ziel, das <paramref name="idOrName"/> meint: erst nach Id, dann nach Name, beides ohne Groß-/Kleinschreibung und ohne Leerraum am
+        /// Rand. null = gibt es nicht (auch bei leerer Angabe).
+        /// </summary>
+        public static MirrorTarget? FindTarget(MirrorJob job, string? idOrName)
         {
             ArgumentNullException.ThrowIfNull(job);
-            if (job is not MirrorJob m) return Task.FromResult(NotRun(RunOutcome.InvalidJob, L.F("„{0}“ ist kein Job zum Spiegeln.", job.Name)));
-            return Task.Run(() => Run(m, reason, new MirrorRunRequest(), ct, null), CancellationToken.None);
+            if (string.IsNullOrWhiteSpace(idOrName)) return null;
+            string s = idOrName.Trim();
+            return job.Targets.FirstOrDefault(t => string.Equals(t.Id, s, StringComparison.OrdinalIgnoreCase))
+                ?? job.Targets.FirstOrDefault(t => string.Equals(t.Name, s, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
-        /// Lauf mit Wahl (Kommandozeile <c>--cli job</c>): nur ein Ziel (Id oder Name), Abgleich, Probelauf. Ein Probelauf ändert nichts am Ziel
-        /// und nicht den Zustand des Jobs (Zeitplan). <paramref name="reports"/>: je gelaufenem Ziel Bericht und ausführliches Protokoll.
-        /// Läuft im aufrufenden Thread.
+        /// Wartet für mindestens ein Ziel ein Abgleich? Das ist so, wenn ein Abgleichlauf abgebrochen wurde (der Kern hinterlässt dann seine
+        /// Marke, der nächste Lauf gleicht ab). Liest Dateien.
         /// </summary>
-        public RunResult Run(MirrorJob job, RunReason reason, MirrorRunRequest request, List<MirrorTargetReport> reports, CancellationToken ct)
-        {
-            ArgumentNullException.ThrowIfNull(job);
-            ArgumentNullException.ThrowIfNull(request);
-            ArgumentNullException.ThrowIfNull(reports);
-            return Run(job, reason, request, ct, reports);
-        }
-
-        /// <summary>Die Ziele, die <paramref name="target"/> meint (Id oder Name, ohne Groß-/Kleinschreibung); leer/null = alle.</summary>
-        public static List<MirrorTarget> Pick(MirrorJob job, string? target)
-        {
-            ArgumentNullException.ThrowIfNull(job);
-            if (string.IsNullOrWhiteSpace(target)) return [.. job.Targets];
-            string t = target.Trim();
-            return job.Targets.Where(x => string.Equals(x.Id, t, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(x.Name, t, StringComparison.OrdinalIgnoreCase)).ToList();
-        }
-
-        /// <summary>
-        /// Abgleichlauf anfordern: Der nächste Lauf jedes Ziels vergleicht Quelle und Ziel vollständig, statt dem lokalen Stand zu vertrauen
-        /// (findet am Ziel von Hand Geändertes oder Gelöschtes). Merkt sich das in der Datei, die auch ein abgebrochener Abgleich hinterlässt;
-        /// der Abgleich selbst entfernt sie, wenn er fertig ist. Schreibt in den Datenordner der Sicherung.
-        /// </summary>
-        public static void RequestFull(MirrorJob job)
-        {
-            ArgumentNullException.ThrowIfNull(job);
-            string id = job.Id.ToString(@"N");
-            foreach (MirrorTarget t in job.Targets)
-            {
-                string mark = Path.Combine(BackupPaths.TargetState(id, t.Id), BackupRunner.FullMark);
-                if (!File.Exists(mark)) File.WriteAllText(mark, @"angefordert");
-            }
-        }
-
-        /// <summary>Wartet für mindestens ein Ziel ein Abgleich (angefordert oder abgebrochen)?</summary>
         public static bool FullPending(MirrorJob job)
         {
             ArgumentNullException.ThrowIfNull(job);
@@ -131,22 +136,88 @@ namespace Aitri.Resilienz
             return job.Targets.Any(t => File.Exists(Path.Combine(BackupPaths.DataDir, @"stand", id, t.Id, BackupRunner.FullMark)));
         }
 
-        RunResult Run(MirrorJob j, RunReason reason, MirrorRunRequest request, CancellationToken ct, List<MirrorTargetReport>? sink)
+        public Task<RunResult> RunAsync(JobDefinition job, RunReason reason, CancellationToken ct)
+            => RunAsync(job, reason, JobRunOptions.Default, null, ct);
+
+        /// <summary>
+        /// Ein Lauf mit Optionen und Fortschritt (siehe Klasse). Ungültige Optionen, ein unbekanntes Ziel, ein ungültiger Job, ein Job, der gerade
+        /// läuft, oder (außer von Hand) eine belegte Sperre je Benutzer enden ohne Lauf mit leerer Liste <see cref="RunResult.Targets"/>.
+        /// Abbruch: <see cref="OperationCanceledException"/>. Läuft im Hintergrund.
+        /// </summary>
+        public Task<RunResult> RunAsync(JobDefinition job, RunReason reason, JobRunOptions options, IProgress<JobRunProgress>? progress,
+            CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            ArgumentNullException.ThrowIfNull(options);
+            if (job is not MirrorJob m) return Task.FromResult(NotRun(RunOutcome.InvalidJob, L.F("„{0}“ ist kein Job zum Spiegeln.", job.Name)));
+            if (options.Problem() is { } bad) return Task.FromResult(NotRun(RunOutcome.InvalidJob, bad));
+            // schon vor dem Start des Hintergrund-Threads zählen: wer gleich danach fragt (BackupStatus.BackupRunning), sieht den Lauf
+            Interlocked.Increment(ref _runningHere);
+            return Task.Run(() =>
+            {
+                try { return Run(m, reason, options, progress, ct); }
+                finally { Interlocked.Decrement(ref _runningHere); }
+            }, CancellationToken.None);
+        }
+
+        RunResult Run(MirrorJob j, RunReason reason, JobRunOptions options, IProgress<JobRunProgress>? progress, CancellationToken ct)
         {
             string? problem = j.Problem();
             if (problem != null) return NotRun(RunOutcome.InvalidJob, problem);
-            var only = new HashSet<string>(Pick(j, request.Target).Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
-            if (only.Count == 0) return NotRun(RunOutcome.InvalidJob, L.F("Ziel nicht gefunden: {0}", request.Target ?? ""));
+
+            BackupJob job = ToBackupJob(j);
+            List<BackupTarget> targets = job.Targets;
+            if (!string.IsNullOrWhiteSpace(options.TargetId))
+            {
+                MirrorTarget? one = FindTarget(j, options.TargetId);
+                BackupTarget? bt = one == null ? null : job.Targets.FirstOrDefault(t => string.Equals(t.Id, one.Id, StringComparison.OrdinalIgnoreCase));
+                if (bt == null) return NotRun(RunOutcome.InvalidJob, L.F("Ziel nicht gefunden: {0}", options.TargetId.Trim()));
+                targets = [bt];
+            }
+            // ein einzelnes Ziel eines Jobs mit mehreren Zielen ist kein Termin des Jobs
+            bool single = targets.Count < job.Targets.Count;
+            RunKind kind = options.DryRun ? RunKind.DryRun : options.Full ? RunKind.Full : RunKind.Regular;
+
+            // R4: unbestätigte Ziele eines echten Laufs (Fingerabdruck aus dem Job, wie er diesem Lauf übergeben wurde)
+            var prints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var refusedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (MirrorTarget mt in j.Targets)
+            {
+                prints[mt.Id] = j.Fingerprint(mt);
+                if (!options.DryRun && !j.IsConfirmed(mt)) refusedIds.Add(mt.Id);
+            }
+            // läuft kein Ziel (alle abgelehnt), braucht es die Sperre je Benutzer nicht
+            bool anyRuns = targets.Any(t => !refusedIds.Contains(t.Id));
 
             string jobDir = _store.DirOf(j.Name);
             IDisposable? runLock;
+            IDisposable? userLock = null;
             RunLog log;
             DateTime start = _utcNow();
             try
             {
                 runLock = RunLock.TryAcquire(jobDir);
                 if (runLock == null) return NotRun(RunOutcome.Busy, L.F("Der Job „{0}“ läuft gerade – dieser Lauf entfällt.", j.Name));
-                try { log = new RunLog(jobDir, start.ToLocalTime()); }
+                try
+                {
+                    // Sperre je Benutzer für den ganzen Job. Hält sie ein anderer Prozess und wurde der Lauf nicht von Hand gestartet: Busy
+                    // ohne Lauf, Verlauf, Protokoll und Zustand – der Termin bleibt offen, der Zeitplaner versucht es bald erneut (E19)
+                    if (anyRuns)
+                    {
+                        userLock = AcquireUserLock();
+                        if (userLock == null && reason != RunReason.Manual)
+                        {
+                            runLock.Dispose();
+                            return NotRun(RunOutcome.Busy, L.T("Gerade läuft ein anderer Lauf (z. B. über die Kommandozeile) – dieser Lauf entfällt."));
+                        }
+                    }
+                    try { log = new RunLog(jobDir, start.ToLocalTime()); }
+                    catch
+                    {
+                        userLock?.Dispose();
+                        throw;
+                    }
+                }
                 catch
                 {
                     runLock.Dispose();
@@ -158,59 +229,232 @@ namespace Aitri.Resilienz
                 return NotRun(RunOutcome.Failed, L.F("Der Lauf ließ sich nicht beginnen: {0}", e.Message));
             }
 
+            // die Sperre je Benutzer wird frei, wie immer der Lauf endet (auch wenn schon die erste Protokollzeile scheitert)
+            var user = new LockHolder { Lock = userLock };
             using (runLock)
             using (log)
+            using (user)
             {
-                string kind = request.DryRun ? L.T("Probelauf") : request.Full ? L.T("Abgleichlauf") : "";
-                log.Add("", Step, L.T("gestartet"), kind.Length == 0 ? reason.Text() : reason.Text() + @" – " + kind);
-                BackupJob job = ToBackupJob(j);
-                // R4: unbestätigte Ziele eines echten Laufs (Fingerabdruck aus dem Job, wie er diesem Lauf übergeben wurde)
-                var refusedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                if (!request.DryRun)
-                    foreach (MirrorTarget mt in j.Targets)
-                        if (!j.IsConfirmed(mt)) refusedIds.Add(mt.Id);
+                string how = kind switch
+                {
+                    RunKind.DryRun when options.Full => reason.Text() + @" – " + L.T("Probelauf") + @", " + L.T("Abgleichlauf"),
+                    RunKind.DryRun => reason.Text() + @" – " + L.T("Probelauf"),
+                    RunKind.Full => reason.Text() + @" – " + L.T("Abgleichlauf"),
+                    _ => reason.Text(),
+                };
+                if (single) how += @", " + L.F("nur Ziel „{0}“", Display(targets[0]));
+                log.Add("", Step, L.T("gestartet"), how);
+
+                // von Hand gestartet und die Sperre ist belegt: sichtbar warten (abbrechbar)
+                if (anyRuns && user.Lock == null)
+                {
+                    try { user.Lock = WaitForUserLock(targets.Count, progress, ct, log); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        string why = L.F("Der Lauf ließ sich nicht beginnen: {0}", e.Message);
+                        log.Add("", Step, L.T("beendet"), why);
+                        return NotRun(RunOutcome.Failed, why);
+                    }
+                }
+                IDisposable? heldLock = user.Lock;
                 var reports = new List<(BackupTarget Target, RunReport Report)>();
                 var refused = new List<(BackupTarget Target, string Text)>();
-                foreach (BackupTarget t in job.Targets)
+                var results = new List<TargetResult>();
+                var o = new RunOptions { DryRun = options.DryRun, Full = options.Full };
+                for (int i = 0; i < targets.Count; i++)
                 {
-                    if (!only.Contains(t.Id)) continue;
-                    ct.ThrowIfCancellationRequested();
+                    BackupTarget t = targets[i];
+                    if (ct.IsCancellationRequested) Cancelled(log, ct);
+                    string print = prints.TryGetValue(t.Id, out string? fp) ? fp : "";
                     if (refusedIds.Contains(t.Id))
                     {
                         string why = NotConfirmedText(Display(t));
                         log.Add(t.Name, Step, L.T("nicht bestätigt"), why);
-                        var none = new RunReport { JobId = job.Id, JobName = job.Name, TargetId = t.Id, TargetName = t.Name, Result = BackupResult.Failed, Full = request.Full };
-                        none.Errors.Add(why);
-                        sink?.Add(new MirrorTargetReport(t, none, null, NotConfirmed: true));
                         refused.Add((t, why));
+                        results.Add(new TargetResult(t.Id, Display(t), TargetOutcome.NotConfirmed, 0, 0, 0, 0, 0, why, null, Fingerprint: print));
+                        Report(progress, new JobRunProgress(Display(t), i + 1, targets.Count, L.T("nicht bestätigt"), 0, 0, null, false));
                         continue;
                     }
                     var p = new Progress();
                     RunReport rep;
                     using (ct.Register(() => p.Cancel = true))
-                        rep = BackupRunner.Run(job, t, new RunOptions { Full = request.Full, DryRun = request.DryRun }, p);
+                    using (new Reporter(progress, p, Display(t), i + 1, targets.Count))
+                        rep = BackupRunner.Run(job, t, o, p, heldLock);
                     string? detail = null;
                     try { detail = BackupLog.WriteLocal(rep); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.Add(t.Name, Step, L.T("Protokoll nicht geschrieben"), e.Message); }
-                    sink?.Add(new MirrorTargetReport(t, rep, detail));
-                    RunKind rk = request.DryRun ? RunKind.DryRun : rep.Full ? RunKind.Full : RunKind.Regular;
-                    try { RunHistory.Append(job.Id, t.Id, rk, rep, detail); }
+                    // Art laut Kern: er gleicht auch ohne Option ab (erster Lauf, Marke eines abgebrochenen oder angeforderten Abgleichs)
+                    RunKind done = options.DryRun ? RunKind.DryRun : rep.Full ? RunKind.Full : RunKind.Regular;
+                    try { RunHistory.Append(job.Id, t.Id, done, rep, detail); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.Add(t.Name, Step, L.T("Verlauf nicht geschrieben"), e.Message); }
                     log.Add(t.Name, Step, BackupLog.ResultText(rep.Result), Reason(rep), target: detail ?? "");
-                    if (rep.Cancelled && ct.IsCancellationRequested)
-                    {
-                        log.Add("", Step, L.T("abgebrochen"), L.T("Was erledigt ist, bleibt; der nächste Lauf setzt fort."));
-                        throw new OperationCanceledException(ct);
-                    }
+                    // Schlussmeldung des Ziels: sein Ergebnis und alle Bytes (bei kleinen Läufen kam der Takt sonst nie)
+                    Report(progress, new JobRunProgress(Display(t), i + 1, targets.Count, BackupLog.ResultText(rep.Result), rep.Bytes, rep.Bytes,
+                        null, false));
+                    if (rep.Cancelled && ct.IsCancellationRequested) Cancelled(log, ct);
                     reports.Add((t, rep));
+                    results.Add(ToResult(t, rep, detail, options.DryRun, print));
                 }
 
-                RunResult result = Result(reports, log.Path, refused);
+                RunResult result = Result(reports, log.Path, refused, results);
                 log.Add("", Step, L.T("beendet"), result.Outcome.ToString());
-                if (!request.DryRun) SaveStatus(jobDir, start, result, Notice(reports, refused), log);
+                // Probelauf: der Zustand des Jobs (letzter Lauf, Meldung) bleibt, wie er ist, und der Termin offen (E17). Ein einzelnes Ziel
+                // ist kein Termin des Jobs: nur sein Anteil an der Meldung ändert sich
+                if (!options.DryRun)
+                {
+                    if (single) SaveTargetStatus(jobDir, reports, refused, log);
+                    else SaveStatus(jobDir, start, result, Notice(reports, refused), log);
+                }
                 return result;
             }
         }
+
+        /// <summary>Hält die Sperre je Benutzer, auch eine erst nach dem Warten geholte; Dispose gibt sie frei.</summary>
+        sealed class LockHolder : IDisposable
+        {
+            public IDisposable? Lock;
+
+            public void Dispose()
+            {
+                Lock?.Dispose();
+                Lock = null;
+            }
+        }
+
+        /// <summary>Protokolliert den Abbruch und wirft <see cref="OperationCanceledException"/>.</summary>
+        static void Cancelled(RunLog log, CancellationToken ct)
+        {
+            log.Add("", Step, L.T("abgebrochen"), L.T("Was erledigt ist, bleibt; der nächste Lauf setzt fort."));
+            throw new OperationCanceledException(ct);
+        }
+
+        /// <summary>Meldet Fortschritt; eine fehlerhafte Anzeige darf den Lauf nicht beenden.</summary>
+        static void Report(IProgress<JobRunProgress>? to, JobRunProgress value)
+        {
+            if (to == null) return;
+            try { to.Report(value); }
+            catch (Exception e) when (e is not OutOfMemoryException) { }
+        }
+
+        /// <summary>
+        /// Wartet als von Hand gestarteter Lauf, bis ein anderer Prozess die Sperre je Benutzer freigibt: alle <see cref="WaitPoll"/> erneut
+        /// versuchen, Fortschritt „wartet auf anderen Lauf“, abbrechbar (dann ohne Änderung abgebrochen, E19). Lässt sich die Sperrdatei nicht
+        /// öffnen (kein anderer Lauf, sondern ein Fehler): IOException bzw. UnauthorizedAccessException statt endlos zu warten.
+        /// </summary>
+        static IDisposable WaitForUserLock(int count, IProgress<JobRunProgress>? progress, CancellationToken ct, RunLog log)
+        {
+            log.Add("", Step, L.T("wartet auf anderen Lauf"), "");
+            while (true)
+            {
+                Report(progress, new JobRunProgress("", 0, count, L.T("wartet auf anderen Lauf"), 0, 0, null, true));
+                if (ct.WaitHandle.WaitOne(WaitPoll)) Cancelled(log, ct);
+                IDisposable? held = AcquireUserLock();
+                if (held != null) return held;
+            }
+        }
+
+        /// <summary>Meldet den Fortschritt eines Ziels sofort und dann alle 500 ms aus dem <see cref="Progress"/> des Kerns; nach Dispose nie mehr.</summary>
+        sealed class Reporter : IDisposable
+        {
+            readonly IProgress<JobRunProgress>? _to;
+            readonly Progress _p;
+            readonly string _name;
+            readonly int _index, _count;
+            readonly object _gate = new();
+            readonly Timer? _timer;
+            bool _done;
+
+            public Reporter(IProgress<JobRunProgress>? to, Progress p, string name, int index, int count)
+            {
+                _to = to;
+                _p = p;
+                _name = name;
+                _index = index;
+                _count = count;
+                if (to == null) return;
+                Send();
+                _timer = new Timer(_ => Send(), null, ProgressEvery, ProgressEvery);
+            }
+
+            void Send()
+            {
+                lock (_gate)
+                {
+                    if (_done) return;
+                    ProgressAmounts a = _p.Amounts();
+                    Report(_to, new JobRunProgress(_name, _index, _count, _p.Text ?? "", a.Known ? a.Done : 0, a.Known ? a.Total : 0,
+                        a.Known ? a.Remaining : null, false));
+                }
+            }
+
+            public void Dispose()
+            {
+                lock (_gate) _done = true;
+                _timer?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Das Ergebnis eines Ziels für <see cref="RunResult.Targets"/>. Im Probelauf zählt als gelöscht, was er mit „- “ plant (auch alte
+        /// Schreibweisen umbenannter Dateien), dazu die ersten Löschungen und die Zeilen für die Anzeige (Fehler, Warnungen, geplante Änderungen).
+        /// </summary>
+        static TargetResult ToResult(BackupTarget t, RunReport rep, string? logPath, bool dryRun, string fingerprint)
+        {
+            if (!dryRun)
+                return new TargetResult(t.Id, Display(t), ToOutcome(rep.Result, rep.Cancelled), rep.New, rep.Changed, rep.Deleted, rep.Corrected,
+                    rep.Bytes, Reason(rep), logPath, Fingerprint: fingerprint);
+            var deletes = rep.Planned.Where(l => l.StartsWith(@"- ", StringComparison.Ordinal)).Select(l => l[2..]).ToList();
+            var plan = new List<string>();
+            plan.AddRange(rep.Errors.Select(e => L.F("! {0}", e)));
+            plan.AddRange(rep.Warnings.Select(e => L.F("! {0}", e)));
+            plan.AddRange(rep.Planned.Take(MaxPlanLines));
+            if (rep.Planned.Count > MaxPlanLines) plan.Add(L.F("… und {0} weitere", rep.Planned.Count - MaxPlanLines));
+            return new TargetResult(t.Id, Display(t), ToOutcome(rep.Result, rep.Cancelled), rep.New, rep.Changed, deletes.Count, rep.Corrected,
+                rep.Bytes, Reason(rep), logPath, deletes.Take(MaxPlannedDeletes).ToList(), fingerprint, plan);
+        }
+
+        /// <summary>Ergebnis eines Ziels aus dem Ergebnis des Sicherungskerns; ein abgebrochener Lauf ist <see cref="TargetOutcome.Cancelled"/>.</summary>
+        public static TargetOutcome ToOutcome(BackupResult r, bool cancelled)
+        {
+            if (cancelled) return TargetOutcome.Cancelled;
+            return r switch
+            {
+                BackupResult.Ok => TargetOutcome.Ok,
+                BackupResult.Warnings => TargetOutcome.Warnings,
+                BackupResult.TargetUnreachable => TargetOutcome.Unreachable,
+                BackupResult.AuthExpired => TargetOutcome.AuthExpired,
+                BackupResult.AuthMissing => TargetOutcome.AuthMissing,
+                BackupResult.QuotaFull => TargetOutcome.QuotaFull,
+                BackupResult.Blocked => TargetOutcome.Blocked,
+                BackupResult.AlreadyRunning => TargetOutcome.AlreadyRunning,
+                _ => TargetOutcome.Failed,
+            };
+        }
+
+        /// <summary>
+        /// Das Ergebnis des Sicherungskerns zu einem Ergebnis je Ziel (für Rückgabewerte und Texte des Kerns); nicht bestätigt und abgebrochen
+        /// zählen als gescheitert.
+        /// </summary>
+        public static BackupResult ToBackupResult(TargetOutcome o) => o switch
+        {
+            TargetOutcome.Ok => BackupResult.Ok,
+            TargetOutcome.Warnings => BackupResult.Warnings,
+            TargetOutcome.Unreachable => BackupResult.TargetUnreachable,
+            TargetOutcome.AuthExpired => BackupResult.AuthExpired,
+            TargetOutcome.AuthMissing => BackupResult.AuthMissing,
+            TargetOutcome.QuotaFull => BackupResult.QuotaFull,
+            TargetOutcome.Blocked => BackupResult.Blocked,
+            TargetOutcome.AlreadyRunning => BackupResult.AlreadyRunning,
+            _ => BackupResult.Failed,
+        };
+
+        /// <summary>Das Ergebnis eines Ziels als Text (wie im Protokoll des Kerns; „nicht bestätigt“, „abgebrochen“).</summary>
+        public static string OutcomeText(TargetOutcome o) => o switch
+        {
+            TargetOutcome.NotConfirmed => L.T("nicht bestätigt"),
+            TargetOutcome.Cancelled => L.T("abgebrochen"),
+            _ => BackupLog.ResultText(ToBackupResult(o)),
+        };
 
         /// <summary>Warum ein Ziel nicht lief (R4): noch nicht bestätigt, mit dem Weg dorthin.</summary>
         public static string NotConfirmedText(string target) =>
@@ -233,9 +477,10 @@ namespace Aitri.Resilienz
         /// keines gelungen → Busy (alle: Lauf läuft bereits), sonst Failed – nicht erreichbare Ziele (Netz noch nicht verbunden, Anmeldung)
         /// zählen dann nicht als Termin (<see cref="RunResult.InputUnreachable"/>), der Zeitplaner versucht es bald erneut. Abgelehnte Ziele
         /// (<paramref name="refused"/>, R4, E16): alle betrachteten abgelehnt → InvalidJob; ein Teil → mindestens DoneWithErrors; je ein Fehler.
+        /// <paramref name="targets"/>: das Ergebnis je Ziel (<see cref="RunResult.Targets"/>; null = leer).
         /// </summary>
         internal static RunResult Result(IReadOnlyList<(BackupTarget Target, RunReport Report)> reports, string? logPath,
-            IReadOnlyList<(BackupTarget Target, string Text)>? refused = null)
+            IReadOnlyList<(BackupTarget Target, string Text)>? refused = null, IReadOnlyList<TargetResult>? targets = null)
         {
             refused ??= [];
             int ok = reports.Count(x => Succeeded(x.Report.Result));
@@ -255,7 +500,8 @@ namespace Aitri.Resilienz
             }
             var lines = reports.Select(x => L.F("{0}: {1} ({2})", Display(x.Target),
                 BackupLog.ResultText(x.Report.Result), Reason(x.Report))).Concat(refused.Select(x => NoticeLine(x.Target, x.Text)));
-            return new RunResult(outcome, 0, 0, 0, errors, 0, 0, 0, null, string.Join(Environment.NewLine, lines), logPath, unreachable);
+            return new RunResult(outcome, 0, 0, 0, errors, 0, 0, 0, null, string.Join(Environment.NewLine, lines), logPath, unreachable,
+                targets ?? []);
         }
 
         /// <summary>
@@ -271,7 +517,8 @@ namespace Aitri.Resilienz
         /// <summary>Eine Zeile der Meldung: „Name: Text“.</summary>
         static string NoticeLine(BackupTarget t, string text) => L.F("{0}: {1}", Display(t), text);
 
-        static string Display(BackupTarget t) => t.Name.Length > 0 ? t.Name : t.Path;
+        /// <summary>Der angezeigte Name eines Ziels (<see cref="MirrorJob.DisplayName(string, string)"/>).</summary>
+        static string Display(BackupTarget t) => MirrorJob.DisplayName(t.Name ?? "", t.Path ?? "");
 
         /// <summary>Zustand des Jobs: letzter Lauf (nicht bei unerreichbarem Ziel), Ergebnis, Meldung bei Fehlern.</summary>
         static void SaveStatus(string jobDir, DateTime start, RunResult r, string notice, RunLog log)
@@ -295,20 +542,47 @@ namespace Aitri.Resilienz
             }
         }
 
-        static RunResult NotRun(RunOutcome o, string summary) => new(o, 0, 0, 0, 0, 0, 0, 0, null, summary, null);
-    }
+        /// <summary>
+        /// Zustand des Jobs nach dem echten Lauf eines einzelnen Ziels: kein Termin – letzter Lauf, Ergebnis und Zusammenfassung des Jobs bleiben;
+        /// in der Meldung ersetzt dieser Lauf nur die Zeilen seiner Ziele (<see cref="MergeNotice"/>), auch „nicht bestätigt“.
+        /// </summary>
+        static void SaveTargetStatus(string jobDir, IReadOnlyList<(BackupTarget Target, RunReport Report)> reports,
+            IReadOnlyList<(BackupTarget Target, string Text)> refused, RunLog log)
+        {
+            if (reports.Count == 0 && refused.Count == 0) return;
+            try
+            {
+                JobStatus.Update(jobDir, s =>
+                {
+                    string old = s.Notice ?? "";
+                    var ran = reports.Select(x => Display(x.Target)).Concat(refused.Select(x => Display(x.Target)));
+                    string merged = MergeNotice(old, ran, Notice(reports, refused));
+                    if (merged.Length == 0) s.Notified = true;
+                    else if (Lines(merged).Except(Lines(old), StringComparer.Ordinal).Any()) s.Notified = false;   // etwas Neues zu melden
+                    s.Notice = merged;
+                });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                log.Add("", Step, L.T("Zustand nicht gespeichert"), e.Message);
+            }
+        }
 
-    /// <summary>Wahl für einen Lauf: Abgleich (vollständiger Vergleich), Probelauf (nichts ändern), nur ein Ziel (Id oder Name).</summary>
-    public sealed class MirrorRunRequest
-    {
-        public bool Full { get; init; }
-        public bool DryRun { get; init; }
-        public string? Target { get; init; }
-    }
+        /// <summary>
+        /// Meldung nach dem Lauf einzelner Ziele: die Zeilen der übrigen Ziele aus <paramref name="old"/> bleiben, die Zeilen der gelaufenen
+        /// Ziele (<paramref name="ran"/>, „Name: …“) ersetzt <paramref name="fresh"/>.
+        /// </summary>
+        internal static string MergeNotice(string old, IEnumerable<string> ran, string fresh)
+        {
+            var prefixes = ran.Select(n => n + @": ").ToList();
+            var keep = Lines(old).Where(l => !prefixes.Any(p => l.StartsWith(p, StringComparison.Ordinal)));
+            return string.Join(Environment.NewLine, keep.Concat(Lines(fresh)));
+        }
 
-    /// <summary>
-    /// Bericht eines Ziels nach einem Lauf mit Wahl, mit dem ausführlichen Protokoll (null = nicht geschrieben). <paramref name="NotConfirmed"/>:
-    /// das Ziel lief nicht, weil es noch nicht bestätigt ist (R4); der Bericht trägt dann nur die Meldung (Ergebnis Failed).
-    /// </summary>
-    public sealed record MirrorTargetReport(BackupTarget Target, RunReport Report, string? LogPath, bool NotConfirmed = false);
+        static IEnumerable<string> Lines(string s) =>
+            (s ?? "").Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 0);
+
+        /// <summary>Ende ohne Lauf: keine Ziele, leere Liste.</summary>
+        static RunResult NotRun(RunOutcome o, string summary) => new(o, 0, 0, 0, 0, 0, 0, 0, null, summary, null, Targets: []);
+    }
 }

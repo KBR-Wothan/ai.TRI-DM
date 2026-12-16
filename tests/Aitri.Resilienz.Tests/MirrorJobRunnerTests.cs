@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace Aitri.Resilienz.Tests
@@ -36,6 +37,9 @@ namespace Aitri.Resilienz.Tests
 
         public void Dispose()
         {
+            BackupRunner.TestAfterCall = null;
+            MirrorJobRunner.WaitPoll = TimeSpan.FromSeconds(2);
+            MirrorJobRunner.AcquireUserLock = BackupRunLock.TryAcquire;
             BackupJobStore.OtherJobs = null;
             BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
@@ -62,22 +66,51 @@ namespace Aitri.Resilienz.Tests
         RunResult Run(MirrorJob j, CancellationToken ct = default) =>
             new MirrorJobRunner(store).RunAsync(j, RunReason.Manual, ct).GetAwaiter().GetResult();
 
+        RunResult Run(MirrorJob j, JobRunOptions o, RunReason reason = RunReason.Manual, IProgress<JobRunProgress> p = null, CancellationToken ct = default) =>
+            new MirrorJobRunner(store).RunAsync(j, reason, o, p, ct).GetAwaiter().GetResult();
+
+        /// <summary>Fortschritt sofort auf dem Thread des Laufs (ohne Synchronisationskontext).</summary>
+        sealed class ListProgress : IProgress<JobRunProgress>
+        {
+            readonly List<JobRunProgress> _items = new();
+            public IReadOnlyList<JobRunProgress> Items { get { lock (_items) return _items.ToArray(); } }
+            public void Report(JobRunProgress value) { lock (_items) _items.Add(value); }
+        }
+
         [Fact]
-        public void RequestFull_NextRunFull_MarkGoneAfterwards()
+        public void Full_RestoresDeletedAtTarget_NoMarkLeft()
         {
             dir.Make("quelle/Docs/a.txt", "eins");
             MirrorJob j = Job("Spiegel", ziel);
             Assert.Equal(RunOutcome.Done, Run(j).Outcome);
             Assert.False(MirrorJobRunner.FullPending(j));
-            // am Ziel von Hand gelöscht: der reguläre Lauf vertraut dem lokalen Stand, erst der Abgleich stellt es wieder her
+            // am Ziel von Hand gelöscht: der reguläre Lauf vertraut dem lokalen Stand, erst der Abgleichlauf (Option) stellt es wieder her
             File.Delete(Path.Combine(ziel, "Docs", "a.txt"));
-            MirrorJobRunner.RequestFull(j);
-            Assert.True(MirrorJobRunner.FullPending(j));
-            var reports = new List<MirrorTargetReport>();
-            RunResult r = new MirrorJobRunner(store).Run(j, RunReason.Manual, new MirrorRunRequest(), reports, default);
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);
+            Assert.False(File.Exists(Path.Combine(ziel, "Docs", "a.txt")));
+            RunResult r = Run(j, new JobRunOptions(Full: true));
             Assert.Equal(RunOutcome.Done, r.Outcome);
-            Assert.True(Assert.Single(reports).Report.Full);
+            Assert.Equal(TargetOutcome.Ok, Assert.Single(r.Targets).Outcome);
             Assert.Equal("eins", File.ReadAllText(Path.Combine(ziel, "Docs", "a.txt")));
+            Assert.False(MirrorJobRunner.FullPending(j));
+            Assert.Contains(L.T("Abgleichlauf"), File.ReadAllText(r.LogPath));
+        }
+
+        // Verlaufsart laut Kern: gleicht er ohne Option ab (erster Lauf, liegende Marke – auch eine alte Anforderung aus 0.7.0/0.7.1), steht
+        // der Lauf als Abgleichlauf im Verlauf
+        [Fact]
+        public void History_KindFromCore_FirstRunAndOldMarkAreFull()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel);
+            string id = j.Targets[0].Id;
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);   // erster Lauf: der Kern gleicht ab
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);   // danach regulär
+            string mark = Path.Combine(BackupPaths.DataDir, "stand", BackupId(j), id, "abgleich.txt");
+            File.WriteAllText(mark, "angefordert");            // Anforderung, wie sie 0.7.0/0.7.1 schrieb
+            Assert.True(MirrorJobRunner.FullPending(j));
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);
+            Assert.Equal([RunKind.Full, RunKind.Regular, RunKind.Full], RunHistory.Read(BackupId(j), id).Select(e => e.Kind));
             Assert.False(MirrorJobRunner.FullPending(j));
         }
 
@@ -86,21 +119,13 @@ namespace Aitri.Resilienz.Tests
         {
             dir.Make("quelle/Docs/a.txt", "eins");
             MirrorJob j = Job("Spiegel", ziel);
-            var reports = new List<MirrorTargetReport>();
-            RunResult r = new MirrorJobRunner(store).Run(j, RunReason.CommandLine, new MirrorRunRequest { DryRun = true, Target = "ziel" }, reports, default);
+            RunResult r = Run(j, new JobRunOptions(DryRun: true, TargetId: "ziel"), RunReason.CommandLine);
             Assert.Equal(RunOutcome.Done, r.Outcome);
-            Assert.Single(reports);
+            TargetResult t = Assert.Single(r.Targets);
+            Assert.Equal(j.Fingerprint(j.Targets[0]), t.Fingerprint);
+            Assert.Contains(t.Plan, l => l.Contains("a.txt"));
             Assert.False(File.Exists(Path.Combine(ziel, "Docs", "a.txt")));
             Assert.Null(JobStatus.Load(store.DirOf("Spiegel")).LastRunUtc);
-        }
-
-        [Fact]
-        public void Run_UnknownTarget_InvalidJob()
-        {
-            MirrorJob j = Job("Spiegel", ziel);
-            RunResult r = new MirrorJobRunner(store).Run(j, RunReason.CommandLine, new MirrorRunRequest { Target = "fehlt" }, [], default);
-            Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
-            Assert.Contains("fehlt", r.Summary);
         }
 
         [Fact]
@@ -138,9 +163,453 @@ namespace Aitri.Resilienz.Tests
         {
             dir.Make("quelle/Docs/a.txt", "eins");
             MirrorJob j = Job("Spiegel", ziel);
+            // Review Focus 4: derselbe Job läuft in einem anderen Prozess (Laufsperre im Job-Ordner) → Busy, kein rclone-Aufruf, keine Ziele
+            int calls = 0;
+            BackupRunner.TestAfterCall = res => { Interlocked.Increment(ref calls); return res; };
             using (RunLock.TryAcquire(store.DirOf("Spiegel")))
-                Assert.Equal(RunOutcome.Busy, Run(j).Outcome);
+            {
+                RunResult r = Run(j);
+                Assert.Equal(RunOutcome.Busy, r.Outcome);
+                Assert.NotNull(r.Targets);
+                Assert.Empty(r.Targets);
+                r = Run(j, new JobRunOptions(DryRun: true));
+                Assert.Equal(RunOutcome.Busy, r.Outcome);
+            }
+            Assert.Equal(0, calls);
             Assert.False(File.Exists(Path.Combine(ziel, "Docs", "a.txt")));
+            Assert.Equal(0, MirrorJobRunner.RunningHere);
+        }
+
+        [Fact]
+        public void Run_DryRun_ChangesNothing_HistoryDryRun_StatusUnchanged()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            dir.Make("quelle/Docs/b.txt", "zwei");
+            MirrorJob j = Job("Spiegel", ziel);
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);
+            string status = File.ReadAllText(Path.Combine(store.DirOf("Spiegel"), JobStatus.FileName));
+            string[] before = Tree(ziel);
+
+            File.Delete(Path.Combine(src, "a.txt"));
+            dir.Make("quelle/Docs/c.txt", "drei");
+            RunResult r = Run(j, new JobRunOptions(DryRun: true));
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            TargetResult t = Assert.Single(r.Targets);
+            Assert.Equal(TargetOutcome.Ok, t.Outcome);
+            Assert.Equal(["Docs/a.txt"], t.PlannedDeletes);
+            Assert.Equal((1, 1), (t.New, t.Deleted));
+            Assert.Equal(before, Tree(ziel));                       // nichts kopiert, nichts gelöscht
+            Assert.True(File.Exists(Path.Combine(ziel, "Docs", "a.txt")));
+            Assert.Equal(status, File.ReadAllText(Path.Combine(store.DirOf("Spiegel"), JobStatus.FileName)));   // E17
+            Assert.True(File.Exists(r.LogPath));                    // CSV-Protokoll ja
+            RunEntry last = RunHistory.Read(BackupId(j), j.Targets[0].Id).Last();
+            Assert.Equal(RunKind.DryRun, last.Kind);
+        }
+
+        [Fact]
+        public void Run_Full_HistoryFull()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel);
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);
+            RunResult r = Run(j, new JobRunOptions(Full: true));
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            Assert.Equal(TargetOutcome.Ok, Assert.Single(r.Targets).Outcome);
+            var all = RunHistory.Read(BackupId(j), j.Targets[0].Id);
+            Assert.Equal(RunKind.Full, all.Last().Kind);
+            Assert.Equal("eins", File.ReadAllText(Path.Combine(ziel, "Docs", "a.txt")));
+        }
+
+        [Fact]
+        public void Run_SingleTarget_ByIdAndByName_OthersUntouched()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = TwoTargets();
+            string first = j.Targets[0].Path, second = j.Targets[1].Path;
+
+            RunResult r = Run(j, new JobRunOptions(TargetId: j.Targets[1].Id.ToUpperInvariant()));
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            Assert.Equal([j.Targets[1].Id], r.Targets.Select(x => x.TargetId));
+            Assert.True(File.Exists(Path.Combine(second, "Docs", "a.txt")));
+            Assert.Empty(Tree(first));
+            Assert.Empty(RunHistory.Read(BackupId(j), j.Targets[0].Id));
+
+            r = Run(j, new JobRunOptions(TargetId: "erSTes"));
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            Assert.Equal(["Erstes"], r.Targets.Select(x => x.TargetName));
+            Assert.True(File.Exists(Path.Combine(first, "Docs", "a.txt")));
+            Assert.Single(RunHistory.Read(BackupId(j), j.Targets[1].Id));
+        }
+
+        [Fact]
+        public void Run_UnknownTarget_Invalid()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = TwoTargets();
+            RunResult r = Run(j, new JobRunOptions(TargetId: "Drittes"));
+            Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
+            Assert.Equal("Ziel nicht gefunden: Drittes", r.Summary);
+            Assert.NotNull(r.Targets);
+            Assert.Empty(r.Targets);
+            Assert.Empty(Tree(j.Targets[0].Path));
+            Assert.False(Directory.Exists(Path.Combine(store.DirOf("Spiegel"), RunLog.FolderName)));
+
+            // ungültige Optionen: ohne Lauf
+            r = Run(j, new JobRunOptions(TargetId: "ab\u0001c"));
+            Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
+            Assert.Empty(r.Targets);
+        }
+
+        // Probelauf des Abgleichlaufs (0.7.1): er zählt alles, was der Abgleich löschen würde – auch eine am Ziel von Hand hinzugefügte Datei,
+        // die ein regulärer Probelauf nicht sieht – und ändert nichts
+        [Fact]
+        public void Run_DryFull_ShowsHandAddedTargetFileAsDeletion_ChangesNothing()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel);
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);
+            File.WriteAllText(Path.Combine(ziel, "Docs", "von-hand.txt"), "dazu");
+            string status = File.ReadAllText(Path.Combine(store.DirOf("Spiegel"), JobStatus.FileName));
+            string[] before = Tree(ziel);
+
+            TargetResult regular = Assert.Single(Run(j, new JobRunOptions(DryRun: true)).Targets);
+            Assert.DoesNotContain("Docs/von-hand.txt", regular.PlannedDeletes);
+
+            RunResult r = Run(j, new JobRunOptions(DryRun: true, Full: true));
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            TargetResult t = Assert.Single(r.Targets);
+            Assert.Contains("Docs/von-hand.txt", t.PlannedDeletes);
+            Assert.Equal(1, t.Deleted);
+            Assert.Equal(before, Tree(ziel));
+            Assert.Equal("dazu", File.ReadAllText(Path.Combine(ziel, "Docs", "von-hand.txt")));
+            Assert.Equal(status, File.ReadAllText(Path.Combine(store.DirOf("Spiegel"), JobStatus.FileName)));   // E17
+            Assert.Equal(RunKind.DryRun, RunHistory.Read(BackupId(j), j.Targets[0].Id).Last().Kind);
+            Assert.False(MirrorJobRunner.FullPending(j));   // ein Probelauf hinterlässt keine Abgleich-Marke
+            Assert.Contains(L.T("Abgleichlauf"), File.ReadAllText(r.LogPath));
+        }
+
+        [Fact]
+        public void Run_ResultPerTarget_CountsAndLog()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            dir.Make("quelle/Docs/b.txt", "zwei");
+            MirrorJob j = TwoTargets();
+            RunResult r = Run(j);
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            Assert.Equal(2, r.Targets.Count);
+            for (int i = 0; i < 2; i++)
+            {
+                TargetResult t = r.Targets[i];
+                Assert.Equal((j.Targets[i].Id, j.Targets[i].Name, TargetOutcome.Ok), (t.TargetId, t.TargetName, t.Outcome));
+                Assert.Equal((2, 0, 0), (t.New, t.Changed, t.Deleted));
+                Assert.True(t.Bytes > 0);
+                Assert.Contains("2 neu", t.Detail);
+                Assert.NotNull(t.LogPath);
+                Assert.True(File.Exists(t.LogPath));
+                Assert.Null(t.PlannedDeletes);
+            }
+            Assert.NotEqual(r.Targets[0].LogPath, r.Targets[1].LogPath);
+
+            File.Delete(Path.Combine(src, "a.txt"));
+            File.WriteAllText(Path.Combine(src, "b.txt"), "zwei, geändert");
+            r = Run(j);
+            Assert.All(r.Targets!, t => Assert.Equal((0, 1, 1), (t.New, t.Changed, t.Deleted)));
+        }
+
+        // Review Focus 1: ein Ziel fällt mitten im Lauf weg – nur dieses Ziel „nicht erreichbar“, das andere läuft, Verlauf je Ziel
+        [Fact]
+        public void Run_TargetDropsMidRun_OtherTargetsRun_ResultPerTarget()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = TwoTargets();
+            string first = j.Targets[0].Path;
+            int hits = 0;
+            BackupRunner.TestAfterCall = res =>
+            {
+                if (res.Args.Count < 3 || (res.Args[0] != "copy" && res.Args[0] != "sync") || !string.Join(" ", res.Args).Contains(first)) return res;
+                Interlocked.Increment(ref hits);
+                const string msg = "Failed to copy: dial tcp 192.0.2.1:445: connection refused";
+                var f = new RcloneResult { ExitCode = 1, Args = res.Args };
+                f.Errors.Add(msg);
+                f.ErrorEntries.Add(new KeyValuePair<string, string>("", msg));
+                return f;
+            };
+            RunResult r = Run(j);
+            Assert.True(hits > 0);
+            Assert.Equal(RunOutcome.DoneWithErrors, r.Outcome);
+            Assert.Equal([TargetOutcome.Unreachable, TargetOutcome.Ok], r.Targets.Select(t => t.Outcome));
+            Assert.True(File.Exists(Path.Combine(j.Targets[1].Path, "Docs", "a.txt")));
+            Assert.Equal(BackupResult.TargetUnreachable, Assert.Single(RunHistory.Read(BackupId(j), j.Targets[0].Id)).Result);
+            Assert.Equal(BackupResult.Ok, Assert.Single(RunHistory.Read(BackupId(j), j.Targets[1].Id)).Result);
+        }
+
+        [Fact]
+        public void Run_Cancel_CurrentTargetCancelled_RestNotRun()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = TwoTargets();
+            using var cts = new CancellationTokenSource();
+            // nach dem ersten rclone-Aufruf (Prüfung des ersten Ziels) abbrechen
+            BackupRunner.TestAfterCall = res => { cts.Cancel(); return res; };
+            Assert.ThrowsAny<OperationCanceledException>(() => Run(j, JobRunOptions.Default, ct: cts.Token));
+            RunEntry e = Assert.Single(RunHistory.Read(BackupId(j), j.Targets[0].Id));
+            Assert.True(e.Cancelled);
+            Assert.Empty(RunHistory.Read(BackupId(j), j.Targets[1].Id));
+            Assert.Empty(Tree(j.Targets[1].Path));
+            Assert.Equal(0, MirrorJobRunner.RunningHere);
+        }
+
+        [Fact]
+        public void Run_ReportsProgress_TargetIndexAndBytes()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = TwoTargets();
+            var p = new ListProgress();
+            RunResult r = Run(j, JobRunOptions.Default, p: p);
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            var items = p.Items;
+            Assert.All(items, x => Assert.Equal(2, x.TargetCount));
+            Assert.All(items, x => Assert.False(x.WaitingForOther));
+            Assert.Equal([1, 2], items.Select(x => x.TargetIndex).Distinct());   // in Reihenfolge, nie zurück
+            Assert.Equal(["Erstes", "Zweites"], items.Select(x => x.TargetName).Distinct());
+            for (int i = 1; i <= 2; i++)
+            {
+                JobRunProgress last = items.Last(x => x.TargetIndex == i);
+                Assert.Equal(r.Targets[i - 1].Bytes, last.BytesDone);
+                Assert.Equal(last.BytesDone, last.BytesTotal);
+                Assert.True(last.BytesDone > 0);
+            }
+        }
+
+        // Review Focus 4: ein anderer Prozess hält die rclone-Sperre je Benutzer – nach Zeitplan Busy, von Hand warten (abbrechbar)
+        [Fact]
+        public void Run_OtherLockHeld_ManualWaits_ScheduledBusy()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel);
+            MirrorJobRunner.WaitPoll = TimeSpan.FromMilliseconds(50);
+            var runner = new MirrorJobRunner(store);
+            IDisposable held = BackupRunLock.TryAcquire();
+            Assert.NotNull(held);
+            string statusFile = Path.Combine(store.DirOf("Spiegel"), JobStatus.FileName);
+            JobStatus.Update(store.DirOf("Spiegel"), s => { s.LastRunUtc = new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc); s.LastOutcome = "Done"; });
+            string status = File.ReadAllText(statusFile);
+            try
+            {
+                // I1: nach Zeitplan → Busy ohne Lauf: kein Verlauf, kein Protokoll, Zustand (letzter Lauf) unverändert – der Zeitplaner
+                // versucht es bald erneut
+                foreach (RunReason reason in new[] { RunReason.Schedule, RunReason.AppStart, RunReason.CommandLine })
+                {
+                    RunResult busy = Run(j, JobRunOptions.Default, reason);
+                    Assert.Equal(RunOutcome.Busy, busy.Outcome);
+                    Assert.NotNull(busy.Targets);
+                    Assert.Empty(busy.Targets);
+                }
+                Assert.Empty(Tree(ziel));
+                Assert.Equal(status, File.ReadAllText(statusFile));
+                Assert.Empty(RunHistory.Read(BackupId(j), j.Targets[0].Id));
+                Assert.False(Directory.Exists(Path.Combine(store.DirOf("Spiegel"), RunLog.FolderName)));
+
+                // von Hand: wartet, Abbruch während des Wartens → abgebrochen ohne Änderung
+                var p = new ListProgress();
+                using (var cts = new CancellationTokenSource())
+                {
+                    var t = runner.RunAsync(j, RunReason.Manual, JobRunOptions.Default, p, cts.Token);
+                    Assert.True(SpinWait.SpinUntil(() => p.Items.Any(x => x.WaitingForOther), 10000));
+                    Assert.False(t.IsCompleted);
+                    Assert.True(MirrorJobRunner.RunningHere > 0);
+                    Assert.True(BackupStatus.BackupRunning());
+                    cts.Cancel();
+                    Assert.ThrowsAny<OperationCanceledException>(() => t.GetAwaiter().GetResult());
+                }
+                Assert.Empty(Tree(ziel));
+                Assert.Equal(status, File.ReadAllText(statusFile));
+                Assert.Empty(RunHistory.Read(BackupId(j), j.Targets[0].Id));
+
+                // von Hand: wartet und läuft nach der Freigabe
+                p = new ListProgress();
+                var run = runner.RunAsync(j, RunReason.Manual, JobRunOptions.Default, p, default);
+                Assert.True(SpinWait.SpinUntil(() => p.Items.Any(x => x.WaitingForOther), 10000));
+                Assert.False(run.IsCompleted);
+                held.Dispose();
+                held = null;
+                RunResult r = run.GetAwaiter().GetResult();
+                Assert.Equal(RunOutcome.Done, r.Outcome);
+                Assert.Equal("eins", File.ReadAllText(Path.Combine(ziel, "Docs", "a.txt")));
+                Assert.Contains(p.Items, x => !x.WaitingForOther && x.TargetIndex == 1);
+            }
+            finally { held?.Dispose(); }
+            Assert.Equal(0, MirrorJobRunner.RunningHere);
+        }
+
+        // Review Focus 5: von Hand bearbeitete Job-Datei – das Ziel liegt in der Quelle → Failed mit Grund, nichts kopiert oder gelöscht
+        [Fact]
+        public void Run_TargetInsideSource_HandEdited_FailedNothingDeleted()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            dir.Make("quelle/Docs/Spiegel/alt.txt", "liegt schon da");
+            Job("Spiegel", ziel);
+            string file = store.DirOf("Spiegel") + ".json";
+            Assert.True(File.Exists(file), file);
+            string inner = Path.Combine(src, "Spiegel");
+            string text = File.ReadAllText(file);
+            string from = System.Text.Json.JsonSerializer.Serialize(ziel), to = System.Text.Json.JsonSerializer.Serialize(inner);
+            Assert.Contains(from, text);
+            File.WriteAllText(file, text.Replace(from, to));
+            var j = (MirrorJob)store.Get("Spiegel");
+            Assert.Equal(inner, j.Targets[0].Path);
+            Assert.False(j.IsConfirmed(j.Targets[0]));   // anderer Ort: wieder unbestätigt (0.7.1) – bestätigt, damit die Zielprüfung greift
+            ConfirmAll(j);
+            string[] before = Tree(src);
+
+            RunResult r = Run(j);
+            Assert.Equal(RunOutcome.Failed, r.Outcome);
+            TargetResult t = Assert.Single(r.Targets);
+            Assert.Equal(TargetOutcome.Failed, t.Outcome);
+            BackupJob b = MirrorJobRunner.ToBackupJob(j);
+            string reason = JobCheck.RunConflict(b, b.Targets[0], null);
+            Assert.NotNull(reason);
+            Assert.Contains(reason, t.Detail);
+            Assert.Equal(before, Tree(src));
+        }
+
+        // I2: die Sperrdatei lässt sich nicht öffnen (Zugriff verweigert, Datenordner nicht anlegbar) – das ist kein anderer Lauf: nicht warten,
+        // sondern mit dem Fehler enden, nichts kopiert
+        [Fact]
+        public void Run_UserLockError_FailsWithoutWaiting()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel);
+            MirrorJobRunner.WaitPoll = TimeSpan.FromMilliseconds(50);
+            MirrorJobRunner.AcquireUserLock = () => throw new UnauthorizedAccessException("kein Zugriff im Test");
+            foreach (RunReason reason in new[] { RunReason.Manual, RunReason.Schedule })
+            {
+                var p = new ListProgress();
+                Task<RunResult> t = new MirrorJobRunner(store).RunAsync(j, reason, JobRunOptions.Default, p, default);
+                Assert.True(t.Wait(10000), "Lauf wartet statt zu enden");
+                RunResult r = t.Result;
+                Assert.Equal(RunOutcome.Failed, r.Outcome);
+                Assert.Contains("kein Zugriff im Test", r.Summary);
+                Assert.Empty(r.Targets);
+                Assert.DoesNotContain(p.Items, x => x.WaitingForOther);
+            }
+            Assert.Empty(Tree(ziel));
+            Assert.Empty(RunHistory.Read(BackupId(j), j.Targets[0].Id));
+            Assert.Equal(0, MirrorJobRunner.RunningHere);
+        }
+
+        // I3: ein einzelnes Ziel ist kein Termin des Jobs – der letzte Lauf bleibt, die Meldung der anderen Ziele bleibt stehen, nur der
+        // Anteil des gelaufenen Ziels wird ersetzt
+        [Fact]
+        public void Run_SingleTarget_KeepsLastRunAndOtherTargetsNotice()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = TwoTargets();
+            string jobDir = store.DirOf("Spiegel");
+            var last = new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
+            string first = "Erstes: " + BackupLog.ResultText(BackupResult.TargetUnreachable);
+            string second = "Zweites: " + BackupLog.ResultText(BackupResult.Warnings);
+            JobStatus.Update(jobDir, s =>
+            {
+                s.LastRunUtc = last;
+                s.LastOutcome = "DoneWithErrors";
+                s.Notice = first + Environment.NewLine + second;
+                s.Notified = true;
+            });
+
+            RunResult r = Run(j, new JobRunOptions(TargetId: "Erstes"));
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            JobStatus after = JobStatus.Load(jobDir);
+            Assert.Equal(last, after.LastRunUtc);
+            Assert.Equal(second, after.Notice);           // Erstes ist jetzt in Ordnung, die Warnung von Zweites bleibt
+            Assert.True(after.Notified);                  // nichts Neues zu melden
+
+            // ein neues Problem des gelaufenen Ziels kommt dazu und wird gemeldet, die Warnung von Zweites bleibt
+            BackupRunner.TestAfterCall = res =>
+            {
+                if (res.Args.Count < 3 || (res.Args[0] != "copy" && res.Args[0] != "sync")) return res;
+                const string msg = "Failed to copy: dial tcp 192.0.2.1:445: connection refused";
+                var f = new RcloneResult { ExitCode = 1, Args = res.Args };
+                f.Errors.Add(msg);
+                f.ErrorEntries.Add(new KeyValuePair<string, string>("", msg));
+                return f;
+            };
+            File.WriteAllText(Path.Combine(src, "a.txt"), "eins, geändert");
+            r = Run(j, new JobRunOptions(TargetId: j.Targets[0].Id));
+            Assert.Equal(TargetOutcome.Unreachable, Assert.Single(r.Targets).Outcome);
+            after = JobStatus.Load(jobDir);
+            Assert.Equal(last, after.LastRunUtc);
+            Assert.Contains(second, after.Notice);
+            Assert.Contains(first, after.Notice);
+            Assert.False(after.Notified);
+        }
+
+        // Spec 4.9: „Sicherung läuft?“ = die rclone-Sperre je Benutzer ist gehalten oder in diesem Prozess läuft bzw. wartet ein Spiegel-Lauf
+        [Fact]
+        public void BackupRunning_LockOrRunHere()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel);
+            MirrorJobRunner.WaitPoll = TimeSpan.FromMilliseconds(50);
+            Assert.Equal(0, MirrorJobRunner.RunningHere);
+            Assert.False(BackupStatus.BackupRunning());
+
+            IDisposable held = BackupRunLock.TryAcquire();
+            Assert.NotNull(held);
+            Assert.True(BackupStatus.BackupRunning());
+
+            // ein wartender Lauf hält in seiner ersten Fortschrittsmeldung an; dann wird die Sperre frei – er zählt trotzdem
+            using var waiting = new ManualResetEventSlim();
+            using var go = new ManualResetEventSlim();
+            using var cts = new CancellationTokenSource();
+            var p = new BlockingProgress(waiting, go);
+            var t = new MirrorJobRunner(store).RunAsync(j, RunReason.Manual, JobRunOptions.Default, p, cts.Token);
+            try
+            {
+                Assert.True(waiting.Wait(10000));
+                held.Dispose();
+                held = null;
+                Assert.False(BackupRunLock.IsHeld());
+                Assert.Equal(1, MirrorJobRunner.RunningHere);
+                Assert.True(BackupStatus.BackupRunning());
+                Assert.Throws<BackupRunningException>(() => BackupStatus.RequireNoBackup());
+                cts.Cancel();
+            }
+            finally
+            {
+                go.Set();
+                held?.Dispose();
+            }
+            Assert.ThrowsAny<OperationCanceledException>(() => t.GetAwaiter().GetResult());
+            Assert.Equal(0, MirrorJobRunner.RunningHere);
+            Assert.False(BackupStatus.BackupRunning());
+            Assert.Empty(Tree(ziel));
+        }
+
+        /// <summary>Hält den Lauf bei der ersten Meldung „wartet auf anderen Lauf“ an, bis <c>go</c> gesetzt ist.</summary>
+        sealed class BlockingProgress(ManualResetEventSlim waiting, ManualResetEventSlim go) : IProgress<JobRunProgress>
+        {
+            public void Report(JobRunProgress value)
+            {
+                if (!value.WaitingForOther || waiting.IsSet) return;
+                waiting.Set();
+                go.Wait(30000);
+            }
+        }
+
+        [Fact]
+        public void ToOutcome_AllResults()
+        {
+            Assert.Equal(TargetOutcome.Ok, MirrorJobRunner.ToOutcome(BackupResult.Ok, false));
+            Assert.Equal(TargetOutcome.Warnings, MirrorJobRunner.ToOutcome(BackupResult.Warnings, false));
+            Assert.Equal(TargetOutcome.Failed, MirrorJobRunner.ToOutcome(BackupResult.Failed, false));
+            Assert.Equal(TargetOutcome.Unreachable, MirrorJobRunner.ToOutcome(BackupResult.TargetUnreachable, false));
+            Assert.Equal(TargetOutcome.AuthExpired, MirrorJobRunner.ToOutcome(BackupResult.AuthExpired, false));
+            Assert.Equal(TargetOutcome.AuthMissing, MirrorJobRunner.ToOutcome(BackupResult.AuthMissing, false));
+            Assert.Equal(TargetOutcome.QuotaFull, MirrorJobRunner.ToOutcome(BackupResult.QuotaFull, false));
+            Assert.Equal(TargetOutcome.Blocked, MirrorJobRunner.ToOutcome(BackupResult.Blocked, false));
+            Assert.Equal(TargetOutcome.AlreadyRunning, MirrorJobRunner.ToOutcome(BackupResult.AlreadyRunning, false));
+            Assert.Equal(TargetOutcome.Cancelled, MirrorJobRunner.ToOutcome(BackupResult.Failed, true));
         }
 
         [Fact]
@@ -178,9 +647,9 @@ namespace Aitri.Resilienz.Tests
         const string NotConfirmedText = "Das Ziel „{0}“ ist noch nicht bestätigt. Einmal im Fenster „Spiegeln (Daten verteilen)“ mit „Jetzt ausführen“ starten und den Probelauf bestätigen.";
 
         /// <summary>Zwei lokale Ziele „Erstes“ und „Zweites“, beide bestätigt.</summary>
-        MirrorJob TwoTargets()
+        MirrorJob TwoTargets(string name = "Spiegel")
         {
-            var j = new MirrorJob { Name = "Spiegel", Sources = [new MirrorSource { Path = src, Name = "Docs" }] };
+            var j = new MirrorJob { Name = name, Sources = [new MirrorSource { Path = src, Name = "Docs" }] };
             j.Targets.Add(new MirrorTarget { Name = "Erstes", Path = Path.Combine(dir.Path, "erstes") });
             j.Targets.Add(new MirrorTarget { Name = "Zweites", Path = Path.Combine(dir.Path, "zweites") });
             foreach (MirrorTarget t in j.Targets) Directory.CreateDirectory(t.Path);
@@ -222,16 +691,16 @@ namespace Aitri.Resilienz.Tests
                     Assert.True(File.Exists(r.LogPath));
                     Assert.Contains(why, File.ReadAllText(r.LogPath));   // Zeile im CSV-Protokoll
                 }
-                foreach (MirrorRunRequest request in new[] { new MirrorRunRequest { Full = true }, new MirrorRunRequest { Target = "ziel" } })
+                foreach (JobRunOptions options in new[] { new JobRunOptions(Full: true), new JobRunOptions(TargetId: "ziel") })
+                foreach (RunReason reason in new[] { RunReason.CommandLine, RunReason.Manual })
                 {
-                    var reports = new List<MirrorTargetReport>();
-                    RunResult r = new MirrorJobRunner(store).Run(j, RunReason.CommandLine, request, reports, default);
+                    RunResult r = Run(j, options, reason);
                     Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
-                    MirrorTargetReport rep = Assert.Single(reports);
-                    Assert.True(rep.NotConfirmed);
-                    Assert.Equal(j.Targets[0].Id, rep.Target.Id);
-                    Assert.Null(rep.LogPath);
-                    Assert.Equal([why], rep.Report.Errors);
+                    TargetResult t = Assert.Single(r.Targets);
+                    Assert.Equal(TargetOutcome.NotConfirmed, t.Outcome);
+                    Assert.Equal(j.Targets[0].Id, t.TargetId);
+                    Assert.Null(t.LogPath);
+                    Assert.Equal(why, t.Detail);
                 }
                 Assert.Equal(0, calls);
             }
@@ -251,12 +720,12 @@ namespace Aitri.Resilienz.Tests
             MirrorJob j = Job("Spiegel", ziel, confirmed: false);
             foreach (RunReason reason in new[] { RunReason.Schedule, RunReason.CommandLine })
             {
-                var reports = new List<MirrorTargetReport>();
-                RunResult r = new MirrorJobRunner(store).Run(j, reason, new MirrorRunRequest { DryRun = true }, reports, default);
+                RunResult r = Run(j, new JobRunOptions(DryRun: true), reason);
                 Assert.Equal(RunOutcome.Done, r.Outcome);
-                MirrorTargetReport rep = Assert.Single(reports);
-                Assert.False(rep.NotConfirmed);
-                Assert.Equal(1, rep.Report.New);
+                TargetResult t = Assert.Single(r.Targets);
+                Assert.Equal(TargetOutcome.Ok, t.Outcome);
+                Assert.Equal(1, t.New);
+                Assert.Equal(j.Fingerprint(j.Targets[0]), t.Fingerprint);   // was der Probelauf las – bestätigt wird erst im Fenster
             }
             Assert.Empty(Tree(ziel));
             MirrorJob back = (MirrorJob)store.Get("Spiegel")!;
@@ -271,10 +740,9 @@ namespace Aitri.Resilienz.Tests
             MirrorJob j = TwoTargets();
             j.Targets[1].Confirmed = "";
             store.Save(j, "Spiegel");
-            var reports = new List<MirrorTargetReport>();
-            RunResult r = new MirrorJobRunner(store).Run(j, RunReason.Schedule, new MirrorRunRequest(), reports, default);
+            RunResult r = Run(j, JobRunOptions.Default, RunReason.Schedule);
             Assert.Equal(RunOutcome.DoneWithErrors, r.Outcome);
-            Assert.Equal([false, true], reports.Select(x => x.NotConfirmed));
+            Assert.Equal([TargetOutcome.Ok, TargetOutcome.NotConfirmed], r.Targets.Select(x => x.Outcome));
             Assert.True(File.Exists(Path.Combine(j.Targets[0].Path, "Docs", "a.txt")));
             Assert.Empty(Tree(j.Targets[1].Path));
             Assert.Empty(RunHistory.Read(BackupId(j), j.Targets[1].Id));
@@ -304,6 +772,47 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(s.Notice, again.Notice);
             Assert.True(again.Notified);    // dieselbe Lage wird nicht erneut gemeldet
             Assert.Empty(Tree(ziel));
+        }
+
+        // ein einzelnes unbestätigtes Ziel: abgelehnt, kein Termin – nur seine Zeile kommt in die Meldung, die des anderen Ziels bleibt
+        [Fact]
+        public void Run_SingleTarget_Unconfirmed_OwnNoticeLineOnly()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = TwoTargets();
+            j.Targets[1].Confirmed = "";
+            store.Save(j, "Spiegel");
+            string jobDir = store.DirOf("Spiegel");
+            var last = new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
+            string first = "Erstes: " + BackupLog.ResultText(BackupResult.Warnings);
+            JobStatus.Update(jobDir, s => { s.LastRunUtc = last; s.LastOutcome = "DoneWithErrors"; s.Notice = first; s.Notified = true; });
+
+            RunResult r = Run(j, new JobRunOptions(TargetId: "zweites"));
+            Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
+            Assert.Equal(TargetOutcome.NotConfirmed, Assert.Single(r.Targets).Outcome);
+            Assert.Empty(Tree(j.Targets[1].Path));
+            JobStatus s = JobStatus.Load(jobDir);
+            Assert.Equal(last, s.LastRunUtc);
+            Assert.Equal("DoneWithErrors", s.LastOutcome);
+            Assert.Equal(first + Environment.NewLine + "Zweites: " + string.Format(NotConfirmedText, "Zweites"), s.Notice);
+            Assert.False(s.Notified);
+        }
+
+        // läuft kein Ziel (alle unbestätigt), braucht der Lauf die Sperre je Benutzer nicht: auch nach Zeitplan kein Busy, kein Warten
+        [Fact]
+        public void Run_AllUnconfirmed_OtherLockHeld_RefusedWithoutWaiting()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel, confirmed: false);
+            using IDisposable held = BackupRunLock.TryAcquire();
+            Assert.NotNull(held);
+            foreach (RunReason reason in new[] { RunReason.Schedule, RunReason.Manual })
+            {
+                Task<RunResult> t = new MirrorJobRunner(store).RunAsync(j, reason, JobRunOptions.Default, null, default);
+                Assert.True(t.Wait(10000), "Lauf wartet, obwohl kein Ziel läuft");
+                Assert.Equal(RunOutcome.InvalidJob, t.Result.Outcome);
+            }
+            Assert.Equal("Ziel: " + string.Format(NotConfirmedText, "Ziel"), JobStatus.Load(store.DirOf("Spiegel")).Notice);
         }
 
         [Fact]
@@ -473,26 +982,40 @@ namespace Aitri.Resilienz.Tests
         };
 
         [Fact]
-        public void Pick_ByIdOrName_AllWhenEmpty()
+        public void FindTarget_ByIdThenName()
         {
             MirrorJob j = Job();
-            Assert.Equal(2, MirrorJobRunner.Pick(j, null).Count);
-            Assert.Equal(2, MirrorJobRunner.Pick(j, " ").Count);
-            Assert.Equal("NAS", Assert.Single(MirrorJobRunner.Pick(j, "nas")).Name);
-            Assert.Equal("Platte", Assert.Single(MirrorJobRunner.Pick(j, "AAAA1111")).Name);
-            Assert.Empty(MirrorJobRunner.Pick(j, "fehlt"));
+            Assert.Null(MirrorJobRunner.FindTarget(j, null));
+            Assert.Null(MirrorJobRunner.FindTarget(j, " "));
+            Assert.Equal("NAS", MirrorJobRunner.FindTarget(j, " nas ")!.Name);
+            Assert.Equal("Platte", MirrorJobRunner.FindTarget(j, "AAAA1111")!.Name);
+            Assert.Null(MirrorJobRunner.FindTarget(j, "fehlt"));
+            // die Kennung geht vor: heißt ein Ziel wie die Kennung eines anderen, gilt die Kennung
+            j.Targets[1].Name = "aaaa1111";
+            Assert.Equal("Platte", MirrorJobRunner.FindTarget(j, "aaaa1111")!.Name);
         }
 
+        // ein abgebrochener Abgleichlauf hinterlässt die Marke des Kerns: der nächste Lauf gleicht ab, das Fenster zeigt es
         [Fact]
-        public void RequestFull_MarksEveryTarget()
+        public void FullPending_MarkOfAbortedFull()
         {
             MirrorJob j = Job();
             Assert.False(MirrorJobRunner.FullPending(j));
-            MirrorJobRunner.RequestFull(j);
+            string state = Path.Combine(BackupPaths.DataDir, "stand", j.Id.ToString("N"), j.Targets[1].Id);
+            Directory.CreateDirectory(state);
+            File.WriteAllText(Path.Combine(state, "abgleich.txt"), "x");
             Assert.True(MirrorJobRunner.FullPending(j));
-            foreach (MirrorTarget t in j.Targets)
-                Assert.True(File.Exists(Path.Combine(BackupPaths.DataDir, "stand", j.Id.ToString("N"), t.Id, "abgleich.txt")));
-            MirrorJobRunner.RequestFull(j);   // zweimal schadet nicht
+        }
+
+        [Fact]
+        public void OutcomeText_And_BackupResult()
+        {
+            L.Init("de");
+            Assert.Equal(L.T("nicht bestätigt"), MirrorJobRunner.OutcomeText(TargetOutcome.NotConfirmed));
+            Assert.Equal(BackupLog.ResultText(BackupResult.QuotaFull), MirrorJobRunner.OutcomeText(TargetOutcome.QuotaFull));
+            foreach (BackupResult b in Enum.GetValues<BackupResult>())
+                Assert.Equal(b, MirrorJobRunner.ToBackupResult(MirrorJobRunner.ToOutcome(b, false)));
+            Assert.Equal(BackupResult.Failed, MirrorJobRunner.ToBackupResult(TargetOutcome.Cancelled));
         }
     }
 }

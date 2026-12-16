@@ -69,8 +69,9 @@ namespace Aitri.Views
 
     /// <summary>
     /// „Daten verteilen › Spiegeln“ (Plan U4): die Spiegel-Jobs mit letztem Lauf und Zeitplan, darunter der Stand je Ziel. Neu, Bearbeiten
-    /// (<see cref="MirrorJobDialog"/>), Jetzt ausführen (Lauf im Hintergrund über die Warteschlange bzw. den Infobereich), Probelauf (zeigt, was
-    /// ein Lauf täte, ohne etwas zu ändern; abbrechbar), Löschen, Protokoll und Zielordner öffnen. Die Liste folgt den Läufen von selbst.
+    /// (<see cref="MirrorJobDialog"/>), Jetzt ausführen und Abgleichlauf (Lauf mit Laufoptionen in diesem Prozess über die Warteschlange, E18:
+    /// Fortschritt dort, „Abbrechen“ bricht ihn ab), Probelauf (zeigt, was ein Lauf täte, ohne etwas zu ändern; abbrechbar), Löschen, Protokoll und
+    /// Zielordner öffnen. Die Liste folgt den Läufen von selbst.
     /// Erstlauf-Bestätigung (R4): Hat der Job unbestätigte Ziele, starten „Jetzt ausführen“ und „Abgleichlauf“ zuerst einen Probelauf für sie
     /// und zeigen <see cref="MirrorConfirmDialog"/>; erst nach „Bestätigen“ wird der Fingerabdruck gespeichert (nur wenn er noch dem des
     /// Probelaufs entspricht) und der Lauf gestartet. Die Liste nennt unbestätigte Ziele mit Grund.
@@ -143,7 +144,7 @@ namespace Aitri.Views
             _dryRun.Click += async (_, _) => await DryRunAsync();
             _full.Click += async (_, _) => await FullRunAsync();
             _accounts.Click += async (_, _) => await new MirrorAccountsWindow(_host).ShowDialog(this);
-            _cancel.Click += (_, _) => _dryCts?.Cancel();
+            _cancel.Click += (_, _) => CancelClicked();
             _delete.Click += async (_, _) => await DeleteAsync();
             _log.Click += (_, _) => OpenLog();
             _target.Click += (_, _) => OpenTarget();
@@ -285,7 +286,7 @@ namespace Aitri.Views
             _edit.IsEnabled = _delete.IsEnabled = one && !dry && Selected?.Busy != true;
             _run.IsEnabled = one && !dry && Selected?.Busy != true;
             _dryRun.IsEnabled = _full.IsEnabled = one && !dry && Selected?.Busy != true;
-            _cancel.IsEnabled = _dryCts != null;
+            _cancel.IsEnabled = _dryCts != null || Selected?.Busy == true;
             _log.IsEnabled = one && Selected!.Targets.Any(t => t.LogPath != null);
             _target.IsEnabled = one && Selected!.Job.Targets.Any(t => !t.IsCloud);
             _new.IsEnabled = !dry;
@@ -315,9 +316,22 @@ namespace Aitri.Views
             await ReloadAsync(j.Id);
         }
 
+        /// <summary>Abbrechen: den Probelauf des Fensters, sonst die Läufe des gewählten Jobs in diesem Prozess (was erledigt ist, bleibt).</summary>
+        void CancelClicked()
+        {
+            if (_dryCts != null)
+            {
+                _dryCts.Cancel();
+                return;
+            }
+            if (Selected is not { Busy: true } r) return;
+            _host.CancelRun(r.Job.Name);
+            ShowStatus(L.F("{0}: wird abgebrochen …", r.Job.Name), false);
+        }
+
         async Task RunAsync() => await StartAsync(full: false);
 
-        /// <summary>Abgleichlauf: anfordern (der nächste Lauf jedes Ziels vergleicht vollständig), dann gleich laufen lassen.</summary>
+        /// <summary>Abgleichlauf: ein Lauf mit der Option <see cref="JobRunOptions.Full"/> (jedes Ziel vergleicht Quelle und Ziel vollständig).</summary>
         async Task FullRunAsync() => await StartAsync(full: true);
 
         /// <summary>
@@ -356,16 +370,7 @@ namespace Aitri.Views
             }
             IReadOnlyList<MirrorTarget> open = job.Problem() == null ? job.Unconfirmed() : [];
             if (open.Count > 0 && !await ConfirmFirstRunAsync(store, job, open, full)) return;
-            if (full)
-            {
-                try { await Task.Run(() => _host.RequestFull(job)); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    ShowStatus(L.F("Der Abgleich ließ sich nicht anfordern: {0}", e.Message), true);
-                    return;
-                }
-            }
-            await _host.StartRunAsync(job.Name);
+            await _host.StartRunAsync(job.Name, full ? new JobRunOptions(Full: true) : JobRunOptions.Default);
             await ReloadAsync();
         }
 

@@ -53,7 +53,10 @@ namespace Aitri
         /// <summary>Das offene Spiegel-Fenster, sonst null (für Tests).</summary>
         internal MirrorWindow? MirrorWindow => _mirror is { IsVisible: true } w ? w : null;
 
-        /// <summary>Was das Spiegel-Fenster von ai.TRI bekommt: Jobs, Läufe (Warteschlange/Infobereich), Probelauf und Verlauf über den Sicherungskern.</summary>
+        /// <summary>
+        /// Was das Spiegel-Fenster von ai.TRI bekommt: Jobs, Läufe und Probeläufe mit Laufoptionen in diesem Prozess (Warteschlange, E18), Verlauf
+        /// über den Sicherungskern.
+        /// </summary>
         [SupportedOSPlatform("windows")]
         sealed class MirrorHost : IMirrorHost
         {
@@ -76,50 +79,42 @@ namespace Aitri
 
             public bool IsBusy(string jobName) => _ui._rt.Services.Host?.IsBusy(jobName) == true;
 
-            public Task StartRunAsync(string jobName) => InboxCommands.StartRunAsync(_ui._rt.Services, jobName, (t, e) => _ui.Notify(t, e));
-
-            public Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
-                CancellationToken ct) => Task.Run<IReadOnlyList<MirrorPreview>>(() =>
+            public Task StartRunAsync(string jobName, JobRunOptions options)
             {
-                // Fingerabdruck und Auftrag aus demselben Stand des Jobs: bestätigt wird genau, was dieser Probelauf sah
-                BackupJob b = MirrorJobRunner.ToBackupJob(job);
+                JobRuns.StartHere(_ui._rt.Services, jobName, options, (t, e) => _ui.Notify(t, e));
+                return Task.CompletedTask;
+            }
+
+            public void CancelRun(string jobName) => _ui._rt.Services.Host?.Cancel(jobName);
+
+            public async Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
+                CancellationToken ct)
+            {
+                // alle Ziele: ein Probelauf des Jobs; sonst je gewähltes Ziel einer (die übrigen Ziele bleiben unberührt)
+                bool all = targets == null || job.Targets.All(t => targets.Contains(t.Id, StringComparer.OrdinalIgnoreCase));
+                List<string?> runs = all ? [null] : [.. job.Targets.Where(t => targets!.Contains(t.Id, StringComparer.OrdinalIgnoreCase)).Select(t => t.Id)];
                 var list = new List<MirrorPreview>();
-                foreach (BackupTarget t in b.Targets)
+                foreach (string? id in runs)
                 {
-                    if (targets != null && !targets.Contains(t.Id, StringComparer.OrdinalIgnoreCase)) continue;
-                    MirrorTarget? mt = job.Targets.FirstOrDefault(x => string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase));
-                    string print = mt != null ? job.Fingerprint(mt) : "";
-                    ct.ThrowIfCancellationRequested();
-                    var p = new Progress();
-                    RunReport rep;
-                    using (ct.Register(() => p.Cancel = true))
-                    using (new Timer(_ => progress(L.F("{0}: {1}", t.Name, p.Text)), null, 0, 250))
-                        rep = BackupRunner.Run(b, t, new RunOptions { DryRun = true, Full = full }, p);
-                    if (rep.Cancelled && ct.IsCancellationRequested) throw new OperationCanceledException(ct);
-                    list.Add(Preview(t, print, rep));
+                    // über Warteschlange und Host: Laufsperre, Fortschritt in der Warteschlange, Verlauf „Probelauf“; Zustand und Termin bleiben
+                    var options = new JobRunOptions(DryRun: true, Full: full, TargetId: id);
+                    RunResult r = await JobRuns.RunHereAsync(_ui._rt.Services, job.Name, RunReason.Manual, options, progress, ct);
+                    if (r.Targets is not { Count: > 0 } results) throw new InvalidOperationException(r.Summary);
+                    list.AddRange(results.Select(Preview));
                 }
                 return list;
-            }, CancellationToken.None);
+            }
 
-            /// <summary>Vorschau eines Ziels aus dem Bericht des Probelaufs; gelöscht wird, was er mit „- “ plant (auch alte Schreibweisen).</summary>
-            static MirrorPreview Preview(BackupTarget t, string print, RunReport rep)
+            /// <summary>Vorschau eines Ziels aus seinem Ergebnis im Probelauf (Fingerabdruck, Zahlen, erste Löschungen, Zeilen für die Anzeige).</summary>
+            static MirrorPreview Preview(TargetResult t)
             {
-                var deletes = rep.Planned.Where(x => x.StartsWith(@"- ", StringComparison.Ordinal)).Select(x => x[2..]).ToList();
-                string result = BackupLog.ResultText(rep.Result);
-                if (rep.Errors.FirstOrDefault() is { } first) result = L.F("{0}: {1}", result, first);
-                var lines = new List<string>
-                {
-                    L.F("— {0}: {1} – {2} neu, {3} geändert, {4} gelöscht", t.Name, BackupLog.ResultText(rep.Result), rep.New, rep.Changed, deletes.Count),
-                };
-                lines.AddRange(rep.Errors.Select(e => L.F("! {0}", e)));
-                lines.AddRange(rep.Warnings.Select(e => L.F("! {0}", e)));
-                const int Max = 5000;
-                lines.AddRange(rep.Planned.Take(Max));
-                if (rep.Planned.Count > Max) lines.Add(L.F("… und {0} weitere", rep.Planned.Count - Max));
+                string outcome = MirrorJobRunner.OutcomeText(t.Outcome);
+                bool ok = t.Outcome is TargetOutcome.Ok or TargetOutcome.Warnings;
+                var lines = new List<string> { L.F("— {0}: {1} – {2} neu, {3} geändert, {4} gelöscht", t.TargetName, outcome, t.New, t.Changed, t.Deleted) };
+                lines.AddRange(t.Plan ?? []);
                 lines.Add("");
-                bool ok = !rep.Cancelled && rep.Result is BackupResult.Ok or BackupResult.Warnings;
-                return new MirrorPreview(t.Id, t.Name.Length > 0 ? t.Name : t.Path, print, result, ok, rep.New, rep.Changed, deletes.Count,
-                    deletes.Take(MirrorPreview.MaxShown).ToList(), lines);
+                return new MirrorPreview(t.TargetId, t.TargetName, t.Fingerprint ?? "", ok ? outcome : L.F("{0}: {1}", outcome, t.Detail), ok, t.New,
+                    t.Changed, t.Deleted, [.. (t.PlannedDeletes ?? []).Take(MirrorPreview.MaxShown)], lines);
             }
 
             public IReadOnlyList<MirrorTargetState> History(MirrorJob job)
@@ -181,8 +176,6 @@ namespace Aitri
             }
 
             public void Notify(string text, bool error) => _ui.Notify(text, error);
-
-            public void RequestFull(MirrorJob job) => MirrorJobRunner.RequestFull(job);
 
             public bool FullPending(MirrorJob job) => MirrorJobRunner.FullPending(job);
 

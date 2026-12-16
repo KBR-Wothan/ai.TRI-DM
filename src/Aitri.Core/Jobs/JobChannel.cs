@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
@@ -17,15 +18,21 @@ namespace Aitri
     /// (<see cref="JobChannelClient.PipeName"/>). Je Verbindung genau eine Anfrage und eine Antwort, je eine Zeile JSON (UTF-8, „\n“):
     /// <list type="bullet">
     /// <item><c>{"cmd":"run","job":"…","reason":"Manual","wait":true}</c> → <c>{"ok":true,"result":{…}}</c> nach dem Lauf; mit
-    /// <c>"wait":false</c> → <c>{"ok":true}</c>, sobald der Lauf angestellt ist.</item>
+    /// <c>"wait":false</c> → <c>{"ok":true}</c>, sobald der Lauf angestellt ist. Nur für <see cref="JobRunOptions.Default"/>.</item>
+    /// <item><c>{"cmd":"runWith","job":"…","reason":"…","wait":…,"options":{"dryRun":…,"full":…,"target":"…"|null}}</c> (E13): wie „run“ mit
+    /// Laufoptionen. Ungültige Optionen → Fehler, kein Lauf. Ein älterer Infobereich kennt den Befehl nicht („Unbekannter Befehl.“) – so wird
+    /// ein Probelauf dort nie zum echten Lauf.</item>
+    /// <item><c>{"cmd":"cancel","job":"…"}</c> → <c>{"ok":true,"cancelled":true|false}</c>: bricht laufende und wartende Läufe des Jobs ab.</item>
     /// <item><c>{"cmd":"ping"}</c> → <c>{"ok":true}</c>.</item>
     /// <item><c>{"cmd":"quit"}</c> → <c>{"ok":true}</c>, danach beendet sich der Infobereich wie mit „Beenden“ (vor einem Update aus dem
     /// Programm, <see cref="JobChannelServer.QuitRequested"/>); ohne Empfänger ein Fehler.</item>
     /// <item>Alles andere (kein JSON, unbekannter Befehl, falsche Werte, Zeile über 64 KB, kein UTF-8) → <c>{"ok":false,"error":"…"}</c>; danach
     /// ist die Verbindung zu.</item>
     /// </list>
-    /// Über den Kanal gehen nur Jobname, Auslöser und das Ergebnis eines Laufs (Zahlen, Zusammenfassung, Protokollpfad im eigenen
-    /// Einstellungsort) – keine Schlüssel, und andere Benutzer können sich nicht verbinden.
+    /// Über den Kanal gehen nur Jobname, Auslöser, Laufoptionen und das Ergebnis eines Laufs (Zahlen, Zusammenfassung, Protokollpfad im eigenen
+    /// Einstellungsort, je Ziel <c>"targets":[{"id","name","outcome","new","changed","deleted","corrected","bytes","detail","logPath"}]</c> – ohne
+    /// geplante Löschungen und Fingerabdruck) – keine Schlüssel, und andere Benutzer können sich nicht verbinden. Fehlt „targets“, ist
+    /// <see cref="RunResult.Targets"/> null; ein fehlerhafter Eintrag macht das ganze Ergebnis ungültig.
     /// </summary>
     internal static class JobChannelProtocol
     {
@@ -35,12 +42,17 @@ namespace Aitri
         /// <summary>Höchstlänge der Zusammenfassung im Ergebnis (Zeichen) – die Antwort bleibt sicher unter <see cref="MaxLine"/>.</summary>
         const int MaxSummary = 8 * 1024;
 
-        public const string Cmd = @"cmd", Run = @"run", Ping = @"ping", Quit = @"quit", Job = @"job", Reason = @"reason", Wait = @"wait", Ok = @"ok",
-            Error = @"error", Result = @"result";
+        /// <summary>Höchstlänge der Einzelheiten eines Ziels im Ergebnis (Zeichen).</summary>
+        const int MaxDetail = 1024;
+
+        public const string Cmd = @"cmd", Run = @"run", RunWith = @"runWith", Cancel = @"cancel", Ping = @"ping", Quit = @"quit", Job = @"job", Reason = @"reason",
+            Wait = @"wait", Options = @"options", DryRun = @"dryRun", Full = @"full", Target = @"target", Ok = @"ok", Error = @"error",
+            Result = @"result", Cancelled = @"cancelled";
 
         const string Outcome = @"outcome", ToTransfer = @"toTransfer", Proposed = @"proposed", AutoFiled = @"autoFiled", Errors = @"errors",
             Waiting = @"waiting", InputTokens = @"inputTokens", OutputTokens = @"outputTokens", CostUsd = @"costUsd", Summary = @"summary",
-            LogPath = @"logPath";
+            LogPath = @"logPath", Targets = @"targets", Id = @"id", Name = @"name", New = @"new", Changed = @"changed", Deleted = @"deleted",
+            Corrected = @"corrected", Bytes = @"bytes", Detail = @"detail";
 
         static readonly UTF8Encoding Strict = new(false, true);
 
@@ -120,8 +132,67 @@ namespace Aitri
             w.WriteString(Summary, summary.Length > MaxSummary ? summary.Substring(0, MaxSummary) + "…" : summary);
             if (r.LogPath != null) w.WriteString(LogPath, r.LogPath);
             else w.WriteNull(LogPath);
+            if (r.Targets != null)
+            {
+                w.WritePropertyName(Targets);
+                w.WriteStartArray();
+                foreach (TargetResult t in r.Targets) WriteTarget(w, t);
+                w.WriteEndArray();
+            }
             w.WriteEndObject();
         });
+
+        /// <summary>Ein Ziel im Ergebnis – ohne geplante Löschungen und Fingerabdruck (die bleiben im Prozess des Laufs).</summary>
+        static void WriteTarget(Utf8JsonWriter w, TargetResult t)
+        {
+            w.WriteStartObject();
+            w.WriteString(Id, t.TargetId ?? "");
+            w.WriteString(Name, t.TargetName ?? "");
+            w.WriteString(Outcome, t.Outcome.ToString());
+            w.WriteNumber(New, t.New);
+            w.WriteNumber(Changed, t.Changed);
+            w.WriteNumber(Deleted, t.Deleted);
+            w.WriteNumber(Corrected, t.Corrected);
+            w.WriteNumber(Bytes, t.Bytes);
+            string detail = t.Detail ?? "";
+            w.WriteString(Detail, detail.Length > MaxDetail ? detail.Substring(0, MaxDetail) + "…" : detail);
+            if (t.LogPath != null) w.WriteString(LogPath, t.LogPath);
+            else w.WriteNull(LogPath);
+            w.WriteEndObject();
+        }
+
+        /// <summary>Eine Anfrage „ok“ mit „cancelled“.</summary>
+        public static string CancelledLine(bool cancelled) => Json(w =>
+        {
+            w.WriteBoolean(Ok, true);
+            w.WriteBoolean(Cancelled, cancelled);
+        });
+
+        /// <summary>Die Laufoptionen einer Anfrage „runWith“.</summary>
+        public static void WriteOptions(Utf8JsonWriter w, JobRunOptions o)
+        {
+            w.WritePropertyName(Options);
+            w.WriteStartObject();
+            w.WriteBoolean(DryRun, o.DryRun);
+            w.WriteBoolean(Full, o.Full);
+            if (string.IsNullOrEmpty(o.TargetId)) w.WriteNull(Target);
+            else w.WriteString(Target, o.TargetId);
+            w.WriteEndObject();
+        }
+
+        /// <summary>Die Laufoptionen aus „options“ einer Anfrage; null, wenn sie fehlen oder nicht stimmen (Werte prüft erst <see cref="JobRunOptions.Problem"/>).</summary>
+        public static JobRunOptions? ReadOptions(JsonElement root)
+        {
+            if (!root.TryGetProperty(Options, out JsonElement o) || o.ValueKind != JsonValueKind.Object) return null;
+            if (!Bool(o, DryRun, out bool dryRun) || !Bool(o, Full, out bool full)) return null;
+            string? target = null;
+            if (o.TryGetProperty(Target, out JsonElement t))
+            {
+                if (t.ValueKind == JsonValueKind.String) target = t.GetString();
+                else if (t.ValueKind != JsonValueKind.Null) return null;
+            }
+            return new JobRunOptions(dryRun, full, string.IsNullOrEmpty(target) ? null : target);
+        }
 
         public static string ErrorLine(string message) => Json(w =>
         {
@@ -144,8 +215,49 @@ namespace Aitri
             decimal? cost = null;
             if (c.ValueKind == JsonValueKind.Number && c.TryGetDecimal(out decimal d)) cost = d;
             else if (c.ValueKind != JsonValueKind.Null) return null;
+            List<TargetResult>? targets = null;
+            if (e.TryGetProperty(Targets, out JsonElement ts))
+            {
+                if (ts.ValueKind != JsonValueKind.Array) return null;
+                targets = new List<TargetResult>(ts.GetArrayLength());
+                foreach (JsonElement item in ts.EnumerateArray())
+                {
+                    if (ReadTarget(item) is not { } t) return null;   // ein fehlerhafter Eintrag: das ganze Ergebnis gilt nicht
+                    targets.Add(t);
+                }
+            }
             return new RunResult(outcome, toTransfer, proposed, autoFiled, errors, waiting, input, output, cost, s.GetString()!,
-                l.ValueKind == JsonValueKind.String ? l.GetString() : null);
+                l.ValueKind == JsonValueKind.String ? l.GetString() : null, Targets: targets);
+        }
+
+        /// <summary>Ein Ziel aus „targets“; null, wenn es nicht vollständig und richtig ist.</summary>
+        static TargetResult? ReadTarget(JsonElement e)
+        {
+            if (e.ValueKind != JsonValueKind.Object
+                || !Str(e, Id, out string id) || !Str(e, Name, out string name)
+                || !Str(e, Outcome, out string o) || !Enum.TryParse(o, false, out TargetOutcome outcome) || !Enum.IsDefined(outcome)
+                || outcome.ToString() != o   // nur der Name selbst (keine Zahl, keine Liste)
+                || !Int(e, New, out int n) || !Int(e, Changed, out int changed) || !Int(e, Deleted, out int deleted)
+                || !Int(e, Corrected, out int corrected) || !Long(e, Bytes, out long bytes) || !Str(e, Detail, out string detail)
+                || !e.TryGetProperty(LogPath, out JsonElement l) || (l.ValueKind != JsonValueKind.String && l.ValueKind != JsonValueKind.Null))
+                return null;
+            return new TargetResult(id, name, outcome, n, changed, deleted, corrected, bytes, detail, l.ValueKind == JsonValueKind.String ? l.GetString() : null);
+        }
+
+        static bool Str(JsonElement e, string name, out string v)
+        {
+            v = "";
+            if (!e.TryGetProperty(name, out JsonElement x) || x.ValueKind != JsonValueKind.String) return false;
+            v = x.GetString()!;
+            return true;
+        }
+
+        static bool Bool(JsonElement e, string name, out bool v)
+        {
+            v = false;
+            if (!e.TryGetProperty(name, out JsonElement x) || x.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
+            v = x.GetBoolean();
+            return true;
         }
 
         static bool Int(JsonElement e, string name, out int v)
@@ -384,37 +496,57 @@ namespace Aitri
                         });
                         return JobChannelProtocol.OkLine(null);
                     case JobChannelProtocol.Run:
-                        if (!root.TryGetProperty(JobChannelProtocol.Job, out JsonElement job) || job.ValueKind != JsonValueKind.String
-                            || string.IsNullOrWhiteSpace(job.GetString()))
-                            return JobChannelProtocol.ErrorLine(L.T("Anfrage ohne Job."));
-                        if (!root.TryGetProperty(JobChannelProtocol.Reason, out JsonElement r) || r.ValueKind != JsonValueKind.String
-                            || !Enum.TryParse(r.GetString(), false, out RunReason reason) || !Enum.IsDefined(reason))
-                            return JobChannelProtocol.ErrorLine(L.T("Anfrage ohne gültigen Auslöser."));
-                        bool wait = false;
-                        if (root.TryGetProperty(JobChannelProtocol.Wait, out JsonElement w))
-                        {
-                            if (w.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-                                return JobChannelProtocol.ErrorLine(L.T("„wait“ muss true oder false sein."));
-                            wait = w.GetBoolean();
-                        }
-                        string name = job.GetString()!;
-                        if (!wait)
-                        {
-                            Task<RunResult> run = _host.RunAsync(name, reason, _cts.Token);
-                            _ = run.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-                            return JobChannelProtocol.OkLine(null);
-                        }
-                        try
-                        {
-                            return JobChannelProtocol.OkLine(await _host.RunAsync(name, reason, _cts.Token).ConfigureAwait(false));
-                        }
-                        catch (OperationCanceledException)
-                        {
-                            return null;
-                        }
+                        return await RunAnswerAsync(root, JobRunOptions.Default).ConfigureAwait(false);
+                    case JobChannelProtocol.RunWith:
+                        if (JobChannelProtocol.ReadOptions(root) is not { } options)
+                            return JobChannelProtocol.ErrorLine(L.T("Anfrage ohne gültige Laufoptionen."));
+                        if (options.Problem() is { } problem) return JobChannelProtocol.ErrorLine(problem);   // nie ein Lauf
+                        return await RunAnswerAsync(root, options).ConfigureAwait(false);
+                    case JobChannelProtocol.Cancel:
+                        if (JobName(root) is not { } cancelName) return JobChannelProtocol.ErrorLine(L.T("Anfrage ohne Job."));
+                        return JobChannelProtocol.CancelledLine(_host.Cancel(cancelName));
                     default:
                         return JobChannelProtocol.ErrorLine(L.T("Unbekannter Befehl."));
                 }
+            }
+        }
+
+        /// <summary>Der Jobname einer Anfrage; null, wenn er fehlt oder leer ist.</summary>
+        static string? JobName(JsonElement root)
+            => root.TryGetProperty(JobChannelProtocol.Job, out JsonElement job) && job.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(job.GetString()) ? job.GetString() : null;
+
+        /// <summary>
+        /// „run“ bzw. „runWith“ (Optionen schon gelesen und gültig): Job, Auslöser und „wait“ prüfen, den Lauf anstellen. Ohne Warten sofort
+        /// „ok“; mit Warten das Ergebnis. Wird der Lauf abgebrochen (<see cref="JobHost.Cancel"/>), „abgebrochen“; endet der Server, null.
+        /// </summary>
+        async Task<string?> RunAnswerAsync(JsonElement root, JobRunOptions options)
+        {
+            if (JobName(root) is not { } name) return JobChannelProtocol.ErrorLine(L.T("Anfrage ohne Job."));
+            if (!root.TryGetProperty(JobChannelProtocol.Reason, out JsonElement r) || r.ValueKind != JsonValueKind.String
+                || !Enum.TryParse(r.GetString(), false, out RunReason reason) || !Enum.IsDefined(reason))
+                return JobChannelProtocol.ErrorLine(L.T("Anfrage ohne gültigen Auslöser."));
+            bool wait = false;
+            if (root.TryGetProperty(JobChannelProtocol.Wait, out JsonElement w))
+            {
+                if (w.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    return JobChannelProtocol.ErrorLine(L.T("„wait“ muss true oder false sein."));
+                wait = w.GetBoolean();
+            }
+            if (!wait)
+            {
+                Task<RunResult> run = _host.RunAsync(name, reason, options, null, _cts.Token);
+                _ = run.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                return JobChannelProtocol.OkLine(null);
+            }
+            try
+            {
+                return JobChannelProtocol.OkLine(await _host.RunAsync(name, reason, options, null, _cts.Token).ConfigureAwait(false));
+            }
+            catch (OperationCanceledException)
+            {
+                if (_cts.IsCancellationRequested) return null;
+                return JobChannelProtocol.OkLine(new RunResult(RunOutcome.Failed, 0, 0, 0, 0, 0, 0, 0, 0m, L.T("Lauf abgebrochen."), null, Targets: []));
             }
         }
 
@@ -476,17 +608,36 @@ namespace Aitri
             => TryRunAsync(pipeName, jobName, reason, wait, ResponseTimeout, ct);
 
         /// <summary>Wie oben, mit eigener Zeitgrenze für die Antwort ohne Warten (Tests).</summary>
-        internal static async Task<RunResult?> TryRunAsync(string pipeName, string jobName, RunReason reason, bool wait, TimeSpan responseTimeout,
+        internal static Task<RunResult?> TryRunAsync(string pipeName, string jobName, RunReason reason, bool wait, TimeSpan responseTimeout,
             CancellationToken ct)
+            => RunCoreAsync(pipeName, jobName, reason, null, wait, responseTimeout, ct);
+
+        /// <summary>
+        /// Stellt einen Lauf mit Optionen im Infobereich-Prozess an (Befehl „runWith“, auch für <see cref="JobRunOptions.Default"/>; E13). Wie
+        /// <see cref="TryRunAsync(string, string, RunReason, bool, CancellationToken)"/>, aber eine Ablehnung (<c>"ok":false</c>) gilt als „nicht
+        /// übergeben“ → null: ein älterer Infobereich kennt „runWith“ nicht, und bei einer Ablehnung startet der Server nie einen Lauf. Das Ergebnis
+        /// trägt die Ziele, wenn der Infobereich sie liefert (sonst <see cref="RunResult.Targets"/> null).
+        /// </summary>
+        public static Task<RunResult?> TryRunAsync(string pipeName, string jobName, RunReason reason, JobRunOptions options, bool wait,
+            CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            return RunCoreAsync(pipeName, jobName, reason, options, wait, ResponseTimeout, ct);
+        }
+
+        /// <summary>„run“ (<paramref name="options"/> null) bzw. „runWith“.</summary>
+        static async Task<RunResult?> RunCoreAsync(string pipeName, string jobName, RunReason reason, JobRunOptions? options, bool wait,
+            TimeSpan responseTimeout, CancellationToken ct)
         {
             ArgumentException.ThrowIfNullOrEmpty(pipeName);
             ArgumentNullException.ThrowIfNull(jobName);
             string request = JobChannelProtocol.Json(w =>
             {
-                w.WriteString(JobChannelProtocol.Cmd, JobChannelProtocol.Run);
+                w.WriteString(JobChannelProtocol.Cmd, options == null ? JobChannelProtocol.Run : JobChannelProtocol.RunWith);
                 w.WriteString(JobChannelProtocol.Job, jobName);
                 w.WriteString(JobChannelProtocol.Reason, reason.ToString());
                 w.WriteBoolean(JobChannelProtocol.Wait, wait);
+                if (options != null) JobChannelProtocol.WriteOptions(w, options);
             });
             using NamedPipeClientStream? pipe = await ConnectAsync(pipeName, ct).ConfigureAwait(false);
             if (pipe == null) return null;
@@ -516,6 +667,7 @@ namespace Aitri
                 if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(JobChannelProtocol.Ok, out JsonElement ok)) return Broken();
                 if (ok.ValueKind == JsonValueKind.False)
                 {
+                    if (options != null) return null;   // runWith: abgelehnt oder unbekannt – nicht übergeben, kein Lauf dort
                     string why = root.TryGetProperty(JobChannelProtocol.Error, out JsonElement e) && e.ValueKind == JsonValueKind.String ? e.GetString()! : "";
                     return NotRun(L.F("Der Infobereich hat den Lauf abgelehnt: {0}", why));
                 }
@@ -526,6 +678,47 @@ namespace Aitri
             catch (JsonException)
             {
                 return Broken();
+            }
+        }
+
+        /// <summary>
+        /// Bricht im Infobereich-Prozess die laufenden und wartenden Läufe des Jobs ab (Befehl „cancel“). True: es gab einen; false: keiner lief
+        /// oder wartete; null: kein Infobereich (nach höchstens 1 s), er kennt „cancel“ nicht, oder keine brauchbare Antwort innerhalb von
+        /// <see cref="ResponseTimeout"/>.
+        /// </summary>
+        public static async Task<bool?> TryCancelAsync(string pipeName, string jobName, CancellationToken ct)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(pipeName);
+            ArgumentException.ThrowIfNullOrEmpty(jobName);
+            using NamedPipeClientStream? pipe = await ConnectAsync(pipeName, ct).ConfigureAwait(false);
+            if (pipe == null) return null;
+            using var answer = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            answer.CancelAfter(ResponseTimeout);
+            try
+            {
+                string request = JobChannelProtocol.Json(w =>
+                {
+                    w.WriteString(JobChannelProtocol.Cmd, JobChannelProtocol.Cancel);
+                    w.WriteString(JobChannelProtocol.Job, jobName);
+                });
+                await JobChannelProtocol.WriteLineAsync(pipe, request, answer.Token).ConfigureAwait(false);
+                string? line = await JobChannelProtocol.ReadLineAsync(pipe, answer.Token).ConfigureAwait(false);
+                if (line == null) return null;
+                using JsonDocument doc = JsonDocument.Parse(line, JobChannelProtocol.ParseOptions);
+                JsonElement root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(JobChannelProtocol.Ok, out JsonElement ok)
+                    || ok.ValueKind != JsonValueKind.True || !root.TryGetProperty(JobChannelProtocol.Cancelled, out JsonElement c)
+                    || c.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    return null;
+                return c.GetBoolean();
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                return null;
+            }
+            catch (Exception e) when (e is IOException or DecoderFallbackException or JsonException)
+            {
+                return null;
             }
         }
 

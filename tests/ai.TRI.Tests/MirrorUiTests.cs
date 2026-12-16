@@ -43,13 +43,17 @@ namespace Aitri.Tests
         public JobStore Jobs { get; }
         public event Action<string>? RunChanged;
         public void Raise(string name) => RunChanged?.Invoke(name);
-        public bool IsBusy(string jobName) => false;
+        /// <summary>Jobs, die hier gerade laufen (für „läuft …“ und Abbrechen).</summary>
+        public readonly HashSet<string> Busy = new(StringComparer.OrdinalIgnoreCase);
+        public bool IsBusy(string jobName) => Busy.Contains(jobName);
 
-        public Task StartRunAsync(string jobName)
+        public Task StartRunAsync(string jobName, JobRunOptions options)
         {
-            Calls.Add("run:" + jobName);
+            Calls.Add("run:" + jobName + (options.Full ? ":full" : "") + (options.DryRun ? ":dry" : "") + (options.TargetId is { } t ? ":" + t : ""));
             return Task.CompletedTask;
         }
+
+        public void CancelRun(string jobName) => Calls.Add("cancel:" + jobName);
 
         public async Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
             CancellationToken ct)
@@ -79,12 +83,6 @@ namespace Aitri.Tests
         public bool Pending;
         public readonly Queue<FakeLogin> Logins = new();
         public string? SignOutReason;
-
-        public void RequestFull(MirrorJob job)
-        {
-            Calls.Add("full:" + job.Name);
-            Pending = true;
-        }
 
         public bool FullPending(MirrorJob job) => Pending;
 
@@ -333,16 +331,48 @@ namespace Aitri.Tests
         }
 
         [AvaloniaFact]
-        public void FullRun_RequestsAndRuns_ShowsPending()
+        public void FullRun_RunsWithFullOption()
         {
             _host.Save("NAS", Path.Combine(_host.Root, "nas"));
             MirrorWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Full.IsEnabled);
             Assert.DoesNotContain("Abgleichlauf", w.Parts.Detail.Text);
             Click(w.Parts.Full);
+            Pump.Until(() => _host.Calls.Contains("run:NAS:full"));
+            Assert.Equal(["run:NAS:full"], _host.Calls);   // keine Anforderungsdatei mehr: der Lauf selbst ist der Abgleich
+            Pump.Until(() => w.Parts.Run.IsEnabled);
+            Click(w.Parts.Run);
             Pump.Until(() => _host.Calls.Contains("run:NAS"));
-            Assert.Equal(["full:NAS", "run:NAS"], _host.Calls);
-            Pump.Until(() => (w.Parts.Detail.Text ?? "").Contains("nächste Lauf ist ein Abgleichlauf"));
+            Assert.Equal(["run:NAS:full", "run:NAS"], _host.Calls);
+            w.Close();
+        }
+
+        // ein abgebrochener Abgleichlauf hinterlässt seine Marke: die Liste sagt, dass der nächste Lauf abgleicht
+        [AvaloniaFact]
+        public void FullPending_ShownInDetail()
+        {
+            _host.Save("NAS", Path.Combine(_host.Root, "nas"));
+            _host.Pending = true;
+            MirrorWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && (w.Parts.Detail.Text ?? "").Contains("nächste Lauf ist ein Abgleichlauf"));
+            w.Close();
+        }
+
+        // Abbrechen bricht einen Lauf des gewählten Jobs ab, der hier läuft (Token des Laufs)
+        [AvaloniaFact]
+        public void Cancel_RunningJob_CancelsRun()
+        {
+            _host.Save("NAS", Path.Combine(_host.Root, "nas"));
+            _host.Busy.Add("NAS");
+            MirrorWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Cancel.IsEnabled);
+            Assert.False(w.Parts.Run.IsEnabled);
+            Click(w.Parts.Cancel);
+            Assert.Equal(["cancel:NAS"], _host.Calls);
+            Assert.Contains("wird abgebrochen", w.Parts.Status.Text);
+            _host.Busy.Clear();
+            _host.Raise("NAS");
+            Pump.Until(() => !w.Parts.Cancel.IsEnabled && w.Parts.Run.IsEnabled);
             w.Close();
         }
 
@@ -461,7 +491,8 @@ namespace Aitri.Tests
         }
 
         [AvaloniaFact]
-        public void FullRun_Unconfirmed_FullDryRun_ThenRequestsAndRuns()
+        // vor einem Abgleichlauf zeigt die Bestätigung den Probelauf des Abgleichs (was er wirklich löschen würde), danach der Abgleichlauf
+        public void FullRun_Unconfirmed_FullDryRun_ThenFullRun()
         {
             _host.Save("NAS", false, Path.Combine(_host.Root, "nas"));
             MirrorWindow w = Open();
@@ -470,8 +501,8 @@ namespace Aitri.Tests
             MirrorConfirmDialog d = WaitConfirm(w);
             Assert.Equal(["dry:NAS:full:nas"], _host.Calls);
             Click(d.Parts.Confirm);
-            Pump.Until(() => _host.Calls.Contains("run:NAS"));
-            Assert.Equal(["dry:NAS:full:nas", "full:NAS", "run:NAS"], _host.Calls);
+            Pump.Until(() => _host.Calls.Contains("run:NAS:full"));
+            Assert.Equal(["dry:NAS:full:nas", "run:NAS:full"], _host.Calls);
             w.Close();
         }
 
