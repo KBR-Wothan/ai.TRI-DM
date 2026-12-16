@@ -369,7 +369,7 @@ namespace Aitri.Views
                 return;
             }
             IReadOnlyList<MirrorTarget> open = job.Problem() == null ? job.Unconfirmed() : [];
-            if (open.Count > 0 && !await ConfirmFirstRunAsync(store, job, open)) return;
+            if (open.Count > 0 && !await ConfirmFirstRunAsync(store, job, open, full)) return;
             await _host.StartRunAsync(job.Name, full ? new JobRunOptions(Full: true) : JobRunOptions.Default);
             await ReloadAsync();
         }
@@ -378,9 +378,9 @@ namespace Aitri.Views
         /// Probelauf der unbestätigten Ziele, dann <see cref="MirrorConfirmDialog"/>. Bestätigt: die Fingerabdrücke der Ziele mit gelungenem
         /// Probelauf speichern – nur, wenn jeder noch dem gespeicherten Job entspricht (E15). true = jetzt laufen lassen.
         /// </summary>
-        async Task<bool> ConfirmFirstRunAsync(JobStore store, MirrorJob job, IReadOnlyList<MirrorTarget> open)
+        async Task<bool> ConfirmFirstRunAsync(JobStore store, MirrorJob job, IReadOnlyList<MirrorTarget> open, bool full)
         {
-            IReadOnlyList<MirrorPreview>? previews = await PreviewAsync(job, open.Select(t => t.Id).ToList());
+            IReadOnlyList<MirrorPreview>? previews = await PreviewAsync(job, open.Select(t => t.Id).ToList(), full);
             if (previews == null || _closed) return false;
             ShowStatus(L.T("Probelauf fertig – bitte bestätigen."), false);
             bool yes = await new MirrorConfirmDialog(job.Name, previews).ShowDialog<bool>(this);
@@ -424,13 +424,13 @@ namespace Aitri.Views
         async Task DryRunAsync()
         {
             if (Selected is not { } r) return;
-            if (await PreviewAsync(r.Job, null) != null && !_closed) ShowStatus(L.T("Probelauf fertig – geändert wurde nichts."), false);
+            if (await PreviewAsync(r.Job, null, false) != null && !_closed) ShowStatus(L.T("Probelauf fertig – geändert wurde nichts."), false);
         }
 
         /// <summary>
         /// Probelauf mit Fortschritt und Abbruch; zeigt seine Zeilen im Fenster. null = abgebrochen oder gescheitert (Grund in der Statuszeile).
         /// </summary>
-        async Task<IReadOnlyList<MirrorPreview>?> PreviewAsync(MirrorJob job, IReadOnlyCollection<string>? targets)
+        async Task<IReadOnlyList<MirrorPreview>?> PreviewAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full)
         {
             using var cts = new CancellationTokenSource();
             _dryCts = cts;
@@ -444,7 +444,7 @@ namespace Aitri.Views
             timer.Start();
             try
             {
-                IReadOnlyList<MirrorPreview> previews = await _host.DryRunAsync(job, targets, t => progress = t, cts.Token);
+                IReadOnlyList<MirrorPreview> previews = await _host.DryRunAsync(job, targets, full, t => progress = t, cts.Token);
                 if (_closed) return null;
                 _dry.Text = string.Join(Environment.NewLine, previews.SelectMany(x => x.Lines));
                 if (!cts.IsCancellationRequested) return previews;

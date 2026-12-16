@@ -5,7 +5,7 @@ namespace Aitri
     /// <summary>
     /// Wie ein Lauf laufen soll (Spec 4.1, R12): <see cref="DryRun"/> Probelauf (nur zeigen, was geschähe, nichts ändern), <see cref="Full"/>
     /// Abgleichlauf (alles neu vergleichen statt nur Änderungen), <see cref="TargetId"/> nur dieses Ziel (Id des Ziels, leer oder nur Leerraum = alle).
-    /// <see cref="Default"/> = echter Lauf aller Ziele. Probelauf und Abgleichlauf schließen sich aus (<see cref="Problem"/>).
+    /// <see cref="Default"/> = echter Lauf aller Ziele. Beides zusammen ist ein Probelauf des Abgleichlaufs: er zeigt alles, was der Abgleich am Ziel löschen würde (wie in 0.7.1).
     /// </summary>
     public sealed record JobRunOptions(bool DryRun = false, bool Full = false, string? TargetId = null)
     {
@@ -21,7 +21,6 @@ namespace Aitri
         /// <summary>Warum die Optionen so nicht gehen (übersetzt); null = in Ordnung.</summary>
         public string? Problem()
         {
-            if (DryRun && Full) return L.T("Probelauf und Abgleichlauf gehen nicht zusammen.");
             if (TargetId != null)
             {
                 if (TargetId.Length > MaxTargetId) return L.F("Die Kennung des Ziels ist zu lang (höchstens {0} Zeichen).", MaxTargetId);

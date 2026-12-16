@@ -132,10 +132,11 @@ namespace Aitri.Tests
                 Assert.DoesNotContain(L.T("nicht bestätigt"), output.ToString());
                 Assert.Empty(Directory.GetFileSystemEntries(zielDir));
 
-                // Probelauf und Abgleichlauf zusammen: falscher Aufruf (5), kein Lauf
-                var err = new StringWriter();
-                Assert.Equal(5, CommandLineCli.Run("NAS", new() { ["dryrun"] = "1", ["full"] = "1" }, store, new StringWriter(), err));
-                Assert.Contains(L.T("Probelauf und Abgleichlauf gehen nicht zusammen."), err.ToString());
+                // Probelauf des Abgleichlaufs (full=1 dryrun=1) wie bisher erlaubt: kein Aufruffehler (5), nie abgelehnt; hier scheitert nur rclone (13)
+                output = new StringWriter();
+                Assert.Equal(13, CommandLineCli.Run("NAS", new() { ["dryrun"] = "1", ["full"] = "1" }, store, output, new StringWriter()));
+                Assert.DoesNotContain(L.T("nicht bestätigt"), output.ToString());
+                Assert.Empty(Directory.GetFileSystemEntries(zielDir));
             }
             finally
             {

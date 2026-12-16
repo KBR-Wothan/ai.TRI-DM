@@ -4844,7 +4844,6 @@
 5004	{0}: Lauf ({1})
 5005	wartet auf anderen Lauf
 5006	Ziel {0}/{1}: {2} – {3}
-5007	Probelauf und Abgleichlauf gehen nicht zusammen.
 5008	Die Kennung des Ziels ist zu lang (höchstens {0} Zeichen).
 5009	Die Kennung des Ziels enthält Steuerzeichen.
 5010	{0}: wird abgebrochen …

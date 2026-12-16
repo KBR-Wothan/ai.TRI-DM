@@ -53,7 +53,8 @@ In einer Eingabeaufforderung im Programmordner:
 - [ ] `ai.TRI.exe --cli job "Name"` → je Ziel „Name -> Ziel: in Ordnung“ und Protokollpfad; `echo %errorlevel%` = 0.
 - [ ] `… --cli job "Name" dryrun=1` → nichts geändert, „zuletzt“ in der Liste unverändert.
 - [ ] `… --cli job "Name" full=1` → Abgleichlauf (Verlauf „Abgleich“).
-- [ ] `… --cli job "Name" full=1 dryrun=1` → Meldung „Probelauf und Abgleichlauf gehen nicht zusammen.“, Rückgabe 5.
+- [ ] Am Ziel eine Datei von Hand anlegen, `… --cli job "Name" full=1 dryrun=1` → Probelauf des Abgleichs, Rückgabe 0; nichts geändert
+      (die Datei bleibt). Im Fenster zeigt die Bestätigung vor „Abgleichlauf“ eines unbestätigten Ziels sie als Löschung.
 - [ ] `… --cli job "Name" ziel=Gibtsnicht` → Meldung, Rückgabe 3. `… --cli job Gibtsnicht` → Rückgabe 3.
 - [ ] Belegeingangs-Job: `… --cli job "Belege"` → Hinweis auf `--job`, Rückgabe 3.
 - [ ] Zielordner gesperrt/Netz getrennt → Rückgabe 14; Cloud-Anmeldung abgelaufen → 16.

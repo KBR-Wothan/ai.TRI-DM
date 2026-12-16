@@ -129,7 +129,7 @@ namespace Aitri.Core.Tests
                 "{\"cmd\":\"runWith\",\"job\":\"Belege\",\"reason\":\"Manual\",\"wait\":true,\"options\":5}",
                 "{\"cmd\":\"runWith\",\"job\":\"Belege\",\"reason\":\"Manual\",\"wait\":true,\"options\":{\"dryRun\":\"ja\",\"full\":false,\"target\":null}}",
                 "{\"cmd\":\"runWith\",\"job\":\"Belege\",\"reason\":\"Manual\",\"wait\":true,\"options\":{\"dryRun\":true,\"full\":false,\"target\":5}}",
-                "{\"cmd\":\"runWith\",\"job\":\"Belege\",\"reason\":\"Manual\",\"wait\":true,\"options\":{\"dryRun\":true,\"full\":true,\"target\":null}}",
+                "{\"cmd\":\"runWith\",\"job\":\"Belege\",\"reason\":\"Manual\",\"wait\":true,\"options\":{\"dryRun\":true,\"full\":true,\"target\":\"ab\\u0001c\"}}",
                 "{\"cmd\":\"runWith\",\"job\":\"\",\"reason\":\"Manual\",\"wait\":true,\"options\":{\"dryRun\":true,\"full\":false,\"target\":null}}",
                 "{\"cmd\":\"cancel\"}",
                 "{\"cmd\":\"cancel\",\"job\":7}",
@@ -312,7 +312,7 @@ namespace Aitri.Core.Tests
             await FakeJobRunner.Until(() => !host.IsBusy("Belege"));
 
             // ungültige Optionen: der Server lehnt ab, kein Lauf; der Aufrufer bekommt null (führt selbst aus und bekommt dort „ungültig“)
-            Assert.Null(await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, new JobRunOptions(DryRun: true, Full: true), wait: true, Ct));
+            Assert.Null(await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, new JobRunOptions(TargetId: "ab\u0001c"), wait: true, Ct));
             Assert.Equal(4, runner.Calls.Count);
         }
 

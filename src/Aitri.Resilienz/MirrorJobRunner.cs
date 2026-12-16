@@ -14,8 +14,9 @@ namespace Aitri.Resilienz
     /// prüfen. Dazu wie jeder Job: Laufsperre und CSV-Protokoll im Job-Ordner, Zustand (letzter Lauf, Meldung). Das ausführliche Protokoll je
     /// Ziel und der Verlauf liegen im Datenordner der Sicherung (&lt;Einstellungsort&gt;\Sicherung).
     /// <para>Laufoptionen (<see cref="JobRunOptions"/>, Spec 4.2): Probelauf (ändert nichts, auch nicht den Zustand des Jobs, und zählt nicht als
-    /// Termin, E17), Abgleichlauf (vergleicht Quelle und Ziel vollständig), ein einzelnes Ziel (Id oder Name; kein Termin des Jobs – nur die
-    /// Zeilen seiner Ziele in der Meldung ändern sich). Ergebnis je Ziel (<see cref="RunResult.Targets"/>), Fortschritt alle 500 ms, Abbruch
+    /// Termin, E17), Abgleichlauf (vergleicht Quelle und Ziel vollständig; als Probelauf zählt er alles, was der Abgleich löschen würde, auch
+    /// am Ziel von Hand Hinzugefügtes), ein einzelnes Ziel (Id oder Name; kein Termin des Jobs – nur die Zeilen seiner Ziele in der Meldung
+    /// ändern sich). Ergebnis je Ziel (<see cref="RunResult.Targets"/>), Fortschritt alle 500 ms, Abbruch
     /// über das Token (das laufende Ziel bekommt „abgebrochen“, die übrigen beginnen nicht).</para>
     /// <para>Die rclone-Sperre je Benutzer gilt für den ganzen Job. Hält sie ein anderer Prozess, wartet ein von Hand gestarteter Lauf sichtbar
     /// (abbrechbar, E19); jeder andere endet sofort mit <see cref="RunOutcome.Busy"/> ohne Verlauf, Protokoll und Zustand – der Zeitplaner
@@ -233,6 +234,7 @@ namespace Aitri.Resilienz
             {
                 string how = kind switch
                 {
+                    RunKind.DryRun when options.Full => reason.Text() + @" – " + L.T("Probelauf") + @", " + L.T("Abgleichlauf"),
                     RunKind.DryRun => reason.Text() + @" – " + L.T("Probelauf"),
                     RunKind.Full => reason.Text() + @" – " + L.T("Abgleichlauf"),
                     _ => reason.Text(),

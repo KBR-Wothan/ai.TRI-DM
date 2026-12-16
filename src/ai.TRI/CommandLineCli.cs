@@ -10,10 +10,10 @@ namespace Aitri
     /// <summary>
     /// <c>ai.TRI.exe --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1] [data=…] [lang=de|en]</c>: die Kommandozeile des ArchiveManagers
     /// (Plan U4), damit Aufgabenplanung und Skripte weiterlaufen. Ein Spiegel-Job aus den Jobs von ai.TRI läuft über
-    /// <see cref="Resilienz.MirrorJobRunner"/> mit Laufoptionen (<see cref="JobRunOptions"/>: ziel, full, dryrun; Laufsperre, Protokoll, Zustand
-    /// wie jeder Lauf, im eigenen Prozess); jeder andere Name geht an den Sicherungskern
+    /// <see cref="Resilienz.MirrorJobRunner"/> mit Laufoptionen (<see cref="JobRunOptions"/>: ziel, full, dryrun – beide zusammen ein Probelauf
+    /// des Abgleichs; Laufsperre, Protokoll, Zustand wie jeder Lauf, im eigenen Prozess); jeder andere Name geht an den Sicherungskern
     /// (<see cref="Resilienz.BackupCli"/>, Aufträge in jobs.json). Rückgabewerte wie beim ArchiveManager: 0 in Ordnung, 2 falscher Aufruf,
-    /// 3 Job/Ziel nicht gefunden, 4 rclone fehlt, 5 Jobs nicht lesbar oder full=1 mit dryrun=1, 13 Fehler, 14 Ziel nicht erreichbar, 15 läuft bereits,
+    /// 3 Job/Ziel nicht gefunden, 4 rclone fehlt, 5 Jobs nicht lesbar, 13 Fehler, 14 Ziel nicht erreichbar, 15 läuft bereits,
     /// 16 Anmeldung, 17 Speicher voll, 18 gesperrt, 19 Ziel nicht bestätigt (Erstlauf-Bestätigung, R4). Nur unter Windows.
     /// </summary>
     public static class CommandLineCli

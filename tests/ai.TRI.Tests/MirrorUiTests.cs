@@ -55,10 +55,10 @@ namespace Aitri.Tests
 
         public void CancelRun(string jobName) => Calls.Add("cancel:" + jobName);
 
-        public async Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, Action<string> progress,
+        public async Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
             CancellationToken ct)
         {
-            Calls.Add("dry:" + job.Name + (targets == null ? "" : ":" + string.Join(",", targets.Select(id => job.Targets.First(t => t.Id == id).Name))));
+            Calls.Add("dry:" + job.Name + (full ? ":full" : "") + (targets == null ? "" : ":" + string.Join(",", targets.Select(id => job.Targets.First(t => t.Id == id).Name))));
             if (DryHangs) await Task.Delay(Timeout.Infinite, ct);
             var list = job.Targets.Where(t => targets == null || targets.Contains(t.Id))
                 .Select(t => Preview?.Invoke(job, t) ?? Ok(job, t, 1, 0, ["Docs/alt.txt"])).ToList();
@@ -491,18 +491,18 @@ namespace Aitri.Tests
         }
 
         [AvaloniaFact]
-        // ein Probelauf ist nie zugleich ein Abgleichlauf (Spec 4.1): erst der Probelauf, nach der Bestätigung der Abgleichlauf als Option
-        public void FullRun_Unconfirmed_DryRun_ThenFullRun()
+        // vor einem Abgleichlauf zeigt die Bestätigung den Probelauf des Abgleichs (was er wirklich löschen würde), danach der Abgleichlauf
+        public void FullRun_Unconfirmed_FullDryRun_ThenFullRun()
         {
             _host.Save("NAS", false, Path.Combine(_host.Root, "nas"));
             MirrorWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Full.IsEnabled);
             Click(w.Parts.Full);
             MirrorConfirmDialog d = WaitConfirm(w);
-            Assert.Equal(["dry:NAS:nas"], _host.Calls);
+            Assert.Equal(["dry:NAS:full:nas"], _host.Calls);
             Click(d.Parts.Confirm);
             Pump.Until(() => _host.Calls.Contains("run:NAS:full"));
-            Assert.Equal(["dry:NAS:nas", "run:NAS:full"], _host.Calls);
+            Assert.Equal(["dry:NAS:full:nas", "run:NAS:full"], _host.Calls);
             w.Close();
         }
 
