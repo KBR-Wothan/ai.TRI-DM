@@ -14,22 +14,22 @@ using Xunit;
 namespace Aitri.Tests
 {
     /// <summary>Ersatz des Sicherungskerns für die Spiegel-Fenster: Jobs in einem Temp-Einstellungsort, Ordnerwahl aus einer Liste, Aufrufe mitgeschrieben.</summary>
-    sealed class FakeMirrorHost : IMirrorHost, IDisposable
+    sealed class FakeTargetJobHost : ITargetJobHost, IDisposable
     {
         public readonly string Root = Path.Combine(Path.GetTempPath(), "aitri-mirrorui-" + Guid.NewGuid().ToString("N"));
         public readonly List<string> Calls = [];
         public readonly Queue<string?> Folders = new();
-        public readonly List<MirrorAccount> AccountList = [];
+        public readonly List<CloudAccount> AccountList = [];
         public readonly List<string> CheckResult = [];
-        public readonly Dictionary<string, MirrorTargetState> States = [];
+        public readonly Dictionary<string, TargetRunState> States = [];
         /// <summary>Probelauf: je Ziel diese Vorschau (Fingerabdruck wie der echte Ersatz aus dem übergebenen Job); null = Standard.</summary>
-        public Func<MirrorJob, MirrorTarget, MirrorPreview>? Preview;
+        public Func<TargetJob, JobTarget, TargetPreview>? Preview;
         /// <summary>Probelauf hängt, bis abgebrochen (Test des Abbruchs).</summary>
         public bool DryHangs;
         /// <summary>Wird nach dem Probelauf aufgerufen (z. B. um den Job inzwischen zu ändern).</summary>
         public Action? AfterDry;
 
-        public FakeMirrorHost()
+        public FakeTargetJobHost()
         {
             Directory.CreateDirectory(Root);
             Jobs = new JobStore(Root);
@@ -55,7 +55,7 @@ namespace Aitri.Tests
 
         public void CancelRun(string jobName) => Calls.Add("cancel:" + jobName);
 
-        public async Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
+        public async Task<IReadOnlyList<TargetPreview>> DryRunAsync(TargetJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
             CancellationToken ct)
         {
             Calls.Add("dry:" + job.Name + (full ? ":full" : "") + (targets == null ? "" : ":" + string.Join(",", targets.Select(id => job.Targets.First(t => t.Id == id).Name))));
@@ -67,15 +67,15 @@ namespace Aitri.Tests
         }
 
         /// <summary>Eine gelungene Vorschau mit dem Fingerabdruck des übergebenen Jobs.</summary>
-        public static MirrorPreview Ok(MirrorJob job, MirrorTarget t, int copy, int change, string[] deletes) =>
-            new(t.Id, t.Name, job.Fingerprint(t), "in Ordnung", true, copy, change, deletes.Length, deletes.Take(MirrorPreview.MaxShown).ToList(),
+        public static TargetPreview Ok(TargetJob job, JobTarget t, int copy, int change, string[] deletes) =>
+            new(t.Id, t.Name, job.Fingerprint(t), "in Ordnung", true, copy, change, deletes.Length, deletes.Take(TargetPreview.MaxShown).ToList(),
                 [$"— {t.Name}: in Ordnung – {copy} neu, {change} geändert, {deletes.Length} gelöscht", "+ Docs/a.txt", .. deletes.Select(d => "- " + d)]);
 
-        public IReadOnlyList<MirrorTargetState> History(MirrorJob job) => job.Targets.Where(t => States.ContainsKey(t.Id)).Select(t => States[t.Id]).ToList();
-        public IReadOnlyList<MirrorAccount> Accounts() => AccountList;
-        public IReadOnlyList<string> Check(MirrorJob job) => CheckResult;
+        public IReadOnlyList<TargetRunState> History(TargetJob job) => job.Targets.Where(t => States.ContainsKey(t.Id)).Select(t => States[t.Id]).ToList();
+        public IReadOnlyList<CloudAccount> Accounts() => AccountList;
+        public IReadOnlyList<string> Check(TargetJob job) => CheckResult;
         public string SourceName(string path, IEnumerable<string> taken) => Path.GetFileName(path.TrimEnd('/', '\\'));
-        public void Forget(MirrorJob job) => Calls.Add("forget:" + job.Name);
+        public void Forget(TargetJob job) => Calls.Add("forget:" + job.Name);
         public Task<string?> PickFolderAsync(Window owner, string title) => Task.FromResult(Folders.Count > 0 ? Folders.Dequeue() : null);
         public void Open(string path) => Calls.Add("open:" + path);
         public void Notify(string text, bool error) => Calls.Add("notify:" + text);
@@ -84,17 +84,17 @@ namespace Aitri.Tests
         public readonly Queue<FakeLogin> Logins = new();
         public string? SignOutReason;
 
-        public bool FullPending(MirrorJob job) => Pending;
+        public bool FullPending(TargetJob job) => Pending;
 
-        public IMirrorLogin NewLogin(MirrorTargetKind kind, string name, string? clientId, string? clientSecret)
+        public IAccountLogin NewLogin(JobTargetKind kind, string name, string? clientId, string? clientSecret)
         {
             Calls.Add($"login:{kind}:{name}:{clientId}:{clientSecret}");
             FakeLogin l = Logins.Dequeue();
-            l.Account = new MirrorAccount(name, kind, "remote-neu");
+            l.Account = new CloudAccount(name, kind, "remote-neu");
             return l;
         }
 
-        public IMirrorLogin Relogin(MirrorAccount account)
+        public IAccountLogin Relogin(CloudAccount account)
         {
             Calls.Add("relogin:" + account.Name);
             FakeLogin l = Logins.Dequeue();
@@ -102,22 +102,22 @@ namespace Aitri.Tests
             return l;
         }
 
-        public string? SignOut(MirrorAccount account)
+        public string? SignOut(CloudAccount account)
         {
             Calls.Add("signout:" + account.Name);
             return SignOutReason;
         }
 
-        public string LoginHint(MirrorTargetKind kind) => "Hinweis " + kind;
+        public string LoginHint(JobTargetKind kind) => "Hinweis " + kind;
 
         /// <summary>Ein gespeicherter Job, alle Ziele bestätigt.</summary>
         public MirrorJob Save(string name, params string[] targets) => Save(name, true, targets);
 
         public MirrorJob Save(string name, bool confirmed, params string[] targets)
         {
-            var j = new MirrorJob { Name = name, Sources = [new MirrorSource { Path = Path.Combine(Root, "Quelle"), Name = "Quelle" }] };
-            foreach (string t in targets) j.Targets.Add(new MirrorTarget { Name = Path.GetFileName(t), Path = t });
-            if (confirmed) foreach (MirrorTarget t in j.Targets) j.Confirm(t.Id, j.Fingerprint(t));
+            var j = new MirrorJob { Name = name, Sources = [new JobSource { Path = Path.Combine(Root, "Quelle"), Name = "Quelle" }] };
+            foreach (string t in targets) j.Targets.Add(new JobTarget { Name = Path.GetFileName(t), Path = t });
+            if (confirmed) foreach (JobTarget t in j.Targets) j.Confirm(t.Id, j.Fingerprint(t));
             Jobs.Save(j, null);
             return j;
         }
@@ -126,15 +126,15 @@ namespace Aitri.Tests
     }
 
     /// <summary>Anmeldung nach Drehbuch: jeder Start/Send geht zum nächsten Schritt (Phase, Auswahl); merkt Antworten, Abbruch, Aufräumen.</summary>
-    sealed class FakeLogin : IMirrorLogin
+    sealed class FakeLogin : IAccountLogin
     {
-        public readonly Queue<(MirrorLoginPhase Phase, string[] Choices, bool Browser)> Script = new();
+        public readonly Queue<(AccountLoginPhase Phase, string[] Choices, bool Browser)> Script = new();
         public readonly List<string?> Answers = [];
         public bool Cancelled, CleanedUp;
         public ManualResetEventSlim? Gate;
 
-        public MirrorAccount Account { get; set; } = new("", MirrorTargetKind.Dropbox, "");
-        public MirrorLoginPhase Phase { get; private set; } = MirrorLoginPhase.Auto;
+        public CloudAccount Account { get; set; } = new("", JobTargetKind.Dropbox, "");
+        public AccountLoginPhase Phase { get; private set; } = AccountLoginPhase.Auto;
         public string Error { get; set; } = "Anmeldung abgelehnt";
         public string Question => "Frage?";
         public IReadOnlyList<KeyValuePair<string, string>> Choices { get; private set; } = [];
@@ -150,7 +150,7 @@ namespace Aitri.Tests
             Gate?.Wait(TimeSpan.FromSeconds(10));
             if (Cancelled)
             {
-                Phase = MirrorLoginPhase.Cancelled;
+                Phase = AccountLoginPhase.Cancelled;
                 return;
             }
             Next();
@@ -160,7 +160,7 @@ namespace Aitri.Tests
         {
             Cancelled = true;
             Gate?.Set();
-            if (Phase is MirrorLoginPhase.Ask or MirrorLoginPhase.Auto) Phase = MirrorLoginPhase.Cancelled;
+            if (Phase is AccountLoginPhase.Ask or AccountLoginPhase.Auto) Phase = AccountLoginPhase.Cancelled;
         }
 
         public void CleanUp() => CleanedUp = true;
@@ -178,7 +178,7 @@ namespace Aitri.Tests
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public sealed class MirrorUiTests : IDisposable
     {
-        readonly FakeMirrorHost _host = new();
+        readonly FakeTargetJobHost _host = new();
 
         public MirrorUiTests() => L.Init("de");
 
@@ -190,9 +190,9 @@ namespace Aitri.Tests
 
         static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-        MirrorWindow Open()
+        TargetJobWindow Open()
         {
-            var w = new MirrorWindow(_host);
+            var w = new TargetJobWindow(_host);
             w.Show();
             Pump.Until(() => !w.Loading && w.IsVisible);
             Pump.Until(() => !w.Loading);
@@ -204,8 +204,8 @@ namespace Aitri.Tests
         {
             MirrorJob a = _host.Save("NAS", Path.Combine(_host.Root, "nas"));
             _host.Save("Zweiter", Path.Combine(_host.Root, "z1"), Path.Combine(_host.Root, "z2"));
-            _host.States[a.Targets[0].Id] = new MirrorTargetState(a.Targets[0].Id, "in Ordnung", new DateTime(2026, 12, 15, 22, 0, 0), "log.txt", true);
-            MirrorWindow w = Open();
+            _host.States[a.Targets[0].Id] = new TargetRunState(a.Targets[0].Id, "in Ordnung", new DateTime(2026, 12, 15, 22, 0, 0), "log.txt", true);
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 2);
             Assert.Equal(["NAS", "Zweiter"], w.Rows.Select(r => r.Job.Name));
             Assert.Contains("noch nie gelaufen", w.Rows[0].Last);
@@ -222,7 +222,7 @@ namespace Aitri.Tests
         [AvaloniaFact]
         public void Empty_Hint()
         {
-            MirrorWindow w = Open();
+            TargetJobWindow w = Open();
             Assert.Empty(w.Rows);
             Assert.Contains("Noch kein Spiegel-Job", w.Parts.Status.Text);
             Assert.False(w.Parts.Run.IsEnabled);
@@ -234,7 +234,7 @@ namespace Aitri.Tests
         public void Run_And_DryRun()
         {
             _host.Save("NAS", Path.Combine(_host.Root, "nas"));
-            MirrorWindow w = Open();
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
             Click(w.Parts.Run);
             Pump.Until(() => _host.Calls.Contains("run:NAS"));
@@ -250,7 +250,7 @@ namespace Aitri.Tests
         [AvaloniaFact]
         public void ReloadsWhenRunChanges()
         {
-            MirrorWindow w = Open();
+            TargetJobWindow w = Open();
             Assert.Empty(w.Rows);
             _host.Save("Neu", Path.Combine(_host.Root, "n"));
             _host.Raise("Neu");
@@ -263,7 +263,7 @@ namespace Aitri.Tests
         {
             string src = Path.Combine(_host.Root, "Daten", "Archiv");
             string dst = Path.Combine(_host.Root, "Stick", "Spiegel");
-            var d = new MirrorJobDialog(null, _host);
+            var d = new TargetJobDialog(null, _host);
             d.Show();
             var p = d.Parts;
             p.Name.Text = "Stick";
@@ -280,7 +280,7 @@ namespace Aitri.Tests
             _host.Folders.Enqueue(dst);
             Click(Find(d, "_Ordner als Ziel …"));
             Pump.Until(() => d.Draft.Targets.Count == 1);
-            Assert.Equal(("Spiegel", MirrorTargetKind.Local), (d.Draft.Targets[0].Name, d.Draft.Targets[0].Kind));
+            Assert.Equal(("Spiegel", JobTargetKind.Local), (d.Draft.Targets[0].Name, d.Draft.Targets[0].Kind));
 
             // täglich ohne gültige Uhrzeit
             p.Schedule.SelectedIndex = (int)ScheduleKind.DailyAt;
@@ -312,15 +312,15 @@ namespace Aitri.Tests
         {
             MirrorJob j = _host.Save("NAS", Path.Combine(_host.Root, "nas"));
             string id = j.Targets[0].Id;
-            _host.AccountList.Add(new MirrorAccount("Meine Dropbox", MirrorTargetKind.Dropbox, "dropbox-1a2b3c4d"));
-            var d = new MirrorJobDialog(j, _host);
+            _host.AccountList.Add(new CloudAccount("Meine Dropbox", JobTargetKind.Dropbox, "dropbox-1a2b3c4d"));
+            var d = new TargetJobDialog(j, _host);
             d.Show();
             Pump.Until(() => Find(d, "Clou_d-Ziel hinzufügen").IsEnabled);
             d.GetLogicalDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == L.T("z. B. Spiegel/Archiv")).Text = "/Spiegel/NAS/";
             Click(Find(d, "Clou_d-Ziel hinzufügen"));
             Pump.Until(() => d.Draft.Targets.Count == 2);
-            MirrorTarget cloud = d.Draft.Targets[1];
-            Assert.Equal(("Meine Dropbox", MirrorTargetKind.Dropbox, "dropbox-1a2b3c4d", "Spiegel/NAS"), (cloud.Name, cloud.Kind, cloud.Remote, cloud.Path));
+            JobTarget cloud = d.Draft.Targets[1];
+            Assert.Equal(("Meine Dropbox", JobTargetKind.Dropbox, "dropbox-1a2b3c4d", "Spiegel/NAS"), (cloud.Name, cloud.Kind, cloud.Remote, cloud.Path));
             d.Parts.Name.Text = "NAS neu";
             Click(d.Parts.Save);
             Pump.Until(() => !d.IsVisible);
@@ -334,7 +334,7 @@ namespace Aitri.Tests
         public void FullRun_RunsWithFullOption()
         {
             _host.Save("NAS", Path.Combine(_host.Root, "nas"));
-            MirrorWindow w = Open();
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Full.IsEnabled);
             Assert.DoesNotContain("Abgleichlauf", w.Parts.Detail.Text);
             Click(w.Parts.Full);
@@ -353,7 +353,7 @@ namespace Aitri.Tests
         {
             _host.Save("NAS", Path.Combine(_host.Root, "nas"));
             _host.Pending = true;
-            MirrorWindow w = Open();
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && (w.Parts.Detail.Text ?? "").Contains("nächste Lauf ist ein Abgleichlauf"));
             w.Close();
         }
@@ -364,7 +364,7 @@ namespace Aitri.Tests
         {
             _host.Save("NAS", Path.Combine(_host.Root, "nas"));
             _host.Busy.Add("NAS");
-            MirrorWindow w = Open();
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Cancel.IsEnabled);
             Assert.False(w.Parts.Run.IsEnabled);
             Click(w.Parts.Cancel);
@@ -378,10 +378,10 @@ namespace Aitri.Tests
 
         // ---------- Erstlauf-Bestätigung (R4) ----------
 
-        static MirrorConfirmDialog WaitConfirm(Window owner)
+        static TargetConfirmDialog WaitConfirm(Window owner)
         {
-            MirrorConfirmDialog? d = null;
-            Pump.Until(() => (d = owner.OwnedWindows.OfType<MirrorConfirmDialog>().FirstOrDefault(x => x.IsVisible)) != null);
+            TargetConfirmDialog? d = null;
+            Pump.Until(() => (d = owner.OwnedWindows.OfType<TargetConfirmDialog>().FirstOrDefault(x => x.IsVisible)) != null);
             return d!;
         }
 
@@ -391,11 +391,11 @@ namespace Aitri.Tests
             MirrorJob j = _host.Save("NAS", false, Path.Combine(_host.Root, "nas"), Path.Combine(_host.Root, "platte"));
             j.Confirm(j.Targets[1].Id, j.Fingerprint(j.Targets[1]));   // nur „platte“ ist schon bestätigt
             _host.Jobs.Save(j, "NAS");
-            _host.Preview = (job, t) => FakeMirrorHost.Ok(job, t, 3, 1, [.. Enumerable.Range(1, 25).Select(i => $"Docs/alt{i:00}.txt")]);
-            MirrorWindow w = Open();
+            _host.Preview = (job, t) => FakeTargetJobHost.Ok(job, t, 3, 1, [.. Enumerable.Range(1, 25).Select(i => $"Docs/alt{i:00}.txt")]);
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
             Click(w.Parts.Run);
-            MirrorConfirmDialog d = WaitConfirm(w);
+            TargetConfirmDialog d = WaitConfirm(w);
             Assert.Equal(["dry:NAS:nas"], _host.Calls);   // nur das unbestätigte Ziel, kein Abgleich
             Assert.False(w.Parts.Run.IsEnabled || w.Parts.Full.IsEnabled || w.Parts.DryRunButton.IsEnabled);   // kein zweiter Start dazwischen
             Assert.Equal("Bestätigen und _spiegeln", d.Parts.Confirm.Content);
@@ -421,10 +421,10 @@ namespace Aitri.Tests
         public void RunNow_Unconfirmed_Cancel_NothingStoredNothingRun()
         {
             _host.Save("NAS", false, Path.Combine(_host.Root, "nas"));
-            MirrorWindow w = Open();
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
             Click(w.Parts.Run);
-            MirrorConfirmDialog d = WaitConfirm(w);
+            TargetConfirmDialog d = WaitConfirm(w);
             Click(d.Parts.Cancel);
             Pump.Until(() => !d.IsVisible && w.Parts.Run.IsEnabled);
             Assert.DoesNotContain("run:NAS", _host.Calls);
@@ -437,14 +437,14 @@ namespace Aitri.Tests
         {
             _host.Save("NAS", false, Path.Combine(_host.Root, "nas"));
             _host.DryHangs = true;
-            MirrorWindow w = Open();
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
             Click(w.Parts.Run);
             Pump.Until(() => w.Parts.Cancel.IsEnabled);
             Assert.False(w.Parts.Run.IsEnabled);
             Click(w.Parts.Cancel);
             Pump.Until(() => (w.Parts.Status.Text ?? "").Contains("abgebrochen") && w.Parts.Run.IsEnabled);
-            Assert.DoesNotContain(w.OwnedWindows.OfType<MirrorConfirmDialog>(), x => x.IsVisible);
+            Assert.DoesNotContain(w.OwnedWindows.OfType<TargetConfirmDialog>(), x => x.IsVisible);
             Assert.DoesNotContain("run:NAS", _host.Calls);
             Assert.Equal("", _host.Load("NAS").Targets[0].Confirmed);
             w.Close();
@@ -461,10 +461,10 @@ namespace Aitri.Tests
                 k.Targets[0].Path = Path.Combine(_host.Root, "anders");
                 _host.Jobs.Save(k, "NAS");
             };
-            MirrorWindow w = Open();
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
             Click(w.Parts.Run);
-            MirrorConfirmDialog d = WaitConfirm(w);
+            TargetConfirmDialog d = WaitConfirm(w);
             Click(d.Parts.Confirm);
             Pump.Until(() => (w.Parts.Status.Text ?? "").Contains("seit dem Probelauf geändert"));
             Assert.DoesNotContain("run:NAS", _host.Calls);
@@ -477,11 +477,11 @@ namespace Aitri.Tests
         public void RunNow_DryRunFailed_CannotConfirm()
         {
             _host.Save("NAS", false, Path.Combine(_host.Root, "nas"));
-            _host.Preview = (job, t) => new MirrorPreview(t.Id, t.Name, job.Fingerprint(t), "Ziel nicht erreichbar", false, 0, 0, 0, [], []);
-            MirrorWindow w = Open();
+            _host.Preview = (job, t) => new TargetPreview(t.Id, t.Name, job.Fingerprint(t), "Ziel nicht erreichbar", false, 0, 0, 0, [], []);
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
             Click(w.Parts.Run);
-            MirrorConfirmDialog d = WaitConfirm(w);
+            TargetConfirmDialog d = WaitConfirm(w);
             Assert.False(d.Parts.Confirm.IsEnabled);
             Assert.Contains("Ziel nicht erreichbar", string.Join("\n", d.Texts));
             Click(d.Parts.Cancel);
@@ -495,10 +495,10 @@ namespace Aitri.Tests
         public void FullRun_Unconfirmed_FullDryRun_ThenFullRun()
         {
             _host.Save("NAS", false, Path.Combine(_host.Root, "nas"));
-            MirrorWindow w = Open();
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Full.IsEnabled);
             Click(w.Parts.Full);
-            MirrorConfirmDialog d = WaitConfirm(w);
+            TargetConfirmDialog d = WaitConfirm(w);
             Assert.Equal(["dry:NAS:full:nas"], _host.Calls);
             Click(d.Parts.Confirm);
             Pump.Until(() => _host.Calls.Contains("run:NAS:full"));
@@ -515,9 +515,9 @@ namespace Aitri.Tests
             j.Targets[1].Path = Path.Combine(_host.Root, "platte-neu");   // nach der Bestätigung geändert
             _host.Jobs.Save(j, "NAS");
             _host.Save("Fertig", Path.Combine(_host.Root, "fertig"));
-            MirrorWindow w = Open();
+            TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 2);
-            MirrorRow nas = w.Rows.Single(r => r.Job.Name == "NAS");
+            TargetJobRow nas = w.Rows.Single(r => r.Job.Name == "NAS");
             Assert.Equal(["nas: nicht bestätigt", "platte: nicht bestätigt"], nas.Unconfirmed.Select(u => u.Text));
             Assert.Contains("Neues Ziel", nas.Unconfirmed[0].Why);
             Assert.Contains("geändert", nas.Unconfirmed[1].Why);
@@ -539,10 +539,10 @@ namespace Aitri.Tests
             var j = new MirrorJob
             {
                 Name = "Doppelt",
-                Sources = [new MirrorSource { Path = Path.Combine(_host.Root, "Quelle"), Name = "Quelle" }],
-                Targets = [new MirrorTarget { Name = "NAS", Path = Path.Combine(_host.Root, "a") }, new MirrorTarget { Name = " nas", Path = Path.Combine(_host.Root, "b") }],
+                Sources = [new JobSource { Path = Path.Combine(_host.Root, "Quelle"), Name = "Quelle" }],
+                Targets = [new JobTarget { Name = "NAS", Path = Path.Combine(_host.Root, "a") }, new JobTarget { Name = " nas", Path = Path.Combine(_host.Root, "b") }],
             };
-            var d = new MirrorJobDialog(j, _host);
+            var d = new TargetJobDialog(j, _host);
             d.Show();
             Click(d.Parts.Save);
             Pump.Until(() => (d.Parts.Error.Text ?? "").Length > 0);
@@ -556,7 +556,7 @@ namespace Aitri.Tests
         public void Dialog_ShowsConfirmationPerTarget()
         {
             MirrorJob j = _host.Save("NAS", Path.Combine(_host.Root, "nas"));
-            var d = new MirrorJobDialog(j, _host);
+            var d = new TargetJobDialog(j, _host);
             d.Show();
             Assert.EndsWith("– bestätigt", Assert.Single(d.Parts.Targets.ItemsSource!.Cast<string>()));
             _host.Folders.Enqueue(Path.Combine(_host.Root, "Mehr"));
@@ -570,9 +570,9 @@ namespace Aitri.Tests
         public void ConfirmDialog_TextsAndKeys_English()
         {
             L.Init("en");
-            var t = new MirrorTarget { Name = "NAS", Path = "x" };
+            var t = new JobTarget { Name = "NAS", Path = "x" };
             var job = new MirrorJob { Targets = [t] };
-            var d = new MirrorConfirmDialog("Job", [FakeMirrorHost.Ok(job, t, 2, 0, ["Docs/x.txt"])]);
+            var d = new TargetConfirmDialog("Job", [FakeTargetJobHost.Ok(job, t, 2, 0, ["Docs/x.txt"])]);
             Assert.Equal("Confirm and _mirror", d.Parts.Confirm.Content);
             Assert.Equal("Can_cel", d.Parts.Cancel.Content);
             Assert.True(d.Parts.Cancel.IsCancel);
@@ -580,7 +580,7 @@ namespace Aitri.Tests
             Assert.Contains("Docs/x.txt", string.Join("\n", d.Texts));
         }
 
-        static FakeLogin Login(params (MirrorLoginPhase, string[], bool)[] steps)
+        static FakeLogin Login(params (AccountLoginPhase, string[], bool)[] steps)
         {
             var l = new FakeLogin();
             foreach (var s in steps) l.Script.Enqueue(s);
@@ -590,13 +590,13 @@ namespace Aitri.Tests
         [AvaloniaFact]
         public void AccountDialog_NewDropbox_AutoBrowserThenQuestion_Done()
         {
-            FakeLogin l = Login((MirrorLoginPhase.Auto, [], true), (MirrorLoginPhase.Ask, ["a", "b"], false), (MirrorLoginPhase.Done, [], false));
+            FakeLogin l = Login((AccountLoginPhase.Auto, [], true), (AccountLoginPhase.Ask, ["a", "b"], false), (AccountLoginPhase.Done, [], false));
             _host.Logins.Enqueue(l);
-            _host.AccountList.Add(new MirrorAccount("Dropbox", MirrorTargetKind.Dropbox, "dropbox-1"));
+            _host.AccountList.Add(new CloudAccount("Dropbox", JobTargetKind.Dropbox, "dropbox-1"));
             var owner = new Window();
             owner.Show();
-            var d = new MirrorAccountDialog(_host, null, _host.AccountList);
-            Task<MirrorAccount?> result = d.ShowDialog<MirrorAccount?>(owner);
+            var d = new AccountDialog(_host, null, _host.AccountList);
+            Task<CloudAccount?> result = d.ShowDialog<CloudAccount?>(owner);
             Pump.Until(() => d.IsVisible);
             Assert.Equal("Dropbox 2", d.Parts.Name.Text);   // freier Name
             Click(d.Parts.Login);
@@ -606,7 +606,7 @@ namespace Aitri.Tests
             d.Parts.Choice.SelectedIndex = 0;
             Click(d.Parts.Next);
             Pump.Until(() => result.IsCompleted);
-            Assert.Equal(new MirrorAccount("Dropbox 2", MirrorTargetKind.Dropbox, "remote-neu"), result.Result);
+            Assert.Equal(new CloudAccount("Dropbox 2", JobTargetKind.Dropbox, "remote-neu"), result.Result);
             Assert.Equal([null, "a"], l.Answers);
             Assert.Contains("login:Dropbox:Dropbox 2::", _host.Calls);
             Assert.False(l.CleanedUp);
@@ -616,11 +616,11 @@ namespace Aitri.Tests
         [AvaloniaFact]
         public void AccountDialog_Google_PassesOwnClientId()
         {
-            _host.Logins.Enqueue(Login((MirrorLoginPhase.Done, [], false)));
+            _host.Logins.Enqueue(Login((AccountLoginPhase.Done, [], false)));
             var owner = new Window();
             owner.Show();
-            var d = new MirrorAccountDialog(_host, null, []);
-            Task<MirrorAccount?> result = d.ShowDialog<MirrorAccount?>(owner);
+            var d = new AccountDialog(_host, null, []);
+            Task<CloudAccount?> result = d.ShowDialog<CloudAccount?>(owner);
             Pump.Until(() => d.IsVisible);
             d.Parts.Kind.SelectedIndex = 2;
             Assert.Equal("Google Drive", d.Parts.Name.Text);
@@ -639,12 +639,12 @@ namespace Aitri.Tests
         [AvaloniaFact]
         public void AccountDialog_Failed_CleansUp_OffersRetry()
         {
-            FakeLogin l = Login((MirrorLoginPhase.Failed, [], false));
+            FakeLogin l = Login((AccountLoginPhase.Failed, [], false));
             _host.Logins.Enqueue(l);
             var owner = new Window();
             owner.Show();
-            var d = new MirrorAccountDialog(_host, null, []);
-            Task<MirrorAccount?> result = d.ShowDialog<MirrorAccount?>(owner);
+            var d = new AccountDialog(_host, null, []);
+            Task<CloudAccount?> result = d.ShowDialog<CloudAccount?>(owner);
             Pump.Until(() => d.IsVisible);
             Click(d.Parts.Login);
             Pump.Until(() => l.CleanedUp && d.Parts.Login.IsVisible);
@@ -660,13 +660,13 @@ namespace Aitri.Tests
         [AvaloniaFact]
         public void AccountDialog_CancelWhileWaitingForBrowser_CleansUp()
         {
-            FakeLogin l = Login((MirrorLoginPhase.Auto, [], true), (MirrorLoginPhase.Done, [], false));
+            FakeLogin l = Login((AccountLoginPhase.Auto, [], true), (AccountLoginPhase.Done, [], false));
             l.Gate = new ManualResetEventSlim(false);
             _host.Logins.Enqueue(l);
             var owner = new Window();
             owner.Show();
-            var d = new MirrorAccountDialog(_host, null, []);
-            Task<MirrorAccount?> result = d.ShowDialog<MirrorAccount?>(owner);
+            var d = new AccountDialog(_host, null, []);
+            Task<CloudAccount?> result = d.ShowDialog<CloudAccount?>(owner);
             Pump.Until(() => d.IsVisible);
             Click(d.Parts.Login);
             Pump.Until(() => (d.Parts.Status.Text ?? "").Contains("Browser") && d.Busy != null);
@@ -681,12 +681,12 @@ namespace Aitri.Tests
         [AvaloniaFact]
         public void AccountDialog_Relogin_StartsAtOnce()
         {
-            var acc = new MirrorAccount("OneDrive privat", MirrorTargetKind.OneDrive, "onedrive-1");
-            _host.Logins.Enqueue(Login((MirrorLoginPhase.Done, [], false)));
+            var acc = new CloudAccount("OneDrive privat", JobTargetKind.OneDrive, "onedrive-1");
+            _host.Logins.Enqueue(Login((AccountLoginPhase.Done, [], false)));
             var owner = new Window();
             owner.Show();
-            var d = new MirrorAccountDialog(_host, acc, [acc]);
-            Task<MirrorAccount?> result = d.ShowDialog<MirrorAccount?>(owner);
+            var d = new AccountDialog(_host, acc, [acc]);
+            Task<CloudAccount?> result = d.ShowDialog<CloudAccount?>(owner);
             Pump.Until(() => result.IsCompleted);
             Assert.Equal(acc, result.Result);
             Assert.Contains("relogin:OneDrive privat", _host.Calls);
@@ -698,11 +698,11 @@ namespace Aitri.Tests
         {
             var owner = new Window();
             owner.Show();
-            var w = new MirrorAccountsWindow(_host);
+            var w = new AccountsWindow(_host);
             _ = w.ShowDialog(owner);
             Pump.Until(() => w.IsVisible);
             Assert.False(w.Parts.Relogin.IsEnabled);
-            _host.AccountList.Add(new MirrorAccount("Dropbox", MirrorTargetKind.Dropbox, "dropbox-1"));
+            _host.AccountList.Add(new CloudAccount("Dropbox", JobTargetKind.Dropbox, "dropbox-1"));
             _ = w.LoadAsync("dropbox-1");
             Pump.Until(() => w.Accounts.Count == 1);
             Assert.Equal(0, w.Parts.List.SelectedIndex);
@@ -714,8 +714,8 @@ namespace Aitri.Tests
         [Fact]
         public void FreeName_Numbers()
         {
-            Assert.Equal("Dropbox", MirrorAccountDialog.FreeName("Dropbox", ["OneDrive"]));
-            Assert.Equal("Dropbox 3", MirrorAccountDialog.FreeName("Dropbox", ["dropbox", "Dropbox 2"]));
+            Assert.Equal("Dropbox", AccountDialog.FreeName("Dropbox", ["OneDrive"]));
+            Assert.Equal("Dropbox 3", AccountDialog.FreeName("Dropbox", ["dropbox", "Dropbox 2"]));
         }
 
         static Button Find(Control root, string text) =>

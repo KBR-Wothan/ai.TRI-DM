@@ -17,11 +17,11 @@ using Avalonia.Threading;
 namespace Aitri.Views
 {
     /// <summary>Eine Zeile der Liste: der Job, sein Zustand, Stand je Ziel, läuft er gerade.</summary>
-    public sealed record MirrorRow(MirrorJob Job, JobStatus? Status, IReadOnlyList<MirrorTargetState> Targets, bool Busy, bool FullPending = false)
+    public sealed record TargetJobRow(TargetJob Job, JobStatus? Status, IReadOnlyList<TargetRunState> Targets, bool Busy, bool FullPending = false)
     {
         /// <summary>Die Ziele, die vor dem nächsten echten Lauf bestätigt werden müssen (R4) – ein Lauf ohne Fenster lässt sie aus.</summary>
-        public IReadOnlyList<MirrorUnconfirmed> Unconfirmed { get; } = Job.Targets.Where(t => !Job.IsConfirmed(t))
-            .Select(t => new MirrorUnconfirmed(t.Id, MirrorJob.DisplayName(t), t.Confirmed.Length > 0)).ToList();
+        public IReadOnlyList<TargetUnconfirmed> Unconfirmed { get; } = Job.Targets.Where(t => !Job.IsConfirmed(t))
+            .Select(t => new TargetUnconfirmed(t.Id, TargetJob.DisplayName(t), t.Confirmed.Length > 0)).ToList();
 
         /// <summary>Kopfzeile: Name, bei einem Lauf „läuft …“.</summary>
         public string Head => Busy ? L.F("{0} – läuft …", Job.Name) : Job.Name;
@@ -55,7 +55,7 @@ namespace Aitri.Views
     }
 
     /// <summary>Ein noch nicht bestätigtes Ziel (R4): neu (nie bestätigt) oder seit der Bestätigung an Ort bzw. Quellen geändert.</summary>
-    public sealed record MirrorUnconfirmed(string TargetId, string Name, bool Changed)
+    public sealed record TargetUnconfirmed(string TargetId, string Name, bool Changed)
     {
         /// <summary>Kurz für die Liste.</summary>
         public string Text => L.F("{0}: nicht bestätigt", Name);
@@ -69,16 +69,16 @@ namespace Aitri.Views
 
     /// <summary>
     /// „Daten verteilen › Spiegeln“ (Plan U4): die Spiegel-Jobs mit letztem Lauf und Zeitplan, darunter der Stand je Ziel. Neu, Bearbeiten
-    /// (<see cref="MirrorJobDialog"/>), Jetzt ausführen und Abgleichlauf (Lauf mit Laufoptionen in diesem Prozess über die Warteschlange, E18:
+    /// (<see cref="TargetJobDialog"/>), Jetzt ausführen und Abgleichlauf (Lauf mit Laufoptionen in diesem Prozess über die Warteschlange, E18:
     /// Fortschritt dort, „Abbrechen“ bricht ihn ab), Probelauf (zeigt, was ein Lauf täte, ohne etwas zu ändern; abbrechbar), Löschen, Protokoll und
     /// Zielordner öffnen. Die Liste folgt den Läufen von selbst.
     /// Erstlauf-Bestätigung (R4): Hat der Job unbestätigte Ziele, starten „Jetzt ausführen“ und „Abgleichlauf“ zuerst einen Probelauf für sie
-    /// und zeigen <see cref="MirrorConfirmDialog"/>; erst nach „Bestätigen“ wird der Fingerabdruck gespeichert (nur wenn er noch dem des
+    /// und zeigen <see cref="TargetConfirmDialog"/>; erst nach „Bestätigen“ wird der Fingerabdruck gespeichert (nur wenn er noch dem des
     /// Probelaufs entspricht) und der Lauf gestartet. Die Liste nennt unbestätigte Ziele mit Grund.
     /// </summary>
-    public sealed class MirrorWindow : Window
+    public sealed class TargetJobWindow : Window
     {
-        readonly IMirrorHost _host;
+        readonly ITargetJobHost _host;
         readonly ListBox _list = new();
         readonly TextBlock _detail = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 36 };
         readonly TextBox _dry = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, FontFamily = new FontFamily(@"Consolas, Menlo, monospace"), IsVisible = false, Height = 220 };
@@ -94,7 +94,7 @@ namespace Aitri.Views
         readonly Button _log = new() { Content = L.T("Pr_otokoll öffnen") };
         readonly Button _target = new() { Content = L.T("_Ziel öffnen") };
         readonly Button _close = new() { Content = L.T("_Schließen") };
-        IReadOnlyList<MirrorRow> _rows = [];
+        IReadOnlyList<TargetJobRow> _rows = [];
         CancellationTokenSource? _dryCts;
         // Läufe im Infobereich-Prozess melden sich hier nicht: die Liste liest sich deshalb auch regelmäßig neu
         readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(15) };
@@ -102,7 +102,7 @@ namespace Aitri.Views
         // ein Start von Hand läuft (Laden, Probelauf, Bestätigung, Speichern, Starten): kein zweiter Klick dazwischen
         bool _starting;
 
-        public MirrorWindow(IMirrorHost host)
+        public TargetJobWindow(ITargetJobHost host)
         {
             _host = host ?? throw new ArgumentNullException(nameof(host));
             Title = L.T("Spiegeln (Daten verteilen)");
@@ -114,14 +114,14 @@ namespace Aitri.Views
             if (Application.Current?.TryFindResource(@"AitriWindowBackground", out object? bg) == true && bg is IBrush b) Background = b;
 
             AutomationProperties.SetName(_list, L.T("Spiegel-Jobs"));
-            _list.ItemTemplate = new FuncDataTemplate<MirrorRow>((r, _) =>
+            _list.ItemTemplate = new FuncDataTemplate<TargetJobRow>((r, _) =>
             {
                 var s = new StackPanel { Margin = new Thickness(2, 3) };
                 if (r == null) return s;
                 s.Children.Add(new TextBlock { Text = r.Head, FontWeight = FontWeight.SemiBold });
                 s.Children.Add(new TextBlock { Text = r.Route, TextTrimming = TextTrimming.CharacterEllipsis });
                 s.Children.Add(new TextBlock { Text = r.Last, FontSize = 12, Classes = { "muted" } });
-                foreach (MirrorUnconfirmed u in r.Unconfirmed)
+                foreach (TargetUnconfirmed u in r.Unconfirmed)
                 {
                     var mark = new TextBlock { Text = u.Text, FontSize = 12, Foreground = Brushes.Firebrick, TextWrapping = TextWrapping.Wrap };
                     ToolTip.SetTip(mark, u.Why);
@@ -143,7 +143,7 @@ namespace Aitri.Views
             _run.Click += async (_, _) => await RunAsync();
             _dryRun.Click += async (_, _) => await DryRunAsync();
             _full.Click += async (_, _) => await FullRunAsync();
-            _accounts.Click += async (_, _) => await new MirrorAccountsWindow(_host).ShowDialog(this);
+            _accounts.Click += async (_, _) => await new AccountsWindow(_host).ShowDialog(this);
             _cancel.Click += (_, _) => CancelClicked();
             _delete.Click += async (_, _) => await DeleteAsync();
             _log.Click += (_, _) => OpenLog();
@@ -183,7 +183,7 @@ namespace Aitri.Views
         }
 
         /// <summary>Nur für Tests: die Zeilen und Bedienelemente.</summary>
-        internal IReadOnlyList<MirrorRow> Rows => _rows;
+        internal IReadOnlyList<TargetJobRow> Rows => _rows;
 
         internal (ListBox List, TextBlock Detail, TextBox DryRun, TextBlock Status, Button Run, Button DryRunButton, Button Delete, Button Full, Button Cancel) Parts
             => (_list, _detail, _dry, _status, _run, _dryRun, _delete, _full, _cancel);
@@ -193,7 +193,7 @@ namespace Aitri.Views
 
         void OnRunChanged(string name) => Dispatcher.UIThread.Post(() => { if (!_closed) _ = ReloadAsync(); });
 
-        MirrorRow? Selected => _list.SelectedItem as MirrorRow;
+        TargetJobRow? Selected => _list.SelectedItem as TargetJobRow;
 
         /// <summary>Liest die Spiegel-Jobs mit Zustand und Stand je Ziel neu (im Hintergrund); die Wahl bleibt auf demselben Job.</summary>
         public async Task ReloadAsync(Guid? select = null)
@@ -211,10 +211,10 @@ namespace Aitri.Views
                     _reload = false;
                     Guid? keep = select ?? Selected?.Job.Id;
                     JobStore store = _host.Jobs;
-                    IReadOnlyList<MirrorRow> rows;
+                    IReadOnlyList<TargetJobRow> rows;
                     try
                     {
-                        rows = await Task.Run(() => store.All().OfType<MirrorJob>().Select(j => new MirrorRow(j, Status(store, j), History(j), _host.IsBusy(j.Name), FullPending(j))).ToList());
+                        rows = await Task.Run(() => store.All().OfType<MirrorJob>().Select(j => new TargetJobRow(j, Status(store, j), History(j), _host.IsBusy(j.Name), FullPending(j))).ToList());
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
@@ -238,19 +238,19 @@ namespace Aitri.Views
             }
         }
 
-        static JobStatus? Status(JobStore store, MirrorJob j)
+        static JobStatus? Status(JobStore store, TargetJob j)
         {
             try { return JobStatus.Load(store.DirOf(j.Name)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
         }
 
-        IReadOnlyList<MirrorTargetState> History(MirrorJob j)
+        IReadOnlyList<TargetRunState> History(TargetJob j)
         {
             try { return _host.History(j); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
         }
 
-        bool FullPending(MirrorJob j)
+        bool FullPending(TargetJob j)
         {
             try { return _host.FullPending(j); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
@@ -265,12 +265,12 @@ namespace Aitri.Views
                 return;
             }
             var lines = new List<string>();
-            foreach (MirrorTarget t in r.Job.Targets)
+            foreach (JobTarget t in r.Job.Targets)
             {
-                MirrorTargetState? s = r.Targets.FirstOrDefault(x => x.TargetId == t.Id);
+                TargetRunState? s = r.Targets.FirstOrDefault(x => x.TargetId == t.Id);
                 string line = s == null
-                    ? L.F("{0}: noch nie gespiegelt", MirrorJobDialog.TargetText(t))
-                    : L.F("{0}: {1} ({2})", MirrorJobDialog.TargetText(t), s.Result,
+                    ? L.F("{0}: noch nie gespiegelt", TargetJobDialog.TargetText(t))
+                    : L.F("{0}: {1} ({2})", TargetJobDialog.TargetText(t), s.Result,
                         s.When is DateTime w ? w.ToString("g", CultureInfo.CurrentCulture) : "–");
                 if (r.Unconfirmed.FirstOrDefault(u => u.TargetId == t.Id) is { } open) line = L.F("{0} – nicht bestätigt: {1}", line, open.Why);
                 lines.Add(line);
@@ -301,7 +301,7 @@ namespace Aitri.Views
         /// <summary>Neuer Job (auch über <c>mirror.new</c>): Dialog, danach die Liste mit ihm gewählt.</summary>
         public async Task NewAsync()
         {
-            MirrorJob? j = await new MirrorJobDialog(null, _host).ShowDialog<MirrorJob?>(this);
+            TargetJob? j = await new TargetJobDialog(null, _host).ShowDialog<TargetJob?>(this);
             if (j == null) return;
             ShowStatus(L.F("„{0}“ gespeichert.", j.Name), false);
             await ReloadAsync(j.Id);
@@ -310,7 +310,7 @@ namespace Aitri.Views
         async Task EditAsync()
         {
             if (Selected is not { } r || r.Busy) return;
-            MirrorJob? j = await new MirrorJobDialog(r.Job, _host).ShowDialog<MirrorJob?>(this);
+            TargetJob? j = await new TargetJobDialog(r.Job, _host).ShowDialog<TargetJob?>(this);
             if (j == null) return;
             ShowStatus(L.F("„{0}“ gespeichert.", j.Name), false);
             await ReloadAsync(j.Id);
@@ -351,7 +351,7 @@ namespace Aitri.Views
             }
         }
 
-        async Task StartCoreAsync(MirrorRow r, bool full)
+        async Task StartCoreAsync(TargetJobRow r, bool full)
         {
             JobStore store = _host.Jobs;
             MirrorJob? job;
@@ -368,22 +368,22 @@ namespace Aitri.Views
                 await ReloadAsync();
                 return;
             }
-            IReadOnlyList<MirrorTarget> open = job.Problem() == null ? job.Unconfirmed() : [];
+            IReadOnlyList<JobTarget> open = job.Problem() == null ? job.Unconfirmed() : [];
             if (open.Count > 0 && !await ConfirmFirstRunAsync(store, job, open, full)) return;
             await _host.StartRunAsync(job.Name, full ? new JobRunOptions(Full: true) : JobRunOptions.Default);
             await ReloadAsync();
         }
 
         /// <summary>
-        /// Probelauf der unbestätigten Ziele, dann <see cref="MirrorConfirmDialog"/>. Bestätigt: die Fingerabdrücke der Ziele mit gelungenem
+        /// Probelauf der unbestätigten Ziele, dann <see cref="TargetConfirmDialog"/>. Bestätigt: die Fingerabdrücke der Ziele mit gelungenem
         /// Probelauf speichern – nur, wenn jeder noch dem gespeicherten Job entspricht (E15). true = jetzt laufen lassen.
         /// </summary>
-        async Task<bool> ConfirmFirstRunAsync(JobStore store, MirrorJob job, IReadOnlyList<MirrorTarget> open, bool full)
+        async Task<bool> ConfirmFirstRunAsync(JobStore store, TargetJob job, IReadOnlyList<JobTarget> open, bool full)
         {
-            IReadOnlyList<MirrorPreview>? previews = await PreviewAsync(job, open.Select(t => t.Id).ToList(), full);
+            IReadOnlyList<TargetPreview>? previews = await PreviewAsync(job, open.Select(t => t.Id).ToList(), full);
             if (previews == null || _closed) return false;
             ShowStatus(L.T("Probelauf fertig – bitte bestätigen."), false);
-            bool yes = await new MirrorConfirmDialog(job.Name, previews).ShowDialog<bool>(this);
+            bool yes = await new TargetConfirmDialog(job.Name, previews).ShowDialog<bool>(this);
             if (!yes)
             {
                 ShowStatus(L.T("Nicht bestätigt – es wurde nichts gespiegelt."), false);
@@ -398,7 +398,7 @@ namespace Aitri.Views
         }
 
         /// <summary>Speichert die Bestätigung (Fingerabdruck des Probelaufs) der Ziele auf dem frisch gelesenen Job; Fehlertext oder null.</summary>
-        internal static string? StoreConfirmation(JobStore store, Guid jobId, IReadOnlyList<MirrorPreview> confirmed)
+        internal static string? StoreConfirmation(JobStore store, Guid jobId, IReadOnlyList<TargetPreview> confirmed)
         {
             bool stale = false;
             try
@@ -430,7 +430,7 @@ namespace Aitri.Views
         /// <summary>
         /// Probelauf mit Fortschritt und Abbruch; zeigt seine Zeilen im Fenster. null = abgebrochen oder gescheitert (Grund in der Statuszeile).
         /// </summary>
-        async Task<IReadOnlyList<MirrorPreview>?> PreviewAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full)
+        async Task<IReadOnlyList<TargetPreview>?> PreviewAsync(TargetJob job, IReadOnlyCollection<string>? targets, bool full)
         {
             using var cts = new CancellationTokenSource();
             _dryCts = cts;
@@ -444,7 +444,7 @@ namespace Aitri.Views
             timer.Start();
             try
             {
-                IReadOnlyList<MirrorPreview> previews = await _host.DryRunAsync(job, targets, full, t => progress = t, cts.Token);
+                IReadOnlyList<TargetPreview> previews = await _host.DryRunAsync(job, targets, full, t => progress = t, cts.Token);
                 if (_closed) return null;
                 _dry.Text = string.Join(Environment.NewLine, previews.SelectMany(x => x.Lines));
                 if (!cts.IsCancellationRequested) return previews;
@@ -495,7 +495,7 @@ namespace Aitri.Views
         void OpenLog()
         {
             if (Selected is not { } r) return;
-            foreach (MirrorTarget t in r.Job.Targets)
+            foreach (JobTarget t in r.Job.Targets)
                 if (r.Targets.FirstOrDefault(x => x.TargetId == t.Id)?.LogPath is { } log)
                 {
                     _host.Open(log);

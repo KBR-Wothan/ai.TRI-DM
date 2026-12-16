@@ -20,12 +20,12 @@ namespace Aitri.Views
     /// Spiegel-Jobs) und schreibt die Job-Datei; das Ergebnis (<see cref="ShowDialog{TResult}(Window)"/>) ist der gespeicherte Job, null = abgebrochen.
     /// Die Ids der Ziele bleiben beim Bearbeiten gleich (sie binden den Zielordner an den Job).
     /// </summary>
-    public sealed class MirrorJobDialog : Window
+    public sealed class TargetJobDialog : Window
     {
         const string TimeFormat = @"HH\:mm";
 
-        readonly IMirrorHost _host;
-        readonly MirrorJob _draft;
+        readonly ITargetJobHost _host;
+        readonly TargetJob _draft;
         readonly string? _oldName;
         readonly TextBox _name = new() { Width = 360, HorizontalAlignment = HorizontalAlignment.Left };
         readonly ListBox _sources = new() { Height = 96 };
@@ -45,15 +45,15 @@ namespace Aitri.Views
         readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Firebrick, MinHeight = 18 };
         readonly Button _save = new() { Content = L.T("_Speichern"), IsDefault = true, Classes = { "accent" } };
         readonly Button _addCloud = new() { Content = L.T("Clou_d-Ziel hinzufügen") };
-        IReadOnlyList<MirrorAccount> _accounts = [];
+        IReadOnlyList<CloudAccount> _accounts = [];
         bool _saving;
 
         /// <summary><paramref name="job"/> null = neuer Job; sonst wird eine Kopie bearbeitet.</summary>
-        public MirrorJobDialog(MirrorJob? job, IMirrorHost host)
+        public TargetJobDialog(TargetJob? job, ITargetJobHost host)
         {
             _host = host ?? throw new ArgumentNullException(nameof(host));
             _oldName = job?.Name;
-            _draft = job == null ? new MirrorJob() : job.Clone();
+            _draft = job == null ? new MirrorJob() : job.CloneJob();
             Title = job == null ? L.T("Neuer Spiegel-Job") : L.F("Spiegel-Job „{0}“", job.Name);
             Width = 760;
             Height = 760;
@@ -96,7 +96,7 @@ namespace Aitri.Views
             ToolTip.SetTip(accounts, L.T("Cloud-Konten einrichten, neu anmelden oder abmelden"));
             accounts.Click += async (_, _) =>
             {
-                await new MirrorAccountsWindow(_host).ShowDialog(this);
+                await new AccountsWindow(_host).ShowDialog(this);
                 await LoadAccountsAsync();
             };
             p.Children.Add(Buttons(_account, _cloudPath, _addCloud, accounts));
@@ -148,7 +148,7 @@ namespace Aitri.Views
             => (_name, _sources, _targets, _schedule, _at, _error, _save, _excludes);
 
         /// <summary>Nur für Tests: der bearbeitete Entwurf.</summary>
-        internal MirrorJob Draft => _draft;
+        internal TargetJob Draft => _draft;
 
         void Fill()
         {
@@ -174,16 +174,16 @@ namespace Aitri.Views
         }
 
         /// <summary>Anzeige eines Ziels: Name, Art und Ort.</summary>
-        internal static string TargetText(MirrorTarget t) => t.IsCloud
+        internal static string TargetText(JobTarget t) => t.IsCloud
             ? L.F("{0} ({1}: {2})", t.Name, KindText(t.Kind), t.Path.Length == 0 ? "/" : t.Path)
             : L.F("{0} ({1}: {2})", t.Name, KindText(t.Kind), t.Path);
 
-        internal static string KindText(MirrorTargetKind k) => k switch
+        internal static string KindText(JobTargetKind k) => k switch
         {
-            MirrorTargetKind.Network => L.T("Netz"),
-            MirrorTargetKind.Dropbox => @"Dropbox",
-            MirrorTargetKind.OneDrive => @"OneDrive",
-            MirrorTargetKind.GoogleDrive => @"Google Drive",
+            JobTargetKind.Network => L.T("Netz"),
+            JobTargetKind.Dropbox => @"Dropbox",
+            JobTargetKind.OneDrive => @"OneDrive",
+            JobTargetKind.GoogleDrive => @"Google Drive",
             _ => L.T("Ordner"),
         };
 
@@ -219,7 +219,7 @@ namespace Aitri.Views
                 ShowError(L.F("Die Quelle „{0}“ ist schon eingetragen.", path));
                 return;
             }
-            _draft.Sources.Add(new MirrorSource { Path = path, Name = _host.SourceName(path, _draft.Sources.Select(s => s.Name)) });
+            _draft.Sources.Add(new JobSource { Path = path, Name = _host.SourceName(path, _draft.Sources.Select(s => s.Name)) });
             ShowLists();
             _sources.SelectedIndex = _draft.Sources.Count - 1;
             ShowError(null);
@@ -229,10 +229,10 @@ namespace Aitri.Views
         {
             string? path = await _host.PickFolderAsync(this, L.T("Zielordner wählen"));
             if (string.IsNullOrWhiteSpace(path)) return;
-            AddTarget(new MirrorTarget
+            AddTarget(new JobTarget
             {
                 Name = TargetName(path),
-                Kind = path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal) ? MirrorTargetKind.Network : MirrorTargetKind.Local,
+                Kind = path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal) ? JobTargetKind.Network : JobTargetKind.Local,
                 Path = path,
             });
         }
@@ -240,13 +240,13 @@ namespace Aitri.Views
         void AddCloudTarget()
         {
             if (_account.SelectedIndex < 0 || _account.SelectedIndex >= _accounts.Count) return;
-            MirrorAccount a = _accounts[_account.SelectedIndex];
+            CloudAccount a = _accounts[_account.SelectedIndex];
             string path = (_cloudPath.Text ?? "").Trim().Replace('\\', '/').Trim('/');
-            AddTarget(new MirrorTarget { Name = a.Name, Kind = a.Kind, Remote = a.Remote, Path = path });
+            AddTarget(new JobTarget { Name = a.Name, Kind = a.Kind, Remote = a.Remote, Path = path });
             _cloudPath.Text = "";
         }
 
-        void AddTarget(MirrorTarget t)
+        void AddTarget(JobTarget t)
         {
             var taken = _draft.Targets.Select(x => x.Name).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
             string name = t.Name.Length > 0 ? t.Name : L.T("Ziel");
@@ -307,7 +307,7 @@ namespace Aitri.Views
             _save.IsEnabled = false;
             try
             {
-                MirrorJob j = _draft;
+                TargetJob j = _draft;
                 JobStore store = _host.Jobs;
                 string? oldName = _oldName;
                 string? error = await Task.Run(() =>

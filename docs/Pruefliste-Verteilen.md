@@ -2,8 +2,8 @@
 
 Nur unter Windows. Spiegeln **löscht am Ziel**, was in der Quelle fehlt: nur mit Testordnern und leeren Zielordnern prüfen.
 
-**Vorbereitung:** `tools\get-rclone.ps1` (rclone in `tools\`), dann `tools\test.ps1` – alle Tests grün (insbesondere `MirrorJobRunnerTests`,
-`MirrorJobRunnerRequestTests`, `MirrorJobTests`, `MirrorUiTests`, `CommandLineCliTests`, `DialogButtonTests`). Testordner `C:\Test\Quelle`
+**Vorbereitung:** `tools\get-rclone.ps1` (rclone in `tools\`), dann `tools\test.ps1` – alle Tests grün (insbesondere `TargetJobRunnerTests`,
+`TargetJobRunnerRequestTests`, `MirrorJobTests`, `MirrorUiTests`, `CommandLineCliTests`, `DialogButtonTests`). Testordner `C:\Test\Quelle`
 mit einigen Dateien und Unterordnern, leerer Ordner `C:\Test\Ziel`, wenn möglich ein Netzordner und ein Test-Konto bei Dropbox,
 OneDrive oder Google Drive.
 

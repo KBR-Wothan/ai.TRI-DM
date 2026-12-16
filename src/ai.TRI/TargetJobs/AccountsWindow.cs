@@ -17,17 +17,17 @@ namespace Aitri.Views
     /// Cloud-Konten für „Daten verteilen“ (Plan U4): Liste der eingerichteten Konten, neues Konto (Ziel-Assistent), neu anmelden (abgelaufene
     /// Anmeldung), abmelden (nur, wenn kein Ziel das Konto nutzt). Die Anmeldedaten liegen verschlüsselt bei rclone, nicht in ai.TRI.
     /// </summary>
-    public sealed class MirrorAccountsWindow : Window
+    public sealed class AccountsWindow : Window
     {
-        readonly IMirrorHost _host;
+        readonly ITargetJobHost _host;
         readonly ListBox _list = new() { Height = 180 };
         readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 18 };
         readonly Button _relogin = new() { Content = L.T("Neu _anmelden") };
         readonly Button _signOut = new() { Content = L.T("Ab_melden …") };
-        IReadOnlyList<MirrorAccount> _accounts = [];
+        IReadOnlyList<CloudAccount> _accounts = [];
         int _loadSeq;
 
-        public MirrorAccountsWindow(IMirrorHost host)
+        public AccountsWindow(ITargetJobHost host)
         {
             _host = host ?? throw new ArgumentNullException(nameof(host));
             Title = L.T("Cloud-Konten");
@@ -66,13 +66,13 @@ namespace Aitri.Views
         internal (ListBox List, TextBlock Status, Button Relogin, Button SignOut) Parts => (_list, _status, _relogin, _signOut);
 
         /// <summary>Nur für Tests: die geladenen Konten.</summary>
-        internal IReadOnlyList<MirrorAccount> Accounts => _accounts;
+        internal IReadOnlyList<CloudAccount> Accounts => _accounts;
 
         /// <summary>Liest die Konten neu und wählt <paramref name="select"/> (Remote) aus.</summary>
         internal async Task LoadAsync(string? select)
         {
             int seq = ++_loadSeq;
-            IReadOnlyList<MirrorAccount> list;
+            IReadOnlyList<CloudAccount> list;
             string? error = null;
             try { list = await Task.Run(() => _host.Accounts().ToList()); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -85,19 +85,19 @@ namespace Aitri.Views
             if (error != null) _status.Text = error;
             _list.ItemsSource = _accounts.Count == 0
                 ? [L.T("Noch kein Konto eingerichtet.")]
-                : _accounts.Select(a => L.F("{0} ({1})", a.Name, MirrorJobDialog.KindText(a.Kind))).ToList();
+                : _accounts.Select(a => L.F("{0} ({1})", a.Name, TargetJobDialog.KindText(a.Kind))).ToList();
             int i = select == null ? -1 : _accounts.ToList().FindIndex(a => string.Equals(a.Remote, select, StringComparison.OrdinalIgnoreCase));
             _list.SelectedIndex = _accounts.Count == 0 ? -1 : Math.Max(0, i);
             UpdateButtons();
         }
 
-        MirrorAccount? Selected => _list.SelectedIndex >= 0 && _list.SelectedIndex < _accounts.Count ? _accounts[_list.SelectedIndex] : null;
+        CloudAccount? Selected => _list.SelectedIndex >= 0 && _list.SelectedIndex < _accounts.Count ? _accounts[_list.SelectedIndex] : null;
 
         void UpdateButtons() => _relogin.IsEnabled = _signOut.IsEnabled = Selected != null;
 
         async Task AddAsync()
         {
-            MirrorAccount? a = await new MirrorAccountDialog(_host, null, _accounts).ShowDialog<MirrorAccount?>(this);
+            CloudAccount? a = await new AccountDialog(_host, null, _accounts).ShowDialog<CloudAccount?>(this);
             if (a == null) return;
             _status.Text = L.F("„{0}“ ist angemeldet.", a.Name);
             await LoadAsync(a.Remote);
@@ -106,7 +106,7 @@ namespace Aitri.Views
         async Task ReloginAsync()
         {
             if (Selected is not { } sel) return;
-            MirrorAccount? a = await new MirrorAccountDialog(_host, sel, _accounts).ShowDialog<MirrorAccount?>(this);
+            CloudAccount? a = await new AccountDialog(_host, sel, _accounts).ShowDialog<CloudAccount?>(this);
             if (a == null) return;
             _status.Text = L.F("„{0}“ ist neu angemeldet.", a.Name);
             await LoadAsync(a.Remote);

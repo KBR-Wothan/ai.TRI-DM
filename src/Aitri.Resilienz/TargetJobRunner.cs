@@ -22,11 +22,11 @@ namespace Aitri.Resilienz
     /// (abbrechbar, E19); jeder andere endet sofort mit <see cref="RunOutcome.Busy"/> ohne Verlauf, Protokoll und Zustand – der Zeitplaner
     /// versucht es bald erneut. Lässt sich die Sperrdatei nicht öffnen, endet der Lauf mit dem Fehler statt zu warten.</para>
     /// <para>Erstlauf-Bestätigung (R4): Ein echter Lauf lehnt jedes Ziel ab, dessen Fingerabdruck nicht bestätigt ist
-    /// (<see cref="MirrorJob.IsConfirmed"/>) – gleich wer ihn auslöst, auch als Abgleich oder einzelnes Ziel: kein Aufruf des Sicherungskerns,
+    /// (<see cref="TargetJob.IsConfirmed"/>) – gleich wer ihn auslöst, auch als Abgleich oder einzelnes Ziel: kein Aufruf des Sicherungskerns,
     /// kein Verlauf, eine Zeile im CSV-Protokoll, <see cref="TargetOutcome.NotConfirmed"/> und je Ziel eine Zeile „Name: …“ in der Meldung.
     /// Ein Probelauf wird nie abgelehnt und bestätigt nie etwas.</para>
     /// </summary>
-    public sealed class MirrorJobRunner : IJobRunner
+    public sealed class TargetJobRunner : IJobRunner
     {
         /// <summary>Die Art in der Job-Datei („art“).</summary>
         public const string KindName = @"spiegeln";
@@ -62,7 +62,7 @@ namespace Aitri.Resilienz
         readonly JobStore _store;
         readonly Func<DateTime> _utcNow;
 
-        public MirrorJobRunner(JobStore store, Func<DateTime>? utcNow = null)
+        public TargetJobRunner(JobStore store, Func<DateTime>? utcNow = null)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _utcNow = utcNow ?? (() => DateTime.UtcNow);
@@ -85,7 +85,7 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>Der Auftrag des Sicherungskerns zu einem Spiegel-Job: dieselbe Id (ohne Bindestriche), alle Ziele als „Spiegel“.</summary>
-        public static BackupJob ToBackupJob(MirrorJob j)
+        public static BackupJob ToBackupJob(TargetJob j)
         {
             ArgumentNullException.ThrowIfNull(j);
             var b = new BackupJob
@@ -97,8 +97,8 @@ namespace Aitri.Resilienz
                 Hash = j.Hash,
                 DownloadOnline = j.DownloadOnline,
             };
-            foreach (MirrorSource s in j.Sources) b.Sources.Add(new BackupSource { Path = s.Path, Name = s.Name });
-            foreach (MirrorTarget t in j.Targets)
+            foreach (JobSource s in j.Sources) b.Sources.Add(new BackupSource { Path = s.Path, Name = s.Name });
+            foreach (JobTarget t in j.Targets)
                 b.Targets.Add(new BackupTarget
                 {
                     Id = t.Id,
@@ -116,7 +116,7 @@ namespace Aitri.Resilienz
         /// Das Ziel, das <paramref name="idOrName"/> meint: erst nach Id, dann nach Name, beides ohne Groß-/Kleinschreibung und ohne Leerraum am
         /// Rand. null = gibt es nicht (auch bei leerer Angabe).
         /// </summary>
-        public static MirrorTarget? FindTarget(MirrorJob job, string? idOrName)
+        public static JobTarget? FindTarget(TargetJob job, string? idOrName)
         {
             ArgumentNullException.ThrowIfNull(job);
             if (string.IsNullOrWhiteSpace(idOrName)) return null;
@@ -129,7 +129,7 @@ namespace Aitri.Resilienz
         /// Wartet für mindestens ein Ziel ein Abgleich? Das ist so, wenn ein Abgleichlauf abgebrochen wurde (der Kern hinterlässt dann seine
         /// Marke, der nächste Lauf gleicht ab). Liest Dateien.
         /// </summary>
-        public static bool FullPending(MirrorJob job)
+        public static bool FullPending(TargetJob job)
         {
             ArgumentNullException.ThrowIfNull(job);
             string id = job.Id.ToString(@"N");
@@ -160,7 +160,7 @@ namespace Aitri.Resilienz
             }, CancellationToken.None);
         }
 
-        RunResult Run(MirrorJob j, RunReason reason, JobRunOptions options, IProgress<JobRunProgress>? progress, CancellationToken ct)
+        RunResult Run(TargetJob j, RunReason reason, JobRunOptions options, IProgress<JobRunProgress>? progress, CancellationToken ct)
         {
             string? problem = j.Problem();
             if (problem != null) return NotRun(RunOutcome.InvalidJob, problem);
@@ -169,7 +169,7 @@ namespace Aitri.Resilienz
             List<BackupTarget> targets = job.Targets;
             if (!string.IsNullOrWhiteSpace(options.TargetId))
             {
-                MirrorTarget? one = FindTarget(j, options.TargetId);
+                JobTarget? one = FindTarget(j, options.TargetId);
                 BackupTarget? bt = one == null ? null : job.Targets.FirstOrDefault(t => string.Equals(t.Id, one.Id, StringComparison.OrdinalIgnoreCase));
                 if (bt == null) return NotRun(RunOutcome.InvalidJob, L.F("Ziel nicht gefunden: {0}", options.TargetId.Trim()));
                 targets = [bt];
@@ -181,7 +181,7 @@ namespace Aitri.Resilienz
             // R4: unbestätigte Ziele eines echten Laufs (Fingerabdruck aus dem Job, wie er diesem Lauf übergeben wurde)
             var prints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var refusedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (MirrorTarget mt in j.Targets)
+            foreach (JobTarget mt in j.Targets)
             {
                 prints[mt.Id] = j.Fingerprint(mt);
                 if (!options.DryRun && !j.IsConfirmed(mt)) refusedIds.Add(mt.Id);
@@ -517,8 +517,8 @@ namespace Aitri.Resilienz
         /// <summary>Eine Zeile der Meldung: „Name: Text“.</summary>
         static string NoticeLine(BackupTarget t, string text) => L.F("{0}: {1}", Display(t), text);
 
-        /// <summary>Der angezeigte Name eines Ziels (<see cref="MirrorJob.DisplayName(string, string)"/>).</summary>
-        static string Display(BackupTarget t) => MirrorJob.DisplayName(t.Name ?? "", t.Path ?? "");
+        /// <summary>Der angezeigte Name eines Ziels (<see cref="TargetJob.DisplayName(string, string)"/>).</summary>
+        static string Display(BackupTarget t) => TargetJob.DisplayName(t.Name ?? "", t.Path ?? "");
 
         /// <summary>Zustand des Jobs: letzter Lauf (nicht bei unerreichbarem Ziel), Ergebnis, Meldung bei Fehlern.</summary>
         static void SaveStatus(string jobDir, DateTime start, RunResult r, string notice, RunLog log)

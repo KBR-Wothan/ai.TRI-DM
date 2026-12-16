@@ -14,7 +14,7 @@ namespace Aitri
 {
     public sealed partial class UiHost
     {
-        MirrorWindow? _mirror;
+        TargetJobWindow? _mirror;
 
         /// <summary>
         /// „Daten verteilen › Spiegeln“ (Plan U4): das Fenster der Spiegel-Jobs; ist es offen, kommt es nach vorn. <paramref name="newJob"/>
@@ -34,7 +34,7 @@ namespace Aitri
             }
             if (_mirror is not { IsVisible: true } w)
             {
-                w = new MirrorWindow(new MirrorHost(this, jobs));
+                w = new TargetJobWindow(new TargetJobHost(this, jobs));
                 w.Closed += (_, _) =>
                 {
                     if (ReferenceEquals(_mirror, w)) _mirror = null;
@@ -51,18 +51,18 @@ namespace Aitri
         }
 
         /// <summary>Das offene Spiegel-Fenster, sonst null (für Tests).</summary>
-        internal MirrorWindow? MirrorWindow => _mirror is { IsVisible: true } w ? w : null;
+        internal TargetJobWindow? TargetJobWindow => _mirror is { IsVisible: true } w ? w : null;
 
         /// <summary>
         /// Was das Spiegel-Fenster von ai.TRI bekommt: Jobs, Läufe und Probeläufe mit Laufoptionen in diesem Prozess (Warteschlange, E18), Verlauf
         /// über den Sicherungskern.
         /// </summary>
         [SupportedOSPlatform("windows")]
-        sealed class MirrorHost : IMirrorHost
+        sealed class TargetJobHost : ITargetJobHost
         {
             readonly UiHost _ui;
 
-            public MirrorHost(UiHost ui, JobStore jobs)
+            public TargetJobHost(UiHost ui, JobStore jobs)
             {
                 _ui = ui;
                 Jobs = jobs;
@@ -87,13 +87,13 @@ namespace Aitri
 
             public void CancelRun(string jobName) => _ui._rt.Services.Host?.Cancel(jobName);
 
-            public async Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
+            public async Task<IReadOnlyList<TargetPreview>> DryRunAsync(TargetJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
                 CancellationToken ct)
             {
                 // alle Ziele: ein Probelauf des Jobs; sonst je gewähltes Ziel einer (die übrigen Ziele bleiben unberührt)
                 bool all = targets == null || job.Targets.All(t => targets.Contains(t.Id, StringComparer.OrdinalIgnoreCase));
                 List<string?> runs = all ? [null] : [.. job.Targets.Where(t => targets!.Contains(t.Id, StringComparer.OrdinalIgnoreCase)).Select(t => t.Id)];
-                var list = new List<MirrorPreview>();
+                var list = new List<TargetPreview>();
                 foreach (string? id in runs)
                 {
                     // über Warteschlange und Host: Laufsperre, Fortschritt in der Warteschlange, Verlauf „Probelauf“; Zustand und Termin bleiben
@@ -106,34 +106,34 @@ namespace Aitri
             }
 
             /// <summary>Vorschau eines Ziels aus seinem Ergebnis im Probelauf (Fingerabdruck, Zahlen, erste Löschungen, Zeilen für die Anzeige).</summary>
-            static MirrorPreview Preview(TargetResult t)
+            static TargetPreview Preview(TargetResult t)
             {
-                string outcome = MirrorJobRunner.OutcomeText(t.Outcome);
+                string outcome = TargetJobRunner.OutcomeText(t.Outcome);
                 bool ok = t.Outcome is TargetOutcome.Ok or TargetOutcome.Warnings;
                 var lines = new List<string> { L.F("— {0}: {1} – {2} neu, {3} geändert, {4} gelöscht", t.TargetName, outcome, t.New, t.Changed, t.Deleted) };
                 lines.AddRange(t.Plan ?? []);
                 lines.Add("");
-                return new MirrorPreview(t.TargetId, t.TargetName, t.Fingerprint ?? "", ok ? outcome : L.F("{0}: {1}", outcome, t.Detail), ok, t.New,
-                    t.Changed, t.Deleted, [.. (t.PlannedDeletes ?? []).Take(MirrorPreview.MaxShown)], lines);
+                return new TargetPreview(t.TargetId, t.TargetName, t.Fingerprint ?? "", ok ? outcome : L.F("{0}: {1}", outcome, t.Detail), ok, t.New,
+                    t.Changed, t.Deleted, [.. (t.PlannedDeletes ?? []).Take(TargetPreview.MaxShown)], lines);
             }
 
-            public IReadOnlyList<MirrorTargetState> History(MirrorJob job)
+            public IReadOnlyList<TargetRunState> History(TargetJob job)
             {
                 string id = job.Id.ToString(@"N");
-                var list = new List<MirrorTargetState>();
-                foreach (MirrorTarget t in job.Targets)
+                var list = new List<TargetRunState>();
+                foreach (JobTarget t in job.Targets)
                     if (RunHistory.LastReal(id, t.Id) is { } e)
-                        list.Add(new MirrorTargetState(t.Id, BackupLog.ResultText(e.Result), e.End.Year > 1 ? e.End : e.Start,
+                        list.Add(new TargetRunState(t.Id, BackupLog.ResultText(e.Result), e.End.Year > 1 ? e.End : e.Start,
                             string.IsNullOrEmpty(e.LogPath) ? null : e.LogPath, e.Result is BackupResult.Ok or BackupResult.Warnings));
                 return list;
             }
 
-            public IReadOnlyList<MirrorAccount> Accounts() =>
-                AccountStore.Load().Select(a => new MirrorAccount(a.Name.Length > 0 ? a.Name : a.Remote, (MirrorTargetKind)(int)a.Kind, a.Remote)).ToList();
+            public IReadOnlyList<CloudAccount> Accounts() =>
+                AccountStore.Load().Select(a => new CloudAccount(a.Name.Length > 0 ? a.Name : a.Remote, (JobTargetKind)(int)a.Kind, a.Remote)).ToList();
 
-            public IReadOnlyList<string> Check(MirrorJob job)
+            public IReadOnlyList<string> Check(TargetJob job)
             {
-                BackupJob b = MirrorJobRunner.ToBackupJob(job);
+                BackupJob b = TargetJobRunner.ToBackupJob(job);
                 b.Name = b.Id;   // Namen prüft JobStore (Aufträge alter Art heißen womöglich gleich)
                 List<BackupJob>? others;
                 try { others = BackupJobStore.LoadForConflicts(); }
@@ -143,7 +143,7 @@ namespace Aitri
 
             public string SourceName(string path, IEnumerable<string> taken) => SourceScan.SourceName(path, taken);
 
-            public void Forget(MirrorJob job)
+            public void Forget(TargetJob job)
             {
                 string state = Path.Combine(BackupPaths.DataDir, @"stand", job.Id.ToString(@"N"));
                 try { if (Directory.Exists(state)) Directory.Delete(state, recursive: true); }
@@ -177,15 +177,15 @@ namespace Aitri
 
             public void Notify(string text, bool error) => _ui.Notify(text, error);
 
-            public bool FullPending(MirrorJob job) => MirrorJobRunner.FullPending(job);
+            public bool FullPending(TargetJob job) => TargetJobRunner.FullPending(job);
 
-            public IMirrorLogin NewLogin(MirrorTargetKind kind, string name, string? clientId, string? clientSecret) =>
-                new MirrorLogin(CloudLogin.New((TargetKind)(int)kind, name, clientId, clientSecret));
+            public IAccountLogin NewLogin(JobTargetKind kind, string name, string? clientId, string? clientSecret) =>
+                new AccountLogin(CloudLogin.New((TargetKind)(int)kind, name, clientId, clientSecret));
 
-            public IMirrorLogin Relogin(MirrorAccount account) =>
-                new MirrorLogin(new CloudLogin(new Account { Remote = account.Remote, Name = account.Name, Kind = (TargetKind)(int)account.Kind }, true, null, null));
+            public IAccountLogin Relogin(CloudAccount account) =>
+                new AccountLogin(new CloudLogin(new Account { Remote = account.Remote, Name = account.Name, Kind = (TargetKind)(int)account.Kind }, true, null, null));
 
-            public string? SignOut(MirrorAccount account)
+            public string? SignOut(CloudAccount account)
             {
                 Account? a = AccountStore.Load().FirstOrDefault(x => string.Equals(x.Remote, account.Remote, StringComparison.OrdinalIgnoreCase));
                 if (a == null) return null;
@@ -197,25 +197,25 @@ namespace Aitri
                 catch (InvalidOperationException e) { return e.Message; }
             }
 
-            public string LoginHint(MirrorTargetKind kind) =>
-                kind == MirrorTargetKind.GoogleDrive ? TargetSetup.GoogleGuide() : TargetSetup.RcloneHint((TargetKind)(int)kind);
+            public string LoginHint(JobTargetKind kind) =>
+                kind == JobTargetKind.GoogleDrive ? TargetSetup.GoogleGuide() : TargetSetup.RcloneHint((TargetKind)(int)kind);
         }
 
         /// <summary>Die Anmeldung des Sicherungskerns (<see cref="CloudLogin"/>) für das Kontofenster; fängt auch einen fehlenden rclone ab.</summary>
         [SupportedOSPlatform("windows")]
-        sealed class MirrorLogin(CloudLogin login) : IMirrorLogin
+        sealed class AccountLogin(CloudLogin login) : IAccountLogin
         {
             string? _error;
 
-            public MirrorAccount Account { get; } = new(login.Account.Name, (MirrorTargetKind)(int)login.Account.Kind, login.Account.Remote);
+            public CloudAccount Account { get; } = new(login.Account.Name, (JobTargetKind)(int)login.Account.Kind, login.Account.Remote);
 
-            public MirrorLoginPhase Phase => _error != null ? MirrorLoginPhase.Failed : login.Phase switch
+            public AccountLoginPhase Phase => _error != null ? AccountLoginPhase.Failed : login.Phase switch
             {
-                LoginPhase.Ask => MirrorLoginPhase.Ask,
-                LoginPhase.Auto => MirrorLoginPhase.Auto,
-                LoginPhase.Done => MirrorLoginPhase.Done,
-                LoginPhase.Cancelled => MirrorLoginPhase.Cancelled,
-                _ => MirrorLoginPhase.Failed,
+                LoginPhase.Ask => AccountLoginPhase.Ask,
+                LoginPhase.Auto => AccountLoginPhase.Auto,
+                LoginPhase.Done => AccountLoginPhase.Done,
+                LoginPhase.Cancelled => AccountLoginPhase.Cancelled,
+                _ => AccountLoginPhase.Failed,
             };
 
             public string Error => _error ?? login.Error;

@@ -40,7 +40,7 @@ namespace Aitri.Tests
         public void Find_ByNameOrId()
         {
             var store = new JobStore(new SettingsPlace(_env.SettingsDir, true, true, null));
-            var j = new MirrorJob { Name = "NAS", Sources = [new MirrorSource { Path = _env.Folder("Q"), Name = "Q" }], Targets = [new MirrorTarget { Name = "Z", Path = _env.Folder("Z") }] };
+            var j = new MirrorJob { Name = "NAS", Sources = [new JobSource { Path = _env.Folder("Q"), Name = "Q" }], Targets = [new JobTarget { Name = "Z", Path = _env.Folder("Z") }] };
             store.Save(j, null);
             Assert.Equal(j.Id, CommandLineCli.Find(store, "nas")!.Id);
             Assert.Equal(j.Id, CommandLineCli.Find(store, j.Id.ToString("N"))!.Id);
@@ -74,14 +74,14 @@ namespace Aitri.Tests
         {
             if (!OperatingSystem.IsWindows()) return;
             var store = new JobStore(new SettingsPlace(_env.SettingsDir, true, true, null));
-            store.Save(new MirrorJob { Name = "NAS", Sources = [new MirrorSource { Path = _env.Folder("Q"), Name = "Q" }], Targets = [new MirrorTarget { Name = "Z", Path = _env.Folder("Z") }] }, null);
+            store.Save(new MirrorJob { Name = "NAS", Sources = [new JobSource { Path = _env.Folder("Q"), Name = "Q" }], Targets = [new JobTarget { Name = "Z", Path = _env.Folder("Z") }] }, null);
             var err = new StringWriter();
             Assert.Equal(3, CommandLineCli.Run("NAS", new() { ["ziel"] = "fehlt" }, store, new StringWriter(), err));
             Assert.Contains("Ziel nicht gefunden: fehlt", err.ToString());
         }
 
         static TargetResult Rep(Resilienz.BackupResult r, bool notConfirmed = false) =>
-            new("t1", "Z", notConfirmed ? TargetOutcome.NotConfirmed : Resilienz.MirrorJobRunner.ToOutcome(r, false), 0, 0, 0, 0, 0, "", null);
+            new("t1", "Z", notConfirmed ? TargetOutcome.NotConfirmed : Resilienz.TargetJobRunner.ToOutcome(r, false), 0, 0, 0, 0, 0, "", null);
 
         // E16: 19 = Ziel nicht bestätigt; Vorrang 16 > 17 > 18 > 19 > 14 > 15 > 13 > 0, Warnungen bleiben 13
         [Fact]
@@ -110,7 +110,7 @@ namespace Aitri.Tests
             var store = new JobStore(new SettingsPlace(_env.SettingsDir, true, true, null));
             string zielDir = _env.Folder("Z");
             File.WriteAllText(Path.Combine(_env.Folder("Q"), "a.txt"), "eins");
-            store.Save(new MirrorJob { Name = "NAS", Sources = [new MirrorSource { Path = _env.Folder("Q"), Name = "Q" }], Targets = [new MirrorTarget { Name = "Z", Path = zielDir }] }, null);
+            store.Save(new MirrorJob { Name = "NAS", Sources = [new JobSource { Path = _env.Folder("Q"), Name = "Q" }], Targets = [new JobTarget { Name = "Z", Path = zielDir }] }, null);
             string? rclone = Resilienz.BackupPaths.RcloneOverride, data = Resilienz.BackupPaths.DataDirOverride;
             // rclone muss nur vorhanden sein: ein abgelehntes Ziel ruft ihn nie auf
             string fake = Path.Combine(_env.Folder("werkzeug"), "rclone.exe");

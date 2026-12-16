@@ -15,13 +15,13 @@ namespace Aitri.Views
     /// Browser an. Fragen, die das Programm nicht selbst beantwortet, stellt das Fenster. „Neu anmelden“ (abgelaufene Anmeldung) beginnt gleich
     /// mit der Anmeldung. Abbrechen beendet rclone und entfernt ein halb angelegtes Konto. Ergebnis: das angemeldete Konto, null = abgebrochen.
     /// </summary>
-    public sealed class MirrorAccountDialog : Window
+    public sealed class AccountDialog : Window
     {
-        static readonly MirrorTargetKind[] Kinds = [MirrorTargetKind.Dropbox, MirrorTargetKind.OneDrive, MirrorTargetKind.GoogleDrive];
+        static readonly JobTargetKind[] Kinds = [JobTargetKind.Dropbox, JobTargetKind.OneDrive, JobTargetKind.GoogleDrive];
 
-        readonly IMirrorHost _host;
-        readonly MirrorAccount? _relogin;
-        readonly IReadOnlyList<MirrorAccount> _existing;
+        readonly ITargetJobHost _host;
+        readonly CloudAccount? _relogin;
+        readonly IReadOnlyList<CloudAccount> _existing;
         readonly StackPanel _setup = new() { Spacing = 6 };
         readonly ComboBox _kind = new() { Width = 220 };
         readonly TextBox _name = new() { Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
@@ -38,13 +38,13 @@ namespace Aitri.Views
         readonly Button _login = new() { Content = L.T("_Anmelden"), IsDefault = true, Classes = { "accent" } };
         readonly Button _next = new() { Content = L.T("_Weiter"), IsVisible = false };
         readonly Button _cancel = new() { Content = L.T("Abbre_chen"), IsCancel = true };
-        IMirrorLogin? _flow;
+        IAccountLogin? _flow;
         Task? _busy;
         bool _closing, _cancelRequested;
 
         /// <param name="relogin">Neu anmelden: dieses Konto; null = neues Konto.</param>
         /// <param name="existing">Die eingerichteten Konten (für einen freien Namen).</param>
-        public MirrorAccountDialog(IMirrorHost host, MirrorAccount? relogin, IReadOnlyList<MirrorAccount> existing)
+        public AccountDialog(ITargetJobHost host, CloudAccount? relogin, IReadOnlyList<CloudAccount> existing)
         {
             _host = host ?? throw new ArgumentNullException(nameof(host));
             _relogin = relogin;
@@ -57,7 +57,7 @@ namespace Aitri.Views
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             if (Application.Current?.TryFindResource(@"AitriWindowBackground", out object? bg) == true && bg is IBrush b) Background = b;
 
-            _kind.ItemsSource = Kinds.Select(MirrorJobDialog.KindText).ToList();
+            _kind.ItemsSource = Kinds.Select(TargetJobDialog.KindText).ToList();
             _kind.SelectionChanged += (_, _) => KindChanged();
             AutomationProperties.SetName(_clientSecret, L.T("Client-Geheimnis"));
             _setup.Children.Add(Row(L.T("Anbie_ter"), _kind));
@@ -118,14 +118,14 @@ namespace Aitri.Views
         /// <summary>Nur für Tests: läuft gerade ein Schritt im Hintergrund?</summary>
         internal Task? Busy => _busy;
 
-        MirrorTargetKind Kind => Kinds[Math.Max(0, _kind.SelectedIndex)];
+        JobTargetKind Kind => Kinds[Math.Max(0, _kind.SelectedIndex)];
 
         void KindChanged()
         {
-            MirrorTargetKind k = Kind;
-            _name.Text = FreeName(MirrorJobDialog.KindText(k), _existing.Select(a => a.Name));
+            JobTargetKind k = Kind;
+            _name.Text = FreeName(TargetJobDialog.KindText(k), _existing.Select(a => a.Name));
             _hint.Text = _host.LoginHint(k);
-            _google.IsVisible = k == MirrorTargetKind.GoogleDrive;
+            _google.IsVisible = k == JobTargetKind.GoogleDrive;
         }
 
         /// <summary>Ein freier Name: der Vorschlag, bei Bedarf mit Nummer („Dropbox 2“).</summary>
@@ -159,25 +159,25 @@ namespace Aitri.Views
                     return;
                 }
                 string id = (_clientId.Text ?? "").Trim(), secret = (_clientSecret.Text ?? "").Trim();
-                if (Kind == MirrorTargetKind.GoogleDrive && id.Length > 0 && secret.Length == 0)
+                if (Kind == JobTargetKind.GoogleDrive && id.Length > 0 && secret.Length == 0)
                 {
                     ShowError(L.T("Zur eigenen Client-ID gehört das Client-Geheimnis."));
                     return;
                 }
-                _flow = _host.NewLogin(Kind, name, Kind == MirrorTargetKind.GoogleDrive && id.Length > 0 ? id : null,
-                    Kind == MirrorTargetKind.GoogleDrive && id.Length > 0 ? secret : null);
+                _flow = _host.NewLogin(Kind, name, Kind == JobTargetKind.GoogleDrive && id.Length > 0 ? id : null,
+                    Kind == JobTargetKind.GoogleDrive && id.Length > 0 ? secret : null);
             }
             _setup.IsEnabled = false;
             _login.IsVisible = false;
             ShowWorking(L.T("Verbinde mit rclone …"));
-            IMirrorLogin flow = _flow;
+            IAccountLogin flow = _flow;
             await Step(() => flow.Start());
             await DriveAsync();
         }
 
         async Task AnswerAsync()
         {
-            if (_flow is not { Phase: MirrorLoginPhase.Ask } flow || _busy != null) return;
+            if (_flow is not { Phase: AccountLoginPhase.Ask } flow || _busy != null) return;
             string answer = _choice.IsVisible
                 ? (_choice.SelectedIndex >= 0 && _choice.SelectedIndex < flow.Choices.Count ? flow.Choices[_choice.SelectedIndex].Key : flow.Default ?? "")
                 : _answer.Text ?? "";
@@ -189,8 +189,8 @@ namespace Aitri.Views
         /// <summary>Beantwortet, was das Programm selbst beantwortet, bis eine Frage an den Nutzer kommt oder die Anmeldung endet.</summary>
         async Task DriveAsync()
         {
-            IMirrorLogin flow = _flow!;
-            while (flow.Phase == MirrorLoginPhase.Auto)
+            IAccountLogin flow = _flow!;
+            while (flow.Phase == AccountLoginPhase.Auto)
             {
                 ShowWorking(flow.OpensBrowser
                     ? L.T("Bitte im Browser anmelden und den Zugriff erlauben. Das Fenster wartet, bis die Anmeldung fertig ist.")
@@ -199,14 +199,14 @@ namespace Aitri.Views
             }
             switch (flow.Phase)
             {
-                case MirrorLoginPhase.Ask:
+                case AccountLoginPhase.Ask:
                     ShowQuestion(flow);
                     break;
-                case MirrorLoginPhase.Done:
+                case AccountLoginPhase.Done:
                     _closing = true;
                     Close(flow.Account);
                     break;
-                case MirrorLoginPhase.Failed:
+                case AccountLoginPhase.Failed:
                     await FinishAsync(flow, flow.Error);
                     break;
                 default:
@@ -218,7 +218,7 @@ namespace Aitri.Views
         }
 
         /// <summary>Nach Abbruch oder Fehler: halbes Konto entfernen; bei einem Fehler zurück zum Anfang, um es noch einmal zu versuchen.</summary>
-        async Task FinishAsync(IMirrorLogin flow, string? error)
+        async Task FinishAsync(IAccountLogin flow, string? error)
         {
             string? cleanupError = null;
             await Step(() =>
@@ -256,7 +256,7 @@ namespace Aitri.Views
             ShowWorking(L.T("Breche ab …"));
             _flow.Cancel();
             if (_busy != null) return;   // DriveAsync sieht nach dem laufenden Schritt „abgebrochen“ und schließt
-            IMirrorLogin flow = _flow;
+            IAccountLogin flow = _flow;
             await FinishAsync(flow, null);
             _closing = true;
             Close(null);
@@ -276,7 +276,7 @@ namespace Aitri.Views
             _ask.IsVisible = _next.IsVisible = false;
         }
 
-        void ShowQuestion(IMirrorLogin flow)
+        void ShowQuestion(IAccountLogin flow)
         {
             _status.Text = "";
             _question.Text = flow.Question;

@@ -331,7 +331,7 @@ namespace Aitri.Resilienz
         public static string CheckRunningText { get { return L.T("Eine Prüfung läuft – bitte warten oder abbrechen."); } }
 
         /// <summary>M5: Läuft eine Sicherung – ein Spiegel-Lauf in diesem Prozess (laufend oder auf einen anderen Lauf wartend,
-        /// MirrorJobRunner.RunningHere) oder ein Lauf in einem anderen Prozess (BackupRunLock gehalten, z. B. --cli job)? Die eine
+        /// TargetJobRunner.RunningHere) oder ein Lauf in einem anderen Prozess (BackupRunLock gehalten, z. B. --cli job)? Die eine
         /// Prüfung vor allem, was eine Anmeldung erneuern oder die gemeinsame rclone.conf schreiben kann (Verbundene Konten, Neu
         /// anmelden, ein neues Konto anmelden, Vergleichen): Zwei rclone-Prozesse dürfen dieselbe Anmeldung nicht gleichzeitig
         /// erneuern (Spec 5.1). Der Zielassistent listet, legt Ordner an und testet auf einer Kopie der Konfiguration
@@ -339,7 +339,7 @@ namespace Aitri.Resilienz
         /// in diesem Prozess kein Lauf zählt).</summary>
         public static bool BackupRunning()
         {
-            return MirrorJobRunner.RunningHere > 0 || BackupRunLock.IsHeld();
+            return TargetJobRunner.RunningHere > 0 || BackupRunLock.IsHeld();
         }
 
         /// <summary>Wie BackupRunning, als Ausnahme (BackupRunningException) für Arbeit im Hintergrund.</summary>

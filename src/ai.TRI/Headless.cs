@@ -86,8 +86,8 @@ namespace Aitri
             IJobRunner runner = freshKiSettings ? new FreshKiSettingsRunner(inbox, b.Ki, b.Store) : inbox;
             // Spiegeln (Daten verteilen, U4): der übernommene Sicherungskern läuft nur unter Windows
             if (!OperatingSystem.IsWindows()) return new JobHost(jobs, [runner]);
-            Resilienz.MirrorJobRunner.Register(jobs);
-            return new JobHost(jobs, [runner, new Resilienz.MirrorJobRunner(jobs)]);
+            Resilienz.TargetJobRunner.Register(jobs);
+            return new JobHost(jobs, [runner, new Resilienz.TargetJobRunner(jobs)]);
         }
     }
 }

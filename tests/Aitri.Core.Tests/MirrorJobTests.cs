@@ -19,11 +19,11 @@ namespace Aitri.Core.Tests
         static MirrorJob Sample() => new()
         {
             Name = "NAS spiegeln",
-            Sources = [new MirrorSource { Path = Path.Combine("Daten", "Archiv"), Name = "Archiv" }],
+            Sources = [new JobSource { Path = Path.Combine("Daten", "Archiv"), Name = "Archiv" }],
             Targets =
             [
-                new MirrorTarget { Id = "a1b2c3d4", Name = "NAS", Kind = MirrorTargetKind.Network, Path = @"\\nas\spiegel" },
-                new MirrorTarget { Id = "e5f6a7b8", Name = "Dropbox", Kind = MirrorTargetKind.Dropbox, Remote = "dropbox", Path = "Spiegel/Archiv" },
+                new JobTarget { Id = "a1b2c3d4", Name = "NAS", Kind = JobTargetKind.Network, Path = @"\\nas\spiegel" },
+                new JobTarget { Id = "e5f6a7b8", Name = "Dropbox", Kind = JobTargetKind.Dropbox, Remote = "dropbox", Path = "Spiegel/Archiv" },
             ],
             Excludes = ["*.tmp", "Cache"],
             Schedule = new Schedule(ScheduleKind.DailyAt, At: new TimeOnly(22, 0)),
@@ -38,10 +38,10 @@ namespace Aitri.Core.Tests
             Assert.False(j.DownloadOnline);
             Assert.Empty(j.Sources);
             Assert.Empty(j.Targets);
-            var t = new MirrorTarget();
+            var t = new JobTarget();
             Assert.Equal(8, t.Id.Length);
-            Assert.NotEqual(t.Id, new MirrorTarget().Id);
-            Assert.Equal(MirrorTargetKind.Local, t.Kind);
+            Assert.NotEqual(t.Id, new JobTarget().Id);
+            Assert.Equal(JobTargetKind.Local, t.Kind);
             Assert.False(t.IsCloud);
         }
 
@@ -86,8 +86,8 @@ namespace Aitri.Core.Tests
         public void Problem_RequiredParts()
         {
             Assert.Null(Sample().Problem());
-            Assert.Equal("Der Job braucht mindestens eine Quelle.", new MirrorJob { Targets = [new MirrorTarget { Path = "x" }] }.Problem());
-            Assert.Equal("Der Job braucht mindestens ein Ziel.", new MirrorJob { Sources = [new MirrorSource { Path = "x" }] }.Problem());
+            Assert.Equal("Der Job braucht mindestens eine Quelle.", new MirrorJob { Targets = [new JobTarget { Path = "x" }] }.Problem());
+            Assert.Equal("Der Job braucht mindestens ein Ziel.", new MirrorJob { Sources = [new JobSource { Path = "x" }] }.Problem());
 
             MirrorJob j = Sample();
             j.Sources[0].Path = " ";
@@ -121,7 +121,7 @@ namespace Aitri.Core.Tests
             // ohne Namen zählt der Ort als Name
             j = Sample();
             j.Targets[0].Name = "";
-            j.Targets[1] = new MirrorTarget { Id = "c0c0c0c0", Name = @"\\NAS\Spiegel", Kind = MirrorTargetKind.Local, Path = @"D:\x" };
+            j.Targets[1] = new JobTarget { Id = "c0c0c0c0", Name = @"\\NAS\Spiegel", Kind = JobTargetKind.Local, Path = @"D:\x" };
             Assert.Equal(@"Zwei Ziele heißen „\\NAS\Spiegel“. Jedes Ziel braucht einen eigenen Namen.", j.Problem());
 
             j = Sample();
@@ -135,14 +135,14 @@ namespace Aitri.Core.Tests
             Name = "Abdruck",
             Sources =
             [
-                new MirrorSource { Path = @"D:\Daten\Belege", Name = "Belege" },
-                new MirrorSource { Path = @"D:\Daten\Archiv", Name = "Archiv" },
+                new JobSource { Path = @"D:\Daten\Belege", Name = "Belege" },
+                new JobSource { Path = @"D:\Daten\Archiv", Name = "Archiv" },
             ],
             Targets =
             [
-                new MirrorTarget { Id = "11111111", Name = "Platte", Kind = MirrorTargetKind.Local, Path = @"E:\Spiegel" },
-                new MirrorTarget { Id = "22222222", Name = "NAS", Kind = MirrorTargetKind.Network, Path = @"\\nas\spiegel" },
-                new MirrorTarget { Id = "33333333", Name = "Wolke", Kind = MirrorTargetKind.Dropbox, Remote = "dropbox", Path = "Spiegel/Archiv" },
+                new JobTarget { Id = "11111111", Name = "Platte", Kind = JobTargetKind.Local, Path = @"E:\Spiegel" },
+                new JobTarget { Id = "22222222", Name = "NAS", Kind = JobTargetKind.Network, Path = @"\\nas\spiegel" },
+                new JobTarget { Id = "33333333", Name = "Wolke", Kind = JobTargetKind.Dropbox, Remote = "dropbox", Path = "Spiegel/Archiv" },
             ],
         };
 
@@ -161,15 +161,15 @@ namespace Aitri.Core.Tests
                 Assert.NotEqual(before[target], k.Fingerprint(k.Targets[target]));
             }
             Changed(k => k.Targets[0].Path = @"E:\Anders", 0);
-            Changed(k => k.Targets[1].Kind = MirrorTargetKind.Local, 1);
+            Changed(k => k.Targets[1].Kind = JobTargetKind.Local, 1);
             Changed(k => k.Targets[2].Remote = "dropbox2", 2);
-            Changed(k => k.Targets[2].Kind = MirrorTargetKind.OneDrive, 2);
+            Changed(k => k.Targets[2].Kind = JobTargetKind.OneDrive, 2);
             Changed(k => k.Targets[2].Path = "Spiegel/Anders", 2);
             for (int i = 0; i < 3; i++)
             {
                 Changed(k => k.Sources[0].Path = @"D:\Daten\Andere", i);
                 Changed(k => k.Sources[1].Name = "Altes Archiv", i);
-                Changed(k => k.Sources.Add(new MirrorSource { Path = @"D:\Mehr" }), i);
+                Changed(k => k.Sources.Add(new JobSource { Path = @"D:\Mehr" }), i);
                 Changed(k => k.Sources.RemoveAt(1), i);
             }
         }
@@ -187,7 +187,7 @@ namespace Aitri.Core.Tests
             k.ExcludeJunk = false;
             k.Hash = false;
             k.DownloadOnline = true;
-            foreach (MirrorTarget t in k.Targets) t.Name += " neu";
+            foreach (JobTarget t in k.Targets) t.Name += " neu";
             k.Sources.Reverse();   // die Reihenfolge der Quellen zählt nicht
             Assert.Equal(before, k.Targets.Select(k.Fingerprint));
             k.Targets[0].Confirmed = "0123456789abcdef";   // die Bestätigung selbst zählt nicht
@@ -224,7 +224,7 @@ namespace Aitri.Core.Tests
         public void Confirm_StaleFingerprint_False_NothingSet()
         {
             MirrorJob j = Prints();
-            MirrorTarget t = j.Targets[0];
+            JobTarget t = j.Targets[0];
             Assert.Equal("", t.Confirmed);
             Assert.False(j.IsConfirmed(t));
             Assert.Equal(j.Targets, j.Unconfirmed());
@@ -325,6 +325,114 @@ namespace Aitri.Core.Tests
             c.Sources[0].Path = "anders";
             Assert.Equal(2, j.Targets.Count);
             Assert.Equal(Path.Combine("Daten", "Archiv"), j.Sources[0].Path);
+        }
+
+        /// <summary>Eine Job-Datei, wie ai.TRI 0.7.2 sie schrieb (Reihenfolge und Feldnamen unverändert); Bestätigung des Cloud-Ziels gültig, die des lokalen veraltet.</summary>
+        const string File072 = """
+            {
+              "art": "spiegeln",
+              "Sources": [
+                {
+                  "Path": "D:\\Daten\\Archiv",
+                  "Name": "Archiv"
+                },
+                {
+                  "Path": "D:\\Daten\\Belege",
+                  "Name": ""
+                }
+              ],
+              "Targets": [
+                {
+                  "Id": "a1b2c3d4",
+                  "Name": "Platte",
+                  "Kind": "Local",
+                  "Path": "E:\\Spiegel",
+                  "Remote": "",
+                  "Confirmed": "0123456789abcdef"
+                },
+                {
+                  "Id": "e5f6a7b8",
+                  "Name": "Dropbox",
+                  "Kind": "Dropbox",
+                  "Path": "Spiegel/Archiv",
+                  "Remote": "dropbox",
+                  "Confirmed": "484864b92eae6e14"
+                }
+              ],
+              "Excludes": [
+                "*.tmp",
+                "Cache"
+              ],
+              "ExcludeJunk": false,
+              "Hash": true,
+              "DownloadOnline": true,
+              "Id": "3f2b6c1e-8a4d-4e7b-9c10-5d2e7f9a0b31",
+              "Name": "Archiv verteilen",
+              "Schedule": {
+                "Kind": "DailyAt",
+                "Minutes": 60,
+                "At": "22:00:00"
+              },
+              "RunOnAppStart": true,
+              "Preauth": null
+            }
+            """;
+
+        [Fact]
+        public void MirrorJob_File072_ReadsAndWritesSameFields()
+        {
+            string written = File072.ReplaceLineEndings();
+            Directory.CreateDirectory(_t.P("Jobs"));
+            string file = Path.Combine(_t.P("Jobs"), "Archiv verteilen.json");
+            File.WriteAllText(file, written);
+
+            var store = new JobStore(_t.Root);
+            MirrorJob j = Assert.IsType<MirrorJob>(store.Get("Archiv verteilen"));
+            Assert.Empty(store.Problems);
+            TargetJob tj = j;
+            Assert.Equal(new Guid("3f2b6c1e-8a4d-4e7b-9c10-5d2e7f9a0b31"), tj.Id);
+            Assert.Equal(["D:\\Daten\\Archiv", "D:\\Daten\\Belege"], tj.Sources.Select(s => s.Path));
+            Assert.Equal(["Archiv", ""], tj.Sources.Select(s => s.Name));
+            JobTarget local = tj.Targets[0], cloud = tj.Targets[1];
+            Assert.Equal(("a1b2c3d4", "Platte", JobTargetKind.Local, "E:\\Spiegel", "", "0123456789abcdef"),
+                (local.Id, local.Name, local.Kind, local.Path, local.Remote, local.Confirmed));
+            Assert.Equal(("e5f6a7b8", "Dropbox", JobTargetKind.Dropbox, "Spiegel/Archiv", "dropbox", "484864b92eae6e14"),
+                (cloud.Id, cloud.Name, cloud.Kind, cloud.Path, cloud.Remote, cloud.Confirmed));
+            Assert.False(local.IsCloud);
+            Assert.True(cloud.IsCloud);
+            Assert.Equal(["*.tmp", "Cache"], tj.Excludes);
+            Assert.False(tj.ExcludeJunk);
+            Assert.True(tj.Hash);
+            Assert.True(tj.DownloadOnline);
+            Assert.True(tj.RunOnAppStart);
+            Assert.Equal(new Schedule(ScheduleKind.DailyAt, At: new TimeOnly(22, 0)), tj.Schedule);
+            Assert.True(tj.NeedsConfirmation(cloud));
+            Assert.True(tj.IsConfirmed(cloud));          // Fingerabdruck unverändert
+            Assert.False(tj.IsConfirmed(local));         // veraltet bleibt veraltet
+            Assert.Equal([local], tj.Unconfirmed());
+
+            store.Save(j, j.Name);
+            string saved = File.ReadAllText(file);
+            AssertSameNames(JsonDocument.Parse(written).RootElement, JsonDocument.Parse(saved).RootElement, "$");
+            Assert.Equal(written, saved);   // byte-gleich: dieselben Namen in derselben Reihenfolge, dieselben Werte
+            Assert.True(Assert.IsType<MirrorJob>(new JobStore(_t.Root).Get("Archiv verteilen")).IsConfirmed(cloud));
+        }
+
+        /// <summary>Gleiche Menge an Eigenschaftsnamen auf jeder Ebene (Objekte und Listen rekursiv).</summary>
+        static void AssertSameNames(JsonElement a, JsonElement b, string at)
+        {
+            Assert.Equal(a.ValueKind, b.ValueKind);
+            if (a.ValueKind == JsonValueKind.Object)
+            {
+                Assert.Equal(a.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal),
+                    b.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+                foreach (JsonProperty p in a.EnumerateObject()) AssertSameNames(p.Value, b.GetProperty(p.Name), at + "." + p.Name);
+            }
+            else if (a.ValueKind == JsonValueKind.Array)
+            {
+                Assert.Equal(a.GetArrayLength(), b.GetArrayLength());
+                for (int i = 0; i < a.GetArrayLength(); i++) AssertSameNames(a[i], b[i], at + "[" + i + "]");
+            }
         }
 
         [Fact]

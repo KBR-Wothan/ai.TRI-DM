@@ -16,13 +16,13 @@ namespace Aitri.Views
     /// deren Probelauf in Ordnung war (auch mit Warnungen). Ergebnis (<see cref="Window.ShowDialog{TResult}(Window)"/>): true = „Bestätigen und
     /// spiegeln“; Abbrechen, Esc oder Schließen = false. Vorgabe ist Abbrechen. Speichern und Starten macht der Aufrufer.
     /// </summary>
-    public sealed class MirrorConfirmDialog : Window
+    public sealed class TargetConfirmDialog : Window
     {
         readonly Button _confirm = new() { Content = L.T("Bestätigen und _spiegeln") };
         readonly Button _cancel = new() { Content = L.T("Ab_brechen"), IsCancel = true, IsDefault = true };
         readonly List<Control> _texts = [];
 
-        public MirrorConfirmDialog(string jobName, IReadOnlyList<MirrorPreview> previews)
+        public TargetConfirmDialog(string jobName, IReadOnlyList<TargetPreview> previews)
         {
             ArgumentNullException.ThrowIfNull(previews);
             Title = L.F("Erster Lauf von „{0}“ bestätigen", jobName);
@@ -36,7 +36,7 @@ namespace Aitri.Views
             var p = new StackPanel { Spacing = 8, Margin = new Thickness(16) };
             p.Children.Add(Text(L.T("Ein Spiegel macht das Ziel zur genauen Kopie der Quellen: Was dort nicht (mehr) in der Quelle ist, wird gelöscht. "
                 + "Diese Ziele laufen zum ersten Mal, oder ihr Ort bzw. die Quellen haben sich seit der Bestätigung geändert. Der Probelauf ergab:")));
-            foreach (MirrorPreview x in previews) p.Children.Add(Target(x));
+            foreach (TargetPreview x in previews) p.Children.Add(Target(x));
             bool any = previews.Any(x => x.Ok);
             if (!any) p.Children.Add(Text(L.T("Kein Ziel lässt sich bestätigen – erst die Ursache beheben, dann noch einmal starten."), Brushes.Firebrick));
             else if (previews.Any(x => !x.Ok))
@@ -75,7 +75,7 @@ namespace Aitri.Views
             _cancel.Focus(NavigationMethod.Tab);
         }
 
-        Control Target(MirrorPreview x)
+        Control Target(TargetPreview x)
         {
             var s = new StackPanel { Spacing = 4, Margin = new Thickness(0, 6, 0, 0) };
             s.Children.Add(Text(x.TargetName, weight: FontWeight.SemiBold));

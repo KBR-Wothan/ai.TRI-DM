@@ -116,7 +116,7 @@ namespace Aitri.Resilienz.Tests
         }
 
         // M5: eine Prüfung „Sicherung läuft?“ für alle Einstiege, die eine Anmeldung erneuern können: ein anderer Prozess hält
-        // die Sperre (ein Spiegel-Lauf dieses Prozesses, auch ein wartender: MirrorJobRunnerTests.BackupRunning_LockOrRunHere)
+        // die Sperre (ein Spiegel-Lauf dieses Prozesses, auch ein wartender: TargetJobRunnerTests.BackupRunning_LockOrRunHere)
         [Fact]
         public void BackupRunning_LockHeld()
         {
