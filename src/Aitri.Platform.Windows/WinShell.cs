@@ -102,7 +102,7 @@ namespace Aitri.Platform.Windows
             if (options.Shell == TerminalShell.GitBash && (bash = GitBashPath()) == null)
                 throw new FsException(FsError.NotFound, @"bash.exe",
                     L.T("Git Bash ist nicht installiert – in den Einstellungen unter „Terminal“ eine andere Shell wählen."));
-            // als Administrator gibt es die Laufwerksbuchstaben der Netzlaufwerke nicht (eigene Anmeldung): dort der Netzwerkpfad
+            // als Administrator gibt es die Laufwerksbuchstaben der Netz- und subst-Laufwerke nicht (eigene Anmeldung): dort der echte Pfad
             string dir = options.Admin ? ToUnc(workingDir) : workingDir;
             if (options.Admin && options.OtherDir != null) options = options with { OtherDir = ToUnc(options.OtherDir) };
             ProcessStartInfo psi = BuildTerminalStart(command, dir, wt, options, pwsh, bash);
@@ -172,27 +172,63 @@ namespace Aitri.Platform.Windows
         [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
         static extern int WNetGetConnection(string localName, System.Text.StringBuilder remoteName, ref int length);
 
-        /// <summary>„X:\Ordner“ auf einem Netzlaufwerk → „\\Server\Freigabe\Ordner“; jeder andere Pfad bleibt.</summary>
-        static string ToUnc(string path)
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern int QueryDosDevice(string deviceName, char[] targetPath, int max);
+
+        const int ErrorConnectionUnavail = 1201;   // gespeicherte, aber getrennte Zuordnung: der Netzwerkname kommt trotzdem
+
+        /// <summary>
+        /// Für einen erhöhten Start (eigene Anmeldung ohne die Laufwerksbuchstaben des Nutzers): „X:\Ordner“ auf einem Netzlaufwerk (auch
+        /// getrennt) → „\\Server\Freigabe\Ordner“, auf einem subst-Laufwerk → der echte Pfad; jeder andere Pfad bleibt.
+        /// </summary>
+        static string ToUnc(string path, int depth = 0)
         {
-            if (path.Length < 3 || path[1] != ':' || path[2] != '\\' || !char.IsAsciiLetter(path[0])) return path;
-            var sb = new System.Text.StringBuilder(1024);
-            int len = sb.Capacity;
+            if (depth > 4 || path.Length < 3 || path[1] != ':' || path[2] != '\\' || !char.IsAsciiLetter(path[0])) return path;
             try
             {
-                if (WNetGetConnection(path[..2], sb, ref len) != 0) return path;
+                var sb = new System.Text.StringBuilder(1024);
+                int len = sb.Capacity;
+                int r = WNetGetConnection(path[..2], sb, ref len);
+                string unc = sb.ToString();
+                if ((r == 0 || r == ErrorConnectionUnavail) && unc.StartsWith(@"\\", StringComparison.Ordinal)) return Rebase(unc, path);
+                var target = new char[1024];
+                if (QueryDosDevice(path[..2], target, target.Length) > 0 && SubstPath(new string(target).Split('\0')[0], path) is { } real)
+                    return ToUnc(real, depth + 1);   // subst auf ein Netz- oder weiteres subst-Laufwerk
             }
-            catch (Exception) { return path; }
-            string unc = sb.ToString().TrimEnd('\\');
-            return unc.StartsWith(@"\\", StringComparison.Ordinal) ? unc + (path.Length > 3 ? path[2..] : @"\") : path;
+            catch (Exception) { }
+            return path;
         }
+
+        static string Rebase(string root, string path) => root.TrimEnd('\\') + (path.Length > 3 ? path[2..] : @"\");
+
+        /// <summary>
+        /// Ziel eines subst-Laufwerks („\??\C:\Daten“ bzw. „\??\UNC\Server\Freigabe“) auf <paramref name="path"/> angewandt; null bei einem
+        /// echten Laufwerk („\Device\…“).
+        /// </summary>
+        internal static string? SubstPath(string device, string path)
+        {
+            if (!device.StartsWith(@"\??\", StringComparison.Ordinal)) return null;
+            string t = device[4..];
+            if (t.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase)) return Rebase(@"\\" + t[4..], path);
+            return t.Length >= 2 && t[1] == ':' && char.IsAsciiLetter(t[0]) ? Rebase(t, path) : null;
+        }
+
+
+        static string CmdPath() => Path.Combine(Environment.SystemDirectory, @"cmd.exe");
 
         /// <summary>
         /// Baut den Aufruf. <see cref="TerminalShell.Auto"/> wie bisher: mit Windows Terminal (<paramref name="wtPath"/> gesetzt) dessen
         /// Standardprofil (bzw. das gewählte), mit Befehl darin <c>cmd /k</c>; ohne Windows Terminal ohne Befehl („Terminal hier“,
-        /// Festlegung 6) <c>powershell.exe -NoExit</c>, mit Befehl <c>cmd /k</c>. Eine gewählte Shell läuft im Windows Terminal (mit dem
-        /// gewählten Profil) oder in einer eigenen Konsole, mit den zusätzlichen Parametern; den Ordner als Administrator und
-        /// <c>AITRI_OTHER</c> setzt sie selbst (als Administrator gilt der Arbeitsordner des Aufrufs nicht verlässlich).
+        /// Festlegung 6) Windows PowerShell mit <c>-NoExit</c>, mit Befehl <c>cmd /k</c>. Eine gewählte Shell läuft im Windows Terminal (mit
+        /// dem gewählten Profil) oder in einer eigenen Konsole, mit den zusätzlichen Parametern.
+        /// <para>
+        /// Ordnernamen werden nie als Befehl gelesen: Programme immer mit vollem Pfad (nichts aus dem Ordner selbst). Ohne Administrator
+        /// startet ai.TRI direkt (ohne Shell): der Ordner ist nur der Arbeitsordner (wt: <c>-d .</c>), <c>AITRI_OTHER</c> steht in der
+        /// Umgebung des Prozesses. Als Administrator (runas: weder Umgebung noch verlässlicher Arbeitsordner) setzt die Shell beides selbst,
+        /// mit Pfaden, die sie nur als Text liest (PowerShell: Literal, bash: '…', cmd: jedes Sonderzeichen mit ^); wt bekommt den Ordner
+        /// mit geschütztem ';' – enthält ein Pfad ';', öffnet die Shell dann ohne Windows Terminal. Bei „Automatisch“ im Windows Terminal
+        /// als Administrator fehlt <c>AITRI_OTHER</c> (die Shell des Profils ist unbekannt).
+        /// </para>
         /// </summary>
         internal static ProcessStartInfo BuildTerminalStart(string? command, string workingDir, string? wtPath, TerminalOptions? options = null,
             string? pwshPath = null, string? bashPath = null)
@@ -200,40 +236,72 @@ namespace Aitri.Platform.Windows
             options ??= TerminalOptions.Default;
             string? cmd = string.IsNullOrWhiteSpace(command) ? null : command;
             string? profile = string.IsNullOrWhiteSpace(options.Profile) ? null : options.Profile.Trim();
+            string? other = string.IsNullOrEmpty(options.OtherDir) ? null : options.OtherDir;
+            bool admin = options.Admin;
+            // erhöht steht der Ordner in der wt-Befehlszeile; ein ';' darin (auch geschützt mehrdeutig nach '\') nicht riskieren
+            if (admin && wtPath != null && (workingDir.Contains(';') || (other?.Contains(';') ?? false))) wtPath = null;
+            string? inBandOther = admin ? other : null;
             TerminalShell shell = options.Shell;
             if (shell == TerminalShell.Auto)
             {
-                // wt trennt Befehle an ';'
-                if (wtPath != null) return Wt(wtPath, profile, workingDir, cmd != null ? @"cmd /k " + Quote(cmd.Replace(";", "\\;")) : null, options.Admin);
+                if (wtPath != null)
+                    return Wt(wtPath, profile, workingDir, cmd != null ? Quote(CmdPath()) + " " + CmdArgs("", cmd, workingDir, admin, null, forWt: true) : null,
+                        admin, other);
                 shell = cmd == null ? TerminalShell.WindowsPowerShell : TerminalShell.Cmd;
             }
             string extra = (options.ExtraArgs ?? "").Trim();
-            string? other = string.IsNullOrEmpty(options.OtherDir) ? null : options.OtherDir;
-            bool admin = options.Admin;
             (string exe, string args) = shell switch
             {
-                TerminalShell.PowerShell => (pwshPath ?? @"pwsh.exe", PowerShellArgs(extra, cmd, workingDir, admin, other)),
-                TerminalShell.Cmd => ("cmd.exe", CmdArgs(extra, cmd, workingDir, admin, other)),
-                TerminalShell.GitBash => (bashPath ?? @"bash.exe", BashArgs(extra, cmd, workingDir, admin, other)),
-                _ => (@"powershell.exe", PowerShellArgs(extra, cmd, workingDir, admin, other)),
+                TerminalShell.PowerShell => (pwshPath ?? throw new ArgumentNullException(nameof(pwshPath)),
+                    PowerShellArgs(extra, cmd, workingDir, admin, inBandOther)),
+                TerminalShell.Cmd => (CmdPath(), CmdArgs(extra, cmd, workingDir, admin, inBandOther, forWt: wtPath != null)),
+                TerminalShell.GitBash => (bashPath ?? throw new ArgumentNullException(nameof(bashPath)),
+                    BashArgs(extra, cmd, workingDir, admin, inBandOther)),
+                _ => (WindowsPowerShellPath(), PowerShellArgs(extra, cmd, workingDir, admin, inBandOther)),
             };
-            if (wtPath != null)
-            {
-                string exeArg = exe.Contains(' ') || exe.Contains('\\') ? Quote(exe) : exe;
-                return Wt(wtPath, profile, workingDir, (exeArg + (args.Length > 0 ? " " + args : "")).Replace(";", "\\;"), admin);
-            }
-            return new ProcessStartInfo(exe, args) { UseShellExecute = true, WorkingDirectory = workingDir, Verb = admin ? @"runas" : "" };
+            if (wtPath != null) return Wt(wtPath, profile, workingDir, Quote(exe) + (args.Length > 0 ? " " + args : ""), admin, other);
+            return Launch(exe, args, workingDir, admin, other);
         }
 
-        static ProcessStartInfo Wt(string wtPath, string? profile, string dir, string? inner, bool admin)
+        /// <summary>
+        /// Windows Terminal: Profil (-p), Ordner (-d), dann die Befehlszeile der Shell. wt trennt Unterbefehle an jedem ';' (auch in
+        /// Anführungszeichen), ein '\;' ist ein ';' – deshalb überall geschützt. Ohne Administrator steht der Ordner gar nicht darin.
+        /// </summary>
+        static ProcessStartInfo Wt(string wtPath, string? profile, string dir, string? inner, bool admin, string? other)
         {
-            string args = (profile != null ? "-p " + Quote(profile) + " " : "") + "-d " + Quote(dir) + (inner != null ? " " + inner : "");
-            return new ProcessStartInfo(wtPath, args) { UseShellExecute = true, WorkingDirectory = dir, Verb = admin ? @"runas" : "" };
+            string args = (profile != null ? "-p " + WtArg(profile) + " " : "") + "-d " + (admin ? WtArg(dir) : ".")
+                + (inner != null ? " " + inner.Replace(";", @"\;") : "");
+            return Launch(wtPath, args, dir, admin, other);
+        }
+
+        static string WtArg(string s) => Quote(s).Replace(";", @"\;");
+
+        /// <summary>
+        /// Ohne Administrator direkt (CreateProcess): Arbeitsordner und <c>AITRI_OTHER</c> über den Prozess, kein Suchpfad. Als Administrator
+        /// über runas im Systemordner (Ordner und AITRI_OTHER setzt dann die Shell selbst).
+        /// </summary>
+        static ProcessStartInfo Launch(string exe, string args, string dir, bool admin, string? other)
+        {
+            if (admin) return new ProcessStartInfo(exe, args) { UseShellExecute = true, Verb = @"runas", WorkingDirectory = Environment.SystemDirectory };
+            var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, WorkingDirectory = dir };
+            if (other != null) psi.Environment[@"AITRI_OTHER"] = other;
+            else psi.Environment.Remove(@"AITRI_OTHER");
+            return psi;
         }
 
         static string Join(string extra, string rest) => extra.Length == 0 ? rest : rest.Length == 0 ? extra : extra + " " + rest;
 
-        static string PsLiteral(string s) => "'" + s.Replace("'", "''") + "'";
+        /// <summary>PowerShell-Literal: einfache Hochkommas – PowerShell liest auch ‘ ’ ‚ ‛ als solche, jedes wird verdoppelt.</summary>
+        internal static string PsLiteral(string s)
+        {
+            var sb = new System.Text.StringBuilder("'");
+            foreach (char c in s)
+            {
+                if (c is '\'' or '\u2018' or '\u2019' or '\u201A' or '\u201B') sb.Append(c);
+                sb.Append(c);
+            }
+            return sb.Append('\'').ToString();
+        }
 
         /// <summary>PowerShell: offen bleiben; was vorab zu tun ist (Ordner, AITRI_OTHER, Befehl), als -EncodedCommand – ohne Ärger mit Anführungszeichen.</summary>
         static string PowerShellArgs(string extra, string? cmd, string dir, bool admin, string? other)
@@ -247,14 +315,47 @@ namespace Aitri.Platform.Windows
             return Join(extra, rest);
         }
 
-        /// <summary>cmd: <c>/k "…"</c> (cmd entfernt genau das äußere Anführungszeichenpaar); Netzwerkpfade über pushd (cmd kennt sie nicht als Ordner).</summary>
-        static string CmdArgs(string extra, string? cmd, string dir, bool admin, string? other)
+        /// <summary>
+        /// cmd: <c>/k "…"</c> (cmd entfernt das erste und das letzte Anführungszeichen); im Windows Terminal als ein Argument. Pfade stehen
+        /// nur als Administrator (AITRI_OTHER, Ordner) und für Netzwerkpfade (pushd, cmd kennt sie nicht als Ordner) darin – nie in
+        /// Anführungszeichen (dort ersetzt cmd %…%, und wt nimmt sie weg), sondern mit ^ vor jedem Sonderzeichen (<see cref="CmdEscape"/>).
+        /// </summary>
+        static string CmdArgs(string extra, string? cmd, string dir, bool admin, string? other, bool forWt)
         {
             var parts = new List<string>();
-            if (other != null) parts.Add(@"set ""AITRI_OTHER=" + other + "\"");
-            if (admin || dir.StartsWith(@"\\", StringComparison.Ordinal)) parts.Add(@"pushd """ + dir + "\"");
+            if (other != null) parts.Add(@"set AITRI_OTHER=" + CmdEscape(other));
+            if (admin || dir.StartsWith(@"\\", StringComparison.Ordinal)) parts.Add(@"pushd " + CmdEscape(dir));
             if (cmd != null) parts.Add(cmd);
-            return Join(extra, parts.Count == 0 ? "" : "/k \"" + string.Join(" & ", parts) + "\"");
+            if (parts.Count == 0) return extra;
+            string line = string.Join("&", parts);   // ohne Leerzeichen: „set“ nähme es in den Wert
+            return Join(extra, "/k " + (forWt ? Quote(line) : "\"" + line + "\""));
+        }
+
+        /// <summary>
+        /// Text für die Befehlszeile von cmd, der nur als Text gelesen wird: ^ vor jedem Sonderzeichen (auch Leerzeichen). Hinter jedes %
+        /// (außer am Ende) kommt ein ^, das zugleich das folgende Zeichen schützt – so beginnt jeder Name zwischen zwei % mit ^, und cmd
+        /// findet keine Variable (das % ersetzt cmd vor dem ^). Steuerzeichen kann ein Pfad nicht enthalten.
+        /// </summary>
+        internal static string CmdEscape(string s)
+        {
+            var sb = new System.Text.StringBuilder();
+            bool escaped = false;   // das vorige ^ schützt dieses Zeichen schon
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (c < ' ') throw new ArgumentException(@"Steuerzeichen im Pfad", nameof(s));
+                if (c == '%')
+                {
+                    sb.Append('%');
+                    escaped = i + 1 < s.Length;
+                    if (escaped) sb.Append('^');
+                    continue;
+                }
+                if (!escaped && "&|<>^()\"!;,= \t@".IndexOf(c) >= 0) sb.Append('^');
+                escaped = false;
+                sb.Append(c);
+            }
+            return sb.ToString();
         }
 
         static string BashLiteral(string s) => "'" + s.Replace("'", "'\\''") + "'";
@@ -269,6 +370,7 @@ namespace Aitri.Platform.Windows
             parts.Add(@"exec bash --login -i");
             return Join(extra, "-c " + Quote(string.Join("; ", parts)));
         }
+
 
         // ---- Eigenschaften und Kontextmenü (eigene STA-Fäden, nie auf dem UI-Thread) ----
 

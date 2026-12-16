@@ -34,7 +34,10 @@ namespace Aitri
         public string Profile { get; init; } = "";
         /// <summary>Zusätzliche Parameter der Shell.</summary>
         public string ExtraArgs { get; init; } = "";
-        /// <summary>Ordner des anderen Panels, in der Shell als Umgebungsvariable <c>AITRI_OTHER</c> (nicht bei „Automatisch“ mit Windows Terminal).</summary>
+        /// <summary>
+        /// Ordner des anderen Panels, in der Shell als Umgebungsvariable <c>AITRI_OTHER</c> (als Administrator nicht bei „Automatisch“ mit
+        /// Windows Terminal).
+        /// </summary>
         public string? OtherDir { get; init; }
 
         public static readonly TerminalOptions Default = new();

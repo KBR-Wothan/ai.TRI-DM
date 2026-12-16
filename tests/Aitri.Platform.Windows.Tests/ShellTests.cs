@@ -290,19 +290,25 @@ namespace Aitri.Platform.Windows.Tests
         public void IsDangerousType_CoreListAndWindows(string name, bool dangerous)
             => Assert.Equal(dangerous, shell.IsDangerousType(Path.Combine(Path.GetTempPath(), "ordner.exe", name)));
 
+        static readonly string Cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        static readonly string WinPs = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        static string Q(string s) => "\"" + s + "\"";
+
         [Fact]
         public void BuildTerminalStart_WithWindowsTerminal_UsesWtAndCmdK()
         {
             var psi = WinShell.BuildTerminalStart("dir /b & echo \"x\"; pause", @"C:\Work Dir", @"C:\wt.exe");
             Assert.Equal(@"C:\wt.exe", psi.FileName);
-            Assert.Equal("-d \"C:\\Work Dir\" cmd /k \"dir /b & echo \\\"x\\\"\\; pause\"", psi.Arguments);
+            Assert.Equal("-d . " + Q(Cmd) + " /k \"dir /b & echo \\\"x\\\"\\; pause\"", psi.Arguments);
+            Assert.Equal(@"C:\Work Dir", psi.WorkingDirectory);
+            Assert.False(psi.UseShellExecute);
         }
 
         [Fact]
         public void BuildTerminalStart_WithoutWindowsTerminal_UsesCmdK()
         {
             var psi = WinShell.BuildTerminalStart("dir \"a b\"", @"C:\Work", null);
-            Assert.Equal("cmd.exe", psi.FileName);
+            Assert.Equal(Cmd, psi.FileName);
             Assert.Equal("/k \"dir \"a b\"\"", psi.Arguments);
             Assert.Equal(@"C:\Work", psi.WorkingDirectory);
         }
@@ -314,13 +320,13 @@ namespace Aitri.Platform.Windows.Tests
             foreach (string? command in new[] { null, "", " " })
             {
                 var psi = WinShell.BuildTerminalStart(command, @"C:\Work Dir", null);
-                Assert.Equal("powershell.exe", psi.FileName);
+                Assert.Equal(WinPs, psi.FileName);
                 Assert.Equal("-NoExit", psi.Arguments);
                 Assert.Equal(@"C:\Work Dir", psi.WorkingDirectory);
-                Assert.True(psi.UseShellExecute);   // eigene Konsole
+                Assert.False(psi.UseShellExecute);   // direkt gestartet: eigene Konsole, Umgebung über den Prozess
             }
-            // mit Windows Terminal: nur der Ordner (das Profil des Terminals entscheidet)
-            Assert.Equal("-d \"C:\\Work\"", WinShell.BuildTerminalStart(" ", @"C:\Work", @"C:\wt.exe").Arguments);
+            // mit Windows Terminal: nur der Ordner (als Arbeitsordner; das Profil des Terminals entscheidet)
+            Assert.Equal("-d .", WinShell.BuildTerminalStart(" ", @"C:\Work", @"C:\wt.exe").Arguments);
         }
 
         /// <summary>Mit Befehl (Befehlszeile) bleibt es bei cmd /k – mit und ohne Windows Terminal.</summary>
@@ -328,10 +334,10 @@ namespace Aitri.Platform.Windows.Tests
         public void TerminalStart_WithCommand_CmdK_Unchanged()
         {
             var psi = WinShell.BuildTerminalStart("dir /b", @"C:\Work", null);
-            Assert.Equal("cmd.exe", psi.FileName);
+            Assert.Equal(Cmd, psi.FileName);
             Assert.Equal("/k \"dir /b\"", psi.Arguments);
             Assert.Equal(@"C:\Work", psi.WorkingDirectory);
-            Assert.Equal("-d \"C:\\Work\" cmd /k \"dir /b\"", WinShell.BuildTerminalStart("dir /b", @"C:\Work", @"C:\wt.exe").Arguments);
+            Assert.Equal("-d . " + Q(Cmd) + " /k \"dir /b\"", WinShell.BuildTerminalStart("dir /b", @"C:\Work", @"C:\wt.exe").Arguments);
         }
 
         static string Decoded(string args)
@@ -345,7 +351,7 @@ namespace Aitri.Platform.Windows.Tests
         public void TerminalStart_ChosenShell_OwnConsole()
         {
             var ps = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.WindowsPowerShell, false));
-            Assert.Equal("powershell.exe", ps.FileName);
+            Assert.Equal(WinPs, ps.FileName);
             Assert.Equal("-NoExit", ps.Arguments);
             Assert.Equal(@"C:\Work", ps.WorkingDirectory);
             Assert.Equal("", ps.Verb);
@@ -356,7 +362,7 @@ namespace Aitri.Platform.Windows.Tests
             Assert.Equal("-NoLogo -NoExit", pwsh.Arguments);
 
             var cmd = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.Cmd, false));
-            Assert.Equal("cmd.exe", cmd.FileName);
+            Assert.Equal(Cmd, cmd.FileName);
             Assert.Equal("", cmd.Arguments);
 
             var bash = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.GitBash, false), bashPath: @"C:\Program Files\Git\bin\bash.exe");
@@ -364,68 +370,96 @@ namespace Aitri.Platform.Windows.Tests
             Assert.Equal("-c \"export CHERE_INVOKING=1; exec bash --login -i\"", bash.Arguments);
         }
 
-        /// <summary>AITRI_OTHER: der Ordner des anderen Panels, je Shell richtig geschützt (Hochkomma, Leerzeichen).</summary>
+        /// <summary>AITRI_OTHER: ohne Administrator über die Umgebung des Prozesses (nie in der Befehlszeile), bei jeder Shell und im Windows Terminal.</summary>
         [Fact]
-        public void TerminalStart_OtherDir_SetPerShell()
+        public void TerminalStart_OtherDir_InEnvironment()
         {
             string other = @"D:\Ziel's Ordner";
-            var ps = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.WindowsPowerShell, false) { OtherDir = other });
-            Assert.StartsWith("-NoExit -EncodedCommand ", ps.Arguments);
-            Assert.Equal("$env:AITRI_OTHER = 'D:\\Ziel''s Ordner'", Decoded(ps.Arguments));
-
-            var cmd = WinShell.BuildTerminalStart("dir", @"C:\Work", null, new TerminalOptions(TerminalShell.Cmd, false) { OtherDir = other });
-            Assert.Equal("/k \"set \"AITRI_OTHER=D:\\Ziel's Ordner\" & dir\"", cmd.Arguments);
-
-            var bash = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.GitBash, false) { OtherDir = other }, bashPath: @"C:\bash.exe");
-            Assert.Contains("export AITRI_OTHER='D:\\Ziel'\\''s Ordner'", bash.Arguments);
-
-            // Automatisch im Windows Terminal: Standardprofil, nichts hineingeschrieben
-            Assert.Equal("-d \"C:\\Work\"", WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions() { OtherDir = other }).Arguments);
+            foreach (TerminalShell shell in Enum.GetValues<TerminalShell>())
+                foreach (string? wt in new[] { null, @"C:\wt.exe" })
+                {
+                    var psi = WinShell.BuildTerminalStart("dir", @"C:\Work", wt, new TerminalOptions(shell, wt != null) { OtherDir = other },
+                        @"C:\pwsh.exe", @"C:\bash.exe");
+                    Assert.False(psi.UseShellExecute);
+                    Assert.Equal(other, psi.Environment["AITRI_OTHER"]);
+                    Assert.DoesNotContain("Ziel", psi.Arguments);
+                }
+            // ohne anderen Ordner: auch keiner aus der eigenen Umgebung
+            Assert.False(WinShell.BuildTerminalStart(null, @"C:\Work", null).Environment.ContainsKey("AITRI_OTHER"));
         }
 
-        /// <summary>Als Administrator: „runas“, und den Ordner setzt die Shell selbst (der Arbeitsordner gilt dann nicht verlässlich).</summary>
+        /// <summary>Als Administrator: „runas“, und den Ordner und AITRI_OTHER setzt die Shell selbst (runas übergibt weder Umgebung noch verlässlich den Arbeitsordner).</summary>
         [Fact]
         public void TerminalStart_Admin_RunasAndOwnLocation()
         {
-            var ps = WinShell.BuildTerminalStart(null, @"\\server\share\Akten", null, new TerminalOptions(TerminalShell.WindowsPowerShell, false, Admin: true));
+            string other = @"D:\Ziel's Ordner";
+            var ps = WinShell.BuildTerminalStart(null, @"\\server\share\Akten", null, new TerminalOptions(TerminalShell.WindowsPowerShell, false, Admin: true) { OtherDir = other });
             Assert.Equal("runas", ps.Verb);
-            Assert.Equal("Set-Location -LiteralPath '\\\\server\\share\\Akten'", Decoded(ps.Arguments));
+            Assert.True(ps.UseShellExecute);
+            Assert.Equal(Environment.SystemDirectory, ps.WorkingDirectory);
+            Assert.Equal("$env:AITRI_OTHER = 'D:\\Ziel''s Ordner'\nSet-Location -LiteralPath '\\\\server\\share\\Akten'", Decoded(ps.Arguments));
 
-            var cmd = WinShell.BuildTerminalStart(null, @"C:\Work Dir", null, new TerminalOptions(TerminalShell.Cmd, false, Admin: true));
+            var cmd = WinShell.BuildTerminalStart(null, @"C:\Work Dir", null, new TerminalOptions(TerminalShell.Cmd, false, Admin: true) { OtherDir = other });
             Assert.Equal("runas", cmd.Verb);
-            Assert.Equal("/k \"pushd \"C:\\Work Dir\"\"", cmd.Arguments);
+            Assert.Equal("/k \"set AITRI_OTHER=D:\\Ziel's^ Ordner&pushd C:\\Work^ Dir\"", cmd.Arguments);
+
+            var bash = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(TerminalShell.GitBash, false, Admin: true) { OtherDir = other }, bashPath: @"C:\bash.exe");
+            Assert.Contains("export AITRI_OTHER='D:\\Ziel'\\''s Ordner'; cd 'C:\\Work'", bash.Arguments);
 
             // Automatisch ohne Windows Terminal: Windows PowerShell mit eigenem Ordnerwechsel
             var auto = WinShell.BuildTerminalStart(null, @"C:\Work", null, new TerminalOptions(Admin: true));
-            Assert.Equal("powershell.exe", auto.FileName);
+            Assert.Equal(WinPs, auto.FileName);
             Assert.Equal("Set-Location -LiteralPath 'C:\\Work'", Decoded(auto.Arguments));
 
+            // im Windows Terminal: der Ordner mit -d
             var wt = WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions(Admin: true));
             Assert.Equal(@"C:\wt.exe", wt.FileName);
             Assert.Equal("runas", wt.Verb);
+            Assert.Equal("-d \"C:\\Work\"", wt.Arguments);
+            // ';' im Pfad: als Administrator ohne Windows Terminal
+            Assert.Equal(WinPs, WinShell.BuildTerminalStart(null, @"C:\a;b", @"C:\wt.exe", new TerminalOptions(Admin: true)).FileName);
         }
 
-        /// <summary>cmd kennt Netzwerkpfade nicht als Ordner: pushd (verbindet einen freien Buchstaben).</summary>
+        /// <summary>cmd kennt Netzwerkpfade nicht als Ordner: pushd (verbindet einen freien Buchstaben) – mit ^ geschützt, nicht in Anführungszeichen.</summary>
         [Fact]
         public void TerminalStart_Cmd_UncPushd()
-            => Assert.Equal("/k \"pushd \"\\\\server\\share\"\"",
-                WinShell.BuildTerminalStart(null, @"\\server\share", null, new TerminalOptions(TerminalShell.Cmd, false)).Arguments);
+        {
+            Assert.Equal("/k \"pushd \\\\server\\share\\a^&b\"",
+                WinShell.BuildTerminalStart(null, @"\\server\share\a&b", null, new TerminalOptions(TerminalShell.Cmd, false)).Arguments);
+            Assert.Equal("-d . " + Q(Cmd) + " /k \"pushd \\\\server\\share&dir\"",
+                WinShell.BuildTerminalStart("dir", @"\\server\share", @"C:\wt.exe").Arguments);
+        }
 
-        /// <summary>Im Windows Terminal: Profil (-p), Ordner (-d), dann die Shell; ';' geschützt (wt trennt dort Befehle).</summary>
+        [Theory]
+        [InlineData("a&b", "a^&b")]
+        [InlineData("a b", "a^ b")]
+        [InlineData("x^y", "x^^y")]
+        [InlineData("%USERNAME%", "%^USERNAME%")]
+        [InlineData("a%%b", "a%^%^b")]
+        [InlineData("a%&b", "a%^&b")]
+        [InlineData("100%", "100%")]
+        [InlineData("(1)!;,=@", "^(1^)^!^;^,^=^@")]
+        public void CmdEscape_EverySpecialCharacter(string raw, string escaped) => Assert.Equal(escaped, WinShell.CmdEscape(raw));
+
+        [Fact]
+        public void PsLiteral_AllSingleQuotes() => Assert.Equal("'a''b\u2019\u2019c\u2018\u2018'", WinShell.PsLiteral("a'b\u2019c\u2018"));
+
+        /// <summary>Im Windows Terminal: Profil (-p), Ordner (-d), dann die Shell mit vollem Pfad; ';' geschützt (wt trennt dort Befehle).</summary>
         [Fact]
         public void TerminalStart_WindowsTerminal_ProfileAndShell()
         {
             var ps = WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions(TerminalShell.WindowsPowerShell) { Profile = " Mein Profil " });
-            Assert.Equal("-p \"Mein Profil\" -d \"C:\\Work\" powershell.exe -NoExit", ps.Arguments);
+            Assert.Equal("-p \"Mein Profil\" -d . " + Q(WinPs) + " -NoExit", ps.Arguments);
 
             var pwsh = WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions(TerminalShell.PowerShell), @"C:\Program Files\PowerShell\7\pwsh.exe");
-            Assert.Equal("-d \"C:\\Work\" \"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoExit", pwsh.Arguments);
+            Assert.Equal("-d . \"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoExit", pwsh.Arguments);
 
             var cmd = WinShell.BuildTerminalStart("echo a; echo b", @"C:\Work", @"C:\wt.exe", new TerminalOptions(TerminalShell.Cmd));
-            Assert.Equal("-d \"C:\\Work\" cmd.exe /k \"echo a\\; echo b\"", cmd.Arguments);
+            Assert.Equal("-d . " + Q(Cmd) + " /k \"echo a\\; echo b\"", cmd.Arguments);
 
-            // Automatisch mit Profil: nur Profil und Ordner
-            Assert.Equal("-p \"Dev\" -d \"C:\\Work\"", WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions { Profile = "Dev" }).Arguments);
+            // Automatisch mit Profil: nur Profil und Ordner; ';' im Profilnamen geschützt
+            Assert.Equal("-p \"Dev\" -d .", WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions { Profile = "Dev" }).Arguments);
+            Assert.Equal("-p \"a\\; b\" -d .", WinShell.BuildTerminalStart(null, @"C:\Work", @"C:\wt.exe", new TerminalOptions { Profile = "a; b" }).Arguments);
         }
 
         [Theory]
@@ -448,7 +482,7 @@ namespace Aitri.Platform.Windows.Tests
             Assert.Equal("\"C:\\\\\"", WinShell.Quote(@"C:\"));
             Assert.Equal(@"""C:\Dir\\""", WinShell.Quote(@"C:\Dir\"));
             Assert.Equal("\"a\\\\\\\"b\"", WinShell.Quote("a\\\"b"));
-            Assert.Equal("-d \"C:\\\\\"", WinShell.BuildTerminalStart(null, @"C:\", @"C:\wt.exe").Arguments);
+            Assert.Equal("-d \"C:\\\\\"", WinShell.BuildTerminalStart(null, @"C:\", @"C:\wt.exe", new TerminalOptions(Admin: true)).Arguments);
         }
 
         // %1 wird durch den Pfad in Anführungszeichen ersetzt (auch mehrfach, auch wenn es schon in Anführungszeichen steht); ohne %1 angehängt
