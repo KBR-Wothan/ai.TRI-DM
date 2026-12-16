@@ -6,10 +6,11 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Aktuell ist Version 0.7.3: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
+**Aktuell ist Version 0.7.4: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
 seit 0.7.1 mit **Bestätigung vor dem ersten Lauf** je Ziel (siehe *Version 0.7.1*), seit 0.7.2 mit **Fortschritt und Abbruch** in der
 Warteschlange (siehe *Version 0.7.2*); 0.7.3 erweitert **„In Terminal öffnen“** um Ordnermenü, Shell-Wahl und Administrator und
-schließt eine Sicherheitslücke bei Ordnernamen mit Sonderzeichen (siehe *Version 0.7.3*).
+schließt eine Sicherheitslücke bei Ordnernamen mit Sonderzeichen (siehe *Version 0.7.3*); 0.7.4 kopiert und verschiebt auch auf
+**virtuelle Laufwerke** wie Cloud-Einbindungen (siehe *Version 0.7.4*).
 Davor kam **Stand 6 (Version 0.6.0, bis 0.6.1): KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0* und *Version 0.6.1*), davor **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
@@ -187,6 +188,21 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 - **Favoritenreiter** (0.4.2): Doppelklick auf einen Ordner-Reiter (oder „Favoritenreiter an/aus“) heftet ihn an – er steht links, öffnet
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
+
+**Version 0.7.4 – Kopieren auf virtuelle Laufwerke:** Kopieren (F5) und Verschieben (F6) auf Laufwerksbuchstaben, die ein virtuelles
+Dateisystem bereitstellt – etwa **Cloud-Einbindungen wie CloudMounter mit Dropbox als Laufwerk** – scheiterten bisher mit „Unzulässige
+Funktion (Code 1)“, obwohl der Explorer dieselben Dateien kopiert. Solche Laufwerke können einzelne Schritte nicht, die ai.TRI für ein
+sicheres Kopieren nutzt. Jetzt gilt: Die Meldung sagt lesbar, dass das Laufwerk den Vorgang nicht unterstützt, und der Fehlerdialog nennt
+den **Schritt, der scheiterte** (Lesen, Anlegen der Teildatei, Schreiben, Schreiben auf den Datenträger, Prüfsumme, Zeiten und Attribute,
+Umbenennen …); derselbe Schritt steht im Programmprotokoll (`Protokolle\ai.TRI.log`). Das Verstecken der Teildatei ist nur noch Kosmetik,
+die Zeiten setzt ai.TRI wie der Explorer über die offene Datei. **Zeiten und Attribute können auf solchen Laufwerken verloren gehen** – die
+Daten sind trotzdem vollständig; dann steht einmal je Auftrag und Laufwerk der Hinweis „Zeiten/Attribute auf diesem Laufwerk nicht
+übernommen“. Kann das Laufwerk nicht bis auf den Datenträger schreiben, löscht Verschieben die Quelle erst, wenn die Prüfsumme der Kopie
+mit der Quelle übereinstimmt. Kann es die fertige Teildatei auch nach drei Wiederholungen nicht umbenennen, schreibt ai.TRI neue Dateien auf
+diesem Laufwerk für den Rest des Auftrags wie der Explorer direkt unter ihrem Namen – nur, wenn es den Namen noch nicht gibt; scheitert dabei
+etwas, wird die halbe Datei gelöscht, Erfolg gibt es erst nach Größenprüfung (und Prüfsumme, wenn eingeschaltet). Eine vorhandene Datei
+ersetzt ai.TRI auch dort nur durch Umbenennen, nie durch vorheriges Löschen; geht das nicht, bleibt sie unverändert und der Dialog nennt
+den Schritt „Umbenennen“. Auf normalen Laufwerken (NTFS, Netzlaufwerke) ändert sich nichts.
 
 **Version 0.7.3 – In Terminal öffnen: Ordnermenü, Shell-Wahl, Administrator:** „In Terminal öffnen“ steht jetzt auch im
 Rechtsklickmenü eines Ordners („Ordner im Terminal öffnen“), es gibt eigene Einträge „In Terminal öffnen (Administrator)“, und unter
