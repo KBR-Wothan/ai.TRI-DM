@@ -270,10 +270,48 @@ namespace Aitri.Tests
             Assert.Contains("Docs/alt.txt", job.Title);
 
             queue.Cancel(job);
-            Pump.Until(() => job.IsFinished && v.FetchCompletion.IsCompleted);
+            Pump.Until(() => job.IsFinished && v.FetchJobsDone.IsCompleted);
             Assert.Equal(JobState.Cancelled, job.State);
             Assert.Null(job.Files);
             Assert.Contains("abgebrochen", job.ResultText);
+        }
+
+        // Review I1: ein laufender Auftrag „Kopie holen“ (langsames Ziel) sperrt F5 nicht – die nächste Zeile lässt sich gleich holen
+        [AvaloniaFact]
+        public void Fetch_TwoInARow_SecondWhileFirstRunning()
+        {
+            using var env = new TestEnv();
+            Ui ui = Open(env);
+            ui.Source.Hangs = true;
+            CompareView v = Show(ui);
+            SelectRow(ui, v, "Docs/alt.txt");
+            Press(ui.W, Key.Tab, PhysicalKey.Tab);
+            JobQueue queue = ui.Rt.Services.Queue!;
+
+            Press(ui.W, Key.F5, PhysicalKey.F5);
+            FetchDialog first = WaitFetchDialog(ui.W);
+            Click(first.Parts.Ok);
+            Pump.Until(() => !first.IsVisible && v.FetchCompletion.IsCompleted);
+            FetchQueueJob? one = null;
+            Pump.Until(() => (one = queue.Jobs.OfType<FetchQueueJob>().FirstOrDefault()) is { State: JobState.Running });
+
+            // die nächste Zeile, während der erste Auftrag noch läuft
+            Press(ui.W, Key.Down, PhysicalKey.ArrowDown);
+            Assert.Equal("Docs/b.txt", v.List!.Lines[v.SelectedIndex].Row.Right);
+            Press(ui.W, Key.F5, PhysicalKey.F5);
+            FetchDialog second = WaitFetchDialog(ui.W);
+            Assert.NotSame(first, second);
+            Click(second.Parts.Ok);
+            Pump.Until(() => !second.IsVisible && v.FetchCompletion.IsCompleted);
+            Pump.Until(() => queue.Jobs.OfType<FetchQueueJob>().Count() == 2);
+            FetchQueueJob two = queue.Jobs.OfType<FetchQueueJob>().Single(j => !ReferenceEquals(j, one));
+            Assert.Contains("Docs/b.txt", two.Title);
+            Assert.False(one!.IsFinished);
+
+            queue.Cancel(two);
+            queue.Cancel(one);
+            Pump.Until(() => one.IsFinished && two.IsFinished && v.FetchJobsDone.IsCompleted);
+            Assert.Equal(JobState.Cancelled, one.State);
         }
 
         [AvaloniaFact]
@@ -289,7 +327,8 @@ namespace Aitri.Tests
             FetchDialog d = WaitFetchDialog(ui.W);
             Click(d.Parts.Ok);
             Pump.Until(() => !d.IsVisible);
-            Pump.Until(() => v.FetchCompletion.IsCompleted);
+            Pump.Until(() => v.FetchCompletion.IsCompleted && ui.Rt.Services.Queue!.Jobs.OfType<FetchQueueJob>().Any());
+            Pump.Until(() => v.FetchJobsDone.IsCompleted);
             FetchQueueJob job = ui.Rt.Services.Queue!.Jobs.OfType<FetchQueueJob>().Single();
             Assert.Equal(JobState.Done, job.State);
             Assert.Equal(1, job.Files);

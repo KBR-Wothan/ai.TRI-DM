@@ -4490,3 +4490,4 @@
 5386	online only – not read
 5387	Source: not readable – not compared
 5388	The target no longer exists.
+5389	The “Get copy” dialog is still open.

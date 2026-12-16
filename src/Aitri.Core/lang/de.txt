@@ -5215,3 +5215,4 @@
 5386	nur online – nicht gelesen
 5387	Quelle: nicht lesbar – nicht verglichen
 5388	Das Ziel gibt es nicht mehr.
+5389	Der Dialog „Kopie holen“ ist noch offen.

@@ -26,7 +26,10 @@ namespace Aitri.Views
         string _targetProgress = "";
         Func<string?> _activeFolder = () => null;
         Action<string> _fetched = _ => { };
+        // nur der Dialog von „Kopie holen“ (nicht der Auftrag danach): solange er offen ist, kein zweiter
         Task _fetch = Task.CompletedTask;
+        // eingereihte Aufträge, deren Ende (Meldung, Panel neu lesen) noch aussteht
+        readonly List<Task> _fetchJobs = [];
 
         /// <summary>Für den Zielvergleich: der Ordner des aktiven Panels (Vorgabe für „Kopie holen“) und wer nach dem Holen neu liest.</summary>
         public void InitTarget(Func<string?> activeFolder, Action<string> fetched)
@@ -38,8 +41,11 @@ namespace Aitri.Views
         /// <summary>Der offene Zielvergleich (für Tests); null beim Ordnervergleich oder geschlossen.</summary>
         internal ITargetCompareSource? TargetSource => _target;
 
-        /// <summary>Nur für Tests: das letzte „Kopie holen“ ist fertig (Dialog, Auftrag, Neu lesen).</summary>
+        /// <summary>Nur für Tests: der Dialog des letzten „Kopie holen“ ist zu (und sein Auftrag gegebenenfalls eingereiht).</summary>
         internal Task FetchCompletion => _fetch;
+
+        /// <summary>Nur für Tests: alle eingereihten Aufträge von „Kopie holen“ sind fertig (Meldung, Panel neu gelesen).</summary>
+        internal Task FetchJobsDone => Task.WhenAll(_fetchJobs.ToArray());
 
         /// <summary>
         /// Zeigt die Ansicht mit dem Zielvergleich und lädt ihn im Hintergrund (ein laufender Vergleich wird abgebrochen). Nur lesen.
@@ -137,7 +143,9 @@ namespace Aitri.Views
             bool cmd = m is KeyModifiers.Control or KeyModifiers.Meta;
             if (IsFetchKey(e))
             {
+                // der Dialog ist modal – kommt die Taste trotzdem an, sagt sie, warum nichts geschieht
                 if (_fetch.IsCompleted) _fetch = FetchAsync();
+                else _ui?.Notify(L.T("Der Dialog „Kopie holen“ ist noch offen."));
                 return true;
             }
             bool sync = (m == KeyModifiers.None && e.Key == Key.Space) || (m == KeyModifiers.Shift && e.Key == Key.Space)
@@ -201,6 +209,14 @@ namespace Aitri.Views
                 (progress, ct) => source.FetchAsync(baseRel, [name], dir, progress, ct));
             queue.Enqueue(job);
             ui.Notify(L.F("„{0}“ gestartet – Fortschritt und Abbruch in der Warteschlange.", job.Title));
+            // das Ende des Auftrags wird nicht abgewartet: F5 geht gleich wieder (die nächste Zeile, auch wenn das Ziel langsam ist)
+            _fetchJobs.RemoveAll(t => t.IsCompleted);
+            _fetchJobs.Add(FinishFetchAsync(job, dir, ui));
+        }
+
+        /// <summary>Nach dem Ende eines eingereihten Auftrags (auf dem UI-Thread): Meldung und Neu lesen des Panels mit dem Zielordner.</summary>
+        async Task FinishFetchAsync(FetchQueueJob job, string dir, IUiHost ui)
+        {
             await job.Completion;   // endet immer (der Zustand sagt, wie)
             ui.Notify(job.ResultText, error: job.State is JobState.Failed);
             // auch nach einem Fehler beim Ablegen können schon Dateien dort liegen: das Panel liest in jedem Fall neu
