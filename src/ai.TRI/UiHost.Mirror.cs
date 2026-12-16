@@ -78,30 +78,49 @@ namespace Aitri
 
             public Task StartRunAsync(string jobName) => InboxCommands.StartRunAsync(_ui._rt.Services, jobName, (t, e) => _ui.Notify(t, e));
 
-            public Task<IReadOnlyList<string>> DryRunAsync(MirrorJob job, Action<string> progress, CancellationToken ct) => Task.Run<IReadOnlyList<string>>(() =>
+            public Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
+                CancellationToken ct) => Task.Run<IReadOnlyList<MirrorPreview>>(() =>
             {
+                // Fingerabdruck und Auftrag aus demselben Stand des Jobs: bestätigt wird genau, was dieser Probelauf sah
                 BackupJob b = MirrorJobRunner.ToBackupJob(job);
-                var lines = new List<string>();
+                var list = new List<MirrorPreview>();
                 foreach (BackupTarget t in b.Targets)
                 {
+                    if (targets != null && !targets.Contains(t.Id, StringComparer.OrdinalIgnoreCase)) continue;
+                    MirrorTarget? mt = job.Targets.FirstOrDefault(x => string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase));
+                    string print = mt != null ? job.Fingerprint(mt) : "";
                     ct.ThrowIfCancellationRequested();
                     var p = new Progress();
                     RunReport rep;
                     using (ct.Register(() => p.Cancel = true))
                     using (new Timer(_ => progress(L.F("{0}: {1}", t.Name, p.Text)), null, 0, 250))
-                        rep = BackupRunner.Run(b, t, new RunOptions { DryRun = true }, p);
+                        rep = BackupRunner.Run(b, t, new RunOptions { DryRun = true, Full = full }, p);
                     if (rep.Cancelled && ct.IsCancellationRequested) throw new OperationCanceledException(ct);
-                    lines.Add(L.F("— {0}: {1} – {2} neu, {3} geändert, {4} gelöscht", t.Name, BackupLog.ResultText(rep.Result),
-                        rep.New, rep.Changed, rep.Deleted));
-                    lines.AddRange(rep.Errors.Select(e => L.F("! {0}", e)));
-                    lines.AddRange(rep.Warnings.Select(e => L.F("! {0}", e)));
-                    const int Max = 5000;
-                    lines.AddRange(rep.Planned.Take(Max));
-                    if (rep.Planned.Count > Max) lines.Add(L.F("… und {0} weitere", rep.Planned.Count - Max));
-                    lines.Add("");
+                    list.Add(Preview(t, print, rep));
                 }
-                return lines;
+                return list;
             }, CancellationToken.None);
+
+            /// <summary>Vorschau eines Ziels aus dem Bericht des Probelaufs; gelöscht wird, was er mit „- “ plant (auch alte Schreibweisen).</summary>
+            static MirrorPreview Preview(BackupTarget t, string print, RunReport rep)
+            {
+                var deletes = rep.Planned.Where(x => x.StartsWith(@"- ", StringComparison.Ordinal)).Select(x => x[2..]).ToList();
+                string result = BackupLog.ResultText(rep.Result);
+                if (rep.Errors.FirstOrDefault() is { } first) result = L.F("{0}: {1}", result, first);
+                var lines = new List<string>
+                {
+                    L.F("— {0}: {1} – {2} neu, {3} geändert, {4} gelöscht", t.Name, BackupLog.ResultText(rep.Result), rep.New, rep.Changed, deletes.Count),
+                };
+                lines.AddRange(rep.Errors.Select(e => L.F("! {0}", e)));
+                lines.AddRange(rep.Warnings.Select(e => L.F("! {0}", e)));
+                const int Max = 5000;
+                lines.AddRange(rep.Planned.Take(Max));
+                if (rep.Planned.Count > Max) lines.Add(L.F("… und {0} weitere", rep.Planned.Count - Max));
+                lines.Add("");
+                bool ok = !rep.Cancelled && rep.Result is BackupResult.Ok or BackupResult.Warnings;
+                return new MirrorPreview(t.Id, t.Name.Length > 0 ? t.Name : t.Path, print, result, ok, rep.New, rep.Changed, deletes.Count,
+                    deletes.Take(MirrorPreview.MaxShown).ToList(), lines);
+            }
 
             public IReadOnlyList<MirrorTargetState> History(MirrorJob job)
             {

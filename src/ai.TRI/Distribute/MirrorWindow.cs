@@ -19,6 +19,10 @@ namespace Aitri.Views
     /// <summary>Eine Zeile der Liste: der Job, sein Zustand, Stand je Ziel, läuft er gerade.</summary>
     public sealed record MirrorRow(MirrorJob Job, JobStatus? Status, IReadOnlyList<MirrorTargetState> Targets, bool Busy, bool FullPending = false)
     {
+        /// <summary>Die Ziele, die vor dem nächsten echten Lauf bestätigt werden müssen (R4) – ein Lauf ohne Fenster lässt sie aus.</summary>
+        public IReadOnlyList<MirrorUnconfirmed> Unconfirmed { get; } = Job.Targets.Where(t => !Job.IsConfirmed(t))
+            .Select(t => new MirrorUnconfirmed(t.Id, MirrorJob.DisplayName(t), t.Confirmed.Length > 0)).ToList();
+
         /// <summary>Kopfzeile: Name, bei einem Lauf „läuft …“.</summary>
         public string Head => Busy ? L.F("{0} – läuft …", Job.Name) : Job.Name;
 
@@ -50,10 +54,26 @@ namespace Aitri.Views
         };
     }
 
+    /// <summary>Ein noch nicht bestätigtes Ziel (R4): neu (nie bestätigt) oder seit der Bestätigung an Ort bzw. Quellen geändert.</summary>
+    public sealed record MirrorUnconfirmed(string TargetId, string Name, bool Changed)
+    {
+        /// <summary>Kurz für die Liste.</summary>
+        public string Text => L.F("{0}: nicht bestätigt", Name);
+
+        /// <summary>Warum, und was zu tun ist (Tooltip, Detail, Bildschirmleser).</summary>
+        public string Why => (Changed
+            ? L.T("Ort oder Quellen haben sich seit der Bestätigung geändert.")
+            : L.T("Neues Ziel – noch nie bestätigt."))
+            + " " + L.T("Ein Spiegel löscht am Ziel, was nicht in der Quelle ist: Ein echter Lauf (auch nach Zeitplan) lässt dieses Ziel aus, bis „Jetzt ausführen“ einen Probelauf gezeigt hat und er bestätigt ist.");
+    }
+
     /// <summary>
     /// „Daten verteilen › Spiegeln“ (Plan U4): die Spiegel-Jobs mit letztem Lauf und Zeitplan, darunter der Stand je Ziel. Neu, Bearbeiten
     /// (<see cref="MirrorJobDialog"/>), Jetzt ausführen (Lauf im Hintergrund über die Warteschlange bzw. den Infobereich), Probelauf (zeigt, was
     /// ein Lauf täte, ohne etwas zu ändern; abbrechbar), Löschen, Protokoll und Zielordner öffnen. Die Liste folgt den Läufen von selbst.
+    /// Erstlauf-Bestätigung (R4): Hat der Job unbestätigte Ziele, starten „Jetzt ausführen“ und „Abgleichlauf“ zuerst einen Probelauf für sie
+    /// und zeigen <see cref="MirrorConfirmDialog"/>; erst nach „Bestätigen“ wird der Fingerabdruck gespeichert (nur wenn er noch dem des
+    /// Probelaufs entspricht) und der Lauf gestartet. Die Liste nennt unbestätigte Ziele mit Grund.
     /// </summary>
     public sealed class MirrorWindow : Window
     {
@@ -98,6 +118,13 @@ namespace Aitri.Views
                 s.Children.Add(new TextBlock { Text = r.Head, FontWeight = FontWeight.SemiBold });
                 s.Children.Add(new TextBlock { Text = r.Route, TextTrimming = TextTrimming.CharacterEllipsis });
                 s.Children.Add(new TextBlock { Text = r.Last, FontSize = 12, Classes = { "muted" } });
+                foreach (MirrorUnconfirmed u in r.Unconfirmed)
+                {
+                    var mark = new TextBlock { Text = u.Text, FontSize = 12, Foreground = Brushes.Firebrick, TextWrapping = TextWrapping.Wrap };
+                    ToolTip.SetTip(mark, u.Why);
+                    AutomationProperties.SetHelpText(mark, u.Why);
+                    s.Children.Add(mark);
+                }
                 return s;
             });
             _list.SelectionChanged += (_, _) => ShowDetail();
@@ -155,8 +182,8 @@ namespace Aitri.Views
         /// <summary>Nur für Tests: die Zeilen und Bedienelemente.</summary>
         internal IReadOnlyList<MirrorRow> Rows => _rows;
 
-        internal (ListBox List, TextBlock Detail, TextBox DryRun, TextBlock Status, Button Run, Button DryRunButton, Button Delete, Button Full) Parts
-            => (_list, _detail, _dry, _status, _run, _dryRun, _delete, _full);
+        internal (ListBox List, TextBlock Detail, TextBox DryRun, TextBlock Status, Button Run, Button DryRunButton, Button Delete, Button Full, Button Cancel) Parts
+            => (_list, _detail, _dry, _status, _run, _dryRun, _delete, _full, _cancel);
 
         /// <summary>Nur für Tests: wartet, bis das Neuladen fertig ist.</summary>
         internal bool Loading => _loading;
@@ -238,10 +265,12 @@ namespace Aitri.Views
             foreach (MirrorTarget t in r.Job.Targets)
             {
                 MirrorTargetState? s = r.Targets.FirstOrDefault(x => x.TargetId == t.Id);
-                lines.Add(s == null
+                string line = s == null
                     ? L.F("{0}: noch nie gespiegelt", MirrorJobDialog.TargetText(t))
                     : L.F("{0}: {1} ({2})", MirrorJobDialog.TargetText(t), s.Result,
-                        s.When is DateTime w ? w.ToString("g", CultureInfo.CurrentCulture) : "–"));
+                        s.When is DateTime w ? w.ToString("g", CultureInfo.CurrentCulture) : "–");
+                if (r.Unconfirmed.FirstOrDefault(u => u.TargetId == t.Id) is { } open) line = L.F("{0} – nicht bestätigt: {1}", line, open.Why);
+                lines.Add(line);
             }
             if (r.FullPending) lines.Add(L.T("Der nächste Lauf ist ein Abgleichlauf (vollständiger Vergleich)."));
             if (r.Status is { LastSummary.Length: > 0 } st && r.Status.LastOutcome != nameof(RunOutcome.Done)) lines.Add(st.LastSummary);
@@ -284,30 +313,106 @@ namespace Aitri.Views
             await ReloadAsync(j.Id);
         }
 
-        async Task RunAsync()
+        async Task RunAsync() => await StartAsync(full: false);
+
+        /// <summary>Abgleichlauf: anfordern (der nächste Lauf jedes Ziels vergleicht vollständig), dann gleich laufen lassen.</summary>
+        async Task FullRunAsync() => await StartAsync(full: true);
+
+        /// <summary>
+        /// Echter Lauf von Hand (<paramref name="full"/>: als Abgleich). Unbestätigte Ziele (R4): zuerst ihr Probelauf, dann die Bestätigung –
+        /// abgebrochen, gescheitert oder inzwischen geändert: nichts gespeichert, nichts gestartet.
+        /// </summary>
+        async Task StartAsync(bool full)
         {
-            if (Selected is not { } r) return;
-            await _host.StartRunAsync(r.Job.Name);
+            if (Selected is not { } r || r.Busy || _dryCts != null) return;
+            JobStore store = _host.Jobs;
+            MirrorJob? job;
+            try { job = await Task.Run(() => store.Get(r.Job.Name) as MirrorJob); }   // der gespeicherte Stand, nicht der der Liste
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                ShowStatus(L.F("Die Jobs ließen sich nicht lesen: {0}", e.Message), true);
+                return;
+            }
+            if (_closed) return;
+            if (job == null)
+            {
+                ShowStatus(L.F("Den Job „{0}“ gibt es nicht mehr.", r.Job.Name), true);
+                await ReloadAsync();
+                return;
+            }
+            IReadOnlyList<MirrorTarget> open = job.Problem() == null ? job.Unconfirmed() : [];
+            if (open.Count > 0 && !await ConfirmFirstRunAsync(store, job, open, full)) return;
+            if (full)
+            {
+                try { await Task.Run(() => _host.RequestFull(job)); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    ShowStatus(L.F("Der Abgleich ließ sich nicht anfordern: {0}", e.Message), true);
+                    return;
+                }
+            }
+            await _host.StartRunAsync(job.Name);
             await ReloadAsync();
         }
 
-        /// <summary>Abgleichlauf: anfordern (der nächste Lauf jedes Ziels vergleicht vollständig), dann gleich laufen lassen.</summary>
-        async Task FullRunAsync()
+        /// <summary>
+        /// Probelauf der unbestätigten Ziele, dann <see cref="MirrorConfirmDialog"/>. Bestätigt: die Fingerabdrücke der Ziele mit gelungenem
+        /// Probelauf speichern – nur, wenn jeder noch dem gespeicherten Job entspricht (E15). true = jetzt laufen lassen.
+        /// </summary>
+        async Task<bool> ConfirmFirstRunAsync(JobStore store, MirrorJob job, IReadOnlyList<MirrorTarget> open, bool full)
         {
-            if (Selected is not { } r || r.Busy) return;
-            try { await Task.Run(() => _host.RequestFull(r.Job)); }
+            IReadOnlyList<MirrorPreview>? previews = await PreviewAsync(job, open.Select(t => t.Id).ToList(), full);
+            if (previews == null || _closed) return false;
+            ShowStatus(L.T("Probelauf fertig – bitte bestätigen."), false);
+            bool yes = await new MirrorConfirmDialog(job.Name, previews).ShowDialog<bool>(this);
+            if (!yes)
+            {
+                ShowStatus(L.T("Nicht bestätigt – es wurde nichts gespiegelt."), false);
+                return false;
+            }
+            var ok = previews.Where(x => x.Ok).ToList();
+            string? error = await Task.Run(() => StoreConfirmation(store, job.Id, ok));
+            if (error == null) return true;
+            ShowStatus(error, true);
+            await ReloadAsync();
+            return false;
+        }
+
+        /// <summary>Speichert die Bestätigung (Fingerabdruck des Probelaufs) der Ziele auf dem frisch gelesenen Job; Fehlertext oder null.</summary>
+        internal static string? StoreConfirmation(JobStore store, Guid jobId, IReadOnlyList<MirrorPreview> confirmed)
+        {
+            bool stale = false;
+            try
+            {
+                bool written = store.Update(jobId, j =>
+                {
+                    if (j is not MirrorJob m || confirmed.Any(x => !m.Confirm(x.TargetId, x.Fingerprint)))
+                    {
+                        stale = true;
+                        return false;   // nichts schreiben, auch keine schon gesetzte Bestätigung
+                    }
+                    return true;
+                });
+                if (stale) return L.T("Ort oder Quellen haben sich seit dem Probelauf geändert – nichts bestätigt, nichts gespiegelt. Bitte noch einmal starten.");
+                return written ? null : L.T("Die Bestätigung ließ sich nicht speichern – nichts gespiegelt.");
+            }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                ShowStatus(L.F("Der Abgleich ließ sich nicht anfordern: {0}", e.Message), true);
-                return;
+                return L.F("Die Bestätigung ließ sich nicht speichern: {0}", e.Message);
             }
-            await _host.StartRunAsync(r.Job.Name);
-            await ReloadAsync();
         }
 
         async Task DryRunAsync()
         {
             if (Selected is not { } r) return;
+            if (await PreviewAsync(r.Job, null, false) != null && !_closed) ShowStatus(L.T("Probelauf fertig – geändert wurde nichts."), false);
+        }
+
+        /// <summary>
+        /// Probelauf mit Fortschritt und Abbruch; zeigt seine Zeilen im Fenster. null = abgebrochen oder gescheitert (Grund in der Statuszeile).
+        /// </summary>
+        async Task<IReadOnlyList<MirrorPreview>?> PreviewAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full)
+        {
             using var cts = new CancellationTokenSource();
             _dryCts = cts;
             UpdateButtons();
@@ -320,10 +425,11 @@ namespace Aitri.Views
             timer.Start();
             try
             {
-                IReadOnlyList<string> lines = await _host.DryRunAsync(r.Job, t => progress = t, cts.Token);
-                if (_closed) return;
-                _dry.Text = string.Join(Environment.NewLine, lines);
-                ShowStatus(cts.IsCancellationRequested ? L.T("Probelauf abgebrochen.") : L.T("Probelauf fertig – geändert wurde nichts."), false);
+                IReadOnlyList<MirrorPreview> previews = await _host.DryRunAsync(job, targets, full, t => progress = t, cts.Token);
+                if (_closed) return null;
+                _dry.Text = string.Join(Environment.NewLine, previews.SelectMany(x => x.Lines));
+                if (!cts.IsCancellationRequested) return previews;
+                ShowStatus(L.T("Probelauf abgebrochen."), false);
             }
             catch (OperationCanceledException)
             {
@@ -339,6 +445,7 @@ namespace Aitri.Views
                 _dryCts = null;
                 UpdateButtons();
             }
+            return null;
         }
 
         async Task DeleteAsync()

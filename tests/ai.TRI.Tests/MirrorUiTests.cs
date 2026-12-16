@@ -22,7 +22,12 @@ namespace Aitri.Tests
         public readonly List<MirrorAccount> AccountList = [];
         public readonly List<string> CheckResult = [];
         public readonly Dictionary<string, MirrorTargetState> States = [];
-        public IReadOnlyList<string> DryLines = ["— NAS: in Ordnung – 1 neu, 0 geändert, 1 gelöscht", "+ Docs/a.txt", "- Docs/alt.txt"];
+        /// <summary>Probelauf: je Ziel diese Vorschau (Fingerabdruck wie der echte Ersatz aus dem übergebenen Job); null = Standard.</summary>
+        public Func<MirrorJob, MirrorTarget, MirrorPreview>? Preview;
+        /// <summary>Probelauf hängt, bis abgebrochen (Test des Abbruchs).</summary>
+        public bool DryHangs;
+        /// <summary>Wird nach dem Probelauf aufgerufen (z. B. um den Job inzwischen zu ändern).</summary>
+        public Action? AfterDry;
 
         public FakeMirrorHost()
         {
@@ -46,11 +51,21 @@ namespace Aitri.Tests
             return Task.CompletedTask;
         }
 
-        public Task<IReadOnlyList<string>> DryRunAsync(MirrorJob job, Action<string> progress, CancellationToken ct)
+        public async Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
+            CancellationToken ct)
         {
-            Calls.Add("dry:" + job.Name);
-            return Task.FromResult(DryLines);
+            Calls.Add("dry:" + job.Name + (full ? ":full" : "") + (targets == null ? "" : ":" + string.Join(",", targets.Select(id => job.Targets.First(t => t.Id == id).Name))));
+            if (DryHangs) await Task.Delay(Timeout.Infinite, ct);
+            var list = job.Targets.Where(t => targets == null || targets.Contains(t.Id))
+                .Select(t => Preview?.Invoke(job, t) ?? Ok(job, t, 1, 0, ["Docs/alt.txt"])).ToList();
+            AfterDry?.Invoke();
+            return list;
         }
+
+        /// <summary>Eine gelungene Vorschau mit dem Fingerabdruck des übergebenen Jobs.</summary>
+        public static MirrorPreview Ok(MirrorJob job, MirrorTarget t, int copy, int change, string[] deletes) =>
+            new(t.Id, t.Name, job.Fingerprint(t), "in Ordnung", true, copy, change, deletes.Length, deletes.Take(MirrorPreview.MaxShown).ToList(),
+                [$"— {t.Name}: in Ordnung – {copy} neu, {change} geändert, {deletes.Length} gelöscht", "+ Docs/a.txt", .. deletes.Select(d => "- " + d)]);
 
         public IReadOnlyList<MirrorTargetState> History(MirrorJob job) => job.Targets.Where(t => States.ContainsKey(t.Id)).Select(t => States[t.Id]).ToList();
         public IReadOnlyList<MirrorAccount> Accounts() => AccountList;
@@ -97,13 +112,19 @@ namespace Aitri.Tests
 
         public string LoginHint(MirrorTargetKind kind) => "Hinweis " + kind;
 
-        public MirrorJob Save(string name, params string[] targets)
+        /// <summary>Ein gespeicherter Job, alle Ziele bestätigt.</summary>
+        public MirrorJob Save(string name, params string[] targets) => Save(name, true, targets);
+
+        public MirrorJob Save(string name, bool confirmed, params string[] targets)
         {
             var j = new MirrorJob { Name = name, Sources = [new MirrorSource { Path = Path.Combine(Root, "Quelle"), Name = "Quelle" }] };
             foreach (string t in targets) j.Targets.Add(new MirrorTarget { Name = Path.GetFileName(t), Path = t });
+            if (confirmed) foreach (MirrorTarget t in j.Targets) j.Confirm(t.Id, j.Fingerprint(t));
             Jobs.Save(j, null);
             return j;
         }
+
+        public MirrorJob Load(string name) => (MirrorJob)Jobs.Get(name)!;
     }
 
     /// <summary>Anmeldung nach Drehbuch: jeder Start/Send geht zum nächsten Schritt (Phase, Auswahl); merkt Antworten, Abbruch, Aufräumen.</summary>
@@ -323,6 +344,191 @@ namespace Aitri.Tests
             Assert.Equal(["full:NAS", "run:NAS"], _host.Calls);
             Pump.Until(() => (w.Parts.Detail.Text ?? "").Contains("nächste Lauf ist ein Abgleichlauf"));
             w.Close();
+        }
+
+        // ---------- Erstlauf-Bestätigung (R4) ----------
+
+        static MirrorConfirmDialog WaitConfirm(Window owner)
+        {
+            MirrorConfirmDialog? d = null;
+            Pump.Until(() => (d = owner.OwnedWindows.OfType<MirrorConfirmDialog>().FirstOrDefault(x => x.IsVisible)) != null);
+            return d!;
+        }
+
+        [AvaloniaFact]
+        public void RunNow_Unconfirmed_DryRunFirst_ConfirmStoresThenRuns()
+        {
+            MirrorJob j = _host.Save("NAS", false, Path.Combine(_host.Root, "nas"), Path.Combine(_host.Root, "platte"));
+            j.Confirm(j.Targets[1].Id, j.Fingerprint(j.Targets[1]));   // nur „platte“ ist schon bestätigt
+            _host.Jobs.Save(j, "NAS");
+            _host.Preview = (job, t) => FakeMirrorHost.Ok(job, t, 3, 1, [.. Enumerable.Range(1, 25).Select(i => $"Docs/alt{i:00}.txt")]);
+            MirrorWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
+            Click(w.Parts.Run);
+            MirrorConfirmDialog d = WaitConfirm(w);
+            Assert.Equal(["dry:NAS:nas"], _host.Calls);   // nur das unbestätigte Ziel, kein Abgleich
+            string text = string.Join("\n", d.Texts);
+            Assert.Contains("nas", text);
+            Assert.Contains("3 kopieren, 1 ändern, 25 löschen", text);
+            Assert.Contains("Docs/alt01.txt", text);
+            Assert.Contains("Docs/alt20.txt", text);
+            Assert.DoesNotContain("Docs/alt21.txt", text);   // die ersten 20
+            Assert.Contains(L.F("… und {0} weitere", 5), text);
+            Assert.True(d.Parts.Confirm.IsEnabled);
+            Assert.True(d.Parts.Cancel.IsDefault);   // Vorgabe: Abbrechen
+            Assert.True(w.Parts.DryRun.IsVisible);   // was der Probelauf zeigte, steht auch im Fenster
+            Click(d.Parts.Confirm);
+            Pump.Until(() => _host.Calls.Contains("run:NAS"));
+            MirrorJob back = _host.Load("NAS");
+            Assert.All(back.Targets, t => Assert.True(back.IsConfirmed(t)));
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void RunNow_Unconfirmed_Cancel_NothingStoredNothingRun()
+        {
+            _host.Save("NAS", false, Path.Combine(_host.Root, "nas"));
+            MirrorWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
+            Click(w.Parts.Run);
+            MirrorConfirmDialog d = WaitConfirm(w);
+            Click(d.Parts.Cancel);
+            Pump.Until(() => !d.IsVisible && w.Parts.Run.IsEnabled);
+            Assert.DoesNotContain("run:NAS", _host.Calls);
+            Assert.Equal("", _host.Load("NAS").Targets[0].Confirmed);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void RunNow_DryRunCancelled_NoDialogNothingRun()
+        {
+            _host.Save("NAS", false, Path.Combine(_host.Root, "nas"));
+            _host.DryHangs = true;
+            MirrorWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
+            Click(w.Parts.Run);
+            Pump.Until(() => w.Parts.Cancel.IsEnabled);
+            Assert.False(w.Parts.Run.IsEnabled);
+            Click(w.Parts.Cancel);
+            Pump.Until(() => (w.Parts.Status.Text ?? "").Contains("abgebrochen") && w.Parts.Run.IsEnabled);
+            Assert.DoesNotContain(w.OwnedWindows.OfType<MirrorConfirmDialog>(), x => x.IsVisible);
+            Assert.DoesNotContain("run:NAS", _host.Calls);
+            Assert.Equal("", _host.Load("NAS").Targets[0].Confirmed);
+            w.Close();
+        }
+
+        // E15: bestätigt wird nur, was der Probelauf sah – hat sich der Ort seither geändert, nichts speichern und nicht laufen
+        [AvaloniaFact]
+        public void RunNow_ChangedSinceDryRun_NothingStoredNothingRun()
+        {
+            _host.Save("NAS", false, Path.Combine(_host.Root, "nas"));
+            _host.AfterDry = () =>
+            {
+                MirrorJob k = _host.Load("NAS");
+                k.Targets[0].Path = Path.Combine(_host.Root, "anders");
+                _host.Jobs.Save(k, "NAS");
+            };
+            MirrorWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
+            Click(w.Parts.Run);
+            MirrorConfirmDialog d = WaitConfirm(w);
+            Click(d.Parts.Confirm);
+            Pump.Until(() => (w.Parts.Status.Text ?? "").Contains("seit dem Probelauf geändert"));
+            Assert.DoesNotContain("run:NAS", _host.Calls);
+            Assert.Equal("", _host.Load("NAS").Targets[0].Confirmed);
+            w.Close();
+        }
+
+        // Nur Ziele, deren Probelauf gelang, lassen sich bestätigen
+        [AvaloniaFact]
+        public void RunNow_DryRunFailed_CannotConfirm()
+        {
+            _host.Save("NAS", false, Path.Combine(_host.Root, "nas"));
+            _host.Preview = (job, t) => new MirrorPreview(t.Id, t.Name, job.Fingerprint(t), "Ziel nicht erreichbar", false, 0, 0, 0, [], []);
+            MirrorWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
+            Click(w.Parts.Run);
+            MirrorConfirmDialog d = WaitConfirm(w);
+            Assert.False(d.Parts.Confirm.IsEnabled);
+            Assert.Contains("Ziel nicht erreichbar", string.Join("\n", d.Texts));
+            Click(d.Parts.Cancel);
+            Pump.Until(() => !d.IsVisible);
+            Assert.DoesNotContain("run:NAS", _host.Calls);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void FullRun_Unconfirmed_FullDryRun_ThenRequestsAndRuns()
+        {
+            _host.Save("NAS", false, Path.Combine(_host.Root, "nas"));
+            MirrorWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Full.IsEnabled);
+            Click(w.Parts.Full);
+            MirrorConfirmDialog d = WaitConfirm(w);
+            Assert.Equal(["dry:NAS:full:nas"], _host.Calls);
+            Click(d.Parts.Confirm);
+            Pump.Until(() => _host.Calls.Contains("run:NAS"));
+            Assert.Equal(["dry:NAS:full:nas", "full:NAS", "run:NAS"], _host.Calls);
+            w.Close();
+        }
+
+        // Die Liste sagt, welches Ziel nicht bestätigt ist und warum – so versteht man, warum ein Zeitplan-Lauf es ausließ
+        [AvaloniaFact]
+        public void List_MarksUnconfirmedTargets_WithReason()
+        {
+            MirrorJob j = _host.Save("NAS", false, Path.Combine(_host.Root, "nas"), Path.Combine(_host.Root, "platte"));
+            j.Confirm(j.Targets[1].Id, j.Fingerprint(j.Targets[1]));
+            j.Targets[1].Path = Path.Combine(_host.Root, "platte-neu");   // nach der Bestätigung geändert
+            _host.Jobs.Save(j, "NAS");
+            _host.Save("Fertig", Path.Combine(_host.Root, "fertig"));
+            MirrorWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 2);
+            MirrorRow nas = w.Rows.Single(r => r.Job.Name == "NAS");
+            Assert.Equal(["nas: nicht bestätigt", "platte: nicht bestätigt"], nas.Unconfirmed.Select(u => u.Text));
+            Assert.Contains("Neues Ziel", nas.Unconfirmed[0].Why);
+            Assert.Contains("geändert", nas.Unconfirmed[1].Why);
+            Assert.Empty(w.Rows.Single(r => r.Job.Name == "Fertig").Unconfirmed);
+
+            // im Fenster: Zeile mit Tooltip und Hilfetext für Bildschirmleser, Detail mit Grund
+            TextBlock mark = w.Parts.List.GetLogicalDescendants().OfType<TextBlock>().First(t => t.Text == "nas: nicht bestätigt");
+            Assert.Equal(nas.Unconfirmed[0].Why, ToolTip.GetTip(mark));
+            Assert.Equal(nas.Unconfirmed[0].Why, Avalonia.Automation.AutomationProperties.GetHelpText(mark));
+            w.Parts.List.SelectedIndex = w.Rows.ToList().IndexOf(nas);
+            Pump.Until(() => (w.Parts.Detail.Text ?? "").Contains("nicht bestätigt"));
+            Assert.Contains(nas.Unconfirmed[1].Why, w.Parts.Detail.Text);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void Dialog_DuplicateTargetNames_RefusedBeforeSave()
+        {
+            var j = new MirrorJob
+            {
+                Name = "Doppelt",
+                Sources = [new MirrorSource { Path = Path.Combine(_host.Root, "Quelle"), Name = "Quelle" }],
+                Targets = [new MirrorTarget { Name = "NAS", Path = Path.Combine(_host.Root, "a") }, new MirrorTarget { Name = " nas", Path = Path.Combine(_host.Root, "b") }],
+            };
+            var d = new MirrorJobDialog(j, _host);
+            d.Show();
+            Click(d.Parts.Save);
+            Pump.Until(() => (d.Parts.Error.Text ?? "").Length > 0);
+            Assert.Contains("Zwei Ziele heißen", d.Parts.Error.Text);
+            Assert.Empty(_host.Jobs.All());
+            d.Close();
+        }
+
+        [AvaloniaFact]
+        public void ConfirmDialog_TextsAndKeys_English()
+        {
+            L.Init("en");
+            var t = new MirrorTarget { Name = "NAS", Path = "x" };
+            var job = new MirrorJob { Targets = [t] };
+            var d = new MirrorConfirmDialog("Job", [FakeMirrorHost.Ok(job, t, 2, 0, ["Docs/x.txt"])]);
+            Assert.Equal("_Confirm and mirror", d.Parts.Confirm.Content);
+            Assert.Equal("Cancel", d.Parts.Cancel.Content);
+            Assert.True(d.Parts.Cancel.IsCancel);
+            Assert.Contains("2 to copy, 0 to change, 1 to delete", string.Join("\n", d.Texts));
+            Assert.Contains("Docs/x.txt", string.Join("\n", d.Texts));
         }
 
         static FakeLogin Login(params (MirrorLoginPhase, string[], bool)[] steps)
