@@ -399,6 +399,13 @@ namespace Aitri.Resilienz
         {
             var r = New(t, password).Run(args, p, stdin);
             if (r.ExitCode == 0) return r;
+            throw Error(r, t);
+        }
+
+        /// <summary>Die <see cref="ResticException"/> zu einem gescheiterten Aufruf, mit fertigem Text: nicht gestartet (mit Grund), erkannte
+        /// Fehlerart, Fehler des Übertragungswegs (Cloud) oder sonst Rückgabewert und Meldungen.</summary>
+        internal static ResticException Error(ResticResult r, BackupTarget t)
+        {
             var problem = ResticErrors.Classify(r);
             var transport = ResticErrors.Transport(r);
             string text;
@@ -406,7 +413,7 @@ namespace Aitri.Resilienz
             else if (problem != ResticProblem.None) text = ResticErrors.Text(problem);
             else if (transport != RcloneProblem.None) text = RcloneErrors.Text(transport, t.Kind) + " " + ResticErrors.Detail(r);
             else text = L.F("restic meldet einen Fehler ({0}): {1}", r.ExitCode, ResticErrors.Detail(r));
-            throw new ResticException(text, problem, transport);
+            return new ResticException(text, problem, transport);
         }
     }
 }

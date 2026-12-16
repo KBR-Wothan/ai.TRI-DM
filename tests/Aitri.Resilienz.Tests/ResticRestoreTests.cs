@@ -177,7 +177,7 @@ namespace Aitri.Resilienz.Tests
             string call = CallLines().Single(l => l.StartsWith("restore ", StringComparison.Ordinal));
             Assert.Contains("--overwrite never", call);
             Assert.DoesNotContain("--delete", call);
-            Assert.DoesNotContain("--include", call);
+            Assert.DoesNotContain("include", call);
         }
 
         // Eine Quelle: nur deren Dateien
@@ -197,12 +197,76 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(new[] { "c.jpg" }, Files(ResticRestore.RestoredPath(to, bilder)));
             Assert.Empty(Files(ResticRestore.RestoredPath(to, docs)));
             Assert.Single(Files(to));
-            Assert.Contains("--include", CallLines().Single(l => l.StartsWith("restore ", StringComparison.Ordinal)));
+            Assert.Contains("--iinclude", CallLines().Single(l => l.StartsWith("restore ", StringComparison.Ordinal)));
 
             // keine Quelle des Jobs: abgelehnt, restic nicht gestartet
             calls.Clear();
             Assert.Throws<ArgumentException>(() => ResticRestore.Restore(core, Bt(core), Pw, id, Path.Combine(dir.Path, "anders"), Out("z2"), new Progress()));
             Assert.False(RestoreCalled());
+        }
+
+        // Fix-Runde 1 (I1): eine Quelle mit Musterzeichen im Namen („Fotos [2020]“) und in anderer Schreibweise als im Stand – trotzdem geholt
+        [Fact]
+        public void Restore_OneSource_BracketsAndOtherCase()
+        {
+            string fotos = Path.Combine(dir.Path, "quelle", "Fotos [2020]");
+            Make(fotos, "a.jpg", "bild");
+            Make(fotos, @"Urlaub\b.jpg", "zwei");
+            Make(docs, "a.txt", "eins");
+            BackupJobDefinition j = NewJob(docs, fotos);
+            Run(j);
+            string id = ResticRestore.Snapshots(Core(j), Bt(Core(j)), Pw, new Progress()).First().Id;
+
+            // genau so geschrieben wie gesichert
+            BackupJob core = Core(j);
+            string to = Out();
+            Assert.Equal(2, ResticRestore.Restore(core, Bt(core), Pw, id, fotos, to, new Progress()));
+            Assert.Equal(new[] { Path.Combine("Urlaub", "b.jpg"), "a.jpg" }, Files(ResticRestore.RestoredPath(to, fotos)));
+            Assert.Contains("--iinclude", CallLines().Last(l => l.StartsWith("restore ", StringComparison.Ordinal)));
+            Assert.Contains("Fotos [[]2020]", CallLines().Last(l => l.StartsWith("restore ", StringComparison.Ordinal)));
+
+            // die Quelle im Job anders geschrieben (derselbe Ordner unter Windows): ebenfalls gefunden
+            string upper = Path.Combine(dir.Path, "quelle", "FOTOS [2020]");
+            j.Sources[1].Path = upper;
+            core = Core(j);
+            string to2 = Out("zurueck2");
+            Assert.Equal(2, ResticRestore.Restore(core, Bt(core), Pw, id, upper, to2, new Progress()));
+            Assert.Equal(2, Files(to2).Count);
+            Assert.Empty(Files(ResticRestore.RestoredPath(to2, docs)));
+        }
+
+        // Fix-Runde 1 (I1): eine Quelle, von der der Stand nichts enthält (erst später zum Job gekommen) – kein „fertig“ mit 0 Dateien
+        [Fact]
+        public void Restore_OneSource_NotInSnapshot_NotSuccess()
+        {
+            Make(docs, "a.txt", "eins");
+            BackupJobDefinition j = NewJob(docs);
+            Run(j);
+            string id = ResticRestore.Snapshots(Core(j), Bt(Core(j)), Pw, new Progress()).First().Id;
+            Make(bilder, "c.jpg", "drei");
+            j.Sources.Add(new JobSource { Path = bilder, Name = "Bilder" });
+            BackupJob core = Core(j);
+
+            var warnings = new List<string>();
+            var ex = Assert.Throws<TargetException>(() => ResticRestore.Restore(core, Bt(core), Pw, id, bilder, Out(), new Progress(), warnings));
+            Assert.Contains("keine Dateien der Quelle", ex.Message);
+            Assert.Contains(bilder, ex.Message);
+            Assert.Empty(Files(Out()));
+        }
+
+        // Laufwerk und Netzfreigabe wie restic 0.20.0 sie in einem Stand führt ("restic ls": "/C/…" bzw. "/\\server\freigabe/…")
+        [Fact]
+        public void Locate_DriveAndShare_LikeRestic()
+        {
+            ResticRestore.Volume d = ResticRestore.Locate(@"d:\Daten\Fotos [2020]\");
+            Assert.Equal((@"/D", "D", "/Daten/Fotos [2020]"), (d.Subtree, d.Folder, d.Rel));
+            ResticRestore.Volume root = ResticRestore.Locate(@"E:\");
+            Assert.Equal((@"/E", "E", ""), (root.Subtree, root.Folder, root.Rel));
+            ResticRestore.Volume s = ResticRestore.Locate(@"\\server\freigabe\Docs\x");
+            Assert.Equal((@"/\\server\freigabe", Path.Combine("server", "freigabe"), "/Docs/x"), (s.Subtree, s.Folder, s.Rel));
+            Assert.Equal(@"/Daten/Fotos [[]2020]/[*][?]", ResticRestore.Escape("/Daten/Fotos [2020]/*?"));
+            Assert.Equal(Path.Combine(@"C:\z", "server", "freigabe", "Docs", "x"), ResticRestore.RestoredPath(@"C:\z", @"\\server\freigabe\Docs\x"));
+            Assert.Equal(Path.Combine(@"C:\z", "D", "Daten"), ResticRestore.RestoredPath(@"C:\z\", @"D:\Daten"));
         }
 
         // Review 3: ein Ordner mit einer Datei wird abgelehnt (mit Grund), restic startet nicht, die Datei bleibt unverändert

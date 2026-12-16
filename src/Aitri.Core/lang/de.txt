@@ -5179,3 +5179,5 @@
 5350	Diese Quelle gehört nicht zum Job: {0}
 5351	Hole Dateien aus der verschlüsselten Sicherung …
 5352	wiederherstellen zurückholen stand sicherung verschlüsselt restic notfall
+5353	Der Stand enthält nichts von „{0}“ – vermutlich kam diese Quelle erst später zum Job.
+5354	Der gewählte Stand enthält keine Dateien der Quelle „{0}“ – es wurde nichts wiederhergestellt. Vielleicht kam die Quelle erst nach diesem Stand zum Job.

@@ -120,7 +120,12 @@ namespace Aitri.Resilienz
         /// Jobs) – nach <paramref name="dir"/>. Prüft den Ordner unmittelbar davor erneut (<see cref="CheckDestination"/>; sonst
         /// <see cref="TargetException"/>, restic startet nicht) und überschreibt nie (--overwrite never). Rückgabe: Zahl der Dateien im Ordner
         /// danach. Nicht wiederherstellbare Einzelheiten (restic meldet Fehler, hat aber geholt) kommen nach <paramref name="warnings"/>, sonst
-        /// mit in die Ausnahme. Abbruch: <see cref="OperationCanceledException"/>, Geholtes bleibt. Fehler von restic: <see cref="ResticException"/>.
+        /// mit in die Ausnahme. Eine Quelle, von der der Stand nichts enthält: <see cref="TargetException"/> (kein „fertig“ mit 0 Dateien).
+        /// Abbruch: <see cref="OperationCanceledException"/>, Geholtes bleibt. Fehler von restic: <see cref="ResticException"/>.
+        /// <para>Je Laufwerk bzw. Netzfreigabe ein Aufruf "restore &lt;Stand&gt;:/&lt;Laufwerk&gt;" in den Unterordner gleichen Namens: restic 0.20.0
+        /// kann einen Stand mit einer Netzfreigabe als oberstem Eintrag ("\\server\freigabe") nicht als Ganzes holen („invalid child node name“),
+        /// den Teilbaum darunter schon (mit restic geprüft). Eine Quelle wählt --iinclude mit dem Pfad im Teilbaum: ohne Rücksicht auf
+        /// Groß-/Kleinschreibung (Windows), Musterzeichen ([, *, ?) als Zeichenklasse maskiert ("Fotos [2020]").</para>
         /// </summary>
         public static int Restore(BackupJob job, BackupTarget t, string password, string snapshotId, string includePath, string dir, Progress p,
             List<string> warnings = null)
@@ -129,12 +134,20 @@ namespace Aitri.Resilienz
             if (p == null) p = new Progress();
             if (string.IsNullOrEmpty(snapshotId) || !SnapshotId.IsMatch(snapshotId))
                 throw new ArgumentException(L.F("Ungültige Kennung eines Stands: {0}", snapshotId ?? ""), @"snapshotId");
-            string include = null;
+            BackupSource only = null;
             if (!string.IsNullOrWhiteSpace(includePath))
             {
-                BackupSource src = job.Sources.Find(s => string.Equals(JobCheck.Canon(s.Path), JobCheck.Canon(includePath), StringComparison.OrdinalIgnoreCase));
-                if (src == null) throw new ArgumentException(L.F("Diese Quelle gehört nicht zum Job: {0}", includePath), @"includePath");
-                include = ResticPath(src.Path);
+                only = job.Sources.Find(s => string.Equals(JobCheck.Canon(s.Path), JobCheck.Canon(includePath), StringComparison.OrdinalIgnoreCase));
+                if (only == null) throw new ArgumentException(L.F("Diese Quelle gehört nicht zum Job: {0}", includePath), @"includePath");
+            }
+            // je Laufwerk bzw. Freigabe ein Aufruf; die Quellen darin für die Ordner über ihnen (Gerüst)
+            var volumes = new List<KeyValuePair<Volume, List<string>>>();
+            foreach (var s in only != null ? new List<BackupSource> { only } : job.Sources)
+            {
+                Volume v = Locate(s.Path);
+                var group = volumes.Find(x => string.Equals(x.Key.Subtree, v.Subtree, StringComparison.OrdinalIgnoreCase));
+                if (group.Key == null) volumes.Add(group = new KeyValuePair<Volume, List<string>>(v, new List<string>()));
+                group.Value.Add(v.Rel);
             }
 
             // unmittelbar vor dem Start erneut: ein inzwischen gefüllter Ordner wird abgelehnt, ohne restic
@@ -144,78 +157,116 @@ namespace Aitri.Resilienz
             if (p.Cancel) throw new OperationCanceledException();
             TestBeforeRestore?.Invoke();
 
-            var args = new List<string> { @"restore", snapshotId, @"--target", target, @"--overwrite", @"never" };
-            if (include != null) { args.Add(@"--include"); args.Add(include); }
-            var extra = TestRestoreArgs;
-            if (extra != null) args.AddRange(extra);
-            p.Text = L.T("Hole Dateien aus der verschlüsselten Sicherung …");
-            // "restore" gehört zu den langen Befehlen (Gesamtgrenze eine Woche). Mit --json und RESTIC_PROGRESS_FPS meldet restic 0.20.0 auch beim
-            // Holen mehrmals je Sekunde eine Statuszeile (mit restic geprüft) – die Grenze ohne Ausgabe (30 Minuten) trifft nur einen hängenden Aufruf.
-            ResticResult r = ResticRepo.New(t, password).Run(args, p);
-
-            switch (r.ExitCode)
+            ResticResult missing = null;
+            int found = 0;
+            foreach (var group in volumes)
             {
-                case 0: break;
-                case -1: throw new OperationCanceledException();
-                case 1:
-                    {
-                        // Fehler einzelner Einträge (JSON mit "item"): restic hat geholt, was ging. Ohne solche Einträge ist es ein Fehler des
-                        // ganzen Aufrufs (Stand nicht gefunden …). Zeitstempel und Merkmale der Ordner über den Quellen (z. B. ein schreibgeschützter
-                        // Benutzerordner) zählen nicht: Sie sind nur das Gerüst der Struktur.
-                        if (r.FailedPaths.Count == 0) throw Failed(r, t);
-                        var real = r.Errors.Where(e => !AboutScaffold(e, job) && !e.StartsWith(@"Fatal: There were", StringComparison.Ordinal)).ToList();
-                        if (real.Count > 0 && warnings == null) throw Failed(r, t);
-                        if (warnings != null) warnings.AddRange(real);
-                        break;
-                    }
-                default: throw Failed(r, t);
+                Volume v = group.Key;
+                var args = new List<string> { @"restore", snapshotId + @":" + v.Subtree, @"--target", Path.Combine(target, v.Folder), @"--overwrite", @"never" };
+                if (only != null && v.Rel.Length > 0) { args.Add(@"--iinclude"); args.Add(Escape(v.Rel)); }
+                var extra = TestRestoreArgs;
+                if (extra != null) args.AddRange(extra);
+                p.Text = L.T("Hole Dateien aus der verschlüsselten Sicherung …");
+                // "restore" gehört zu den langen Befehlen (Gesamtgrenze eine Woche). Mit --json und RESTIC_PROGRESS_FPS meldet restic 0.20.0 auch beim
+                // Holen mehrmals je Sekunde eine Statuszeile (mit restic geprüft) – die Grenze ohne Ausgabe (30 Minuten) trifft nur einen hängenden Aufruf.
+                ResticResult r = ResticRepo.New(t, password).Run(args, p);
+                switch (r.ExitCode)
+                {
+                    case 0: found++; break;
+                    case -1: throw new OperationCanceledException();
+                    case 1:
+                        {
+                            // Ohne Fehler einzelner Einträge (JSON mit "item") ist es ein Fehler des ganzen Aufrufs: Stand nicht gefunden, oder (alles
+                            // holen) dieses Laufwerk fehlt im Stand – eine Quelle kam erst später zum Job. Dann die übrigen Laufwerke holen.
+                            if (r.FailedPaths.Count == 0)
+                            {
+                                if (only != null || volumes.Count == 1 || warnings == null) throw ResticRepo.Error(r, t);
+                                missing = missing ?? r;
+                                warnings.Add(L.F("Der Stand enthält nichts von „{0}“ – vermutlich kam diese Quelle erst später zum Job.", v.Shown));
+                                break;
+                            }
+                            // restic hat geholt, was ging. Zeitstempel und Merkmale der Ordner über den Quellen (z. B. ein schreibgeschützter
+                            // Benutzerordner) zählen nicht: Sie sind nur das Gerüst der Struktur.
+                            found++;
+                            var real = r.Errors.Where(e => !AboutScaffold(e, group.Value) && !e.StartsWith(@"Fatal: There were", StringComparison.Ordinal)).ToList();
+                            if (real.Count > 0 && warnings == null) throw ResticRepo.Error(r, t);
+                            if (warnings != null) warnings.AddRange(real);
+                            break;
+                        }
+                    default: throw ResticRepo.Error(r, t);
+                }
             }
-            return CountFiles(target);
+            if (found == 0 && missing != null) throw ResticRepo.Error(missing, t);
+            int n = CountFiles(target);
+            // eine Quelle, von der im Stand nichts liegt (später hinzugekommen, Name nicht gefunden): kein „fertig“ mit 0 Dateien
+            if (only != null && n == 0)
+                throw new TargetException(L.F("Der gewählte Stand enthält keine Dateien der Quelle „{0}“ – es wurde nichts wiederhergestellt. Vielleicht kam die Quelle erst nach diesem Stand zum Job.", only.Path), RcloneProblem.None);
+            return n;
         }
 
-        static Exception Failed(ResticResult r, BackupTarget t)
+        /// <summary>Wo restic einen Pfad unter Windows führt: das Laufwerk bzw. die Freigabe als oberster Eintrag des Stands
+        /// (<see cref="Subtree"/>: "/C" bzw. "/\\server\freigabe"), der Ordner dafür unter dem Zielordner (<see cref="Folder"/>: "C" bzw.
+        /// "server\freigabe") und der Pfad darin (<see cref="Rel"/>: "/Daten/Docs", "" für die Wurzel). So in den Ständen von restic 0.20.0
+        /// gesehen ("restic ls"), auch für einen Netzpfad.</summary>
+        internal sealed class Volume
         {
-            var problem = ResticErrors.Classify(r);
-            var transport = ResticErrors.Transport(r);
-            string text;
-            if (problem == ResticProblem.NotStarted) text = ResticErrors.Text(problem) + " " + ResticErrors.Detail(r);
-            else if (problem != ResticProblem.None) text = ResticErrors.Text(problem);
-            else if (transport != RcloneProblem.None) text = RcloneErrors.Text(transport, t.Kind) + " " + ResticErrors.Detail(r);
-            else text = L.F("restic meldet einen Fehler ({0}): {1}", r.ExitCode, ResticErrors.Detail(r));
-            return new ResticException(text, problem, transport);
+            public string Subtree = "", Folder = "", Rel = "", Shown = "";
         }
 
-        // Eine Fehlermeldung zu einem Ordner, der nur über den Quellen liegt ("\C\Users": Gerüst der Struktur, keine gesicherte Datei)?
-        static bool AboutScaffold(string error, BackupJob job)
+        internal static Volume Locate(string windowsPath)
+        {
+            string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(windowsPath));
+            if (full.Length >= 2 && full[1] == ':' && char.IsLetter(full[0]))
+            {
+                string letter = char.ToUpperInvariant(full[0]).ToString();
+                return new Volume { Subtree = @"/" + letter, Folder = letter, Rel = full.Substring(2).Replace('\\', '/').TrimEnd('/'), Shown = letter + @":" };
+            }
+            string[] parts = full.TrimStart('\\').Split('\\');
+            if (!full.StartsWith(@"\\", StringComparison.Ordinal) || parts.Length < 2 || parts[0].Length == 0 || parts[1].Length == 0)
+                throw new ArgumentException(L.F("Ungültiger Pfad: {0}", windowsPath), @"windowsPath");
+            string rel = parts.Length > 2 ? @"/" + string.Join(@"/", parts.Skip(2)) : "";
+            return new Volume
+            {
+                Subtree = @"/\\" + parts[0] + @"\" + parts[1],
+                Folder = Path.Combine(parts[0], parts[1]),
+                Rel = rel.TrimEnd('/'),
+                Shown = @"\\" + parts[0] + @"\" + parts[1],
+            };
+        }
+
+        /// <summary>Ein Pfad als Muster für --iinclude: [, * und ? als Zeichenklasse ("[[]"), damit ein Ordnername wie „Fotos [2020]“ sich selbst
+        /// meint. Ein "\" ist unter Windows kein Maskierzeichen; "]" außerhalb einer Klasse steht für sich.</summary>
+        internal static string Escape(string rel)
+        {
+            var sb = new System.Text.StringBuilder(rel.Length + 8);
+            foreach (char c in rel)
+            {
+                if (c == '[' || c == '*' || c == '?') sb.Append('[').Append(c).Append(']');
+                else sb.Append(c);
+            }
+            return sb.ToString();
+        }
+
+        // Eine Fehlermeldung zu einem Ordner, der nur über den Quellen liegt ("\Users" im Teilbaum "/C": Gerüst der Struktur, keine gesicherte Datei)?
+        // rels: die Pfade der Quellen im Teilbaum ("/Users/…/Docs").
+        static bool AboutScaffold(string error, List<string> rels)
         {
             int colon = error.IndexOf(@": ", StringComparison.Ordinal);
             if (colon <= 0) return false;
             string item = error.Substring(0, colon).Replace('\\', '/').TrimEnd('/');
-            if (item.Length == 0 || item[0] != '/') return false;
-            foreach (var s in job.Sources)
-            {
-                string sp = ResticPath(s.Path);
-                if (sp.StartsWith(item + "/", StringComparison.OrdinalIgnoreCase)) return true;
-            }
+            if (item.Length > 0 && item[0] != '/') return false;
+            foreach (string rel in rels)
+                if ((rel + "/").StartsWith(item + "/", StringComparison.OrdinalIgnoreCase) && rel.Length > item.Length) return true;
             return false;
         }
 
-        /// <summary>Der Pfad, unter dem restic eine Datei oder einen Ordner führt: "C:\Daten\Docs" → "/C/Daten/Docs"; Netzpfad
-        /// "\\server\freigabe\x" → "/server/freigabe/x" (wie restic ihn unter Windows ablegt, nicht mit echtem Netzpfad geprüft).</summary>
-        internal static string ResticPath(string windowsPath)
-        {
-            string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(windowsPath));
-            if (full.Length >= 2 && full[1] == ':' && char.IsLetter(full[0]))
-                return @"/" + char.ToUpperInvariant(full[0]) + full.Substring(2).Replace('\\', '/');
-            return @"/" + full.TrimStart('\\').Replace('\\', '/');
-        }
-
-        /// <summary>Wo eine Quelle nach dem Wiederherstellen unter <paramref name="dir"/> liegt: das Laufwerk als erster Ordner
-        /// ("&lt;dir&gt;\C\Daten\Docs").</summary>
+        /// <summary>Wo eine Quelle nach dem Wiederherstellen unter <paramref name="dir"/> liegt: das Laufwerk bzw. die Freigabe als erster Ordner
+        /// ("&lt;dir&gt;\C\Daten\Docs", "&lt;dir&gt;\server\freigabe\Docs").</summary>
         public static string RestoredPath(string dir, string sourcePath)
         {
-            string rel = ResticPath(sourcePath).TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
-            return Path.Combine(Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir.Trim())), rel);
+            Volume v = Locate(sourcePath);
+            string root = Path.Combine(Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir.Trim())), v.Folder);
+            return v.Rel.Length == 0 ? root : Path.Combine(root, v.Rel.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
         }
 
         static int CountFiles(string dir)

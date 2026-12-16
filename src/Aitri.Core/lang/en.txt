@@ -4454,3 +4454,5 @@
 5350	This source does not belong to the job: {0}
 5351	Fetching files from the encrypted backup …
 5352	restore recover get back snapshot backup encrypted restic emergency
+5353	The snapshot contains nothing from “{0}” – this source was probably added to the job later.
+5354	The chosen snapshot contains no files of the source “{0}” – nothing was restored. Perhaps the source was added to the job after this snapshot.
