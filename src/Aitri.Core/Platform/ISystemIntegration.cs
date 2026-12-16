@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Aitri
@@ -31,5 +32,12 @@ namespace Aitri
         /// <see cref="FsException"/>. Nicht auf dem UI-Thread.
         /// </summary>
         void StartProgram(string program, IReadOnlyList<string> arguments);
+
+        /// <summary>
+        /// Doppelklickzeit des Systems (Mauseinstellung des Nutzers; Windows: GetDoubleClickTime, macOS: NSEvent.doubleClickInterval). Ein Klick
+        /// auf den Namen des schon gewählten Eintrags beginnt erst nach dieser Zeit das Umbenennen – ein Doppelklick darin öffnet ihn stattdessen.
+        /// Vorgabe 500 ms (die von Windows). Darf auf dem UI-Thread gefragt werden.
+        /// </summary>
+        TimeSpan DoubleClickTime => TimeSpan.FromMilliseconds(500);
     }
 }

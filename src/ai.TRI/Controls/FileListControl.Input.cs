@@ -65,6 +65,7 @@ namespace Aitri.Controls
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
+            CancelClickRename();   // eine Taste (auch F2, Enter) bricht das geplante Umbenennen per Klick ab
             if (e.Handled || _view == null) return;
             KeyModifiers m = e.KeyModifiers;
             if ((m & ~(KeyModifiers.Shift | KeyModifiers.Control)) != 0) return;
@@ -141,9 +142,11 @@ namespace Aitri.Controls
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             base.OnPointerPressed(e);
+            bool hadFocus = TakeFocusBeforePress();   // sonst aktiviert dieser Klick die Liste nur (kein Umbenennen per Klick)
             if (e.Handled || IsInScrollBar(e.Source)) return;
             // Zurück/Vor-Tasten der Maus gehören dem Hauptfenster; kommen sie hier an (Überlagerung offen, Pfad in Bearbeitung), tut die Liste nichts
             if (e.GetCurrentPoint(this).Properties is { IsXButton1Pressed: true } or { IsXButton2Pressed: true }) return;
+            CancelClickRename();         // jedes Drücken – auch das zweite eines Doppelklicks – bricht ein geplantes Umbenennen ab
             Focus(NavigationMethod.Pointer);
             _shiftMark = null;
             _dragPress = null;
@@ -176,6 +179,8 @@ namespace Aitri.Controls
                 }
                 if (m == KeyModifiers.None && !item.IsParent)
                 {
+                    // Klick auf den Namen des schon allein gewählten Eintrags: nach dem Loslassen Umbenennen planen (wie im Explorer)
+                    NoteRenameCandidate(row, pt.Position, hadFocus);
                     // Ziehen beginnt erst, wenn die Maus ein Stück wandert
                     _dragPress = e;
                     _dragOrigin = pt.Position;
@@ -233,6 +238,7 @@ namespace Aitri.Controls
             }
             Vector d = p.Position - _dragOrigin;
             if (Math.Abs(d.X) < DragDistance && Math.Abs(d.Y) < DragDistance) return false;
+            CancelClickRename();   // gezogen: kein Umbenennen
             PointerPressedEventArgs press = _dragPress!;
             FileItem item = _dragItem;
             _dragPress = null;
@@ -251,6 +257,7 @@ namespace Aitri.Controls
             {
                 _dragPress = null;
                 IsDragButtonDown = false;
+                ScheduleClickRename();
             }
             if (!_menuPending || e.InitialPressMouseButton != _menuButton) return;
             _menuPending = false;
@@ -265,6 +272,7 @@ namespace Aitri.Controls
         protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
         {
             base.OnPointerCaptureLost(e);
+            _renameCandidate = null;
             _menuPending = false;
             _dragPress = null;
             IsDragButtonDown = false;
@@ -274,6 +282,7 @@ namespace Aitri.Controls
         protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
         {
             base.OnPointerWheelChanged(e);
+            CancelClickRename();   // gerollt: kein Umbenennen
             if (e.Handled || _view == null) return;
             _wheel -= e.Delta.Y * WheelRows;
             int rows = (int)Math.Truncate(_wheel);

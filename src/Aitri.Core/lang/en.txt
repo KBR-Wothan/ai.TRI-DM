@@ -4167,3 +4167,4 @@
 5055	Times not kept on this drive
 5056	Attributes not kept on this drive
 5057	Function not supported by this drive (code {0})
+6000	A file name can't contain any of the following characters:\n{0}

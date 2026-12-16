@@ -4889,3 +4889,4 @@
 5055	Zeiten auf diesem Laufwerk nicht übernommen
 5056	Attribute auf diesem Laufwerk nicht übernommen
 5057	Funktion wird von diesem Laufwerk nicht unterstützt (Code {0})
+6000	Ein Dateiname darf keines der folgenden Zeichen enthalten:\n{0}

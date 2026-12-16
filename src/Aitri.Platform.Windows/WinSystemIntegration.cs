@@ -33,6 +33,11 @@ namespace Aitri.Platform.Windows
         static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
         [DllImport(K32, CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
         static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr sec, uint disposition, uint flags, IntPtr template);
+        [DllImport("user32.dll")]
+        static extern uint GetDoubleClickTime();
+
+        /// <summary>Doppelklickzeit aus der Mauseinstellung von Windows (jedes Mal neu gelesen: der Nutzer kann sie ändern).</summary>
+        public TimeSpan DoubleClickTime => GetDoubleClickTime() is var ms and > 0 ? TimeSpan.FromMilliseconds(ms) : TimeSpan.FromMilliseconds(500);
 
         public string ToUncPath(string path)
         {

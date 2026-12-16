@@ -10,7 +10,8 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 seit 0.7.1 mit **Bestätigung vor dem ersten Lauf** je Ziel (siehe *Version 0.7.1*), seit 0.7.2 mit **Fortschritt und Abbruch** in der
 Warteschlange (siehe *Version 0.7.2*); 0.7.3 erweitert **„In Terminal öffnen“** um Ordnermenü, Shell-Wahl und Administrator und
 schließt eine Sicherheitslücke bei Ordnernamen mit Sonderzeichen (siehe *Version 0.7.3*); 0.7.4 kopiert und verschiebt auch auf
-**virtuelle Laufwerke** wie Cloud-Einbindungen (siehe *Version 0.7.4*).
+**virtuelle Laufwerke** wie Cloud-Einbindungen (siehe *Version 0.7.4*); 0.7.5 benennt wie im Explorer **per Klick auf den Namen** um
+(siehe *Version 0.7.5*).
 Davor kam **Stand 6 (Version 0.6.0, bis 0.6.1): KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0* und *Version 0.6.1*), davor **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
@@ -188,6 +189,16 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 - **Favoritenreiter** (0.4.2): Doppelklick auf einen Ordner-Reiter (oder „Favoritenreiter an/aus“) heftet ihn an – er steht links, öffnet
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
+
+**Version 0.7.5 – Umbenennen per Klick wie im Explorer:** Ein Klick mit der linken Maustaste auf den **Namen** des Eintrags, der schon
+vorher allein gewählt war, öffnet nach der **Doppelklickzeit von Windows** (Mauseinstellung) das Feld zum Umbenennen direkt in der Zeile –
+derselbe Weg wie F2, mit denselben Prüfungen und Rückgängig. Ein Doppelklick in dieser Zeit öffnet den Eintrag stattdessen. Kein Umbenennen
+mit Strg oder Umschalt, wenn mehrere Einträge markiert sind, beim Ziehen, mit der rechten Maustaste, auf Symbol oder anderen Spalten und beim
+ersten Klick, der das Fenster oder die Liste erst aktiviert. Wird bis dahin gerollt, ein anderer Eintrag gewählt, etwas markiert, eine Taste
+gedrückt oder der Ordner neu geladen, unterbleibt das Umbenennen. Im Feld ist bei Dateien der Name ohne Endung markiert, bei Ordnern alles;
+**Eingabe oder ein Klick daneben übernimmt** den Namen (bisher brach der Klick daneben ab, das gilt jetzt auch für F2), **Esc** bricht ab.
+Ein getipptes Zeichen, das in Dateinamen verboten ist, kommt wie im Explorer gar nicht erst ins Feld; stattdessen erscheint der Hinweis
+„Ein Dateiname darf keines der folgenden Zeichen enthalten: \ / : * ? " < > |“.
 
 **Version 0.7.4 – Kopieren auf virtuelle Laufwerke:** Kopieren (F5) und Verschieben (F6) auf Laufwerksbuchstaben, die ein virtuelles
 Dateisystem bereitstellt – etwa **Cloud-Einbindungen wie CloudMounter mit Dropbox als Laufwerk** – scheiterten bisher mit „Unzulässige
@@ -436,6 +447,9 @@ Datei und in keinem Export.
 - **Maus-Zurück/Vor** (Daumentasten) wirken auf das Panel unter dem Zeiger; die Knöpfe ◀ ▶ ↑ in der Pfadleiste und das × am Tab sind der
   Mausweg zu Alt+←, Alt+→, Rücktaste und Strg+W. Steht die Schreibmarke in einem Textfeld (Befehlszeile, Adresszeile), bleiben die
   Maustasten ohne Wirkung.
+- **Umbenennen** mit **F2** oder wie im Explorer per **Klick auf den Namen** des schon gewählten Eintrags (siehe *Version 0.7.5*): das Feld
+  erscheint in der Zeile, bei Dateien ist der Name ohne Endung markiert, bei Ordnern alles; **Eingabe** oder ein Klick daneben übernimmt,
+  **Esc** bricht ab.
 - **Filterzeile** über den Spalten zeigt Filter und „x von y sichtbar“; × oder **Esc** hebt ihn auf.
 - **Markierung:** getönte Zeile mit Häkchen (Einstellung „Markierung“: Akzentfarbe oder Rot).
 - **Ungespeicherte Änderungen:** Favoriten, Mehrfach-Umbenennen und Absenderliste bleiben bei einem Klick daneben offen, wenn sich etwas

@@ -355,6 +355,8 @@ namespace Aitri.Tests
         readonly System.Collections.Generic.Dictionary<string, string> _autostart = new(System.StringComparer.Ordinal);
         readonly Avalonia.Threading.Dispatcher _ui = Avalonia.Threading.Dispatcher.UIThread;   // beim Anlegen festgehalten (siehe FakePlatform.Ui)
         public bool Fails { get; set; }
+        /// <summary>Doppelklickzeit des „Systems“ (Umbenennen per Klick wartet so lange).</summary>
+        public System.TimeSpan DoubleClickTime { get; set; } = System.TimeSpan.FromMilliseconds(500);
 
         /// <summary>Verbundene Netzlaufwerke: Laufwerk („X:“) → Freigabe („\\nas\freigabe“); ToUncPath ersetzt das Laufwerk am Anfang eines Pfads.</summary>
         public System.Collections.Concurrent.ConcurrentDictionary<string, string> UncMap { get; } = new(System.StringComparer.OrdinalIgnoreCase);

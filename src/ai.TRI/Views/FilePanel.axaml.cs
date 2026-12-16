@@ -25,6 +25,7 @@ namespace Aitri.Views
         const string FavoriteCommand = @"tab.favorite";
         const string GapsCommand = @"search.gaps";
         const string CreateIndexCommand = @"index.create";
+        const string RenameCommand = @"file.rename";
 
         PanelSide? _side;
         PanelTab? _tab;
@@ -41,6 +42,8 @@ namespace Aitri.Views
             List.CursorMoved += () => CursorMoved?.Invoke();
             QuickPane.AddHandler(PointerPressedEvent, (_, _) => FocusList(), RoutingStrategies.Tunnel);
             List.DragRequested += (press, items) => DragRequested?.Invoke(press, items);
+            // Klick auf den Namen des gewählten Eintrags (wie im Explorer): derselbe Befehl wie F2, mit dessen Prüfungen
+            List.RenameRequested += _ => CommandRequested?.Invoke(RenameCommand);
             List.ContextMenuRequested += item => MenuRequested?.Invoke(item is null or { IsParent: true } ? PanelMenu.EmptyArea : PanelMenu.Row, item);
             List.SystemMenuRequested += item => SystemMenuRequested?.Invoke(item is null or { IsParent: true } ? PanelMenu.EmptyArea : PanelMenu.Row, item);
             Header.MenuRequested += () => MenuRequested?.Invoke(PanelMenu.Header, null);
