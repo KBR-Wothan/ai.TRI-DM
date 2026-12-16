@@ -65,8 +65,9 @@ namespace Aitri.Core.Tests
 
         // ---------- Zeiten/Attribute ----------
 
+        /// <summary>Typischer Fall: das zweite Öffnen geht nicht, die Zeiten über den Schreibstrom schon – dann stimmt alles, kein Hinweis.</summary>
         [Fact]
-        public async Task SetMetadataNotSupported_Persistent_FilesCopied_TimesFromWriteHandle_OneWarning()
+        public async Task SetMetadataNotSupported_Persistent_TimesFromWriteHandle_NoWarning()
         {
             using var t = new TempTree();
             string a = t.File("quelle/a.txt", "alpha", T0), b = t.File("quelle/b.txt", "beta", T0.AddHours(1));
@@ -78,14 +79,70 @@ namespace Aitri.Core.Tests
             var job = await Run(new CopyJob(p, Req([a, b], ziel)), prompt);
 
             Assert.Empty(prompt.Errors);
-            Assert.Equal(JobState.DoneWithIssues, job.State);
-            Assert.Equal(FileCopier.MetadataNotKeptText, Assert.Single(job.Issues).Message);
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Empty(job.Issues);
             Assert.Equal("alpha", File.ReadAllText(Path.Combine(ziel, "a.txt")));
             Assert.Equal("beta", File.ReadAllText(Path.Combine(ziel, "b.txt")));
             // die Zeiten kamen über den Schreibstrom (wie beim Explorer), nicht über das zweite Öffnen
             Assert.Equal(T0, File.GetLastWriteTimeUtc(Path.Combine(ziel, "a.txt")));
             Assert.Equal((FileAttributes)0, File.GetAttributes(Path.Combine(ziel, "a.txt")) & FileAttributes.Hidden);
             Assert.Empty(TempTree.PartFiles(ziel));
+        }
+
+        /// <summary>Weder Zeiten über den Schreibstrom noch danach: genau ein Hinweis „Zeiten …“ für den ganzen Auftrag, die Daten sind vollständig.</summary>
+        [Fact]
+        public async Task TimesNotSupportedAnywhere_OneTimesWarning()
+        {
+            using var t = new TempTree();
+            string a = t.File("quelle/a.txt", "alpha", T0), b = t.File("quelle/b.txt", "beta", T0);
+            string ziel = t.Dir("ziel");
+            var (fs, p) = Faulty();
+            fs.FailAt(nameof(IFileSystem.SetMetadata), 1, FsError.NotSupported, persistent: true);
+            fs.FailAt(nameof(IFileSystem.SetTimes), 1, FsError.NotSupported, persistent: true);
+
+            var job = await Run(new CopyJob(p, Req([a, b], ziel)), new ScriptedPrompt());
+
+            Assert.Equal(JobState.DoneWithIssues, job.State);
+            Assert.Equal(FileCopier.TimesNotKeptText, Assert.Single(job.Issues).Message);
+            Assert.Equal("alpha", File.ReadAllText(Path.Combine(ziel, "a.txt")));
+            Assert.Equal("beta", File.ReadAllText(Path.Combine(ziel, "b.txt")));
+        }
+
+        /// <summary>Zeiten über den Schreibstrom gesetzt, der Schreibschutz der Quelle aber nicht: nur der Hinweis „Attribute …“.</summary>
+        [Fact]
+        public async Task AttributesNotSupported_TimesKept_OneAttributesWarning()
+        {
+            using var t = new TempTree();
+            string a = t.File("quelle/a.txt", "alpha", T0);
+            File.SetAttributes(a, FileAttributes.ReadOnly);
+            string ziel = t.Dir("ziel");
+            var (fs, p) = Faulty();
+            fs.FailAt(nameof(IFileSystem.SetMetadata), 1, FsError.NotSupported, persistent: true);
+
+            var job = await Run(new CopyJob(p, Req([a], ziel)), new ScriptedPrompt());
+
+            Assert.Equal(FileCopier.AttributesNotKeptText, Assert.Single(job.Issues).Message);
+            Assert.Equal(T0, File.GetLastWriteTimeUtc(Path.Combine(ziel, "a.txt")));
+            File.SetAttributes(a, FileAttributes.Normal);
+        }
+
+        /// <summary>Weder Zeiten noch Schreibschutz: der gemeinsame Hinweis „Zeiten/Attribute …“.</summary>
+        [Fact]
+        public async Task TimesAndAttributesNotSupported_CombinedWarning()
+        {
+            using var t = new TempTree();
+            string a = t.File("quelle/a.txt", "alpha", T0);
+            File.SetAttributes(a, FileAttributes.ReadOnly);
+            string ziel = t.Dir("ziel");
+            var (fs, p) = Faulty();
+            fs.FailAt(nameof(IFileSystem.SetMetadata), 1, FsError.NotSupported, persistent: true);
+            fs.FailAt(nameof(IFileSystem.SetTimes), 1, FsError.NotSupported, persistent: true);
+
+            var job = await Run(new CopyJob(p, Req([a], ziel)), new ScriptedPrompt());
+
+            Assert.Equal(FileCopier.MetadataNotKeptText, Assert.Single(job.Issues).Message);
+            Assert.Equal("alpha", File.ReadAllText(Path.Combine(ziel, "a.txt")));
+            File.SetAttributes(a, FileAttributes.Normal);
         }
 
         [Fact]
@@ -234,6 +291,7 @@ namespace Aitri.Core.Tests
             var e = Assert.Single(prompt.Errors);
             Assert.Equal(FsError.NotSupported, e.Error);
             Assert.Equal(FileCopier.StepDetail(CopyStep.Rename), e.Detail);
+            Assert.Equal(FsErrors.CopyNotSupportedMessage(1), e.Message);          // beim Kopieren mit der typischen Ursache
             Assert.Equal(Path.Combine(ziel, "a.txt"), e.Path, StringComparer.OrdinalIgnoreCase);
             Assert.Equal("alt", File.ReadAllText(alt));             // nie erst löschen, dann schreiben
             Assert.Empty(TempTree.PartFiles(ziel));

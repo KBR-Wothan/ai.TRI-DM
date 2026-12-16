@@ -4886,3 +4886,6 @@
 5049	Die Kopie am Ziel ist nicht vollständig.
 5053	Das Laufwerk unterstützt diesen Vorgang nicht (Code {0}) – etwa ein virtuelles oder Cloud-Laufwerk.
 5054	Vom Laufwerk nicht unterstützt
+5055	Zeiten auf diesem Laufwerk nicht übernommen
+5056	Attribute auf diesem Laufwerk nicht übernommen
+5057	Funktion wird von diesem Laufwerk nicht unterstützt (Code {0})

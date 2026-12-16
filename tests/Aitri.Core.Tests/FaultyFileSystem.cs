@@ -56,6 +56,8 @@ namespace Aitri.Core.Tests
                     if (f.Method == method && (n == f.From || (f.Persistent && n > f.From))) error = f.Error;
                 }
             }
+            // „nicht unterstützt“ wie von Windows: Code 1 („Unzulässige Funktion“) mit der neutralen Meldung
+            if (error == FsError.NotSupported) throw FsErrors.NotSupported(path, 1);
             if (error != null) throw new FsException(error.Value, path, "Testfehler " + error);
         }
 

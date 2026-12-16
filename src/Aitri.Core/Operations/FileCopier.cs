@@ -120,8 +120,17 @@ namespace Aitri
             _ => "",
         };
 
-        /// <summary>Hinweis (einmal je Auftrag und Laufwerk), wenn das Ziellaufwerk Zeiten/Attribute nicht annimmt.</summary>
+        /// <summary>Hinweis (einmal je Auftrag und Laufwerk), wenn das Ziellaufwerk weder Zeiten noch Attribute annimmt.</summary>
         internal static string MetadataNotKeptText => L.T("Zeiten/Attribute auf diesem Laufwerk nicht übernommen");
+
+        /// <summary>Hinweis, wenn nur die Zeiten nicht übernommen wurden (Attribute stimmen).</summary>
+        internal static string TimesNotKeptText => L.T("Zeiten auf diesem Laufwerk nicht übernommen");
+
+        /// <summary>Hinweis, wenn nur die Attribute (Schreibschutz, Versteckt, System) nicht übernommen wurden (Zeiten stimmen).</summary>
+        internal static string AttributesNotKeptText => L.T("Attribute auf diesem Laufwerk nicht übernommen");
+
+        /// <summary>Für das Programmprotokoll: Art und Code eines Fehlers – nie Pfad oder Meldung (die Meldung kann Pfade enthalten).</summary>
+        static string LogKind(FsException fe) => fe.Code != 0 ? fe.Error + @" (Code " + fe.Code + @")" : fe.Error.ToString();
 
         /// <summary>Zusatzangabe der Rückfrage zu einem gescheiterten Schritt.</summary>
         internal static string StepDetail(CopyStep step) => L.F("Gescheitert beim Schritt: {0}", StepText(step));
@@ -486,9 +495,11 @@ namespace Aitri
                     string shown = a.Part != null && SamePath(fe.Path, a.Part) ? target : fe.Path;
                     if (a.Step != CopyStep.None)
                     {
-                        // welcher Schritt scheiterte: in die Rückfrage (die Meldung des Systems bleibt) und ins Programmprotokoll
-                        AppLog.Warn(@"Kopieren: " + shown + @" – Schritt " + a.Step + @" gescheitert (" + fe.Error + @"): " + fe.Message);
-                        fe = new FsException(fe.Error, fe.Path, fe.Message) { Detail = StepDetail(a.Step) };
+                        // welcher Schritt scheiterte: in die Rückfrage (mit Pfad) und ins Programmprotokoll (nur Laufwerk, Schritt, Fehlerart/-code)
+                        AppLog.Warn(@"Kopieren: Schritt " + a.Step + @" auf " + VolumeOf(shown) + @" gescheitert: " + LogKind(fe));
+                        // beim Kopieren nennt „nicht unterstützt“ die typische Ursache (virtuelles oder Cloud-Laufwerk)
+                        string message = fe.Error == FsError.NotSupported && fe.Code != 0 ? FsErrors.CopyNotSupportedMessage(fe.Code) : fe.Message;
+                        fe = new FsException(fe.Error, fe.Path, message) { Detail = StepDetail(a.Step), Code = fe.Code };
                     }
                     if (await _errors.HandleAsync(shown, fe).ConfigureAwait(false)) continue;
                     FileFinished(srcEntry.Size, 0);
@@ -523,7 +534,7 @@ namespace Aitri
             bool durable = _move || overwrite || beforeReplace != null;
             byte[]? sourceHash;
             long written;
-            bool unproven = false;
+            bool unproven = false, timesOnHandle = false;
             string part;
             // Quelle zuerst öffnen: lässt sie sich nicht lesen, entsteht gar keine Teildatei
             a.Step = CopyStep.Read;
@@ -537,7 +548,7 @@ namespace Aitri
                 TryHide(part, startedUtc, targetDir);
                 (written, sourceHash) = await PumpAsync(input, output, a).ConfigureAwait(false);
                 if (durable) unproven = !TryFlushToDisk(output, a, targetDir);
-                SetTimesBeforeClose(output, a, part, srcEntry, startedUtc, targetDir);
+                timesOnHandle = SetTimesBeforeClose(output, a, part, srcEntry, startedUtc);
                 a.Step = CopyStep.Write;            // das Schließen gibt die letzten Daten ab
             }
             // nicht bis auf den Datenträger geschrieben: vollständig erst mit gleicher Prüfsumme wie die Quelle (vor Löschen bzw. Ersetzen)
@@ -560,7 +571,7 @@ namespace Aitri
             }
             // vor dem Umbenennen, damit der endgültige Name nur vollständig erscheint (das Archiv-Bit setzt das Umbenennen ohnehin)
             a.Step = CopyStep.Metadata;
-            ApplyFinalMetadata(part, srcEntry, startedUtc, targetDir);
+            ApplyFinalMetadata(part, srcEntry, startedUtc, targetDir, timesOnHandle);
             a.Step = CopyStep.Rename;
             a.Renaming = true;
             // beim Verschieben und Ersetzen auch die Umbenennung bis auf den Datenträger (so weit das Dateisystem es zusichert): danach wird die
@@ -593,7 +604,7 @@ namespace Aitri
             string targetDir = FsPath.Parent(target) ?? target;
             byte[]? sourceHash;
             long written;
-            bool unproven = false;
+            bool unproven = false, timesOnHandle = false;
             a.Step = CopyStep.Read;
             using (Stream input = open?.Invoke() ?? _fs.OpenRead(src))
             {
@@ -605,7 +616,7 @@ namespace Aitri
                 a.Renaming = false;
                 (written, sourceHash) = await PumpAsync(input, output, a).ConfigureAwait(false);
                 if (_move) unproven = !TryFlushToDisk(output, a, targetDir);
-                SetTimesBeforeClose(output, a, target, srcEntry, startedUtc, targetDir);
+                timesOnHandle = SetTimesBeforeClose(output, a, target, srcEntry, startedUtc);
                 a.Step = CopyStep.Write;
             }
             a.Step = CopyStep.SizeCheck;
@@ -620,7 +631,7 @@ namespace Aitri
                 if (!sourceHash.AsSpan().SequenceEqual(targetHash)) throw new FsException(FsError.Other, target, L.T("Prüfsumme stimmt nicht"));
             }
             a.Step = CopyStep.Metadata;
-            ApplyFinalMetadata(target, srcEntry, startedUtc, targetDir);
+            ApplyFinalMetadata(target, srcEntry, startedUtc, targetDir, timesOnHandle);
             a.FinalCreated = false;
             return written;
         }
@@ -658,7 +669,7 @@ namespace Aitri
             catch (Exception e) when (JobErrors.Classify(e, part) is { } fe)
             {
                 if (_noted.Add(@"hide|" + VolumeOf(targetDir)))
-                    AppLog.Info(@"Kopieren: Teildatei auf " + VolumeOf(targetDir) + @" nicht versteckt (" + fe.Error + @"): " + fe.Message);
+                    AppLog.Info(@"Kopieren: Teildatei auf " + VolumeOf(targetDir) + @" nicht versteckt: " + LogKind(fe));
             }
         }
 
@@ -677,16 +688,17 @@ namespace Aitri
             catch (Exception e) when (JobErrors.Classify(e, targetDir) is { Error: FsError.NotSupported } fe)
             {
                 if (_noted.Add(@"flush|" + VolumeOf(targetDir)))
-                    AppLog.Info(@"Kopieren: " + VolumeOf(targetDir) + @" schreibt nicht bis auf den Datenträger (" + fe.Message + @") – Prüfsumme statt dessen");
+                    AppLog.Info(@"Kopieren: " + VolumeOf(targetDir) + @" schreibt nicht bis auf den Datenträger (" + LogKind(fe) + @") – Prüfsumme statt dessen");
                 return false;
             }
         }
 
         /// <summary>
-        /// Zeiten über den noch offenen Schreibstrom (<see cref="IFileSystem.SetTimes"/>, wie der Explorer). Kann das Laufwerk es nicht: ein
-        /// Hinweis; andere Fehler gehen weiter. <paramref name="path"/>: Teildatei bzw. Ziel – für die Meldung.
+        /// Zeiten über den noch offenen Schreibstrom (<see cref="IFileSystem.SetTimes"/>, wie der Explorer). True = gesetzt. Kann das Laufwerk
+        /// es nicht: false (ob ein Hinweis nötig ist, entscheidet <see cref="ApplyFinalMetadata"/>); andere Fehler gehen weiter.
+        /// <paramref name="path"/>: Teildatei bzw. Ziel – für die Meldung.
         /// </summary>
-        void SetTimesBeforeClose(Stream output, Attempt a, string path, FileEntry srcEntry, DateTime startedUtc, string targetDir)
+        bool SetTimesBeforeClose(Stream output, Attempt a, string path, FileEntry srcEntry, DateTime startedUtc)
         {
             a.Step = CopyStep.Write;
             if (output is FileStream f) f.Flush(flushToDisk: false);       // letzte gepufferte Daten noch als Schreiben
@@ -694,23 +706,28 @@ namespace Aitri
             var (modified, created) = TargetTimes(srcEntry, startedUtc);
             try
             {
-                _fs.SetTimes(output, modified, created);
+                return _fs.SetTimes(output, modified, created);
             }
             catch (Exception e) when (JobErrors.Classify(e, path) is { } fe)
             {
-                if (fe.Error != FsError.NotSupported) throw new FsException(fe.Error, path, fe.Message);
-                NoteMetadataNotKept(targetDir, fe);
+                if (fe.Error != FsError.NotSupported) throw new FsException(fe.Error, path, fe.Message) { Code = fe.Code };
+                return false;
             }
         }
 
         (DateTime Modified, DateTime Created) TargetTimes(FileEntry srcEntry, DateTime startedUtc)
             => (_opt.KeepTimes ? srcEntry.ModifiedUtc : DateTime.UtcNow, _opt.KeepTimes ? srcEntry.CreatedUtc : startedUtc);
 
+        /// <summary>Attribute, deren Verlust einen Hinweis wert ist (das Archiv-Bit setzt jedes Laufwerk nach eigenem Ermessen).</summary>
+        const FileAttributes NotedAttributes = FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System;
+
         /// <summary>
-        /// Zeiten und Attribute nach dem Schließen. Kann das Laufwerk es nicht: ein Hinweis je Laufwerk – außer die Datei bliebe dabei versteckt
-        /// (Teildatei, deren Verstecken ging): dann gilt der Fehler, sonst erschiene die Kopie unsichtbar.
+        /// Zeiten und Attribute nach dem Schließen. Kann das Laufwerk es nicht, wird nachgesehen, was tatsächlich fehlt: die Zeiten (außer sie
+        /// kamen schon über den Schreibstrom, <paramref name="timesOnHandle"/>) bzw. Schreibschutz/Versteckt/System – ein Hinweis je Art und
+        /// Laufwerk, nichts, wenn beides stimmt. Bliebe die Datei dabei versteckt (Teildatei, deren Verstecken ging), gilt der Fehler, sonst
+        /// erschiene die Kopie unsichtbar.
         /// </summary>
-        void ApplyFinalMetadata(string path, FileEntry srcEntry, DateTime startedUtc, string targetDir)
+        void ApplyFinalMetadata(string path, FileEntry srcEntry, DateTime startedUtc, string targetDir, bool timesOnHandle)
         {
             var (modified, created) = TargetTimes(srcEntry, startedUtc);
             FileAttributes attributes = _opt.KeepAttributes ? srcEntry.Attributes : FileAttributes.Archive;
@@ -720,18 +737,25 @@ namespace Aitri
             }
             catch (Exception e) when (JobErrors.Classify(e, path) is { Error: FsError.NotSupported } fe)
             {
-                if ((attributes & FileAttributes.Hidden) == 0 && _fs.Stat(path) is { } now && (now.Attributes & FileAttributes.Hidden) != 0) throw;
-                NoteMetadataNotKept(targetDir, fe);
+                FileEntry? now = _fs.Stat(path);
+                if ((attributes & FileAttributes.Hidden) == 0 && now != null && (now.Attributes & FileAttributes.Hidden) != 0) throw;
+                bool timesOk = timesOnHandle || (now != null && (now.ModifiedUtc - modified).Duration() <= NewerTolerance);
+                bool attributesOk = now != null && (now.Attributes & NotedAttributes) == (attributes & NotedAttributes);
+                if (!timesOk || !attributesOk) NoteMetadataNotKept(targetDir, fe, !timesOk, !attributesOk);
             }
         }
 
-        /// <summary>Ein Hinweis je Auftrag und Laufwerk: Zeiten/Attribute wurden dort nicht übernommen (die Daten sind vollständig).</summary>
-        void NoteMetadataNotKept(string targetDir, FsException fe)
+        /// <summary>
+        /// Ein Hinweis je Auftrag, Laufwerk und Art: Zeiten und/oder Attribute wurden dort nicht übernommen (die Daten sind vollständig).
+        /// </summary>
+        void NoteMetadataNotKept(string targetDir, FsException fe, bool times = true, bool attributes = true)
         {
             string volume = VolumeOf(targetDir);
-            if (!_noted.Add(@"meta|" + volume)) return;
-            _job.AddIssue(new JobIssue(volume, MetadataNotKeptText));
-            AppLog.Warn(@"Kopieren: Zeiten/Attribute auf " + volume + @" nicht übernommen: " + fe.Message);
+            string text = times && attributes ? MetadataNotKeptText : times ? TimesNotKeptText : AttributesNotKeptText;
+            string kind = times && attributes ? @"meta|" : times ? @"times|" : @"attr|";
+            if (!_noted.Add(kind + volume)) return;
+            _job.AddIssue(new JobIssue(volume, text));
+            AppLog.Warn(@"Kopieren: " + kind + volume + @" nicht übernommen: " + LogKind(fe));
         }
 
         /// <summary>Wartezeiten vor den Wiederholungen eines Umbenennens, das das Laufwerk (vielleicht nur kurz) nicht kann.</summary>
@@ -758,14 +782,14 @@ namespace Aitri
                         if (replace) throw;
                         return false;
                     }
-                    AppLog.Info(@"Kopieren: Umbenennen von " + part + @" nicht möglich (" + fe.Message + @"), Wiederholung " + (i + 1));
+                    AppLog.Info(@"Kopieren: Umbenennen auf " + VolumeOf(part) + @" nicht möglich (" + LogKind(fe) + @"), Wiederholung " + (i + 1));
                 }
                 await Task.Delay(RenameRetryDelays[i], _ctx.Token).ConfigureAwait(false);
             }
         }
 
         /// <summary>Das Laufwerk eines Zielordners (Wurzel wie „Y:\“ bzw. „\\Server\Freigabe\“) – Schlüssel für Hinweise und Ausweichweg.</summary>
-        static string VolumeOf(string dir) => FsPath.Root(dir) is { Length: > 0 } root ? root : dir;
+        static string VolumeOf(string dir) => FsPath.Root(dir) is { Length: > 0 } root ? root : @"?";
 
         /// <summary>
         /// Schreibt die Daten bis auf den Datenträger (FlushFileBuffers bzw. fsync), nicht nur in den Zwischenspeicher des Systems.

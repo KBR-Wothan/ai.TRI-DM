@@ -25,11 +25,18 @@ namespace Aitri
         /// <summary>Win32-Code einer <see cref="IOException"/> (HRESULT 0x8007xxxx), sonst 0.</summary>
         public static int Win32Code(int hresult) => (hresult & unchecked((int)0xFFFF0000)) == unchecked((int)0x80070000) ? hresult & 0xFFFF : 0;
 
-        /// <summary>Lesbare, übersetzte Meldung für <see cref="FsError.NotSupported"/> statt „Unzulässige Funktion“.</summary>
+        /// <summary>
+        /// Neutrale, übersetzte Meldung für <see cref="FsError.NotSupported"/> statt „Unzulässige Funktion“ – für alle Stellen außer
+        /// Kopieren/Verschieben (dort <see cref="CopyNotSupportedMessage"/>).
+        /// </summary>
         public static string NotSupportedMessage(int code)
+            => L.F("Funktion wird von diesem Laufwerk nicht unterstützt (Code {0})", code);
+
+        /// <summary>Meldung beim Kopieren/Verschieben: nennt die typische Ursache (virtuelles oder Cloud-Laufwerk).</summary>
+        public static string CopyNotSupportedMessage(int code)
             => L.F("Das Laufwerk unterstützt diesen Vorgang nicht (Code {0}) – etwa ein virtuelles oder Cloud-Laufwerk.", code);
 
-        public static FsException NotSupported(string path, int code) => new(FsError.NotSupported, path, NotSupportedMessage(code));
+        public static FsException NotSupported(string path, int code) => new(FsError.NotSupported, path, NotSupportedMessage(code)) { Code = code };
     }
 
     /// <summary>
@@ -43,5 +50,8 @@ namespace Aitri
 
         /// <summary>Zusatzangabe für die Rückfrage (z. B. welcher Schritt des Kopierens scheiterte); null = keine.</summary>
         public string? Detail { get; init; }
+
+        /// <summary>Fehlercode des Systems (Windows: Win32-Code), 0 = unbekannt.</summary>
+        public int Code { get; init; }
     }
 }

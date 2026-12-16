@@ -194,10 +194,10 @@ Dateisystem bereitstellt – etwa **Cloud-Einbindungen wie CloudMounter mit Drop
 Funktion (Code 1)“, obwohl der Explorer dieselben Dateien kopiert. Solche Laufwerke können einzelne Schritte nicht, die ai.TRI für ein
 sicheres Kopieren nutzt. Jetzt gilt: Die Meldung sagt lesbar, dass das Laufwerk den Vorgang nicht unterstützt, und der Fehlerdialog nennt
 den **Schritt, der scheiterte** (Lesen, Anlegen der Teildatei, Schreiben, Schreiben auf den Datenträger, Prüfsumme, Zeiten und Attribute,
-Umbenennen …); derselbe Schritt steht im Programmprotokoll (`Protokolle\ai.TRI.log`). Das Verstecken der Teildatei ist nur noch Kosmetik,
+Umbenennen …); derselbe Schritt steht im Programmprotokoll (`Protokolle\ai.TRI.log`) – dort nur mit Laufwerk und Fehlerart, ohne Datei- oder Ordnernamen. Das Verstecken der Teildatei ist nur noch Kosmetik,
 die Zeiten setzt ai.TRI wie der Explorer über die offene Datei. **Zeiten und Attribute können auf solchen Laufwerken verloren gehen** – die
-Daten sind trotzdem vollständig; dann steht einmal je Auftrag und Laufwerk der Hinweis „Zeiten/Attribute auf diesem Laufwerk nicht
-übernommen“. Kann das Laufwerk nicht bis auf den Datenträger schreiben, löscht Verschieben die Quelle erst, wenn die Prüfsumme der Kopie
+Daten sind trotzdem vollständig; dann steht einmal je Auftrag und Laufwerk ein Hinweis, der nennt, was fehlt („Zeiten …“, „Attribute …“ oder „Zeiten/Attribute
+auf diesem Laufwerk nicht übernommen“); stimmt beides, gibt es keinen. Kann das Laufwerk nicht bis auf den Datenträger schreiben, löscht Verschieben die Quelle erst, wenn die Prüfsumme der Kopie
 mit der Quelle übereinstimmt. Kann es die fertige Teildatei auch nach drei Wiederholungen nicht umbenennen, schreibt ai.TRI neue Dateien auf
 diesem Laufwerk für den Rest des Auftrags wie der Explorer direkt unter ihrem Namen – nur, wenn es den Namen noch nicht gibt; scheitert dabei
 etwas, wird die halbe Datei gelöscht, Erfolg gibt es erst nach Größenprüfung (und Prüfsumme, wenn eingeschaltet). Eine vorhandene Datei

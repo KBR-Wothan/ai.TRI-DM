@@ -25,7 +25,7 @@ namespace Aitri.Platform.Windows
 
         public static string Message(int err) => FsErrors.IsNotSupportedCode(err) ? FsErrors.NotSupportedMessage(err) : L.T(Raw(err));
 
-        public static FsException Make(int err, string path) => new(ToFsError(err), path, Message(err));
+        public static FsException Make(int err, string path) => new(ToFsError(err), path, Message(err)) { Code = err };
 
         // Deutsche Texte als Schlüssel für L.T (Fehlernummern ohne eigene Zeile: Text des Systems mit Code)
         static string Raw(int err)
