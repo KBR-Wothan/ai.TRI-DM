@@ -95,6 +95,10 @@ namespace Aitri.Tests
                 ("MirrorJobDialog", new MirrorJobDialog(null, Mirror)),
                 ("MirrorAccountDialog", new MirrorAccountDialog(Mirror, null, [])),
                 ("MirrorAccountsWindow", new MirrorAccountsWindow(Mirror)),
+                // R4: Bestätigung vor dem ersten Lauf (ein Ziel bestätigbar, eines nicht)
+                ("MirrorConfirmDialog", new MirrorConfirmDialog("NAS", [
+                    new MirrorPreview("a", "Platte", "0123456789abcdef", "in Ordnung", true, 1, 2, 1, ["Docs/alt.txt"], []),
+                    new MirrorPreview("b", "NAS", "fedcba9876543210", "Ziel nicht erreichbar", false, 0, 0, 0, [], [])])),
             };
             // alle Textpaare, mit denen das Programm Rückfragen stellt (Text aus dem Code, daher hier über L.T)
             (string, string)[] pairs =
