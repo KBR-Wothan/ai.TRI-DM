@@ -50,10 +50,11 @@ namespace Aitri.Views
         /// <summary>
         /// Probelauf über den Lauf mit Optionen (<see cref="JobRunOptions.DryRun"/>, in diesem Prozess, mit Laufsperre): was ein Lauf jetzt je Ziel
         /// täte, ohne etwas zu ändern – je Ziel eine <see cref="MirrorPreview"/> mit dem Fingerabdruck, den er aus dem gespeicherten Job las.
-        /// <paramref name="targets"/>: nur diese Ziele (Ids), null = alle. Ein Probelauf ist nie zugleich ein Abgleichlauf (Spec 4.1). Bestätigt
-        /// nie etwas. <paramref name="progress"/>: Fortschrittstext (beliebiger Thread). Abbruch über <paramref name="ct"/>. Im Hintergrund.
+        /// <paramref name="targets"/>: nur diese Ziele (Ids), null = alle; <paramref name="full"/>: als Abgleichlauf (zählt alles, was der Abgleich
+        /// löschen würde – für die Bestätigung vor einem Abgleichlauf). Bestätigt nie etwas. <paramref name="progress"/>: Fortschrittstext (beliebiger Thread). Abbruch über <paramref name="ct"/>. Im Hintergrund.
         /// </summary>
-        Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, Action<string> progress, CancellationToken ct);
+        Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
+            CancellationToken ct);
 
         /// <summary>Stand je Ziel nach dem letzten echten Lauf (fehlt ein Ziel, ist es noch nie gelaufen). Liest Dateien: nicht auf dem UI-Thread.</summary>
         IReadOnlyList<MirrorTargetState> History(MirrorJob job);

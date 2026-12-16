@@ -87,7 +87,7 @@ namespace Aitri
 
             public void CancelRun(string jobName) => _ui._rt.Services.Host?.Cancel(jobName);
 
-            public async Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, Action<string> progress,
+            public async Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
                 CancellationToken ct)
             {
                 // alle Ziele: ein Probelauf des Jobs; sonst je gewähltes Ziel einer (die übrigen Ziele bleiben unberührt)
@@ -97,8 +97,8 @@ namespace Aitri
                 foreach (string? id in runs)
                 {
                     // über Warteschlange und Host: Laufsperre, Fortschritt in der Warteschlange, Verlauf „Probelauf“; Zustand und Termin bleiben
-                    RunResult r = await JobRuns.RunHereAsync(_ui._rt.Services, job.Name, RunReason.Manual, new JobRunOptions(DryRun: true, TargetId: id),
-                        progress, ct);
+                    var options = new JobRunOptions(DryRun: true, Full: full, TargetId: id);
+                    RunResult r = await JobRuns.RunHereAsync(_ui._rt.Services, job.Name, RunReason.Manual, options, progress, ct);
                     if (r.Targets is not { Count: > 0 } results) throw new InvalidOperationException(r.Summary);
                     list.AddRange(results.Select(Preview));
                 }

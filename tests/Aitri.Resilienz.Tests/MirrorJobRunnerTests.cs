@@ -237,9 +237,37 @@ namespace Aitri.Resilienz.Tests
             Assert.False(Directory.Exists(Path.Combine(store.DirOf("Spiegel"), RunLog.FolderName)));
 
             // ungültige Optionen: ohne Lauf
-            r = Run(j, new JobRunOptions(DryRun: true, Full: true));
+            r = Run(j, new JobRunOptions(TargetId: "ab\u0001c"));
             Assert.Equal(RunOutcome.InvalidJob, r.Outcome);
             Assert.Empty(r.Targets);
+        }
+
+        // Probelauf des Abgleichlaufs (0.7.1): er zählt alles, was der Abgleich löschen würde – auch eine am Ziel von Hand hinzugefügte Datei,
+        // die ein regulärer Probelauf nicht sieht – und ändert nichts
+        [Fact]
+        public void Run_DryFull_ShowsHandAddedTargetFileAsDeletion_ChangesNothing()
+        {
+            dir.Make("quelle/Docs/a.txt", "eins");
+            MirrorJob j = Job("Spiegel", ziel);
+            Assert.Equal(RunOutcome.Done, Run(j).Outcome);
+            File.WriteAllText(Path.Combine(ziel, "Docs", "von-hand.txt"), "dazu");
+            string status = File.ReadAllText(Path.Combine(store.DirOf("Spiegel"), JobStatus.FileName));
+            string[] before = Tree(ziel);
+
+            TargetResult regular = Assert.Single(Run(j, new JobRunOptions(DryRun: true)).Targets);
+            Assert.DoesNotContain("Docs/von-hand.txt", regular.PlannedDeletes);
+
+            RunResult r = Run(j, new JobRunOptions(DryRun: true, Full: true));
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            TargetResult t = Assert.Single(r.Targets);
+            Assert.Contains("Docs/von-hand.txt", t.PlannedDeletes);
+            Assert.Equal(1, t.Deleted);
+            Assert.Equal(before, Tree(ziel));
+            Assert.Equal("dazu", File.ReadAllText(Path.Combine(ziel, "Docs", "von-hand.txt")));
+            Assert.Equal(status, File.ReadAllText(Path.Combine(store.DirOf("Spiegel"), JobStatus.FileName)));   // E17
+            Assert.Equal(RunKind.DryRun, RunHistory.Read(BackupId(j), j.Targets[0].Id).Last().Kind);
+            Assert.False(MirrorJobRunner.FullPending(j));   // ein Probelauf hinterlässt keine Abgleich-Marke
+            Assert.Contains(L.T("Abgleichlauf"), File.ReadAllText(r.LogPath));
         }
 
         [Fact]

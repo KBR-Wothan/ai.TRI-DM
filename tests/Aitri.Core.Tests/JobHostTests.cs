@@ -299,10 +299,11 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
-        public void Options_Problem_DryRunAndFull()
+        public void Options_Problem_TargetId_DryRunWithFullAllowed()
         {
-            Assert.NotNull(new JobRunOptions(DryRun: true, Full: true).Problem());
-            Assert.NotNull(new JobRunOptions(DryRun: true, Full: true, TargetId: "t1").Problem());
+            // Probelauf des Abgleichlaufs: erlaubt (die Bestätigung vor einem Abgleichlauf zeigt, was er löschen würde)
+            Assert.Null(new JobRunOptions(DryRun: true, Full: true).Problem());
+            Assert.Null(new JobRunOptions(DryRun: true, Full: true, TargetId: "t1").Problem());
             Assert.Null(new JobRunOptions(DryRun: true).Problem());
             Assert.Null(new JobRunOptions(Full: true, TargetId: "abc12345").Problem());
             Assert.Null(JobRunOptions.Default.Problem());
@@ -344,7 +345,7 @@ namespace Aitri.Core.Tests
             // ungültige Optionen: ohne Lauf, auch bei einer Ausführung mit Optionen
             var options = new FakeOptionsJobRunner();
             var other = new JobHost(Store(), [options]);
-            RunResult bad = await other.RunAsync("Belege", RunReason.Manual, new JobRunOptions(DryRun: true, Full: true), null, Ct);
+            RunResult bad = await other.RunAsync("Belege", RunReason.Manual, new JobRunOptions(TargetId: new string('a', 201)), null, Ct);
             Assert.Equal(RunOutcome.InvalidJob, bad.Outcome);
             Assert.Empty(options.Calls);
             Assert.False(other.IsBusy("Belege"));

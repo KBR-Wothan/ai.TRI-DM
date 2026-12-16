@@ -4121,7 +4121,6 @@
 5004	{0}: run ({1})
 5005	waiting for another run
 5006	Target {0}/{1}: {2} – {3}
-5007	Dry run and sync run cannot be combined.
 5008	The target ID is too long (at most {0} characters).
 5009	The target ID contains control characters.
 5010	{0}: cancelling …

@@ -198,9 +198,9 @@ unverändert) und werden vom Zeitplaner **bald wiederholt**. Lässt sich die Spe
 Meldung, statt zu warten. Ein Lauf eines **einzelnen Ziels** (`--cli job … ziel=…`) zählt nicht als Termin des Jobs und ersetzt in der
 Meldung nur die Zeile dieses Ziels – Warnungen der anderen Ziele bleiben stehen. Der Probelauf schreibt Verlauf („Probelauf“) und
 Protokoll, ändert aber nie den Zustand des Jobs und zählt nie als Termin. Der Abgleichlauf ist jetzt eine Option des Laufs selbst statt
-einer Anforderung für den nächsten Lauf; ein Probelauf ist nie zugleich ein Abgleichlauf – auch die Bestätigung vor einem Abgleichlauf
-zeigt den Probelauf eines regulären Laufs. Bei `--cli job` ergeben `full=1` und `dryrun=1` zusammen den Rückgabewert 5 (falscher Aufruf);
-die Bestätigung vor dem ersten Lauf (0.7.1) gilt auf allen Wegen unverändert.
+einer Anforderung für den nächsten Lauf; vor einem Abgleichlauf zeigt die Bestätigung wie bisher den Probelauf
+des Abgleichs, also alles, was er am Ziel löschen würde (auch von Hand dort Hinzugefügtes). Bei `--cli job` ist `full=1` zusammen
+mit `dryrun=1` wie bisher ein Probelauf des Abgleichs; die Bestätigung vor dem ersten Lauf (0.7.1) gilt auf allen Wegen unverändert.
 
 **Version 0.7.1 – Bestätigung vor dem ersten Lauf:** Ein Spiegel löscht am Ziel, was nicht in der Quelle liegt. Deshalb läuft ein Ziel
 jetzt erst, wenn es **bestätigt** ist: „Jetzt ausführen“ bzw. „Abgleichlauf“ im Fenster „Spiegeln (Daten verteilen)“ macht für jedes
