@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
+using Aitri.Views;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
@@ -24,6 +25,10 @@ namespace Aitri.Tests
     {
         public DialogButtonTests() => L.Init("de");
         public void Dispose() => L.Init(L.Detect());
+
+        // ein leerer Einstellungsort für die Spiegel-Fenster (nur ihre Knöpfe zählen hier)
+        static FakeMirrorHost? _mirror;
+        static FakeMirrorHost Mirror => _mirror ??= new FakeMirrorHost();
 
         static IEnumerable<Button> Buttons(Control root) => root.GetLogicalDescendants().OfType<Button>();
 
@@ -71,6 +76,7 @@ namespace Aitri.Tests
                 ("KiProviderDialog", new KiProviderDialog()),
                 ("KeyMapWindow", new KeyMapWindow()),
                 ("InfoDialog", new InfoDialog()),
+                ("UpdateDialog", new UpdateDialog()),
                 // Stand 4: Suche
                 ("SearchDialog", new SearchDialog()),
                 ("GapListDialog", new GapListDialog()),
@@ -84,6 +90,15 @@ namespace Aitri.Tests
                 ("McpHistoryWindow", new McpHistoryWindow(new McpHistory(Path.Combine(Path.GetTempPath(), "aitri-kein-verlauf-" + Guid.NewGuid().ToString("N")),
                     () => DateTime.UtcNow), () => DateTime.UtcNow, _ => Task.FromResult<string?>(null))),
                 ("ChecksumOpenDialog", new ChecksumOpenDialog("a.sha256")),
+                // U4: Daten verteilen › Spiegeln
+                ("MirrorWindow", new MirrorWindow(Mirror)),
+                ("MirrorJobDialog", new MirrorJobDialog(null, Mirror)),
+                ("MirrorAccountDialog", new MirrorAccountDialog(Mirror, null, [])),
+                ("MirrorAccountsWindow", new MirrorAccountsWindow(Mirror)),
+                // R4: Bestätigung vor dem ersten Lauf (ein Ziel bestätigbar, eines nicht)
+                ("MirrorConfirmDialog", new MirrorConfirmDialog("NAS", [
+                    new MirrorPreview("a", "Platte", "0123456789abcdef", "in Ordnung", true, 1, 2, 1, ["Docs/alt.txt"], []),
+                    new MirrorPreview("b", "NAS", "fedcba9876543210", "Ziel nicht erreichbar", false, 0, 0, 0, [], [])])),
             };
             // alle Textpaare, mit denen das Programm Rückfragen stellt (Text aus dem Code, daher hier über L.T)
             (string, string)[] pairs =
@@ -93,6 +108,8 @@ namespace Aitri.Tests
                 // Stand 5: MCP
                 ("MCP-Server _erlauben", "Abbrechen"), ("_Eintragen", "Abbrechen"), ("_Austragen", "Abbrechen"), ("Verlauf _leeren", "Abbrechen"),
                 ("_Korrigieren", "_Nein"),
+                // U4: Spiegel-Job löschen
+                ("_Löschen", "B_ehalten"), ("Ab_melden", "B_ehalten"),
             };
             foreach ((string yes, string no) in pairs)
             {

@@ -6,7 +6,10 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 6 (Version 0.6.0, aktuell 0.6.1) liegt vor: KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0* und *Version 0.6.1*). Davor kam **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
+**Aktuell ist Version 0.7.2: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
+seit 0.7.1 mit **Bestätigung vor dem ersten Lauf** je Ziel (siehe *Version 0.7.1*), seit 0.7.2 mit **Fortschritt und Abbruch** in der
+Warteschlange (siehe *Version 0.7.2*).
+Davor kam **Stand 6 (Version 0.6.0, bis 0.6.1): KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0* und *Version 0.6.1*), davor **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
 Übersichten** beschreibt man aus Bausteinen; ai.TRI rechnet sie bei jedem Öffnen aus den Belegdaten neu. Als **MCP-Server** lässt ai.TRI
@@ -184,6 +187,58 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
 
+**Version 0.7.2 – Fortschritt und Abbruch beim Spiegeln:** „Jetzt ausführen“, „Abgleichlauf“ und der Probelauf im Fenster „Spiegeln
+(Daten verteilen)“ laufen jetzt in diesem Prozess als Auftrag in der **Warteschlange** von ai.TRI: Sie zeigt das Ziel („Ziel 2/3: NAS – …“), die
+gerade übertragene Datei und die Bytes samt Restzeit. Ein **echter Lauf lässt sich abbrechen** – in der Warteschlange oder mit
+„Abbrechen“ im Fenster; was erledigt ist, bleibt, das laufende Ziel steht im Verlauf als „abgebrochen“, die übrigen Ziele beginnen nicht,
+und alle Sperren werden frei. Läuft gerade ein **anderer** Spiegel-Job oder Sicherungsauftrag (z. B. über die Kommandozeile),
+**wartet** ein von Hand gestarteter Lauf sichtbar („wartet auf anderen Lauf“, abbrechbar) und beginnt, sobald der andere fertig ist; läuft
+**derselbe** Job schon in einem anderen Prozess, entfällt der Lauf sofort („Der Job … läuft gerade – dieser Lauf entfällt.“). Läufe nach
+**Zeitplan**, beim Start von ai.TRI und über die Kommandozeile warten nicht: Sie entfallen ohne Spuren (kein Verlauf, kein Protokoll,
+letzter Lauf unverändert). Nur Läufe nach Zeitplan versucht der Zeitplaner **bald erneut**; ein Lauf beim Start wird nicht wiederholt,
+`--job` endet mit 3 und `--cli job` mit 15 („läuft bereits“). Lässt sich die Sperrdatei nicht öffnen, endet der Lauf mit einer klaren
+Meldung, statt zu warten. Ein Lauf eines **einzelnen Ziels** (`--cli job … ziel=…`) zählt nicht als Termin des Jobs und ersetzt in der
+Meldung nur die Zeile dieses Ziels – Warnungen der anderen Ziele bleiben stehen. Der Probelauf schreibt Verlauf („Probelauf“) und
+Protokoll, ändert aber nie den Zustand des Jobs und zählt nie als Termin. Der Abgleichlauf ist jetzt eine Option des Laufs selbst statt
+einer Anforderung für den nächsten Lauf; vor einem Abgleichlauf zeigt die Bestätigung wie bisher den Probelauf
+des Abgleichs, also alles, was er am Ziel löschen würde (auch von Hand dort Hinzugefügtes). Bei `--cli job` ist `full=1` zusammen
+mit `dryrun=1` wie bisher ein Probelauf des Abgleichs; die Bestätigung vor dem ersten Lauf (0.7.1) gilt auf allen Wegen unverändert.
+
+**Version 0.7.1 – Bestätigung vor dem ersten Lauf:** Ein Spiegel löscht am Ziel, was nicht in der Quelle liegt. Deshalb läuft ein Ziel
+jetzt erst, wenn es **bestätigt** ist: „Jetzt ausführen“ bzw. „Abgleichlauf“ im Fenster „Spiegeln (Daten verteilen)“ macht für jedes
+noch nicht bestätigte Ziel zuerst einen **Probelauf** und zeigt dann je Ziel, wie viele Dateien kopiert, geändert und **gelöscht** würden
+(gezählt wird jede Löschung des echten Laufs, auch die alte Schreibweise umbenannter Dateien und beim Abgleichlauf, was am Ziel von Hand
+dazukam – bei Google Drive, das Groß-/Kleinschreibung unterscheidet, auch eine Datei, die es in der Quelle nur in anderer Schreibweise
+gibt), mit den ersten 20 zu löschenden Pfaden. „Bestätigen und spiegeln“ speichert die Bestätigung und startet den Lauf; „Abbrechen“
+speichert nichts und startet nichts. Bestätigen lassen sich nur Ziele, deren Probelauf gelang; hat sich der Job seit dem Probelauf
+geändert, wird nichts bestätigt. Die Bestätigung gilt für Art, Konto und Ort des Ziels und die Quellen des Jobs: **Ändert sich etwas
+davon** – auch in der Job-Datei von Hand –, ist das Ziel wieder unbestätigt. Ein echter Lauf ohne Fenster (Zeitplan, Start von ai.TRI,
+Infobereich, `--job`, `--cli job`) **lässt unbestätigte Ziele aus** und meldet je Ziel „Name: Das Ziel … ist noch nicht bestätigt …“;
+die Liste im Fenster zeigt „nicht bestätigt“ mit dem Grund (neues Ziel bzw. Ort oder Quellen geändert). Ein Probelauf braucht keine
+Bestätigung und bestätigt nichts. Rückgabewerte: Bei `--job` ergibt „alle Ziele unbestätigt“ 2, „ein Teil unbestätigt“ 1; bei
+`--cli job` gibt es den neuen Wert **19** („Ziel nicht bestätigt“, Vorrang 16 > 17 > 18 > 19 > 14 > 15 > 13 > 0); ein Spiegelziel aus
+einer alten `jobs.json` des ArchiveManagers lässt sich nicht bestätigen und läuft über `--cli job` nur noch als Probelauf (sonst 19). Der
+Job-Editor zeigt je Ziel „bestätigt“ bzw. „nicht bestätigt“ und lehnt zwei Ziele mit derselben Kennung oder demselben Namen ab; ein von
+Hand so bearbeiteter Job läuft gar nicht (ungültig, `--job` 2). **Wichtig beim Update:** Spiegel-Jobs aus Version 0.7.0 sind
+noch nicht bestätigt – jedes Ziel braucht **einmal** „Jetzt ausführen“ und die Bestätigung, sonst lassen geplante Läufe es aus.
+
+**Version 0.7.0 – Daten verteilen: Spiegeln:** Ein Ordner lässt sich jetzt als **Job** spiegeln. Menü „Daten verteilen“ › „Spiegeln …“
+öffnet das Fenster **„Spiegeln (Daten verteilen)“** mit allen Spiegel-Jobs, ihrem letzten Lauf und dem Ergebnis je Ziel; der Job-Editor
+legt Name, Quelle, Ziele und Zeitplan fest. Ziele sind **lokale Ordner, Netzordner, Dropbox,
+OneDrive und Google Drive**; die Cloud-Konten verwaltet das Fenster **„Cloud-Konten“** (anmelden, neu anmelden bei abgelaufener
+Anmeldung, abmelden, solange kein Ziel das Konto nutzt). Der **Probelauf** zeigt, was ein Lauf ändern würde, ohne am Ziel etwas zu
+ändern. Ein regulärer Lauf vertraut dem lokalen Stand; der **Abgleichlauf** vergleicht das Ziel vollständig und holt auch dort von Hand
+gelöschte oder geänderte Dateien nach. Für Aufgabenplanung und Skripte gibt es `ai.TRI.exe --cli job <Name> [ziel=…] [full=1] [dryrun=1]`
+mit den **Rückgabewerten des ArchiveManagers** (0 in Ordnung, 2 falscher Aufruf, 3 Job oder Ziel nicht gefunden, 4 rclone fehlt, 5 Jobs
+nicht lesbar, 13 Fehler, 14 Ziel nicht erreichbar, 15 läuft bereits, 16 Anmeldung, 17 Speicher voll, 18 gesperrt; seit 0.7.1 auch
+19 Ziel nicht bestätigt).
+**Vorsicht:** Ein Spiegel **löscht am Ziel, was in der Quelle nicht (mehr) liegt.** Seit Version 0.7.1 läuft deshalb jedes Ziel erst nach
+einer **Bestätigung** des Probelaufs (siehe *Version 0.7.1*); auch dann nur in **leere oder eigene Zielordner** spiegeln.
+Neu sind außerdem **Updates direkt aus dem Programm** (siehe *Updates*): Noch ist kein Signaturschlüssel eingebaut, deshalb bietet ai.TRI
+noch keine Updates an – bis dahin von Hand aktualisieren. Und bei der Cloud-Anmeldung steht das **Kennwort der rclone-Konfiguration
+nicht mehr in der Umgebung** des Browsers, den rclone öffnet: rclone bekommt es über eine benannte Pipe, die nur der angemeldete Benutzer
+lesen kann und die nach dem ersten Lesen schließt.
+
 **Version 0.6.1 – Kleinigkeiten:** Neu ist das Programmprotokoll `Protokolle\ai.TRI.log`: Start und Ende, Warnungen und Fehler, KI-Aufrufe und Job-Läufe, nie Dateiinhalte (öffnen über die Befehlspalette „Programmprotokoll öffnen“; siehe *Einstellungen (portabel)*). Im Prüffenster sagt das Kästchen in der Kopfzeile, ob ein Klick alle markiert oder die Markierung
 aufhebt, der Hinweis nennt Strg+Pfeil und Leertaste für nicht benachbarte Befunde, und eine neue Auswahl während der Abfrage meldet kein
 „Abgebrochen.“ mehr. Im Planfenster hört der Bildschirmleser, ob eine Aktion angehakt ist; solange „Ablehnen“ läuft, wird nichts anderes
@@ -237,7 +292,8 @@ liegt der Einstellungsordner auf einem hängenden Netzlaufwerk, friert das Fenst
 - **ai.TRI als MCP-Server** (Vorgabe aus): KI-Programme wie Claude Desktop und Claude Code lesen in freigegebenen Ordnern und – nur wenn
   freigegeben – die Belegdaten einzelner Mandanten; ändern geht nur über **Pläne**, die man im Planfenster bestätigt (nie überschreiben,
   nie endgültig löschen, ein Strg+Z für den ganzen Plan); jeder Zugriff steht im **Verlauf** (ohne Inhalte).
-- **Nach Updates suchen** (Befehlspalette, Infofenster) öffnet die Seite der Veröffentlichungen im Browser.
+- **Nach Updates suchen** (Befehlspalette, Infofenster) prüft, lädt und installiert neue Versionen aus dem Programm – nur mit gültiger
+  Signatur des Herausgebers (siehe *Updates*).
 - **Feinschliff** aus Stand 4 und 4.1 (u. a. Texte, CSV-Export gegen Formeln geschützt, Rücknahme mit fremdem Inhalt in einem neu
   angelegten Ordner), Selbsttests `zip` und `overview`.
 
@@ -799,10 +855,38 @@ Hand steht in `docs/Pruefliste-Pruefen.md`.
   nicht, kommt nach höchstens 5 Sekunden „Das Windows-Menü antwortet nicht …“ bzw. „Das Eigenschaftenfenster antwortet nicht …“; ai.TRI
   bleibt die ganze Zeit bedienbar.
 
-## Nach Updates suchen
+## Updates
 
-Befehlspalette → **„Nach Updates suchen“** (auch als Knopf im Infofenster) öffnet die Seite der Veröffentlichungen des Repositorys im
-Browser. ai.TRI selbst fragt nichts im Netz ab und lädt nichts herunter; ob eine neuere Version da ist, sieht man auf der Seite.
+Befehlspalette → **„Nach Updates suchen“** (auch als Knopf im Infofenster) öffnet das Updatefenster. ai.TRI fragt die Veröffentlichungen
+dieses Repositorys auf GitHub ab und bietet eine neuere Version nur an, wenn ihr **Manifest gültig signiert** ist. Ein Klick auf
+**„Installieren und neu starten“** lädt das Paket, prüft es, beendet ai.TRI samt Infobereich und tauscht die Programmdateien aus; danach
+startet die neue Version. Startet sie nicht binnen zwei Minuten, kommt der vorige Stand zurück. Beim Start fragt ai.TRI höchstens einmal
+am Tag selbst nach und meldet eine neue Version in der Meldungszeile – installiert wird nie ohne Klick (Schalter im Updatefenster:
+„Beim Start täglich prüfen“).
+
+**Warum man dem Update trauen kann:**
+
+- Jedes Release hat neben dem Zip ein **Manifest** (`ai.TRI-<Version>-win-x64.manifest.json`: Version, Dateiname, Größe, SHA-256 des
+  Zips) und dessen **Signatur** (`….manifest.json.sig`, ECDSA P-256). Der öffentliche Schlüssel ist ins Programm eingebaut
+  (`src/Aitri.Core/Updates/release-keys.txt`), den privaten hat nur der Herausgeber, nicht exportierbar und mit Kennwort im
+  Windows-Schlüsselspeicher. Wer das GitHub-Konto oder ein Release übernimmt, kann deshalb kein Update unterschieben – die `.sha256` allein
+  würde das nicht leisten, sie liegt auf demselben Server.
+- Geprüft wird zweimal: im Programm vor dem Angebot und vor dem Download, und noch einmal im Hilfsprozess `aitri-updater.exe` aus dem
+  installierten Programmordner, bevor er etwas anfasst – mit den Schlüsseln aus seinem eigenen, schon installierten Stand. Er hält das
+  Paket dabei offen, sodass es niemand zwischen Prüfen und Entpacken tauschen kann.
+- Nur eine **höhere Version** als die installierte, und nur, wenn die Version im signierten Manifest zum Release passt (kein Rückfall auf
+  eine ältere, ebenfalls signierte Fassung). Nur HTTPS, nur dieses Repository, Weiterleitungen nur zu GitHub.
+- Das Paket darf nur Dateien im Ordner `ai.TRI/` enthalten (keine Pfade nach außen) und muss `ai.TRI.exe`, `ai.TRI.dll` und
+  `aitri-updater.exe` mitbringen.
+
+**Was beim Austausch passiert:** Der Hilfsprozess wartet, bis ai.TRI und der Infobereich beendet sind (eine laufende MCP-Brücke für
+Claude Desktop darf weiterlaufen), verschiebt den bisherigen Stand nach `<Programmordner>\.update-alt`, legt den neuen an seine Stelle
+und startet ai.TRI. Der Ordner **`Einstellungen` und `portable.txt` bleiben unberührt**. Der vorige Stand wird beim nächsten Start
+gelöscht. Protokoll des Hilfsprozesses: `%LOCALAPPDATA%\ai.TRI\Update\<Version>\updater.log`.
+
+**Grenzen:** Liegt das Programm in einem schreibgeschützten Ordner (z. B. `C:\Program Files`), geht das Update nur von Hand – ein
+Austausch dort bräuchte Administratorrechte, und ein erhöhter Prozess, der Dateien aus dem Benutzerprofil übernimmt, wäre ein Einfallstor.
+Die erste Version mit Updater muss einmal von Hand installiert werden. Laufen noch Aufträge im Fenster, wartet man sie ab.
 
 ## KI
 
@@ -1639,7 +1723,7 @@ Umschalt+F5 / Umschalt+F6, Favoriten Strg+Umschalt+D, Ansehen Alt+V, Bearbeiten 
 | Übersichten öffnen | – |
 | KI-Programme (MCP) / MCP-Verlauf | – |
 | Aufträge anzeigen | Strg+J |
-| Nach Updates suchen (öffnet die Seite der Veröffentlichungen im Browser; auch im Infofenster) | – |
+| Nach Updates suchen (Updatefenster: prüfen, laden, installieren; auch im Infofenster) | – |
 | Alle Aufträge anhalten / fortsetzen / abbrechen | – |
 | Befehlspalette | Strg+P |
 | Einstellungen | Strg+, |
@@ -1679,9 +1763,15 @@ build.cmd release
 baut das Release-Paket – nur aus dem eingecheckten Stand (sonst Abbruch): ohne Debug-Dateien, deterministisch, mit neutralen
 Quellpfaden und mit Lizenzen, Tesseract (`tools\tesseract`) und dieser Anleitung im Ordner (Links auf Dateien, die nur im Repository
 liegen, zeigen dort auf GitHub). Jede ausgelieferte Datei muss eine eigene sein (auch der Leseprozess `aitri-docreader.exe` und der
-PDF-Hilfsprozess `aitri-pdftool.exe`) oder mit vollem relativem Pfad in `THIRD-PARTY-NOTICES.md` stehen, und jede Datei wird auf den
+PDF-Hilfsprozess `aitri-pdftool.exe` und der Hilfsprozess der Updates `aitri-updater.exe`) oder mit vollem relativem Pfad in `THIRD-PARTY-NOTICES.md` stehen, und jede Datei wird auf den
 Windows-Benutzernamen, den Rechnernamen, Build-Pfade und UNC-Pfade durchsucht; sonst bricht der Bau ab. Ergebnis:
-`publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als `.sha256`-Datei).
+`publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als `.sha256`-Datei), dazu das **signierte Manifest** für Updates aus
+dem Programm (`.manifest.json` und `.manifest.json.sig`; Windows fragt dabei nach dem Kennwort des Schlüssels). Zum Release gehören alle vier
+Dateien. Den Signaturschlüssel legt einmalig `tools\release-key.ps1` an (nicht exportierbar, mit Kennwort, im Schlüsselspeicher des
+angemeldeten Benutzers); es trägt den öffentlichen Teil in `src/Aitri.Core/Updates/release-keys.txt` ein, der dann eingecheckt wird. Steht
+dort ein Schlüssel, aber der eigene fehlt oder passt nicht, bricht `build.cmd release` ab (die Nutzer könnten das Update sonst nicht prüfen).
+Ist noch gar kein Schlüssel eingerichtet (keine Zeile in `release-keys.txt` und kein Schlüssel im Schlüsselspeicher), entsteht das Release
+mit einem Hinweis ohne Manifest – dann gehören nur Zip und `.sha256` dazu, und Updates aus dem Programm gibt es erst danach.
 
 **PDFsharp bleibt auf genau Version 6.2.4** (`[6.2.4]` in `src/Aitri.Pdf/Aitri.Pdf.csproj`, MIT-Lizenz): Ab Version 6.5 steht PDFsharp
 unter der AGPL-3.0 (oder einer kaufbaren Lizenz) – es darf deshalb nicht aktualisiert werden, auch nicht bei einem allgemeinen Update

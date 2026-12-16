@@ -65,10 +65,10 @@ namespace Aitri
         Task ShowInfoAsync();
 
         /// <summary>
-        /// „Nach Updates suchen“: öffnet die Seite der Veröffentlichungen des Repositorys im Browser (Standardprogramm für Adressen), im Hintergrund
-        /// – nie auf dem UI-Thread. ai.TRI fragt selbst nichts im Netz ab; ein Fehler kommt als Meldung.
+        /// „Nach Updates suchen“: das Updatefenster – fragt die Veröffentlichungen auf GitHub ab, bietet eine neuere Version mit gültiger Signatur
+        /// an und installiert sie auf Klick (Hilfsprozess, Neustart, Rücksprung bei Fehlern). Daneben der Weg über die Release-Seite.
         /// </summary>
-        Task OpenReleasePageAsync();
+        Task CheckUpdatesAsync();
 
         /// <summary>
         /// Kopier-/Verschiebedialog (F5/F6) mit dem Vorschlag (Ziel = Ordner des inaktiven Panels, Optionen aus den Einstellungen);
@@ -272,6 +272,12 @@ namespace Aitri
         /// <paramref name="startHints"/>: danach die KI-Aufräum-Hinweise holen (<c>check.kiHints</c>, Stand 6).
         /// </summary>
         Task OpenCheckAsync(IReadOnlyList<string> paths, bool startHints = false);
+
+        /// <summary>
+        /// „Daten verteilen › Spiegeln“ (Plan U4) öffnen – oder, ist das Fenster schon offen, nach vorn holen. <paramref name="newJob"/>: danach gleich
+        /// einen neuen Spiegel-Job anlegen.
+        /// </summary>
+        Task OpenMirrorAsync(bool newJob = false);
 
         /// <summary>Wahl eines Jobs, wenn es mehrere gibt (Befehle des Belegeingangs); liefert den gewählten Namen, null = abgebrochen.</summary>
         Task<string?> PickJobAsync(IReadOnlyList<string> jobNames);

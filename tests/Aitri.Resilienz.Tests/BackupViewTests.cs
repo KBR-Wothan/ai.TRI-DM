@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Aitri.Resilienz.Tests
 {
-    /// <summary>Reine Funktionen hinter dem Bereich „Sichern“ (BackupStatus): Zustand je Ziel aus Verlauf und Warteschlange,
+    /// <summary>Reine Funktionen hinter dem Bereich „Sichern“ (BackupStatus): Zustand je Ziel aus Verlauf und laufenden Läufen,
     /// Rangfolge für die Auftragszeile, Auftrag löschen.</summary>
     [Collection("BackupPaths")]
     public class BackupViewTests : IDisposable
@@ -26,11 +26,6 @@ namespace Aitri.Resilienz.Tests
             BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             dir.Dispose();
-        }
-
-        static QueueItem Item(string job, string target, QueueState s)
-        {
-            return new QueueItem { JobId = job, TargetId = target, JobName = job, TargetName = target, State = s };
         }
 
         static RunReport Report(BackupResult res, DateTime start, int warnings = 0)
@@ -92,21 +87,6 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(TargetStatus.Running, BackupStatus.Of(null, true, false));
             Assert.Equal(TargetStatus.Waiting, BackupStatus.Of(failed, false, true));
             Assert.Equal(TargetStatus.Failed, BackupStatus.Of(failed, false, false));
-
-            // aus der Warteschlange: der laufende Eintrag und ein wartender (auch „wartet auf anderen Lauf“)
-            var items = new[]
-            {
-                new QueueItem { JobId = "j1", TargetId = "t1", State = QueueState.Running },
-                new QueueItem { JobId = "j1", TargetId = "t2", State = QueueState.WaitingForOther },
-                new QueueItem { JobId = "j2", TargetId = "t1", State = QueueState.Waiting },
-            };
-            bool running, waiting;
-            BackupStatus.QueueFlags(items, "j1", "t1", out running, out waiting);
-            Assert.True(running); Assert.False(waiting);
-            BackupStatus.QueueFlags(items, "j1", "t2", out running, out waiting);
-            Assert.False(running); Assert.True(waiting);
-            BackupStatus.QueueFlags(items, "j2", "t2", out running, out waiting);
-            Assert.False(running); Assert.False(waiting);
         }
 
         // M3 (Spec 5.2): Anmeldedaten verloren – alle Cloud-Ziele zeigen sofort „Anmeldung fehlt“ (mit „Neu anmelden“), nicht
@@ -135,30 +115,19 @@ namespace Aitri.Resilienz.Tests
             Assert.True(BackupStatus.LoginLost());
         }
 
-        // M5: eine Prüfung „Sicherung läuft?“ für alle Einstiege, die eine Anmeldung erneuern können: die Warteschlange ist
-        // beschäftigt oder ein anderer Prozess hält die Sperre
+        // M5: eine Prüfung „Sicherung läuft?“ für alle Einstiege, die eine Anmeldung erneuern können: ein anderer Prozess hält
+        // die Sperre (ein Spiegel-Lauf dieses Prozesses, auch ein wartender: MirrorJobRunnerTests.BackupRunning_LockOrRunHere)
         [Fact]
-        public void BackupRunning_QueueBusyOrLockHeld()
+        public void BackupRunning_LockHeld()
         {
-            Assert.False(BackupStatus.BackupRunning(null));
-            Assert.False(BackupStatus.BackupRunning(new BackupQueue()));
-            BackupStatus.RequireNoBackup(null);
+            Assert.False(BackupStatus.BackupRunning());
+            BackupStatus.RequireNoBackup();
             using (BackupRunLock.TryAcquire())
             {
-                Assert.True(BackupStatus.BackupRunning(null));
-                Assert.Equal(BackupStatus.BackupRunningText, Assert.Throws<BackupRunningException>(() => BackupStatus.RequireNoBackup(null)).Message);
-
-                // Warteschlange mit einem Eintrag, der auf die fremde Sperre wartet
-                var q = new BackupQueue();
-                var job = new BackupJob { Name = "J" };
-                job.Targets.Add(new BackupTarget { Name = "Z", Path = Path.Combine(dir.Path, "z") });
-                q.Enqueue(job, null, RunKind.Regular);
-                Assert.True(q.Busy);
-                Assert.True(BackupStatus.BackupRunning(q));
-                q.CancelAll();
-                Assert.True(System.Threading.SpinWait.SpinUntil(() => !q.Busy, 10000));
+                Assert.True(BackupStatus.BackupRunning());
+                Assert.Equal(BackupStatus.BackupRunningText, Assert.Throws<BackupRunningException>(() => BackupStatus.RequireNoBackup()).Message);
             }
-            Assert.False(BackupStatus.BackupRunning(null));
+            Assert.False(BackupStatus.BackupRunning());
         }
 
         [Fact]
@@ -242,37 +211,6 @@ namespace Aitri.Resilienz.Tests
             Assert.NotNull(BackupStatus.DeleteJob("unbekannt"));
             Assert.Single(BackupJobStore.Load());
             Assert.True(Directory.Exists(outside));
-        }
-
-        [Fact]
-        public void DeleteBlocker_OwnRunOrForeignLock_QueuedOfJob()
-        {
-            var a = new BackupJob { Id = "ja", Name = "A" };
-            var b = new BackupJob { Id = "jb", Name = "B" };
-            bool asked = false;
-            Func<bool> held = () => { asked = true; return true; };
-            Func<bool> free = () => false;
-
-            // ein Lauf von A läuft: A nicht löschbar, B schon (die Sperre ist dann unsere, nicht gefragt)
-            var runA = Item("ja", "t1", QueueState.Running);
-            var waitA = Item("ja", "t2", QueueState.Waiting);
-            var waitB = Item("jb", "t1", QueueState.Waiting);
-            var items = new[] { runA, waitA, waitB };
-            Assert.Contains("A", BackupStatus.DeleteBlocker(items, runA, a, held));
-            Assert.Null(BackupStatus.DeleteBlocker(items, runA, b, held));
-            Assert.False(asked);
-
-            // nichts läuft hier, aber ein anderer Prozess hält die Sperre
-            Assert.NotNull(BackupStatus.DeleteBlocker(new[] { waitB }, null, a, held));
-            Assert.True(asked);
-            // unser Eintrag wartet auf die fremde Sperre: zählt nicht als „unser Lauf läuft“
-            var other = Item("jb", "t1", QueueState.WaitingForOther);
-            Assert.NotNull(BackupStatus.DeleteBlocker(new[] { other }, other, a, held));
-            Assert.Null(BackupStatus.DeleteBlocker(new[] { other }, other, a, free));
-
-            // vor dem Löschen heraus: alle Einträge des Auftrags, nur seine
-            Assert.Equal(new[] { runA, waitA }, BackupStatus.QueuedOf(items, "JA").ToArray());
-            Assert.Empty(BackupStatus.QueuedOf(items, "jc"));
         }
 
         [Fact]

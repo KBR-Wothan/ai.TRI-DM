@@ -27,7 +27,7 @@ namespace Aitri.Tests
         public Task ShowMcpSettingsAsync() => Done(nameof(ShowMcpSettingsAsync));
         public Task ShowMcpHistoryAsync() => Done(nameof(ShowMcpHistoryAsync));
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
-        public Task OpenReleasePageAsync() => Done(nameof(OpenReleasePageAsync));
+        public Task CheckUpdatesAsync() => Done(nameof(CheckUpdatesAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
         public Task ShowColumnsAsync() => Done(nameof(ShowColumnsAsync));
@@ -65,6 +65,7 @@ namespace Aitri.Tests
         public Task OpenBestandAsync() => Done(nameof(OpenBestandAsync));
         public Task OpenPaymentsAsync() => Done(nameof(OpenPaymentsAsync));
         public Task OpenCheckAsync(IReadOnlyList<string> paths, bool startHints = false) => Done(nameof(OpenCheckAsync));
+        public Task OpenMirrorAsync(bool newJob = false) => Done(nameof(OpenMirrorAsync));
         public Task<string?> PickJobAsync(IReadOnlyList<string> jobNames) => None<string>(nameof(PickJobAsync));
         public Task<bool> AuthorizeSendAsync(InboxJob job) { Calls.Add(nameof(AuthorizeSendAsync)); return Task.FromResult(false); }
         public Task<T> RunCancelableAsync<T>(string busyText, Func<System.Threading.CancellationToken, Task<T>> work)

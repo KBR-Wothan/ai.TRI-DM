@@ -2780,7 +2780,6 @@
 2851	Wissen
 2852	Ziele & Aufgaben
 2853	Daten verteilen
-2854	Spiegeln (kommt noch)
 2855	Resilienz
 2857	Daten sichern (kommt noch)
 2859	Abkuerzungen
@@ -2871,7 +2870,6 @@
 2978	Protokoll nicht geschrieben: {0}
 2979	Protokoll am Ziel nicht geschrieben: {0}
 2980	Verlauf nicht geschrieben: {0}
-2981	BackupQueue
 2982	Abgebrochen.
 2983	aktuell
 2984	versionen
@@ -2971,12 +2969,6 @@
 3079	< 1 min
 3080	{0} min
 3081	{0} h {1} min
-3082	{0} → {1}: wartet auf einen anderen Lauf (z. B. über die Kommandozeile) …
-3083	{0} → {1}: wartet …
-3084	Probelauf {0} → {1}: {2}
-3085	Abgleichlauf {0} → {1}: {2}
-3086	Sichere {0} → {1}: {2}
-3087	{0} weitere in der Warteschlange
 3088	abgebrochen – der nächste Lauf setzt dort fort.
 3089	nichts wurde verändert.
 3090	neu
@@ -2985,8 +2977,6 @@
 3093	Eine Sicherung läuft – bitte warten oder abbrechen.
 3094	Eine Sicherung läuft. Anmelden geht erst, wenn sie fertig ist oder abgebrochen wurde: Die Anmeldung ändert die gespeicherten Anmeldedaten, die die Sicherung gerade benutzt.
 3095	Eine Prüfung läuft – bitte warten oder abbrechen.
-3096	Ein Lauf des Auftrags „{0}“ läuft gerade. Bitte warten oder in der Statuszeile abbrechen, dann erneut löschen.
-3097	Gerade läuft eine Sicherung außerhalb dieses Fensters (z. B. über die Kommandozeile). Bitte später erneut versuchen.
 3098	Die Kennung des Auftrags ist ungültig – gelöscht wird nichts.
 3099	Die Aufträge sind nicht lesbar – gelöscht wird nichts:
 3100	Diesen Auftrag gibt es nicht mehr.
@@ -4662,27 +4652,223 @@
 4810	Verlauf nicht geschrieben
 4811	beendet
 4812	{0} neu, {1} geändert, {2} gelöscht
-4813	Automatisch (Standardprofil des Windows Terminals)
-4814	Automatisch (Windows PowerShell)
-4815	{0} – nicht gefunden
-4816	Eingabeaufforderung (cmd)
-4817	Automatisch
-4818	In Terminal öffnen (Administrator)
-4819	terminal konsole powershell pwsh eingabeaufforderung cmd bash kommandozeile shell terminal hier
-4820	Ordner im Terminal öffnen
-4821	terminal konsole powershell pwsh eingabeaufforderung cmd bash kommandozeile shell ordner
-4822	terminal konsole powershell pwsh cmd administrator admin uac erhöht als administrator ausführen
-4823	Ordner im Terminal öffnen (Administrator)
-4824	terminal konsole powershell pwsh cmd administrator admin uac erhöht ordner
-4825	Ein Ordner im zip lässt sich nicht im Terminal öffnen – „In Terminal öffnen“ nimmt den Ordner des zip.
-4826	„Ordner im Terminal öffnen“ gibt es für Ordner.
-4827	PowerShell 7 (pwsh.exe) ist nicht installiert – in den Einstellungen unter „Terminal“ eine andere Shell wählen.
-4828	Git Bash ist nicht installiert – in den Einstellungen unter „Terminal“ eine andere Shell wählen.
-4829	Terminal
-4830	Shell (_2)
-4831	Im Windows Terminal öffnen (_3)
-4832	Aus: eigenes Konsolenfenster der Shell
-4833	Profil im Windows Terminal (_4)
-4834	Standardprofil
-4835	Zusätzliche Parameter (_5)
-4836	Gilt für „In Terminal öffnen“ und die Befehlszeile. Als Administrator: eigener Eintrag im Rechtsklickmenü, Windows fragt nach. In der Shell steht der Ordner des anderen Panels in AITRI_OTHER (nicht bei „Automatisch“ im Windows Terminal). PowerShell, pwsh, cmd, Git Bash.
+4813	z. B. Spiegel/Archiv
+4814	Ball_ast auslassen (Thumbs.db, desktop.ini, ~$…, .tmp)
+4815	Nach dem Kopieren per Prüfsumme _vergleichen
+4816	Nur online gespeicherte Dateien _herunterladen
+4817	Clou_d-Ziel hinzufügen
+4818	Neuer Spiegel-Job
+4819	Spiegel-Job „{0}“
+4820	Unter diesem Namen steht der Job in der Liste, im Infobereich und für --job.
+4821	Quellen
+4822	Jeder Ordner kommt als eigener Unterordner ins Ziel. Was in der Quelle verschwindet, verschwindet auch am Ziel.
+4823	_Quelle hinzufügen …
+4824	Quelle _entfernen
+4825	Ziele
+4826	Ein Zielordner gehört genau einem Spiegel-Job; er wird eine genaue Kopie der Quellen.
+4827	_Ordner als Ziel …
+4828	Ziel ent_fernen
+4829	Ordner beim Anbieter
+4830	Ordner beim Anbieter, mit „/“ getrennt; leer = oberste Ebene des Kontos
+4831	Optionen
+4832	Je Zeile ein Name, Muster (* und ?) oder Teilpfad, der nicht gespiegelt wird
+4833	Dateien, die OneDrive „bei Bedarf“ nur online hält, zum Spiegeln herunterladen; sonst werden sie übergangen.
+4834	Bei jedem Start von ai.TRI einmal spiegeln.
+4835	Das gewählte Konto mit dem Ordner beim Anbieter als Ziel
+4837	Quelle wählen
+4838	Die Quelle „{0}“ ist schon eingetragen.
+4839	Bitte die Uhrzeit als hh:mm eingeben, z. B. 22:00.
+4840	{0} – läuft …
+4841	zuletzt {0}: {1}
+4842	noch nie gelaufen
+4843	mit Fehlern oder Warnungen
+4844	lief schon
+4845	alle {0} Minuten
+4846	täglich um {0}
+4847	beim Öffnen von ai.TRI
+4848	ohne Zeitplan
+4849	_Jetzt ausführen
+4850	_Probelauf
+4851	Abbre_chen
+4852	_Löschen …
+4853	Pr_otokoll öffnen
+4854	_Ziel öffnen
+4855	Spiegeln (Daten verteilen)
+4856	Spiegel-Jobs
+4857	Den gewählten Job jetzt spiegeln (im Hintergrund)
+4858	Zeigt, was ein Lauf jetzt kopieren und löschen würde – ohne etwas zu ändern
+4859	Das ausführliche Protokoll des letzten Laufs zum gewählten Ziel
+4860	Noch kein Spiegel-Job – mit „Neu …“ anlegen.
+4861	{0}: noch nie gespiegelt
+4862	„{0}“ gespeichert.
+4863	Probelauf …
+4864	Probelauf abgebrochen.
+4865	Probelauf fertig – geändert wurde nichts.
+4866	Probelauf gescheitert: {0}
+4867	Den Spiegel-Job „{0}“ löschen? Die Zielordner und ihre Dateien bleiben unverändert.
+4868	B_ehalten
+4869	mirror.open
+4870	mirror.new
+4871	Spiegeln gibt es bisher nur unter Windows.
+4872	— {0}: {1} – {2} neu, {3} geändert, {4} gelöscht
+4873	spiegel spiegeln mirror kopie nas netz cloud dropbox onedrive google drive verteilen rclone synchronisieren
+4874	Spiegeln …
+4875	Spiegeln: neuer Job …
+4876	Der Job „{0}“ läuft gerade – löschen geht erst nach dem Lauf.
+4877	Ausschl_üsse
+4878	Updates
+4879	Suche nach Updates …
+4880	ai.TRI {0} ist aktuell.
+4881	Version {0} ist verfügbar (installiert: {1}). Die Signatur des Herausgebers ist geprüft.
+4882	Beim Installieren beendet sich ai.TRI mit dem Infobereich; laufende Jobs dort werden abgebrochen. Danach startet die neue Fassung. Startet sie nicht, kommt der vorige Stand zurück.
+4883	Lade Version {0} …
+4884	Update wird installiert. ai.TRI startet gleich neu.
+4885	ai.TRI {0} ist verfügbar. Installieren über „Nach Updates suchen“ (Befehlspalette oder Infofenster).
+4886	Der Hilfsprozess für Updates fehlt im Programmordner. Bitte von Hand aktualisieren.
+4887	Der Programmordner ist schreibgeschützt ({0}). Updates aus dem Programm gehen nur in einem beschreibbaren Ordner; bitte von Hand über die Release-Seite aktualisieren.
+4888	Es laufen noch Aufträge. Bitte warten, bis sie fertig sind, dann erneut installieren.
+4889	Der Infobereich lässt sich nicht beenden. Bitte über sein Menü beenden und erneut installieren.
+4890	Der Hilfsprozess für Updates startet nicht: {0}
+4891	Beenden über den Kanal ist hier nicht möglich.
+4892	Diese Fassung kann sich nicht selbst aktualisieren (kein Prüfschlüssel eingebaut).
+4893	Version {0} ist erschienen, aber ohne signiertes Manifest. Sie lässt sich nur von Hand installieren.
+4894	Die Signatur von Version {0} ist ungültig. Das Update wird nicht angeboten.
+4895	Release und signiertes Manifest passen nicht zusammen. Das Update wird nicht angeboten.
+4896	Das heruntergeladene Paket hat nicht die erwartete Größe.
+4897	GitHub antwortet nicht rechtzeitig.
+4898	Die Antwort von GitHub ist unerwartet groß.
+4899	Updates werden nur über HTTPS geladen.
+4900	GitHub ist nicht erreichbar: {0}
+4901	Der Download wurde an eine unerwartete Adresse umgeleitet.
+4902	GitHub antwortet mit Fehler {0}.
+4903	Das jüngste Release hat keine gültige Versionsnummer.
+4904	Das jüngste Release ist keine fertige Version.
+4905	Die Antwort von GitHub ist unlesbar.
+4906	Die Signatur des Updates ist ungültig.
+4907	Version {0} ist nicht neuer als die installierte ({1}).
+4908	Das Paket passt nicht zum Manifest.
+4909	Das Update wurde nicht installiert: {0}
+4910	Das Update wurde nicht installiert, der vorige Stand ist wieder da: {0}
+4911	Version {0} ließ sich nicht starten. Der vorige Stand ist wiederhergestellt.
+4912	{0} Die Dateien liegen in {1}.
+4913	Manifest oder Signatur fehlen oder sind zu groß.
+4914	Das Manifest des Updates hat eine ungültige Größe.
+4915	Das Manifest des Updates ist ungültig.
+4916	Die Prüfsumme des heruntergeladenen Pakets stimmt nicht mit dem signierten Manifest überein.
+4917	Im Paket fehlt {0}.
+4918	Das Paket enthält ungültige Einträge.
+4919	Der Ordner zum Entpacken des Updates ist nicht leer.
+4920	Das neue Programm fehlt.
+4921	Der vorige Stand ließ sich nicht vollständig wiederherstellen: {0}
+4922	Das Update ist nicht möglich, solange ai.TRI noch läuft (zum Beispiel ein weiteres Fenster oder ein Job): {0}
+4923	ai.TRI – Update
+4924	Beim Start täglich _prüfen (nur Hinweis, installiert wird nur auf Klick)
+4925	_Release-Seite
+4926	_Installieren und neu starten
+4927	Aufruf: ai.TRI.exe --cli job \"<Name oder Id>\" [ziel=<Ziel>] [full=1] [dryrun=1]
+4928	„{0}“ ist kein Job zum Spiegeln – dafür: ai.TRI.exe --job \"{0}\"
+4929	_Anmelden
+4930	_Weiter
+4931	Cloud-Konto einrichten
+4932	„{0}“ neu anmelden
+4933	Client-Geheimnis
+4934	Anbie_ter
+4935	So heißt das Konto in der Auswahl der Ziele, z. B. „Dropbox privat“.
+4936	Eigene Client-ID (empfohlen, sonst leer lassen):
+4937	Client-_ID
+4938	Client-_Geheimnis
+4939	Antwort
+4940	Bitte einen Namen für das Konto eingeben.
+4941	Ein Konto „{0}“ gibt es schon.
+4942	Zur eigenen Client-ID gehört das Client-Geheimnis.
+4943	Verbinde mit rclone …
+4944	Anmeldung läuft …
+4945	Bitte im Browser anmelden und den Zugriff erlauben. Das Fenster wartet, bis die Anmeldung fertig ist.
+4946	Noch ein_mal
+4947	Breche ab …
+4948	Neu _anmelden
+4949	Ab_melden …
+4950	Cloud-Konten
+4951	Konten bei Dropbox, OneDrive und Google Drive für Cloud-Ziele. Die Anmeldung liegt verschlüsselt auf diesem Rechner.
+4952	Die Kontenliste ist nicht lesbar: {0}
+4953	Noch kein Konto eingerichtet.
+4954	„{0}“ ist angemeldet.
+4955	„{0}“ ist neu angemeldet.
+4956	„{0}“ abmelden? Die Anmeldung wird von diesem Rechner entfernt; die Dateien beim Anbieter bleiben.
+4957	Ab_melden
+4958	„{0}“ ist abgemeldet.
+4959	_Konten …
+4960	Cloud-Konten einrichten, neu anmelden oder abmelden
+4961	Noch kein Cloud-Konto eingerichtet – über „Konten …“ anmelden.
+4962	_Abgleichlauf
+4963	Jetzt spiegeln und dabei Quelle und Ziel vollständig vergleichen – findet auch, was am Ziel von Hand geändert oder gelöscht wurde. Dauert länger.
+4964	Der nächste Lauf ist ein Abgleichlauf (vollständiger Vergleich).
+4966	rclone: {0}
+4967	nicht bestätigt
+4969	Erster Lauf von „{0}“ bestätigen
+4970	Ein Spiegel macht das Ziel zur genauen Kopie der Quellen: Was dort nicht (mehr) in der Quelle ist, wird gelöscht. Diese Ziele laufen zum ersten Mal, oder ihr Ort bzw. die Quellen haben sich seit der Bestätigung geändert. Der Probelauf ergab:
+4971	Kein Ziel lässt sich bestätigen – erst die Ursache beheben, dann noch einmal starten.
+4972	Ziele mit gescheitertem Probelauf bleiben unbestätigt; der Lauf lässt sie aus.
+4973	Speichert die Bestätigung für diese Ziele und startet den Lauf. Ändern sich später Ort oder Quellen, wird erneut gefragt.
+4974	Kann nicht bestätigt werden – der Probelauf ergab: {0}
+4975	{0} kopieren, {1} ändern, {2} löschen
+4976	Zu löschen am Ziel „{0}“
+4977	Am Ziel gelöscht würden (die ersten {0}):
+4978	Am Ziel gelöscht würden:
+4979	Ein neues Ziel – oder ein Ziel, dessen Ort oder Quellen sich ändern – läuft erst nach einer Bestätigung: „Jetzt ausführen“ zeigt dann zuerst einen Probelauf.
+4980	{0} – nicht bestätigt
+4981	{0}: nicht bestätigt
+4982	Ort oder Quellen haben sich seit der Bestätigung geändert.
+4983	Neues Ziel – noch nie bestätigt.
+4984	Ein Spiegel löscht am Ziel, was nicht in der Quelle ist: Ein echter Lauf (auch nach Zeitplan) lässt dieses Ziel aus, bis „Jetzt ausführen“ einen Probelauf gezeigt hat und er bestätigt ist.
+4985	{0} – nicht bestätigt: {1}
+4986	Probelauf fertig – bitte bestätigen.
+4987	Nicht bestätigt – es wurde nichts gespiegelt.
+4988	Ort oder Quellen haben sich seit dem Probelauf geändert – nichts bestätigt, nichts gespiegelt. Bitte noch einmal starten.
+4989	Die Bestätigung ließ sich nicht speichern – nichts gespiegelt.
+4990	Die Bestätigung ließ sich nicht speichern: {0}
+4991	Zwei Ziele haben dieselbe Kennung „{0}“.
+4992	Zwei Ziele heißen „{0}“. Jedes Ziel braucht einen eigenen Namen.
+4994	Das Ziel „{0}“ ist noch nicht bestätigt. Einmal im Fenster „Spiegeln (Daten verteilen)“ mit „Jetzt ausführen“ starten und den Probelauf bestätigen.
+4995	Bestätigen und _spiegeln
+4996	{0} – bestätigt
+4997	Das Ziel „{0}“ ist ein Spiegel aus jobs.json und lässt sich nicht bestätigen – nur ein Probelauf (dryrun=1) ist möglich. Zum Spiegeln einen Spiegel-Job in ai.TRI anlegen.
+4998	Für „{0}“ gibt es keinen Probelauf, Abgleichlauf oder Lauf eines einzelnen Ziels.
+4999	Anfrage ohne gültige Laufoptionen.
+5000	{0}: Probelauf
+5001	{0}: Probelauf ({1})
+5002	{0}: Abgleichlauf
+5003	{0}: Abgleichlauf ({1})
+5004	{0}: Lauf ({1})
+5005	wartet auf anderen Lauf
+5006	Ziel {0}/{1}: {2} – {3}
+5008	Die Kennung des Ziels ist zu lang (höchstens {0} Zeichen).
+5009	Die Kennung des Ziels enthält Steuerzeichen.
+5010	{0}: wird abgebrochen …
+5011	„{0}“ gestartet.
+5012	Gerade läuft ein anderer Lauf (z. B. über die Kommandozeile) – dieser Lauf entfällt.
+5013	nur Ziel „{0}“
+5014	Automatisch (Standardprofil des Windows Terminals)
+5015	Automatisch (Windows PowerShell)
+5016	{0} – nicht gefunden
+5017	Eingabeaufforderung (cmd)
+5018	Automatisch
+5019	In Terminal öffnen (Administrator)
+5020	terminal konsole powershell pwsh eingabeaufforderung cmd bash kommandozeile shell terminal hier
+5021	Ordner im Terminal öffnen
+5022	terminal konsole powershell pwsh eingabeaufforderung cmd bash kommandozeile shell ordner
+5023	terminal konsole powershell pwsh cmd administrator admin uac erhöht als administrator ausführen
+5024	Ordner im Terminal öffnen (Administrator)
+5025	terminal konsole powershell pwsh cmd administrator admin uac erhöht ordner
+5026	Ein Ordner im zip lässt sich nicht im Terminal öffnen – „In Terminal öffnen“ nimmt den Ordner des zip.
+5027	„Ordner im Terminal öffnen“ gibt es für Ordner.
+5028	PowerShell 7 (pwsh.exe) ist nicht installiert – in den Einstellungen unter „Terminal“ eine andere Shell wählen.
+5029	Git Bash ist nicht installiert – in den Einstellungen unter „Terminal“ eine andere Shell wählen.
+5030	Terminal
+5031	Shell (_2)
+5032	Im Windows Terminal öffnen (_3)
+5033	Aus: eigenes Konsolenfenster der Shell
+5034	Profil im Windows Terminal (_4)
+5035	Standardprofil
+5036	Zusätzliche Parameter (_5)
+5037	Gilt für „In Terminal öffnen“ und die Befehlszeile. Als Administrator: eigener Eintrag im Rechtsklickmenü, Windows fragt nach. In der Shell steht der Ordner des anderen Panels in AITRI_OTHER (nicht bei „Automatisch“ im Windows Terminal). PowerShell, pwsh, cmd, Git Bash.

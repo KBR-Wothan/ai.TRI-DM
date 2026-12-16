@@ -214,6 +214,23 @@ Infobereich, `--job`, Zeitplan), nur unter Windows. rclone liegt jetzt im Paket 
 THIRD-PARTY-NOTICES). `BackupQueue` bleibt vorerst (UI-Teil). Noch offen: Oberfläche (Job-Fenster, Liste im Bereich, Probelauf,
 Abgleichlauf, Verlauf), Ziel-Assistent/Konten, `--cli job`-Alias, Prüfliste.
 
+**Stand U4 Teil 2 (Oberfläche, 2026-12-15):** Befehle `mirror.open` („Spiegeln …“) und `mirror.new` im Menü „Daten verteilen“ und in der
+Palette (nur Windows). Fenster „Spiegeln (Daten verteilen)“: Liste der Spiegel-Jobs mit letztem Lauf und Zeitplan, Stand je Ziel aus dem
+Verlauf, Neu/Bearbeiten (`MirrorJobDialog`: Quellen, Ordner- und Cloud-Ziele aus vorhandenen Konten, Ausschlüsse, Ballast, Prüfsumme,
+Online-Dateien, Zeitplan), Jetzt ausführen (Warteschlange bzw. Infobereich, gemeinsamer Startweg `InboxCommands.StartRunAsync`),
+Probelauf (abbrechbar, zeigt geplante Änderungen je Ziel), Löschen (`JobStore.Delete`, Zielordner bleiben), Protokoll und Zielordner
+öffnen. Speichern prüft Ziele mit `JobCheck.Validate` gegen alle Spiegel-Jobs. Noch offen: Ziel-Assistent/Konten anlegen (Cloud-Ziele
+gehen erst mit eingerichteten Konten), Abgleichlauf, `--cli job`-Alias, `docs/Pruefliste-Verteilen.md`.
+
+**Stand U4 Teil 3 (Konten, Abgleich, Kommandozeile, 2026-12-15):** Fenster „Cloud-Konten“ (aus „Spiegeln“ und dem Job-Dialog, Knopf
+„Konten …“): Liste, Neu (Ziel-Assistent `MirrorAccountDialog` über `CloudLogin`: Anbieter, Name, bei Google wahlweise eigene Client-ID;
+Browser-Anmeldung, Rückfragen von rclone im Fenster, Abbrechen entfernt ein halb angelegtes Konto), Neu anmelden, Abmelden (nur ohne
+Ziele, `TargetSetup.SignOut`). „Abgleichlauf“ im Spiegelfenster: `MirrorJobRunner.RequestFull` legt die Abgleich-Markierung je Ziel an,
+dann ein normaler Lauf; die Liste zeigt einen wartenden Abgleich. Kommandozeile `ai.TRI.exe --cli job <Name|Id> [ziel=] [full=1]
+[dryrun=1] [lang=]` (`CommandLineCli`): Spiegel-Jobs über `MirrorJobRunner.Run(…, MirrorRunRequest, …)` mit Laufsperre, Protokoll und
+Zustand (Probelauf ohne Zustand); andere Namen gehen an `BackupCli` (jobs.json, `data=`). Rückgabewerte wie im ArchiveManager.
+Prüfliste `docs/Pruefliste-Verteilen.md`. U4 ist damit funktional fertig; offen nur die Windows-Prüfungen.
+
 ### U5 – „Resilienz › Sichern“ (M)
 - Sichern mit Zeitreise als weitere `JobDefinition`-Art (`sichern`) auf Basis von U4 (Ziele, Konten, Auftragsliste sind schon da).
 - **Vergleichsansicht** Quelle ↔ Ziel als Tab im Bereich „Dateien“ (Konzept 5.2a), `TargetCompare` als Kern, vorhandene `CompareView`

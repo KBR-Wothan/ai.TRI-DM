@@ -10,7 +10,7 @@ namespace Aitri.Resilienz
         public BackupRunningException() : base(BackupStatus.BackupRunningText) { }
     }
 
-    /// <summary>Zustand eines Ziels in der Auftragsliste: aus dem letzten echten Lauf (Verlauf) und der Warteschlange.</summary>
+    /// <summary>Zustand eines Ziels in der Auftragsliste: aus dem letzten echten Lauf (Verlauf) und ob gerade ein Lauf läuft oder wartet.</summary>
     public enum TargetStatus { Never, Ok, Warnings, Failed, AuthExpired, AuthMissing, QuotaFull, Blocked, Unreachable, Running, Waiting }
 
     /// <summary>
@@ -66,20 +66,6 @@ namespace Aitri.Resilienz
                 case BackupResult.Blocked: return TargetStatus.Blocked;
                 case BackupResult.AlreadyRunning: return TargetStatus.Never;   // sagt nichts über das Ziel (LastReal überspringt es)
                 default: return TargetStatus.Failed;
-            }
-        }
-
-        /// <summary>Läuft bzw. wartet in der Warteschlange ein Lauf für dieses Ziel? Warten auf einen anderen Prozess zählt als
-        /// „wartet“.</summary>
-        public static void QueueFlags(IEnumerable<QueueItem> items, string jobId, string targetId, out bool running, out bool waiting)
-        {
-            running = waiting = false;
-            if (items == null) return;
-            foreach (var it in items)
-            {
-                if (!string.Equals(it.JobId, jobId, StringComparison.OrdinalIgnoreCase) ||
-                    !string.Equals(it.TargetId, targetId, StringComparison.OrdinalIgnoreCase)) continue;
-                if (it.State == QueueState.Running) running = true; else waiting = true;
             }
         }
 
@@ -299,29 +285,6 @@ namespace Aitri.Resilienz
             return L.F("{0} h {1} min", ((int)d.TotalHours).ToString(), d.Minutes.ToString(@"00"));
         }
 
-        /// <summary>Statuszeile während eines Laufs (oder des Wartens darauf).</summary>
-        public static string Progress(QueueItem it, string progressText, int waitingBehind)
-        {
-            if (it == null) return "";
-            string what;
-            if (it.State == QueueState.WaitingForOther)
-                what = L.F("{0} → {1}: wartet auf einen anderen Lauf (z. B. über die Kommandozeile) …", it.JobName, it.TargetName);
-            else if (it.State == QueueState.Waiting)
-                what = L.F("{0} → {1}: wartet …", it.JobName, it.TargetName);
-            else
-            {
-                string p = string.IsNullOrWhiteSpace(progressText) ? @"…" : progressText;
-                switch (it.Kind)
-                {
-                    case RunKind.DryRun: what = L.F("Probelauf {0} → {1}: {2}", it.JobName, it.TargetName, p); break;
-                    case RunKind.Full: what = L.F("Abgleichlauf {0} → {1}: {2}", it.JobName, it.TargetName, p); break;
-                    default: what = L.F("Sichere {0} → {1}: {2}", it.JobName, it.TargetName, p); break;
-                }
-            }
-            if (waitingBehind > 0) what += @" · " + L.F("{0} weitere in der Warteschlange", waitingBehind.ToString("N0"));
-            return what;
-        }
-
         /// <summary>Statuszeile nach einem Lauf.</summary>
         public static string Finished(RunReport r, RunKind kind)
         {
@@ -367,21 +330,22 @@ namespace Aitri.Resilienz
         /// <summary>Meldung, wenn ein Lauf starten soll, während im Bereich „Prüfen“ etwas läuft.</summary>
         public static string CheckRunningText { get { return L.T("Eine Prüfung läuft – bitte warten oder abbrechen."); } }
 
-        /// <summary>M5: Läuft eine Sicherung – in dieser Warteschlange (laufend oder wartend) oder in einem anderen Prozess
-        /// (BackupRunLock gehalten, z. B. --cli job)? Die eine Prüfung vor allem, was eine Anmeldung erneuern oder die gemeinsame
-        /// rclone.conf schreiben kann (Verbundene Konten, Neu anmelden, ein neues Konto anmelden, Vergleichen): Zwei
-        /// rclone-Prozesse dürfen dieselbe Anmeldung nicht gleichzeitig erneuern (Spec 5.1). Der Zielassistent listet, legt
-        /// Ordner an und testet auf einer Kopie der Konfiguration (RcloneConfig.TempCopy) und braucht die Prüfung dafür nicht.
-        /// queue null: nur die Sperre. Öffnet die Sperrdatei im Datenordner kurz.</summary>
-        public static bool BackupRunning(BackupQueue queue)
+        /// <summary>M5: Läuft eine Sicherung – ein Spiegel-Lauf in diesem Prozess (laufend oder auf einen anderen Lauf wartend,
+        /// MirrorJobRunner.RunningHere) oder ein Lauf in einem anderen Prozess (BackupRunLock gehalten, z. B. --cli job)? Die eine
+        /// Prüfung vor allem, was eine Anmeldung erneuern oder die gemeinsame rclone.conf schreiben kann (Verbundene Konten, Neu
+        /// anmelden, ein neues Konto anmelden, Vergleichen): Zwei rclone-Prozesse dürfen dieselbe Anmeldung nicht gleichzeitig
+        /// erneuern (Spec 5.1). Der Zielassistent listet, legt Ordner an und testet auf einer Kopie der Konfiguration
+        /// (RcloneConfig.TempCopy) und braucht die Prüfung dafür nicht. Öffnet die Sperrdatei im Datenordner kurz (nur, wenn
+        /// in diesem Prozess kein Lauf zählt).</summary>
+        public static bool BackupRunning()
         {
-            return queue != null && queue.Busy || BackupRunLock.IsHeld();
+            return MirrorJobRunner.RunningHere > 0 || BackupRunLock.IsHeld();
         }
 
         /// <summary>Wie BackupRunning, als Ausnahme (BackupRunningException) für Arbeit im Hintergrund.</summary>
-        public static void RequireNoBackup(BackupQueue queue)
+        public static void RequireNoBackup()
         {
-            if (BackupRunning(queue)) throw new BackupRunningException();
+            if (BackupRunning()) throw new BackupRunningException();
         }
 
         // ---------- Ziel öffnen ----------
@@ -414,37 +378,11 @@ namespace Aitri.Resilienz
 
         // ---------- Auftrag löschen ----------
 
-        /// <summary>Darf der Auftrag jetzt gelöscht werden? null = ja, sonst die Meldung. Nein, solange ein Lauf des Auftrags
-        /// läuft, oder wenn ein anderer Prozess (z. B. --cli job) die Sperre hält, während in dieser Warteschlange kein Lauf
-        /// läuft (lockHeld wird nur dann gefragt). Vor der Rückfrage und nach „Ja“ erneut aufrufen.</summary>
-        public static string DeleteBlocker(IEnumerable<QueueItem> items, QueueItem current, BackupJob job, Func<bool> lockHeld)
-        {
-            if (items != null)
-                foreach (var i in items)
-                    if (i.State == QueueState.Running && string.Equals(i.JobId, job.Id, StringComparison.OrdinalIgnoreCase))
-                        return L.F("Ein Lauf des Auftrags „{0}“ läuft gerade. Bitte warten oder in der Statuszeile abbrechen, dann erneut löschen.", job.Name);
-            bool oursRunning = current != null && current.State == QueueState.Running;
-            if (!oursRunning && lockHeld != null && lockHeld())
-                return L.T("Gerade läuft eine Sicherung außerhalb dieses Fensters (z. B. über die Kommandozeile). Bitte später erneut versuchen.");
-            return null;
-        }
-
-        /// <summary>Die Einträge der Warteschlange, die vor dem Löschen des Auftrags heraus müssen (alle des Auftrags; ein
-        /// laufender lässt sich nicht entfernen – dann gilt DeleteBlocker).</summary>
-        public static List<QueueItem> QueuedOf(IEnumerable<QueueItem> items, string jobId)
-        {
-            var l = new List<QueueItem>();
-            if (items != null)
-                foreach (var i in items)
-                    if (string.Equals(i.JobId, jobId, StringComparison.OrdinalIgnoreCase)) l.Add(i);
-            return l;
-        }
-
         /// <summary>
         /// Löscht einen Auftrag: aus jobs.json und seinen lokalen Zustand &lt;DataDir&gt;\stand\&lt;Id&gt; (Stände, Verlauf). Nichts
         /// an den Zielen – die Sicherungen bleiben dort, die Zielordner bleiben an den gelöschten Auftrag gebunden; die
-        /// Protokolle im Datenordner bleiben ebenfalls. Läufe des Auftrags dürfen dabei nicht laufen (prüft der Aufrufer an der
-        /// Warteschlange). Rückgabe: null oder eine Meldung, warum nichts bzw. nicht alles gelöscht wurde.
+        /// Protokolle im Datenordner bleiben ebenfalls. Läufe des Auftrags dürfen dabei nicht laufen (prüft der Aufrufer an
+        /// Laufsperre und JobHost). Rückgabe: null oder eine Meldung, warum nichts bzw. nicht alles gelöscht wurde.
         /// </summary>
         public static string DeleteJob(string jobId)
         {

@@ -355,12 +355,12 @@ namespace Aitri
         /// <summary>app.info: Infofenster „Über ai.TRI“ mit den Tasten der geltenden Belegung (Enter und Esc schließen).</summary>
         public async Task ShowInfoAsync() => await _window.ShowOverlayAsync(new InfoDialog(_window.Keys, _rt.Commands)
         {
-            CheckUpdates = OpenReleasePageAsync,
+            CheckUpdates = CheckUpdatesAsync,
             OpenLog = AppLog.Folder != null ? () => CoreCommands.OpenLogFolderAsync(_rt.Ws) : null,
         });
 
         /// <summary>
-        /// app.checkUpdates und Knopf im Infofenster: die Seite der Veröffentlichungen (<see cref="InfoDialog.RepositoryUrl"/> + „/releases“) im
+        /// Updatefenster („Release-Seite“): die Seite der Veröffentlichungen (<see cref="InfoDialog.RepositoryUrl"/> + „/releases“) im
         /// Browser. Der Shell-Aufruf läuft im Hintergrund (er kann hängen, z. B. bei einem langsamen Standardprogramm); ein Fehler wird zur Meldung.
         /// </summary>
         public async Task OpenReleasePageAsync()

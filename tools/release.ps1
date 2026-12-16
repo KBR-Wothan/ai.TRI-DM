@@ -5,6 +5,9 @@
 #      Debug-Dateien der Fremdbibliotheken (*.pdb) entfernen; jede Datei muss eine eigene sein oder in THIRD-PARTY-NOTICES.md stehen
 #   4. jede Datei auf Benutzername, Rechnername, Build-Pfade und UNC-Pfade pruefen - ein Fund bricht ab (ohne Zip)
 #   5. Zip publish\ai.TRI-<Version>-win-x64.zip (Ordner ai.TRI, Zeitstempel = Zeit des Commits) und SHA-256
+#   6. Manifest publish\ai.TRI-<Version>-win-x64.manifest.json (Version, Name, Groesse, SHA-256 des Zips) mit Signatur (.sig, ECDSA P-256
+#      mit dem Schluessel aus tools\release-key.ps1) - die Grundlage der Updates aus dem Programm. Ist noch gar kein Schluessel
+#      eingerichtet (release-keys.txt ohne Schluesselzeile und kein lokaler Schluessel), entfaellt das Manifest mit einem Hinweis.
 # Liegt das Repository auf einem Laufwerk eines anderen Besitzers (Netzlaufwerk), verlangt git safe.directory: dann mit
 # GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0=<Pfad> aufrufen (die Einstellung bleibt nur fuer diesen Lauf).
 $ErrorActionPreference = 'Stop'
@@ -80,6 +83,8 @@ $ownFiles = 'ai.TRI.exe', 'ai.TRI.dll', 'Aitri.Core.dll', 'Aitri.Ki.dll', 'Aitri
     'ai.TRI.runtimeconfig.json',
     # Leseprozess (Dokumente werden in einem eigenen Prozess gelesen)
     'aitri-docreader.exe', 'aitri-docreader.dll', 'aitri-docreader.deps.json', 'aitri-docreader.runtimeconfig.json',
+    # Hilfsprozess der Updates aus dem Programm (tauscht die Programmdateien aus, startet neu, springt notfalls zurueck)
+    'aitri-updater.exe', 'aitri-updater.dll', 'aitri-updater.deps.json', 'aitri-updater.runtimeconfig.json',
     # PDF-Hilfsprozess des Belegeingangs (PDFs werden nur in diesem eigenen Prozess geprueft)
     'Aitri.Pdf.dll', 'aitri-pdftool.exe', 'aitri-pdftool.dll', 'aitri-pdftool.deps.json', 'aitri-pdftool.runtimeconfig.json',
     'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.md'
@@ -126,6 +131,9 @@ $uncPatterns = @(
     [regex]'(?<![\\a-z0-9])\\\\[a-z0-9][a-z0-9_\-]{0,62}\\[a-z0-9 _.$\-]{2}',
     [regex]'(?<!(?:[\\a-z0-9])\x00)\\\x00\\\x00[a-z0-9]\x00(?:[a-z0-9_\-]\x00){0,62}\\\x00(?:[a-z0-9 _.$\-]\x00){2}'
 )
+# Beispiel-Freigaben aus der eingebauten Hilfe von rclone (tools\rclone.exe, "rclone mount"): keine echten Rechner, deshalb vor der
+# UNC-Pruefung herausgenommen - nur genau diese Texte, Benutzername, Rechnername und Build-Pfade werden weiter ueberall gesucht
+$uncExamples = @(foreach ($e in '\\server\share', '\\cloud\remote') { Get-Variants $e })
 $files = @(Get-ChildItem $out -Recurse -File)
 $hits = 0
 foreach ($file in $files) {
@@ -133,7 +141,9 @@ foreach ($file in $files) {
     $rel = $file.FullName.Substring($out.Length + 1)
     $found = @($needles | Where-Object { $hay.Contains($_.Text) } | ForEach-Object { $_.Label })
     if ($vPatterns | Where-Object { $_.IsMatch($hay) }) { $found += 'V:\' }
-    if ($uncPatterns | Where-Object { $_.IsMatch($hay) }) { $found += 'UNC-Pfad' }
+    $hayUnc = $hay
+    foreach ($e in $uncExamples) { $hayUnc = $hayUnc.Replace($e, '') }
+    if ($uncPatterns | Where-Object { $_.IsMatch($hayUnc) }) { $found += 'UNC-Pfad' }
     foreach ($label in ($found | Sort-Object -Unique)) { Write-Host "  FUND: $label in $rel"; $hits++ }
 }
 if ($hits -gt 0) { Stop-Release "$hits Fund(e) von Benutzername, Rechnername oder Build-Pfaden im Paket." }
@@ -166,3 +176,40 @@ $zipName = Split-Path $zipPath -Leaf
 Write-Host ''
 Write-Host "OK: publish\$zipName ($('{0:N0}' -f (Get-Item $zipPath).Length) Byte)"
 Write-Host "SHA-256: $hash"
+
+# --- 6. Manifest fuer Updates aus dem Programm, signiert (tools\release-key.ps1) ---
+# Das Programm bietet ein Update nur an, wenn die Signatur zu einem Schluessel in src\Aitri.Core\Updates\release-keys.txt passt.
+# Noch kein Schluessel eingerichtet (release-keys.txt ohne Schluesselzeile UND kein lokaler Schluessel): Kein Programm kann ein
+# Update pruefen, also entsteht das Release ohne Manifest. Steht dagegen ein Schluessel in release-keys.txt, ist das Manifest
+# Pflicht: fehlt der lokale Schluessel oder passt er nicht, bricht das Release ab (sonst bekaemen die Nutzer ein Update ohne Pruefung).
+. (Join-Path $PSScriptRoot 'release-key-common.ps1')
+$keysText = [IO.File]::ReadAllText((Join-Path $root 'src\Aitri.Core\Updates\release-keys.txt'), $utf8)
+# Schluesselzeile: jede Zeile, die nach Entfernen des Kommentars (#) nicht leer ist - auch eine ungueltige zaehlt (im Zweifel abbrechen)
+$keyLines = @($keysText -split "`n" | ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ })
+$key = Open-ReleaseKey
+if (-not $key -and $keyLines.Count -eq 0) {
+    foreach ($old in "publish\ai.TRI-$version-win-x64.manifest.json", "publish\ai.TRI-$version-win-x64.manifest.json.sig") {
+        $p = Join-Path $root $old
+        if (Test-Path $p) { Remove-Item $p }
+    }
+    Write-Host ''
+    Write-Host 'HINWEIS: kein Signaturschluessel eingerichtet - Release ohne Update-Manifest; Updates aus dem Programm erst nach tools\release-key.ps1'
+    Write-Host 'Zum Release hochladen: Zip und .sha256'
+    exit 0
+}
+if (-not $key) { Stop-Release "Kein Signaturschluessel '$ReleaseKeyName', aber release-keys.txt enthaelt einen Schluessel - ohne ihn koennten die Nutzer das Update nicht pruefen (Schluessel wiederherstellen oder tools\release-key.ps1)." }
+try {
+    $pub = Get-ReleasePublicKey $key
+    if ($keysText -notmatch [regex]::Escape($pub)) {
+        Stop-Release 'Der Signaturschluessel steht nicht in src\Aitri.Core\Updates\release-keys.txt - die Nutzer koennten das Update nicht pruefen.'
+    }
+    $size = (Get-Item $zipPath).Length
+    $manifest = '{"product":"ai.TRI","rid":"win-x64","version":"' + $version + '","file":"' + $zipName + '","size":' + $size + ',"sha256":"' + $hash + '"}'
+    $manifestPath = Join-Path $root "publish\ai.TRI-$version-win-x64.manifest.json"
+    [IO.File]::WriteAllText($manifestPath, $manifest, $utf8)
+    Write-Host 'Signatur des Manifests (Windows fragt nach dem Kennwort des Schluessels) ...'
+    $sig = New-ReleaseSignature $key ([IO.File]::ReadAllBytes($manifestPath))
+    [IO.File]::WriteAllText("$manifestPath.sig", [Convert]::ToBase64String($sig) + "`n", $utf8)
+} finally { $key.Dispose() }
+Write-Host "OK: publish\$(Split-Path $manifestPath -Leaf) und .sig"
+Write-Host 'Zum Release hochladen: Zip, .sha256, .manifest.json und .manifest.json.sig'

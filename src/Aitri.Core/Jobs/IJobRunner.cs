@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -44,5 +45,19 @@ namespace Aitri
         string Kind { get; }
 
         Task<RunResult> RunAsync(JobDefinition job, RunReason reason, CancellationToken ct);
+
+        /// <summary>
+        /// Ein Lauf mit Optionen (Probelauf, Abgleichlauf, ein Ziel) und Fortschritt. Vorgabe für Ausführungen ohne diese Form: die Vorgabe
+        /// (<see cref="JobRunOptions.IsDefault"/>) läuft wie <see cref="RunAsync(JobDefinition, RunReason, CancellationToken)"/> (ohne
+        /// Fortschritt), jede andere Option ist <see cref="RunOutcome.InvalidJob"/> ohne Lauf.
+        /// </summary>
+        Task<RunResult> RunAsync(JobDefinition job, RunReason reason, JobRunOptions options, IProgress<JobRunProgress>? progress, CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            ArgumentNullException.ThrowIfNull(options);
+            if (options.IsDefault) return RunAsync(job, reason, ct);
+            return Task.FromResult(new RunResult(RunOutcome.InvalidJob, 0, 0, 0, 0, 0, 0, 0, 0m,
+                L.F("Für „{0}“ gibt es keinen Probelauf, Abgleichlauf oder Lauf eines einzelnen Ziels.", job.Name), null, Targets: []));
+        }
     }
 }
