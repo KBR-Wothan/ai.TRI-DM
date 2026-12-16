@@ -75,8 +75,13 @@ namespace Aitri.Views
             UpdateButtons();
             try
             {
-                if (await new PasswordEntryDialog(backup, b).ShowDialog<bool>(this))
+                var entry = new PasswordEntryDialog(backup, b);
+                if (await entry.ShowDialog<bool>(this))
+                {
                     ShowStatus(L.F("Das Kennwort von „{0}“ ist geprüft und gespeichert.", b.Name), false);
+                    // ein früheres Kennwort: das bestätigte Blatt gehört zu einem anderen – das Blatt zum abgelegten Kennwort jetzt erzeugen
+                    if (entry.NeedsSheet) await new EmergencySheetDialog(backup, _host, b.Id, null).ShowDialog<bool>(this);
+                }
             }
             finally
             {

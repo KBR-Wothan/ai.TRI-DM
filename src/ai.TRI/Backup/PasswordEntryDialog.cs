@@ -56,6 +56,10 @@ namespace Aitri.Views
             dock.Children.Add(new ScrollViewer { Content = p });
             Content = dock;
             Opened += (_, _) => _password.Focus();
+            _password.TextChanged += (_, _) =>
+            {
+                if (_warned != null && !string.Equals(_password.Text, _warned, StringComparison.Ordinal)) ResetWarning();
+            };
             Closed += (_, _) =>
             {
                 _cts?.Cancel();
@@ -82,12 +86,15 @@ namespace Aitri.Views
         async Task StoreAsync()
         {
             if (_cts != null) return;
-            if (_warned is { } earlier)
+            if (_warned is { } earlier && string.Equals(_password.Text, earlier, StringComparison.Ordinal))
             {
-                // „Trotzdem speichern“: das frühere Kennwort gilt wieder, sein Schlüssel ist kein alter Schlüssel mehr
-                await WriteAsync(earlier, _hits);
+                // „Trotzdem speichern“ mit genau dem gewarnten Kennwort im Feld: es gilt wieder, sein Schlüssel ist kein alter Schlüssel mehr
+                IReadOnlyList<OldKeyHit> hits = _hits;
+                Clear();
+                await WriteAsync(earlier, hits);
                 return;
             }
+            ResetWarning();
             string typed = _password.Text ?? "", again = _repeat.Text ?? "";
             Clear();
             if (typed.Length == 0)
@@ -144,6 +151,7 @@ namespace Aitri.Views
             {
                 _warned = typed;
                 _hits = check.OldKeys;
+                _password.Text = typed;   // „Trotzdem“ speichert genau, was im Feld steht; jede Änderung prüft neu
                 _store.Content = L.T("_Trotzdem speichern");
                 _message.Text = L.F("Das ist ein früheres Kennwort: Nach einem Kennwortwechsel öffnet es die Sicherung am Ziel {0} nur noch übergangsweise. Besser das Kennwort vom neuesten Notfallblatt eingeben. Wird dieses trotzdem gespeichert, bleibt es gültig.",
                     string.Join(", ", check.OldKeys.Select(h => "„" + h.TargetName + "“").Distinct()));
@@ -152,20 +160,43 @@ namespace Aitri.Views
             await WriteAsync(typed, []);
         }
 
+        void ResetWarning()
+        {
+            if (_warned == null) return;
+            _warned = null;
+            _hits = [];
+            _store.Content = L.T("Prüfen und _speichern");
+            _message.Text = "";
+        }
+
+        /// <summary>Nach „Trotzdem speichern“: Das bestätigte Notfallblatt gehört zu einem anderen Kennwort – der Aufrufer zeigt das neue Blatt.</summary>
+        public bool NeedsSheet { get; private set; }
+
+        /// <summary>
+        /// Erst das Kennwort ablegen, dann (bei einem früheren Kennwort) seine Schlüssel aus dem Vermerk nehmen und einen neuen Kennwortstand setzen.
+        /// Scheitert das Ablegen, bleibt alles, wie es war; scheitert danach das Zweite, ist das Kennwort abgelegt und der Schlüssel bleibt vermerkt
+        /// (der Lauf warnt dann nur).
+        /// </summary>
         async Task WriteAsync(string password, IReadOnlyList<OldKeyHit> keep)
         {
             Busy(true);
-            try
-            {
-                if (keep.Count > 0) await _backup.KeepKeysAsync(_job.Id, keep);
-                await _backup.WriteSecretAsync(_job.Id, password);
-            }
+            try { await _backup.WriteSecretAsync(_job.Id, password); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 _message.Text = L.F("Das Kennwort ließ sich nicht speichern: {0}", e.Message);
+                Busy(false);
                 return;
             }
-            finally { Busy(false); }
+            if (keep.Count > 0)
+            {
+                NeedsSheet = true;
+                try { await _backup.KeepKeysAsync(_job.Id, keep); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    AppLog.Warn(@"Kennwort eingeben: alter Schlüssel nicht aus dem Vermerk genommen: " + e.Message);
+                }
+            }
+            Busy(false);
             _warned = null;
             Close(true);
         }

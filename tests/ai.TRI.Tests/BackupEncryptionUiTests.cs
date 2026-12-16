@@ -76,8 +76,14 @@ namespace Aitri.Tests
             return Task.CompletedTask;
         }
 
-        public Task<JobSecret> ReadSecretAsync(Guid jobId) =>
-            Task.FromResult(Secrets.TryGetValue(jobId, out JobSecret? s) ? s : new JobSecret(SecretState.Ok, Password));
+        /// <summary>Wird vor jedem Lesen des Kennworts aufgerufen (z. B. ein Kennwortwechsel genau dazwischen).</summary>
+        public Action? BeforeRead;
+
+        public Task<JobSecret> ReadSecretAsync(Guid jobId)
+        {
+            BeforeRead?.Invoke();
+            return Task.FromResult(Secrets.TryGetValue(jobId, out JobSecret? s) ? s : new JobSecret(SecretState.Ok, Password));
+        }
 
         public Task WriteSecretAsync(Guid jobId, string password)
         {
@@ -132,6 +138,11 @@ namespace Aitri.Tests
         {
             Calls.Add("keep:" + jobId);
             Kept.AddRange(keys);
+            Assert.True(_jobs.Update(jobId, j =>
+            {
+                ((BackupJobDefinition)j).SecretStamp = "5555666677778888";
+                return true;
+            }));
             return Task.CompletedTask;
         }
     }
@@ -410,6 +421,24 @@ namespace Aitri.Tests
             again.Close();
         }
 
+        // M4: zwischen dem Lesen des Jobs und dem des Kennworts ein Kennwortwechsel – kein Blatt mit altem Kennwort zum neuen Stand
+        [AvaloniaFact]
+        public void Sheet_PasswordChangedWhileLoading_NoSheet()
+        {
+            BackupJobDefinition j = SaveEncrypted();
+            Backup.BeforeRead = () => Assert.True(_host.Jobs.Update(j.Id, x =>
+            {
+                ((BackupJobDefinition)x).SecretStamp = "9999000011112222";
+                return true;
+            }));
+            var sheet = new EmergencySheetDialog(Backup, _host, j.Id, null);
+            sheet.Show();
+            Pump.Until(() => (sheet.Parts.Message.Text ?? "").Contains("gerade geändert"));
+            Assert.False(sheet.Ready);
+            Assert.Empty(Backup.SheetPasswords);
+            sheet.Close();
+        }
+
         // „Notfallblatt …“ im Fenster erzeugt das Blatt neu – eine Bestätigung bleibt, wie sie ist
         [AvaloniaFact]
         public void Sheet_Regenerate_KeepsConfirmation()
@@ -564,7 +593,47 @@ namespace Aitri.Tests
             Pump.Until(() => !e.IsVisible);
             Assert.Equal(Typed, Backup.Secrets[j.Id].Value);
             Assert.Equal([hit], Backup.Kept);
+            // erst abgelegt, dann der Vermerk; neuer Kennwortstand: das bisher bestätigte Blatt gilt nicht mehr, das neue wird angeboten
+            Assert.True(Backup.Calls.IndexOf("write:" + j.Id) < Backup.Calls.IndexOf("keep:" + j.Id));
+            BackupJobDefinition after = _host.LoadBackup("Tresor");
+            Assert.Equal("5555666677778888", after.SecretStamp);
+            Assert.False(after.IsConfirmed(after.Targets[0]));
+            EmergencySheetDialog sheet = Owned<EmergencySheetDialog>(w);
+            Pump.Until(() => sheet.Ready);
+            Assert.Equal([Typed], Backup.SheetPasswords);
+            Click(sheet.Parts.Cancel);
+            Pump.Until(() => !sheet.IsVisible);
             w.Close();
+        }
+
+        // I1: nach der Warnung zum früheren Kennwort P1 das neueste P2 eingegeben – gespeichert wird P2, der alte Schlüssel bleibt vermerkt
+        [AvaloniaFact]
+        public void PasswordEntry_WarnedThenOtherPassword_StoresTypedOne_KeyStaysRecorded()
+        {
+            const string P2 = "Neuestes-Kennwort-2026";
+            BackupJobDefinition j = SaveEncrypted(confirmed: true);
+            Backup.Secrets[j.Id] = new JobSecret(SecretState.Unreadable, null);
+            var hit = new OldKeyHit(j.Targets[0].Id, "Geheim", "0a1b2c3d");
+            Backup.Check = (_, pw) => new PasswordEntryCheck(true, null, pw == Typed ? [hit] : []);
+            var e = new PasswordEntryDialog(Backup, j);
+            e.Show();
+            e.Parts.Password.Text = Typed;
+            Click(e.Parts.Store);
+            Pump.Until(() => (e.Parts.Message.Text ?? "").Contains("früheres Kennwort"));
+            Assert.Equal("_Trotzdem speichern", e.Parts.Store.Content);
+            // ein anderes Kennwort eingetippt: die Warnung gilt nicht mehr, „Speichern“ prüft neu
+            e.Parts.Password.Text = P2;
+            Pump.Until(() => e.Parts.Store.Content as string == "Prüfen und _speichern");
+            Click(e.Parts.Store);
+            Pump.Until(() => !e.IsVisible);
+            Assert.Equal([Typed, P2], Backup.CheckedPasswords);
+            Assert.Equal(P2, Backup.Secrets[j.Id].Value);
+            Assert.Empty(Backup.Kept);
+            Assert.DoesNotContain("keep:" + j.Id, Backup.Calls);
+            Assert.False(e.NeedsSheet);
+            BackupJobDefinition after = _host.LoadBackup("Tresor");
+            Assert.Equal(j.SecretStamp, after.SecretStamp);
+            Assert.True(after.IsConfirmed(after.Targets[0]));
         }
 
         // ohne gemerkte Sicherung lässt sich nichts prüfen: zweimal eingeben, mit Warnung (F25)

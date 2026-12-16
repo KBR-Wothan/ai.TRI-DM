@@ -4407,3 +4407,4 @@
 5301	The backup at the new location is not the same encrypted backup. Only change the location if the backup has moved there – otherwise add a new target.
 5302	The backup at the new location cannot be opened: {0}
 5303	New encrypted target “{0}”: first save and confirm the emergency sheet, then start it once by hand with “Run now” – only then does it also back up on schedule.
+5304	The password has just been changed. Please create the emergency sheet again.

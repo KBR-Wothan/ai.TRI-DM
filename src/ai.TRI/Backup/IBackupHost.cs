@@ -89,8 +89,9 @@ namespace Aitri.Views
         Task BindAsync(Guid jobId, string targetId, string repoId, string? tag);
 
         /// <summary>
-        /// Das eingegebene Kennwort gilt wieder: seine Schlüssel nicht mehr als alte Schlüssel vermerken (sonst versuchte jeder Lauf vergeblich, den
-        /// Schlüssel zu entfernen, mit dem er gerade arbeitet).
+        /// Das eingegebene (frühere) Kennwort gilt wieder: seine Schlüssel nicht mehr als alte Schlüssel vermerken (sonst versuchte jeder Lauf
+        /// vergeblich, den Schlüssel zu entfernen, mit dem er gerade arbeitet) und einen neuen Kennwortstand setzen – das bestätigte Notfallblatt
+        /// gehört zu einem anderen Kennwort, das Blatt zum abgelegten ist neu zu bestätigen.
         /// </summary>
         Task KeepKeysAsync(Guid jobId, IReadOnlyList<OldKeyHit> keys);
     }

@@ -145,6 +145,13 @@ namespace Aitri
             public Task KeepKeysAsync(Guid jobId, IReadOnlyList<OldKeyHit> keys) => Task.Run(() =>
             {
                 string id = jobId.ToString(@"N");
+                // erst der neue Kennwortstand (Ziele unbestätigt), dann der Vermerk: so gilt nie ein Blatt mit dem anderen Kennwort als bestätigt
+                jobs.Update(jobId, j =>
+                {
+                    if (j is not BackupJobDefinition b) return false;
+                    b.SecretStamp = BackupJobDefinition.NewSecretStamp();
+                    return true;
+                });
                 foreach (IGrouping<string, OldKeyHit> g in keys.GroupBy(k => k.TargetId, StringComparer.OrdinalIgnoreCase))
                 {
                     string file = OldKeyPath(id, g.Key);
@@ -204,8 +211,14 @@ namespace Aitri
                     Exception? stored = null;
                     try { PasswordChange.Run(jobs, secrets, jobId, newPassword, p); }
                     catch (PasswordStoredException e) { stored = e; }
-                    BackupJobDefinition? job = jobs.All().OfType<BackupJobDefinition>().FirstOrDefault(j => j.Id == jobId);
-                    return PasswordChange.DoneText(job == null ? null : PasswordChange.PendingTargets(jobId, job), stored);
+                    // ab hier gilt das neue Kennwort: ein Lesefehler danach darf das nicht in „nichts geändert“ verwandeln
+                    IReadOnlyList<string>? pending = null;
+                    try
+                    {
+                        if (jobs.All().OfType<BackupJobDefinition>().FirstOrDefault(j => j.Id == jobId) is { } job) pending = PasswordChange.PendingTargets(jobId, job);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { AppLog.Warn(@"Kennwort ändern: Stand danach nicht lesbar: " + e.Message); }
+                    return PasswordChange.DoneText(pending, stored);
                 }
             });
 

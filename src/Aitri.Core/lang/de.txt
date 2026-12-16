@@ -5131,3 +5131,4 @@
 5301	Am neuen Ort liegt nicht dieselbe verschlüsselte Sicherung. Den Ort nur ändern, wenn die Sicherung dorthin umgezogen ist – sonst ein neues Ziel anlegen.
 5302	Am neuen Ort lässt sich die Sicherung nicht öffnen: {0}
 5303	Neues verschlüsseltes Ziel „{0}“: erst das Notfallblatt speichern und bestätigen, dann einmal von Hand mit „Jetzt ausführen“ starten – erst danach sichert es auch nach Zeitplan.
+5304	Das Kennwort wurde gerade geändert. Bitte das Notfallblatt noch einmal erzeugen.

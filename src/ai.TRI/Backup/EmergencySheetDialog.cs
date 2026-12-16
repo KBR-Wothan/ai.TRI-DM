@@ -119,6 +119,13 @@ namespace Aitri.Views
                         return;
                     }
                     pw = s.Value;
+                    // zwischen Job und Kennwort könnte ein Kennwortwechsel liegen: dann gehörte das Kennwort nicht zum gelesenen Kennwortstand
+                    BackupJobDefinition? again = await Task.Run(() => store.All().OfType<BackupJobDefinition>().FirstOrDefault(j => j.Id == _jobId), ct).WaitAsync(ct);
+                    if (again == null || !string.Equals(again.SecretStamp, job.SecretStamp, StringComparison.Ordinal))
+                    {
+                        _message.Text = L.T("Das Kennwort wurde gerade geändert. Bitte das Notfallblatt noch einmal erzeugen.");
+                        return;
+                    }
                 }
                 string html = await _backup.SheetHtmlAsync(job, pw, ct).WaitAsync(ct);
                 _password = null;
