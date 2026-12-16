@@ -71,12 +71,12 @@ namespace Aitri.Tests
             Assert.Equal(new[] { "b.one" }, ran);
         }
 
-        /// <summary>Spec 4.12: „Resilienz“ = Prüfen, Trennlinie, Daten sichern; der Platzhalter „Daten sichern (kommt noch)“ ist weg.</summary>
+        /// <summary>Spec 4.12: „Resilienz“ = Prüfen, Trennlinie, Daten sichern, Wiederherstellen; der Platzhalter „Daten sichern (kommt noch)“ ist weg.</summary>
         [AvaloniaFact]
         public void Menu_Resilienz_HasBackupCommands_NoPlaceholder()
         {
             MainWindow.FeatureArea area = MainWindow.FeatureAreas.Single(a => a.Name == "Resilienz");
-            Assert.Equal(new string?[] { "check.audit", "check.auditFolder", null, "backup.open", "backup.new" }, area.Items.Select(i => i.CommandId));
+            Assert.Equal(new string?[] { "check.audit", "check.auditFolder", null, "backup.open", "backup.new", "backup.restore" }, area.Items.Select(i => i.CommandId));
             Assert.True(area.Items[2].IsSeparator);
             Assert.DoesNotContain(MainWindow.MenuBarMenus.SelectMany(a => a.Items), i => i.Planned != null);
             var r = new CommandRegistry();

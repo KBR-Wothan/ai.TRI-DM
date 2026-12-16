@@ -94,5 +94,25 @@ namespace Aitri.Views
         /// gehört zu einem anderen Kennwort, das Blatt zum abgelegten ist neu zu bestätigen.
         /// </summary>
         Task KeepKeysAsync(Guid jobId, IReadOnlyList<OldKeyHit> keys);
+
+        // ---------- Wiederherstellen (Spec 4.9) ----------
+
+        /// <summary>
+        /// Die Stände des verschlüsselten Ziels <paramref name="t"/> mit seiner Marke, neueste zuerst (restic im Hintergrund, Job und Ziel frisch
+        /// aus dem Speicher). Kennwort fehlt oder nicht lesbar, Ziel entfernt, restic gescheitert: <see cref="InvalidOperationException"/> mit
+        /// fertigem Text (restic wird ohne Kennwort nicht gestartet); abgebrochen: <see cref="OperationCanceledException"/>.
+        /// </summary>
+        Task<IReadOnlyList<SnapshotInfo>> SnapshotsAsync(BackupJobDefinition job, JobTarget t, CancellationToken ct);
+
+        /// <summary>Darf in <paramref name="dir"/> wiederhergestellt werden (vollständiger Pfad, nicht vorhanden oder leer, außerhalb der Quellen und
+        /// des Ziels)? null = ja, sonst der Grund. Im Hintergrund, ohne restic.</summary>
+        Task<string?> CheckDestinationAsync(BackupJobDefinition job, JobTarget t, string dir);
+
+        /// <summary>
+        /// Stellt den Stand <paramref name="snapshotId"/> – ganz (<paramref name="includePath"/> null) oder nur die Quelle mit diesem Pfad – in
+        /// <paramref name="dir"/> wieder her, als Auftrag der Warteschlange (<see cref="RestoreQueueJob"/>). Der Auftrag liest Job, Ziel und Kennwort
+        /// beim Start neu und prüft den Ordner unmittelbar vorher erneut; das Ende meldet ein Hinweis.
+        /// </summary>
+        void StartRestore(BackupJobDefinition job, JobTarget t, string snapshotId, string? includePath, string dir);
     }
 }

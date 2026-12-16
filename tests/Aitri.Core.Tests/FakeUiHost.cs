@@ -332,6 +332,12 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        public Task OpenRestoreAsync()
+        {
+            Calls.Add(nameof(OpenRestoreAsync));
+            return Task.CompletedTask;
+        }
+
         public Task OpenTasksAsync()
         {
             Calls.Add(nameof(OpenTasksAsync));

@@ -325,8 +325,10 @@ namespace Aitri.Resilienz
                     switch (type)
                     {
                         case @"status":
+                            // Sichern meldet bytes_done/files_done, Wiederherstellen (restore) bytes_restored/files_restored
                             if (p != null)
-                                p.Stats(Long(root, @"bytes_done"), Long(root, @"total_bytes"), Long(root, @"files_done"));
+                                p.Stats(Long(root, @"bytes_done") + Long(root, @"bytes_restored"), Long(root, @"total_bytes"),
+                                    Long(root, @"files_done") + Long(root, @"files_restored"));
                             return true;
                         case @"verbose_status":
                             return true;

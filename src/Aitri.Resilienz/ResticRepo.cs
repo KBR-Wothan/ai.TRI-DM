@@ -394,8 +394,8 @@ namespace Aitri.Resilienz
         }
         // ---------- Aufruf ----------
 
-        // Ein restic-Aufruf; Rückgabewert ungleich 0 wird zur ResticException mit fertigem Text
-        static ResticResult Call(BackupTarget t, string password, Progress p, string stdin, params string[] args)
+        /// <summary>Ein restic-Aufruf; Rückgabewert ungleich 0 wird zur ResticException mit fertigem Text (auch für ResticRestore).</summary>
+        internal static ResticResult Call(BackupTarget t, string password, Progress p, string stdin, params string[] args)
         {
             var r = New(t, password).Run(args, p, stdin);
             if (r.ExitCode == 0) return r;

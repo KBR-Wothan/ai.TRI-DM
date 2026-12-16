@@ -826,7 +826,7 @@ namespace Aitri.Tests
             Assert.Equal(new object?[] { "mirror.open", "mirror.new" }, verteilen.Select(m => m.Tag).ToArray());   // U4: Spiegeln ist da
             // Stand 8: „Daten sichern“ ist da, kein Platzhalter mehr (Trennlinie zwischen Prüfen und Sichern)
             MenuItem[] resilienz = Entries(Tops(w)[5]);
-            Assert.Equal(new object?[] { "check.audit", "check.auditFolder", "backup.open", "backup.new" }, resilienz.Select(m => m.Tag).ToArray());
+            Assert.Equal(new object?[] { "check.audit", "check.auditFolder", "backup.open", "backup.new", "backup.restore" }, resilienz.Select(m => m.Tag).ToArray());
             Assert.Single(Tops(w)[5].Items.OfType<Separator>());
             Assert.All(resilienz, m => Assert.True(m.IsEnabled, m.Tag as string));
             CloseMenus(w);

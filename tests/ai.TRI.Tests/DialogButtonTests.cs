@@ -107,6 +107,8 @@ namespace Aitri.Tests
                 ("EmergencySheetDialog", new EmergencySheetDialog(Backup.BackupFake!, Backup, Guid.NewGuid(), null)),
                 ("PasswordChangeDialog", new PasswordChangeDialog(Backup.BackupFake!, new BackupJobDefinition { Name = "x" })),
                 ("PasswordEntryDialog", new PasswordEntryDialog(Backup.BackupFake!, new BackupJobDefinition { Name = "x" })),
+                // Stand 8, Task 11: Wiederherstellen
+                ("RestoreDialog", new RestoreDialog(Backup)),
                 // R4: Bestätigung vor dem ersten Lauf (ein Ziel bestätigbar, eines nicht)
                 ("TargetConfirmDialog", new TargetConfirmDialog("NAS", [
                     new TargetPreview("a", "Platte", "0123456789abcdef", "in Ordnung", true, 1, 2, 1, ["Docs/alt.txt"], []),

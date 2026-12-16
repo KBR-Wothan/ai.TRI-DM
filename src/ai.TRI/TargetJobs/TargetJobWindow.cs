@@ -183,7 +183,7 @@ namespace Aitri.Views
             _close.Click += (_, _) => Close();
 
             var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 };
-            foreach (Button x in new[] { _new, _edit, _run, _dryRun, _full, _cancel, _delete, _log, _target, _accounts, _sheetButton, _enterPassword, _close })
+            foreach (Button x in new[] { _new, _edit, _run, _dryRun, _full, _cancel, _delete, _log, _target, _accounts, _sheetButton, _restoreButton, _enterPassword, _close })
                 buttons.Children.Add(x);
             WireBackup();
 

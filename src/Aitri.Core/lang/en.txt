@@ -4408,3 +4408,49 @@
 5302	The backup at the new location cannot be opened: {0}
 5303	New encrypted target “{0}”: first save and confirm the emergency sheet, then start it once by hand with “Run now” – only then does it also back up on schedule.
 5304	The password has just been changed. Please create the emergency sheet again.
+5305	Stop _loading
+5306	_All
+5307	_One source:
+5308	_Browse …
+5309	_Restore
+5310	This target is not encrypted: its files are readable at the target. To get them back, choose “Compare” in the “Back up data” window and use “Get copy” (F5) to copy them into a folder of your own.
+5311	Restore
+5312	Checks the destination folder and restores the chosen snapshot as a task in the queue (progress and cancel there).
+5313	Stop loading the snapshots (e.g. if the target does not respond).
+5314	Restores a snapshot of an encrypted target into a new or empty folder. Existing files are never overwritten; nothing changes at the sources or the target.
+5315	_Job and target:
+5316	_Snapshots:
+5317	Destination _folder:
+5318	There is no backup job with targets yet.
+5319	Loading the snapshots of the target …
+5320	The target has no snapshot of this job yet.
+5321	Loading the snapshots was stopped.
+5322	The files come back in the folder structure of the backup (drive as the first folder): {0}
+5323	The files come back in the folder structure of the backup: the drive as the first folder, e.g. “C\\Data\\Docs” in the chosen folder.
+5324	Destination folder for restoring (new or empty)
+5325	Please choose a destination folder – a new or empty folder outside the sources and the target.
+5326	Please choose a source.
+5327	Checking the destination folder …
+5328	The job or this target no longer exists.
+5329	The source “{0}” no longer belongs to the job.
+5330	{0}: restore to {1}
+5331	Restore cancelled – the folder is incomplete.
+5332	Restored: {0} files in {1}.
+5333	Restored: {0} files in {1} – some entries not, see the queue.
+5334	Restore failed: {0}
+5335	Opening the encrypted backup …
+5337	Restore from bac_kup …
+5338	Restore a snapshot of an encrypted target of the selected job into a new or empty folder.
+5339	Restore from “{0}” started – progress and cancel in the queue.
+5340	Encrypted targets cannot be opened here: the password store is missing.
+5341	The target no longer exists in the job “{0}”.
+5342	The password of the job could not be read: {0}
+5343	The stored password does not open the backup at the target. In the “Back up data” window, use “Enter password …” to enter the password from the emergency sheet.
+5344	Restore …
+5346	There is a file at this location: {0}. Please choose a new or empty folder.
+5347	The folder is not empty: {0}. Restoring only goes into a new or empty folder – so nothing is overwritten.
+5348	The folder cannot be read: {0} ({1})
+5349	Invalid snapshot ID: {0}
+5350	This source does not belong to the job: {0}
+5351	Fetching files from the encrypted backup …
+5352	restore recover get back snapshot backup encrypted restic emergency

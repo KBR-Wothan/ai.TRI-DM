@@ -16,6 +16,32 @@ namespace Aitri
     public sealed partial class UiHost
     {
         /// <summary>
+        /// <c>backup.restore</c> „Wiederherstellen …“ (Spec 4.9): <see cref="RestoreDialog"/> über alle Sicherungs-Jobs, vor dem Fenster „Daten
+        /// sichern“, wenn es offen ist. Nur unter Windows und mit Jobs und Kennwortspeicher.
+        /// </summary>
+        public async Task OpenRestoreAsync()
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                Notify(L.T("Sichern gibt es bisher nur unter Windows."), error: true);
+                return;
+            }
+            if (_rt.Services.Jobs is not { } jobs)
+            {
+                Notify(L.T("Jobs lassen sich hier nicht einrichten."), error: true);
+                return;
+            }
+            var host = new TargetJobHost(this, jobs, TargetJobTexts.Backup, followRuns: false);
+            if (host.Backup == null)
+            {
+                Notify(L.T("Verschlüsselte Ziele lassen sich hier nicht öffnen: Der Kennwortspeicher fehlt."), error: true);
+                return;
+            }
+            Window owner = TargetJobWindowOf(TargetJobTexts.Backup) is { } w ? w : _window;
+            await new RestoreDialog(host).ShowDialog<bool>(owner);
+        }
+
+        /// <summary>
         /// Die Verschlüsselung für das Fenster „Daten sichern“ (Spec 4.5–4.8) über den Sicherungskern: restic (<see cref="ResticRepo"/>),
         /// Notfallblatt (<see cref="EmergencySheet"/>), Kennwortwechsel (<see cref="PasswordChange"/>) und das Kennwort je Job
         /// (<see cref="IJobSecrets"/>). Jeder Aufruf läuft im Hintergrund; Abbruch über das Token setzt <see cref="Progress.Cancel"/> (restic wird
@@ -266,6 +292,117 @@ namespace Aitri
                     }
                 }
             }, ct);
+
+            // ---------- Wiederherstellen (Spec 4.9) ----------
+
+            /// <summary>
+            /// Job und Ziel, wie sie jetzt gespeichert sind (nie eine veraltete Kopie), im Kern; das Ziel muss verschlüsselt sein. Mit
+            /// <paramref name="password"/>: dazu das abgelegte Kennwort – fehlt es oder ist es nicht lesbar, wird restic gar nicht erst gestartet.
+            /// Was nicht passt: <see cref="InvalidOperationException"/> mit fertigem Text.
+            /// </summary>
+            (BackupJob Job, BackupTarget Target, string? Password) Stored(Guid jobId, string targetId, bool password)
+            {
+                BackupJobDefinition? job;
+                try { job = jobs.All().OfType<BackupJobDefinition>().FirstOrDefault(j => j.Id == jobId); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    throw new InvalidOperationException(L.F("Die Jobs ließen sich nicht lesen: {0}", e.Message), e);
+                }
+                if (job == null) throw new InvalidOperationException(L.T("Den Job gibt es nicht mehr."));
+                JobTarget? t = job.Targets.FirstOrDefault(x => string.Equals(x.Id, targetId, StringComparison.OrdinalIgnoreCase));
+                if (t == null) throw new InvalidOperationException(L.F("Das Ziel gibt es im Job „{0}“ nicht mehr.", job.Name));
+                if (t.Store != TargetStore.Encrypted) throw new InvalidOperationException(RestoreDialog.UnencryptedHint);
+                BackupJob core = TargetJobRunner.ToBackupJob(job);
+                BackupTarget bt = core.Targets.First(x => string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase));
+                if (!password) return (core, bt, null);
+                JobSecret secret;
+                try { secret = secrets.Read(jobId); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    throw new InvalidOperationException(L.F("Das Kennwort des Jobs ließ sich nicht lesen: {0}", e.Message), e);
+                }
+                if (secret.State != SecretState.Ok || string.IsNullOrEmpty(secret.Value))
+                    throw new InvalidOperationException(secret.State == SecretState.Unreadable ? ResticRunner.PasswordUnreadableText : ResticRunner.PasswordMissingText);
+                return (core, bt, secret.Value);
+            }
+
+            /// <summary>Fehler von restic als Text für den Nutzer; abgebrochen bleibt abgebrochen.</summary>
+            static Exception Problem(ResticException e, CancellationToken ct)
+            {
+                if (e.Problem == ResticProblem.Cancelled) return new OperationCanceledException(ct);
+                if (e.Problem == ResticProblem.WrongPassword)
+                    return new InvalidOperationException(L.T("Das gespeicherte Kennwort öffnet die Sicherung am Ziel nicht. Im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben."), e);
+                if (e.Problem == ResticProblem.Locked)
+                    return new InvalidOperationException(e.Message + " " + L.T("Bitte in einer Minute erneut versuchen."), e);
+                return new InvalidOperationException(e.Message, e);
+            }
+
+            public Task<IReadOnlyList<SnapshotInfo>> SnapshotsAsync(BackupJobDefinition job, JobTarget t, CancellationToken ct) => Task.Run(() =>
+            {
+                (BackupJob core, BackupTarget bt, string? pw) = Stored(job.Id, t.Id, password: true);
+                ct.ThrowIfCancellationRequested();
+                Progress p = Watch(ct, out CancellationTokenRegistration reg);
+                using (reg)
+                {
+                    try { return ResticRestore.Snapshots(core, bt, pw!, p); }
+                    catch (ResticException e) { throw Problem(e, ct); }
+                    catch (TargetException e) { throw new InvalidOperationException(e.Message, e); }
+                }
+            }, ct);
+
+            public Task<string?> CheckDestinationAsync(BackupJobDefinition job, JobTarget t, string dir) => Task.Run(() =>
+            {
+                try
+                {
+                    (BackupJob core, BackupTarget bt, _) = Stored(job.Id, t.Id, password: false);
+                    return ResticRestore.CheckDestination(core, bt, dir);
+                }
+                catch (InvalidOperationException e) { return (string?)e.Message; }
+            });
+
+            public void StartRestore(BackupJobDefinition job, JobTarget t, string snapshotId, string? includePath, string dir)
+            {
+                if (ui?._rt.Services.Queue is not { } queue)
+                {
+                    ui?.Notify(L.T("Jobs lassen sich hier nicht abarbeiten."), true);
+                    return;
+                }
+                RestoreQueueJob work = NewRestoreJob(job, t, snapshotId, includePath, dir);
+                queue.Enqueue(work);
+                ui.Notify(L.F("„{0}“ gestartet.", work.Title));
+                _ = work.Completion.ContinueWith(_ => ui.Notify(work.ResultText, work.State is JobState.Failed or JobState.Cancelled), TaskScheduler.Default);
+            }
+
+            /// <summary>Der Auftrag für <see cref="StartRestore"/> (ohne ihn einzureihen; Tests führen ihn in einer eigenen Warteschlange aus).</summary>
+            internal RestoreQueueJob NewRestoreJob(BackupJobDefinition job, JobTarget t, string snapshotId, string? includePath, string dir) =>
+                new(job.Name, dir, (progress, warning, ct) =>
+                {
+                    // beim Start frisch: Job, Ziel und Kennwort, wie sie jetzt gespeichert sind; den Ordner prüft Restore unmittelbar vor restic
+                    (BackupJob core, BackupTarget bt, string? pw) = Stored(job.Id, t.Id, password: true);
+                    Progress p = Watch(ct, out CancellationTokenRegistration reg);
+                    string last = "";
+                    // der Kern schreibt seinen Fortschritt in Progress.Text: regelmäßig weitergeben
+                    using var timer = new Timer(_ =>
+                    {
+                        string now = p.Text ?? "";
+                        if (now.Length == 0 || now == last) return;
+                        last = now;
+                        progress(now);
+                    }, null, 250, 250);
+                    using (reg)
+                    {
+                        var warnings = new List<string>();
+                        try
+                        {
+                            int n = ResticRestore.Restore(core, bt, pw!, snapshotId, includePath, dir, p, warnings);
+                            foreach (string w in warnings) warning(w);
+                            return n;
+                        }
+                        catch (ResticException e) { throw Problem(e, ct); }
+                        catch (TargetException e) { throw new InvalidOperationException(e.Message, e); }
+                        catch (OperationCanceledException) { throw new OperationCanceledException(ct); }
+                    }
+                });
 
             public Task BindAsync(Guid jobId, string targetId, string repoId, string? tag) => Task.Run(() =>
             {

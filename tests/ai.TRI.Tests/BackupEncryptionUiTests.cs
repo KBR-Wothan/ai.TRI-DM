@@ -134,6 +134,37 @@ namespace Aitri.Tests
             return Task.CompletedTask;
         }
 
+        // ---------- Wiederherstellen (Task 11) ----------
+
+        /// <summary>Zwei Stände: der neuere zuerst.</summary>
+        public static readonly SnapshotInfo Newer = new(new string('b', 64), new DateTime(2026, 12, 16, 9, 30, 0, DateTimeKind.Utc), "RECHNER-B", []),
+            Older = new(new string('a', 64), new DateTime(2026, 12, 1, 18, 0, 0, DateTimeKind.Utc), "RECHNER-A", []);
+
+        /// <summary>Stände je Ziel; null = <see cref="Newer"/>, <see cref="Older"/>.</summary>
+        public Func<JobTarget, CancellationToken, Task<IReadOnlyList<SnapshotInfo>>>? Snapshots;
+        /// <summary>Prüfung des Zielordners; null = in Ordnung.</summary>
+        public Func<string, string?>? Destination;
+        /// <summary>Gestartete Wiederherstellungen: „Ziel:Stand:Quelle:Ordner“.</summary>
+        public readonly List<string> Restores = [];
+
+        public Task<IReadOnlyList<SnapshotInfo>> SnapshotsAsync(BackupJobDefinition job, JobTarget t, CancellationToken ct)
+        {
+            Calls.Add("snapshots:" + t.Name);
+            return Snapshots?.Invoke(t, ct) ?? Task.FromResult<IReadOnlyList<SnapshotInfo>>([Newer, Older]);
+        }
+
+        public Task<string?> CheckDestinationAsync(BackupJobDefinition job, JobTarget t, string dir)
+        {
+            Calls.Add("dest:" + dir);
+            return Task.FromResult(Destination?.Invoke(dir));
+        }
+
+        public void StartRestore(BackupJobDefinition job, JobTarget t, string snapshotId, string? includePath, string dir)
+        {
+            Calls.Add("restore:" + job.Name);
+            Restores.Add(t.Name + ":" + snapshotId + ":" + includePath + ":" + dir);
+        }
+
         public Task KeepKeysAsync(Guid jobId, IReadOnlyList<OldKeyHit> keys)
         {
             Calls.Add("keep:" + jobId);

@@ -73,13 +73,15 @@ namespace Aitri
         {
             readonly UiHost _ui;
 
-            public TargetJobHost(UiHost ui, JobStore jobs, string kind)
+            /// <param name="followRuns">Läufe des Hosts melden (<see cref="RunChanged"/>): für ein Fenster; ein Dialog, der nur Jobs und Ordnerwahl braucht
+            /// (Wiederherstellen über den Befehl), meldet sich nicht an – sonst bliebe je Aufruf eine Anmeldung am Host zurück.</param>
+            public TargetJobHost(UiHost ui, JobStore jobs, string kind, bool followRuns = true)
             {
                 _ui = ui;
                 Jobs = jobs;
                 Kind = kind;
                 Backup = kind == TargetJobTexts.Backup && ui._rt.Services.JobSecrets is { } secrets ? new BackupHost(ui, jobs, secrets) : null;
-                if (ui._rt.Services.Host is { } host)
+                if (followRuns && ui._rt.Services.Host is { } host)
                 {
                     host.Started += name => RunChanged?.Invoke(name);
                     host.Finished += (name, _) => RunChanged?.Invoke(name);

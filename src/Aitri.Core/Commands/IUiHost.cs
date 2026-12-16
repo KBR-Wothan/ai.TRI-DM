@@ -285,6 +285,9 @@ namespace Aitri
         /// </summary>
         Task OpenBackupAsync(bool newJob = false);
 
+        /// <summary>„Resilienz › Wiederherstellen …“ (Spec 4.9): Stand eines verschlüsselten Ziels wählen und in einen neuen oder leeren Ordner holen.</summary>
+        Task OpenRestoreAsync();
+
         /// <summary>Wahl eines Jobs, wenn es mehrere gibt (Befehle des Belegeingangs); liefert den gewählten Namen, null = abgebrochen.</summary>
         Task<string?> PickJobAsync(IReadOnlyList<string> jobNames);
 

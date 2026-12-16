@@ -5132,3 +5132,50 @@
 5302	Am neuen Ort lässt sich die Sicherung nicht öffnen: {0}
 5303	Neues verschlüsseltes Ziel „{0}“: erst das Notfallblatt speichern und bestätigen, dann einmal von Hand mit „Jetzt ausführen“ starten – erst danach sichert es auch nach Zeitplan.
 5304	Das Kennwort wurde gerade geändert. Bitte das Notfallblatt noch einmal erzeugen.
+5305	Laden a_nhalten
+5306	_Alles
+5307	_Eine Quelle:
+5308	_Durchsuchen …
+5309	_Wiederherstellen
+5310	Dieses Ziel ist nicht verschlüsselt: Seine Dateien liegen lesbar am Ziel. Zum Zurückholen im Fenster „Daten sichern“ „Vergleichen“ wählen und dort mit „Kopie holen“ (F5) in einen eigenen Ordner holen.
+5311	Wiederherstellen
+5312	Prüft den Zielordner und holt den gewählten Stand als Auftrag der Warteschlange (Fortschritt und Abbruch dort).
+5313	Das Laden der Stände abbrechen (z. B. wenn das Ziel nicht antwortet).
+5314	Holt einen Stand eines verschlüsselten Ziels in einen neuen oder leeren Ordner. Vorhandene Dateien werden nie überschrieben, an den Quellen und am Ziel ändert sich nichts.
+5315	_Job und Ziel:
+5316	_Stände:
+5317	_Zielordner:
+5318	Es gibt noch keinen Sicherungs-Job mit Zielen.
+5319	Lade die Stände des Ziels …
+5320	Am Ziel gibt es noch keinen Stand dieses Jobs.
+5321	Laden der Stände abgebrochen.
+5322	Die Dateien kommen mit der Ordnerstruktur der Sicherung zurück (Laufwerk als erster Ordner): {0}
+5323	Die Dateien kommen mit der Ordnerstruktur der Sicherung zurück: das Laufwerk als erster Ordner, z. B. „C\\Daten\\Docs“ im gewählten Ordner.
+5324	Zielordner für das Wiederherstellen (neu oder leer)
+5325	Bitte einen Zielordner wählen – einen neuen oder leeren Ordner außerhalb der Quellen und des Ziels.
+5326	Bitte eine Quelle wählen.
+5327	Prüfe den Zielordner …
+5328	Den Job oder dieses Ziel gibt es nicht mehr.
+5329	Die Quelle „{0}“ gehört nicht mehr zum Job.
+5330	{0}: wiederherstellen nach {1}
+5331	Wiederherstellen abgebrochen – der Ordner ist unvollständig.
+5332	Wiederhergestellt: {0} Dateien in {1}.
+5333	Wiederhergestellt: {0} Dateien in {1} – einige Einträge nicht, siehe Warteschlange.
+5334	Wiederherstellen gescheitert: {0}
+5335	Öffne die verschlüsselte Sicherung …
+5336	backup.restore
+5337	_Wiederherstellen …
+5338	Einen Stand eines verschlüsselten Ziels des gewählten Jobs in einen neuen oder leeren Ordner holen.
+5339	Wiederherstellen aus „{0}“ gestartet – Fortschritt und Abbruch in der Warteschlange.
+5340	Verschlüsselte Ziele lassen sich hier nicht öffnen: Der Kennwortspeicher fehlt.
+5341	Das Ziel gibt es im Job „{0}“ nicht mehr.
+5342	Das Kennwort des Jobs ließ sich nicht lesen: {0}
+5343	Das gespeicherte Kennwort öffnet die Sicherung am Ziel nicht. Im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5344	Wiederherstellen …
+5346	An dieser Stelle liegt eine Datei: {0}. Bitte einen neuen oder leeren Ordner wählen.
+5347	Der Ordner ist nicht leer: {0}. Wiederhergestellt wird nur in einen neuen oder leeren Ordner – so wird nichts überschrieben.
+5348	Der Ordner lässt sich nicht lesen: {0} ({1})
+5349	Ungültige Kennung eines Stands: {0}
+5350	Diese Quelle gehört nicht zum Job: {0}
+5351	Hole Dateien aus der verschlüsselten Sicherung …
+5352	wiederherstellen zurückholen stand sicherung verschlüsselt restic notfall

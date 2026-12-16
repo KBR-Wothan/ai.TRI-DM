@@ -65,7 +65,7 @@ namespace Aitri
             new FeatureArea("Resilienz", "_Resilienz", new[]
             {
                 new FeatureItem("check.audit"), new FeatureItem("check.auditFolder"),
-                FeatureItem.Separator, new FeatureItem("backup.open"), new FeatureItem("backup.new"),
+                FeatureItem.Separator, new FeatureItem("backup.open"), new FeatureItem("backup.new"), new FeatureItem("backup.restore"),
             }),
         };
 
