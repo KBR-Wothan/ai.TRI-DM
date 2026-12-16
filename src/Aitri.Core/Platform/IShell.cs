@@ -89,6 +89,19 @@ namespace Aitri
         /// </summary>
         void RunInTerminal(string? command, string workingDir);
 
+        /// <summary>
+        /// Wie <see cref="RunInTerminal(string?, string)"/>, mit der gewählten Shell, mit oder ohne Windows Terminal und auf Wunsch als
+        /// Administrator (<see cref="TerminalOptions.Admin"/>, nur wenn <see cref="CanRunAsAdmin"/>; bricht der Nutzer die Rückfrage der
+        /// Benutzerkontensteuerung ab, startet nichts und es gibt keinen Fehler). Fehlt die gewählte Shell: <see cref="FsException"/>.
+        /// </summary>
+        void RunInTerminal(string? command, string workingDir, TerminalOptions options) => RunInTerminal(command, workingDir);
+
+        /// <summary>Welche Shells und ob Windows Terminal installiert sind (sieht nur an festen, lokalen Orten nach).</summary>
+        TerminalInfo DetectTerminals() => TerminalInfo.None;
+
+        /// <summary>Lässt sich ein Terminal als Administrator starten (Windows: Benutzerkontensteuerung)?</summary>
+        bool CanRunAsAdmin => false;
+
         /// <summary>Gibt es das Eigenschaftenfenster des Systems (<see cref="ShowProperties"/>)?</summary>
         bool CanShowProperties => false;
 

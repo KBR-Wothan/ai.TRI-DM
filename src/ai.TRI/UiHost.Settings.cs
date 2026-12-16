@@ -34,8 +34,12 @@ namespace Aitri
                 await ShowMcpSettingsAsync();
                 return;
             }
+            // welche Shells installiert sind: Dateizugriffe, also nicht auf dem UI-Thread
+            IShell shell = _rt.Platform.Shell;
+            TerminalInfo terminals = await Task.Run(shell.DetectTerminals);
             await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting,
-                PickProgramAsync, this, AutostartHintsAsync, RunCommandAsync, search, group, keys: this));
+                PickProgramAsync, this, AutostartHintsAsync, RunCommandAsync, search, group, keys: this,
+                terminals: terminals.Shells.Count > 0 ? terminals : null));
         }
 
         /// <summary>Führt einen Befehl über den Router (und damit den CommandRunner) aus – für die Knöpfe der Einstellungen; wartet nicht auf sein Ende.</summary>

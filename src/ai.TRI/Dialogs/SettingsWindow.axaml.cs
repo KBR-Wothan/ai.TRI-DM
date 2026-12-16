@@ -63,6 +63,8 @@ namespace Aitri.Dialogs
         Func<Task<IReadOnlyList<string>>>? _autostartHints;
         Func<string, Task> _runCommand = _ => Task.CompletedTask;
         IKeyMapHost? _keys;   // ohne: keine Auswahl der Tastenvorlage
+        TerminalInfo? _terminals;   // ohne: keine Gruppe „Terminal“
+        List<TerminalShell> _terminalShells = new();   // die Einträge der Auswahl „Shell“
         bool _portable;
         string? _initialGroup;   // F19: an dieser Gruppe öffnen
         bool _updating;      // Felder werden vom Programm gefüllt: deren Änderung nicht als Eingabe werten
@@ -76,9 +78,12 @@ namespace Aitri.Dialogs
             MarkLabel.Target = MarkBox;
             LanguageLabel.Target = LanguageBox;
             KeysTemplateLabel.Target = KeysTemplateBox;
+            TerminalShellLabel.Target = TerminalShellBox;
+            TerminalProfileLabel.Target = TerminalProfileBox;
+            TerminalArgsLabel.Target = TerminalArgsBox;
             _groups = new Dictionary<string, StackPanel>(StringComparer.Ordinal)
             {
-                ["operation"] = OperationGroup, ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["programs"] = ProgramsGroup,
+                ["operation"] = OperationGroup, ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, [@"terminal"] = TerminalGroup, ["programs"] = ProgramsGroup,
                 [@"naming"] = NamingGroup, [@"jobs"] = JobsGroup, ["place"] = PlaceGroup, [McpCommands.SettingsGroup] = McpGroup,
             };
             _options.AddRange(new Option[]
@@ -99,6 +104,11 @@ namespace Aitri.Dialogs
                 new("copyKeepTimes", KeepTimesBox, KeepTimesBox, KeepTimesBox, FilesGroup, CopyHeader),
                 new("copyKeepAttributes", KeepAttributesBox, KeepAttributesBox, KeepAttributesBox, FilesGroup, CopyHeader),
                 new("copyOnlyNewer", OnlyNewerBox, OnlyNewerBox, OnlyNewerBox, FilesGroup, CopyHeader),
+                new(@"terminalShell", TerminalShellRow, TerminalShellLabel, TerminalShellBox, TerminalGroup, TerminalInfo, Shown: () => _terminals != null),
+                new(@"terminalWt", TerminalWtBox, TerminalWtBox, TerminalWtBox, TerminalGroup, TerminalInfo, Shown: () => _terminals is { WindowsTerminal: true }),
+                new(@"terminalProfile", TerminalProfileRow, TerminalProfileLabel, TerminalProfileBox, TerminalGroup, TerminalInfo,
+                    Shown: () => _terminals is { WindowsTerminal: true }),
+                new(@"terminalArgs", TerminalArgsRow, TerminalArgsLabel, TerminalArgsBox, TerminalGroup, TerminalInfo, Shown: () => _terminals != null),
                 new("viewers", ViewersSection, ViewersHeader, AddViewerButton, ProgramsGroup),
                 new("editors", EditorsSection, EditorsHeader, AddEditorButton, ProgramsGroup),
                 // der Knopf öffnet die eigene Überlagerung (McpSettingsWindow); gefunden auch über die Zeile darunter (z. B. „Claude“, „Freigabe“)
@@ -146,7 +156,17 @@ namespace Aitri.Dialogs
             KeepAttributesBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.Copy.KeepAttributes = KeepAttributesBox.IsChecked == true);
             OnlyNewerBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.Copy.OnlyNewer = OnlyNewerBox.IsChecked == true);
             TrayAtLogonBox.IsCheckedChanged += (_, _) => OnTrayAtLogonChanged();
+            TerminalShellBox.SelectionChanged += (_, _) =>
+            {
+                int i = TerminalShellBox.SelectedIndex;
+                if (i >= 0 && i < _terminalShells.Count) Apply(SettingsEffect.Other, () => Terminal.Shell = _terminalShells[i]);
+            };
+            TerminalWtBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => Terminal.UseWindowsTerminal = TerminalWtBox.IsChecked == true);
+            TerminalProfileBox.TextChanged += (_, _) => Apply(SettingsEffect.Other, () => Terminal.WtProfile = TerminalProfileBox.Text ?? "");
+            TerminalArgsBox.TextChanged += (_, _) => Apply(SettingsEffect.Other, () => Terminal.ExtraArgs = TerminalArgsBox.Text ?? "");
         }
+
+        TerminalSettings Terminal => _s.Terminal ??= new TerminalSettings();
 
         /// <param name="settings">Die geltenden Einstellungen; das Fenster ändert sie direkt.</param>
         /// <param name="place">Wo gespeichert wird (nur zur Anzeige).</param>
@@ -162,9 +182,11 @@ namespace Aitri.Dialogs
         /// </param>
         public SettingsWindow(AppSettings settings, SettingsPlace place, IReadOnlyList<string> fonts, Action<SettingsEffect> changed,
             Func<Task<string?>>? pickProgram = null, IKiSettingsHost? ki = null, Func<Task<IReadOnlyList<string>>>? autostartHints = null,
-            Func<string, Task>? runCommand = null, bool search = false, string? group = null, IKeyMapHost? keys = null) : this()
+            Func<string, Task>? runCommand = null, bool search = false, string? group = null, IKeyMapHost? keys = null,
+            TerminalInfo? terminals = null) : this()
         {
             _keys = keys;
+            _terminals = terminals;
             _initialGroup = group;
             if (runCommand != null) _runCommand = runCommand;
             _s = settings;
@@ -188,6 +210,9 @@ namespace Aitri.Dialogs
                 KeepAttributesBox.IsChecked = settings.Copy.KeepAttributes;
                 OnlyNewerBox.IsChecked = settings.Copy.OnlyNewer;
                 TrayAtLogonBox.IsChecked = settings.TrayAtLogon;
+                TerminalWtBox.IsChecked = Terminal.UseWindowsTerminal;
+                TerminalProfileBox.Text = Terminal.WtProfile;
+                TerminalArgsBox.Text = Terminal.ExtraArgs;
                 PlacePath.Text = place.Dir;
                 PlaceWarning.IsVisible = !place.CanSave;
             }
@@ -356,6 +381,7 @@ namespace Aitri.Dialogs
                 LanguageBox.ItemsSource = new[] { L.T("Wie das System") }.Concat(L.Names).ToList();
                 LanguageBox.SelectedIndex = Array.IndexOf(L.Codes, _s.Language) + 1;   // unbekannt: wie das System
                 ShowKeysTemplate();
+                ShowTerminalShells();
                 PlaceKind.Text = _portable ? L.T("portabel (neben dem Programm)") : L.T("APPDATA (im Benutzerprofil)");
                 ShowLog();
                 ShowRules(viewers: true);
@@ -365,6 +391,38 @@ namespace Aitri.Dialogs
             finally { _updating = false; }
             Filter();
         }
+
+        /// <summary>
+        /// Auswahl „Shell“: Automatisch, dann die erkannten Shells; eine gewählte, die es nicht (mehr) gibt, bleibt mit Hinweis wählbar.
+        /// </summary>
+        void ShowTerminalShells()
+        {
+            if (_terminals == null) return;
+            var shells = new List<TerminalShell> { TerminalShell.Auto };
+            var names = new List<string> { L.T(_terminals.WindowsTerminal ? "Automatisch (Standardprofil des Windows Terminals)" : "Automatisch (Windows PowerShell)") };
+            foreach (TerminalChoice t in _terminals.Shells)
+            {
+                shells.Add(t.Shell);
+                names.Add(TerminalName(t.Shell, t.Version));
+            }
+            if (!shells.Contains(Terminal.Shell))
+            {
+                shells.Add(Terminal.Shell);
+                names.Add(L.F("{0} – nicht gefunden", TerminalName(Terminal.Shell, null)));
+            }
+            _terminalShells = shells;
+            TerminalShellBox.ItemsSource = names;
+            TerminalShellBox.SelectedIndex = shells.IndexOf(Terminal.Shell);
+        }
+
+        static string TerminalName(TerminalShell shell, string? version) => shell switch
+        {
+            TerminalShell.WindowsPowerShell => @"Windows PowerShell 5.1",
+            TerminalShell.PowerShell => version != null ? @"PowerShell " + version : @"PowerShell 7",
+            TerminalShell.Cmd => L.T("Eingabeaufforderung (cmd)"),
+            TerminalShell.GitBash => @"Git Bash",
+            _ => L.T("Automatisch"),
+        };
 
         /// <summary>Programmprotokoll: Pfad der Datei und was darin steht; ohne Protokoll der Grund.</summary>
         void ShowLog()

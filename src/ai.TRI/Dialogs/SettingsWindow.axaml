@@ -86,6 +86,29 @@
             <CheckBox x:Name="OnlyNewerBox" Content="{l:Tr 'Nur _neuere überschreiben'}" />
           </StackPanel>
 
+          <!-- Terminal: Shell (nur die erkannten), Windows Terminal ja/nein mit Profil, zusätzliche Parameter. Als Administrator gibt es
+               bewusst keinen Schalter, sondern eigene Einträge im Rechtsklickmenü (Benutzerkontensteuerung). Zugriffstasten: Ziffern
+               (Buchstaben sind in beiden Sprachen vergeben). -->
+          <StackPanel x:Name="TerminalGroup" Spacing="4" IsVisible="False">
+            <TextBlock Classes="group" Text="{l:Tr 'Terminal'}" />
+            <Grid x:Name="TerminalShellRow" ColumnDefinitions="220,*">
+              <Label x:Name="TerminalShellLabel" Content="{l:Tr 'Shell (_2)'}" />
+              <ComboBox x:Name="TerminalShellBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+            </Grid>
+            <CheckBox x:Name="TerminalWtBox" Content="{l:Tr 'Im Windows Terminal öffnen (_3)'}"
+                      ToolTip.Tip="{l:Tr 'Aus: eigenes Konsolenfenster der Shell'}" />
+            <Grid x:Name="TerminalProfileRow" ColumnDefinitions="220,*">
+              <Label x:Name="TerminalProfileLabel" Content="{l:Tr 'Profil im Windows Terminal (_4)'}" />
+              <TextBox x:Name="TerminalProfileBox" Grid.Column="1" PlaceholderText="{l:Tr 'Standardprofil'}" />
+            </Grid>
+            <Grid x:Name="TerminalArgsRow" ColumnDefinitions="220,*">
+              <Label x:Name="TerminalArgsLabel" Content="{l:Tr 'Zusätzliche Parameter (_5)'}" />
+              <TextBox x:Name="TerminalArgsBox" Grid.Column="1" PlaceholderText="-NoLogo -NoProfile" />
+            </Grid>
+            <TextBlock x:Name="TerminalInfo" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                       Text="{l:Tr 'Gilt für „In Terminal öffnen“ und die Befehlszeile. Als Administrator: eigener Eintrag im Rechtsklickmenü, Windows fragt nach. In der Shell steht der Ordner des anderen Panels in AITRI_OTHER (nicht bei „Automatisch“ im Windows Terminal). PowerShell, pwsh, cmd, Git Bash.'}" />
+          </StackPanel>
+
           <!-- Suche: Suchorte, Ausschlüsse, Schalter, Ort und Größe des Index und Löschen in einer eigenen Überlagerung (SearchSettingsWindow,
                Befehl search.locations) – hier nur der Knopf und was sie enthält (das Suchfeld findet die Gruppe auch darüber). -->
           <StackPanel x:Name="SearchGroup" Spacing="4" IsVisible="False">

@@ -212,6 +212,7 @@ namespace Aitri.Core.Tests
                 ["nav.folderProperties"] = "",
                 ["file.openWith"] = "",
                 ["nav.terminal"] = "Ctrl+Shift+T",   // Stand 5: „Terminal hier“ mit Taste
+                ["nav.terminalFolder"] = "",   // „Ordner im Terminal öffnen“: nur Rechtsklickmenü und Palette (per Taste belegbar)
                 ["nav.openInNewTab"] = "",
                 ["view.sortAscending"] = "",
                 ["view.sortDescending"] = "",

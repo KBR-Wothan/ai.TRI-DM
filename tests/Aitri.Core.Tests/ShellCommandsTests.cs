@@ -50,6 +50,8 @@ namespace Aitri.Core.Tests
         public bool IsDangerousType(string path) => Inner.IsDangerousType(path);
         public void OpenWith(string program, string arguments, string path, string workingDir) => Inner.OpenWith(program, arguments, path, workingDir);
         public void RunInTerminal(string? command, string workingDir) => Inner.RunInTerminal(command, workingDir);
+        public void RunInTerminal(string? command, string workingDir, TerminalOptions options) => Inner.RunInTerminal(command, workingDir, options);
+        public bool CanRunAsAdmin => inner?.CanRunAsAdmin ?? false;
         public byte[]? IconPng(string path, bool isDir, int size) => Inner.IconPng(path, isDir, size);
         public IReadOnlyList<string> WhoLocks(string path) => Inner.WhoLocks(path);
         public IDirWatcher Watch(string dir) => Inner.Watch(dir);
@@ -201,6 +203,61 @@ namespace Aitri.Core.Tests
             e.Stub.TerminalThrows = new FsException(FsError.NotFound, e.Akten, "Programm fehlt (Test)");
             Assert.True(await e.Run("nav.terminal"));
             Assert.Equal(("Programm fehlt (Test)", true), Assert.Single(e.Ui.Notes));
+        }
+
+        /// <summary>
+        /// Auf einem Ordner (Rechtsklickmenü wie im Explorer): in diesem Ordner; auf einer Datei und im zip nicht verfügbar. Als Administrator nur
+        /// über den eigenen Befehl. Die Wahl der Einstellungen und der Ordner des anderen Panels (AITRI_OTHER) gehen mit.
+        /// </summary>
+        [Fact]
+        public async Task TerminalFolder_InThatFolder_AdminOnlyByOwnCommand_SettingsAndOtherPanel()
+        {
+            using Env e = await Setup();
+            e.S.Settings.Terminal = new TerminalSettings { Shell = TerminalShell.PowerShell, UseWindowsTerminal = false, WtProfile = "Dev", ExtraArgs = "-NoLogo" };
+            e.Select("Rechnungen");
+            Assert.True(await e.Run("nav.terminalFolder"));
+            Assert.Equal(((string?)null, e.T.P("Akten/Rechnungen")), e.Stub.Terminals.Last());
+            TerminalOptions o = e.Stub.TerminalOptionsSeen.Last();
+            Assert.Equal(new TerminalOptions(TerminalShell.PowerShell, false, false) { Profile = "Dev", ExtraArgs = "-NoLogo", OtherDir = e.T.P("Ziel") }, o);
+
+            Assert.True(await e.Run("nav.terminalFolderAdmin"));
+            Assert.Equal(e.T.P("Akten/Rechnungen"), e.Stub.Terminals.Last().WorkingDir);
+            Assert.True(e.Stub.TerminalOptionsSeen.Last().Admin);
+
+            // „In Terminal öffnen“ bleibt beim Ordner des Tabs, auch mit dem Cursor auf einem Ordner; als Administrator ebenso
+            Assert.True(await e.Run("nav.terminal"));
+            Assert.Equal(e.Akten, e.Stub.Terminals.Last().WorkingDir);
+            Assert.False(e.Stub.TerminalOptionsSeen.Last().Admin);
+            Assert.True(await e.Run("nav.terminalAdmin"));
+            Assert.Equal(e.Akten, e.Stub.Terminals.Last().WorkingDir);
+            Assert.True(e.Stub.TerminalOptionsSeen.Last().Admin);
+
+            // auf einer Datei: kein Ordner
+            e.Select("Notiz.txt");
+            Assert.NotNull(e.WhyNot("nav.terminalFolder"));
+            Assert.NotNull(e.WhyNot("nav.terminalFolderAdmin"));
+            int count = e.Stub.Terminals.Count;
+            Assert.False(await e.Run("nav.terminalFolder"));
+            Assert.Equal(count, e.Stub.Terminals.Count);
+
+            // im zip: Ordner des zip nicht
+            await e.OpenZip();
+            e.Select("Rechnungen");
+            Assert.NotNull(e.WhyNot("nav.terminalFolder"));
+            Assert.Empty(e.Ui.Notes);
+        }
+
+        /// <summary>Eine alte settings.json ohne „Terminal“ (null): wie bisher (Automatisch, Windows Terminal), nie als Administrator.</summary>
+        [Fact]
+        public async Task Terminal_NoTerminalSettings_Defaults()
+        {
+            using Env e = await Setup();
+            e.S.Settings.Terminal = null!;
+            Assert.True(await e.Run("nav.terminal"));
+            TerminalOptions o = e.Stub.TerminalOptionsSeen.Last();
+            Assert.Equal(TerminalShell.Auto, o.Shell);
+            Assert.True(o.WindowsTerminal);
+            Assert.False(o.Admin);
         }
 
         // ---- Eigenschaften ----

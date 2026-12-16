@@ -111,6 +111,8 @@ namespace Aitri
         public SearchSettings Search = new();
         /// <summary>Ordnervergleich (Stand 4; fehlt in einer alten settings.json: Vorgaben).</summary>
         public CompareSettings Compare = new();
+        /// <summary>Shell für „In Terminal öffnen“ und die Befehlszeile (fehlt in einer alten settings.json: wie bisher).</summary>
+        public TerminalSettings Terminal = new();
 
         /// <summary>Unabhängige Kopie (z. B. zum Speichern im Hintergrund, während die Oberfläche weiter ändert).</summary>
         public AppSettings Clone()
@@ -122,6 +124,7 @@ namespace Aitri
             c.Tools = Tools.Clone();
             c.Search = Search?.Clone() ?? new SearchSettings();
             c.Compare = Compare?.Clone() ?? new CompareSettings();
+            c.Terminal = Terminal?.Clone() ?? new TerminalSettings();
             return c;
         }
     }

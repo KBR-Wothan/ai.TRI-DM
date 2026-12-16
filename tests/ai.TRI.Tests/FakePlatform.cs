@@ -58,6 +58,10 @@ namespace Aitri.Tests
         public bool DrivesOnUiThread { get; private set; }
 
         public ConcurrentQueue<(string? Command, string Dir)> TerminalRuns { get; } = new();
+        /// <summary>Die Optionen je Aufruf in <see cref="TerminalRuns"/>.</summary>
+        public ConcurrentQueue<TerminalOptions> TerminalOptionsSeen { get; } = new();
+        /// <summary>Lässt sich das Terminal als Administrator öffnen (Windows)? Standard: nein.</summary>
+        public bool TerminalAdmin { get; set; }
 
         /// <summary>Angeforderte Eigenschaftenfenster (Pfade; es öffnet sich nichts).</summary>
         public ConcurrentQueue<string[]> PropertiesCalls { get; } = new();
@@ -236,7 +240,15 @@ namespace Aitri.Tests
 
         sealed class RecordingShell(IShell inner, FakePlatform owner) : IShell
         {
-            public void RunInTerminal(string? command, string workingDir) => owner.TerminalRuns.Enqueue((command, workingDir));
+            public void RunInTerminal(string? command, string workingDir) => RunInTerminal(command, workingDir, TerminalOptions.Default);
+
+            public void RunInTerminal(string? command, string workingDir, TerminalOptions options)
+            {
+                owner.TerminalOptionsSeen.Enqueue(options);
+                owner.TerminalRuns.Enqueue((command, workingDir));
+            }
+
+            public bool CanRunAsAdmin => owner.TerminalAdmin;
 
             // Eigenschaften, „Öffnen mit“ und Windows-Menü wie unter Windows vorhanden, aber nur aufgezeichnet (Eigenschaften je Aufruf und je Pfad)
             public bool CanShowProperties => true;

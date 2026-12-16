@@ -3600,7 +3600,6 @@
 4460	The AI does not work inside a zip – extract first.
 4461	mcp claude desktop claude code ai program share history log
 4463	A file in a zip can only be opened with another program after unpacking.
-4464	terminal console powershell command prompt cmd command line shell terminal here
 4465	A folder in a zip cannot be opened in a new tab.
 4466	More options (Windows)
 4467	context menu windows explorer extensions send to open with more options
@@ -4127,3 +4126,27 @@
 5011	“{0}” started.
 5012	Another run is in progress (e.g. from the command line) – this run is skipped.
 5013	only target “{0}”
+5014	Automatic (default profile of Windows Terminal)
+5015	Automatic (Windows PowerShell)
+5016	{0} – not found
+5017	Command Prompt (cmd)
+5018	Automatic
+5019	Open in Terminal (administrator)
+5020	terminal console powershell pwsh command prompt cmd bash command line shell terminal here
+5021	Open folder in Terminal
+5022	terminal console powershell pwsh command prompt cmd bash command line shell folder
+5023	terminal console powershell pwsh cmd administrator admin uac elevated run as administrator
+5024	Open folder in Terminal (administrator)
+5025	terminal console powershell pwsh cmd administrator admin uac elevated folder
+5026	A folder inside a zip can't be opened in a terminal – “Open in Terminal” uses the folder of the zip.
+5027	“Open folder in Terminal” is available for folders.
+5028	PowerShell 7 (pwsh.exe) is not installed – choose another shell under “Terminal” in the settings.
+5029	Git Bash is not installed – choose another shell under “Terminal” in the settings.
+5030	Terminal
+5031	Shell (_2)
+5032	Open in Windows Terminal (_3)
+5033	Off: the shell's own console window
+5034	Windows Terminal profile (_4)
+5035	Default profile
+5036	Additional parameters (_5)
+5037	Applies to “Open in Terminal” and the command line. As administrator: separate entry in the context menu, Windows asks for confirmation. In the shell, AITRI_OTHER holds the folder of the other panel (not with “Automatic” in Windows Terminal). PowerShell, pwsh, cmd, Git Bash.

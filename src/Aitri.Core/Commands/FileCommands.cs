@@ -71,7 +71,7 @@ namespace Aitri
             if (command.Length == 0) return false;
             try
             {
-                c.Platform.Shell.RunInTerminal(command, Tab(c).FolderPath);   // im zip: der Ordner, in dem es liegt
+                c.Platform.Shell.RunInTerminal(command, Tab(c).FolderPath, ShellCommands.TerminalOptionsOf(c, admin: false));   // im zip: der Ordner, in dem es liegt
                 return true;
             }
             catch (Exception e) when (JobErrors.Classify(e, Tab(c).FolderPath) is { } fe)
