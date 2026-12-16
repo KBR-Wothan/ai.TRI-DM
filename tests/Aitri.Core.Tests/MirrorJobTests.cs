@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Xunit;
 
@@ -103,6 +104,173 @@ namespace Aitri.Core.Tests
             j = Sample();
             j.Targets[1].Path = "";   // Cloud: leerer Pfad = Wurzel des Kontos, erlaubt
             Assert.Null(j.Problem());
+        }
+
+        // Meldungszeilen gehen nach dem Namen, Einzelziele nach der Kennung: beides muss eindeutig sein
+        [Fact]
+        public void Problem_DuplicateTargetIdsOrNames_Refused()
+        {
+            MirrorJob j = Sample();
+            j.Targets[1].Id = j.Targets[0].Id.ToUpperInvariant();
+            Assert.Equal("Zwei Ziele haben dieselbe Kennung „A1B2C3D4“.", j.Problem());
+
+            j = Sample();
+            j.Targets[1].Name = " nas";
+            Assert.Equal("Zwei Ziele heißen „ nas“. Jedes Ziel braucht einen eigenen Namen.", j.Problem());
+
+            // ohne Namen zählt der Ort als Name
+            j = Sample();
+            j.Targets[0].Name = "";
+            j.Targets[1] = new MirrorTarget { Id = "c0c0c0c0", Name = @"\\NAS\Spiegel", Kind = MirrorTargetKind.Local, Path = @"D:\x" };
+            Assert.Equal(@"Zwei Ziele heißen „\\NAS\Spiegel“. Jedes Ziel braucht einen eigenen Namen.", j.Problem());
+
+            j = Sample();
+            j.Targets[1].Name = "NAS 2";
+            Assert.Null(j.Problem());
+        }
+
+        /// <summary>Ein Job mit einem lokalen, einem Netz- und einem Cloud-Ziel und zwei Quellen.</summary>
+        static MirrorJob Prints() => new()
+        {
+            Name = "Abdruck",
+            Sources =
+            [
+                new MirrorSource { Path = @"D:\Daten\Belege", Name = "Belege" },
+                new MirrorSource { Path = @"D:\Daten\Archiv", Name = "Archiv" },
+            ],
+            Targets =
+            [
+                new MirrorTarget { Id = "11111111", Name = "Platte", Kind = MirrorTargetKind.Local, Path = @"E:\Spiegel" },
+                new MirrorTarget { Id = "22222222", Name = "NAS", Kind = MirrorTargetKind.Network, Path = @"\\nas\spiegel" },
+                new MirrorTarget { Id = "33333333", Name = "Wolke", Kind = MirrorTargetKind.Dropbox, Remote = "dropbox", Path = "Spiegel/Archiv" },
+            ],
+        };
+
+        [Fact]
+        public void Fingerprint_ChangesWithPlaceKindRemoteOrSources()
+        {
+            MirrorJob j = Prints();
+            string[] before = [.. j.Targets.Select(j.Fingerprint)];
+            Assert.All(before, f => Assert.Matches("^[0-9a-f]{16}$", f));
+            Assert.Equal(3, before.Distinct().Count());
+
+            void Changed(Action<MirrorJob> change, int target)
+            {
+                MirrorJob k = Prints();
+                change(k);
+                Assert.NotEqual(before[target], k.Fingerprint(k.Targets[target]));
+            }
+            Changed(k => k.Targets[0].Path = @"E:\Anders", 0);
+            Changed(k => k.Targets[1].Kind = MirrorTargetKind.Local, 1);
+            Changed(k => k.Targets[2].Remote = "dropbox2", 2);
+            Changed(k => k.Targets[2].Kind = MirrorTargetKind.OneDrive, 2);
+            Changed(k => k.Targets[2].Path = "Spiegel/Anders", 2);
+            for (int i = 0; i < 3; i++)
+            {
+                Changed(k => k.Sources[0].Path = @"D:\Daten\Andere", i);
+                Changed(k => k.Sources[1].Name = "Altes Archiv", i);
+                Changed(k => k.Sources.Add(new MirrorSource { Path = @"D:\Mehr" }), i);
+                Changed(k => k.Sources.RemoveAt(1), i);
+            }
+        }
+
+        [Fact]
+        public void Fingerprint_SameForNameScheduleExcludesHash()
+        {
+            MirrorJob j = Prints();
+            string[] before = [.. j.Targets.Select(j.Fingerprint)];
+            MirrorJob k = Prints();
+            k.Name = "Anders";
+            k.Schedule = new Schedule(ScheduleKind.DailyAt, At: new TimeOnly(3, 0));
+            k.RunOnAppStart = true;
+            k.Excludes = ["*.bak"];
+            k.ExcludeJunk = false;
+            k.Hash = false;
+            k.DownloadOnline = true;
+            foreach (MirrorTarget t in k.Targets) t.Name += " neu";
+            k.Sources.Reverse();   // die Reihenfolge der Quellen zählt nicht
+            Assert.Equal(before, k.Targets.Select(k.Fingerprint));
+            k.Targets[0].Confirmed = "0123456789abcdef";   // die Bestätigung selbst zählt nicht
+            Assert.Equal(before[0], k.Fingerprint(k.Targets[0]));
+        }
+
+        [Fact]
+        public void Fingerprint_LocalCaseAndTrailingSeparator_Same()
+        {
+            MirrorJob j = Prints();
+            string[] before = [.. j.Targets.Select(j.Fingerprint)];
+            MirrorJob k = Prints();
+            k.Targets[0].Path = @" e:\spiegel\ ";
+            k.Targets[1].Path = @"\\NAS\Spiegel/";
+            k.Sources[0].Path = @"d:\daten\belege\";
+            k.Sources[1].Path = @"  D:\DATEN\ARCHIV/";
+            Assert.Equal(before, k.Targets.Select(k.Fingerprint));   // Quellen gelten auch für das Cloud-Ziel
+
+            // Cloud: Rand-Leerraum, Trenner am Ende und „\“ statt „/“ zählen nicht
+            k.Targets[2].Path = @" Spiegel\Archiv/ ";
+            Assert.Equal(before[2], k.Fingerprint(k.Targets[2]));
+        }
+
+        [Fact]
+        public void Fingerprint_CloudFolderCaseMatters()
+        {
+            MirrorJob j = Prints();
+            string before = j.Fingerprint(j.Targets[2]);
+            j.Targets[2].Path = "spiegel/archiv";
+            Assert.NotEqual(before, j.Fingerprint(j.Targets[2]));
+        }
+
+        [Fact]
+        public void Confirm_StaleFingerprint_False_NothingSet()
+        {
+            MirrorJob j = Prints();
+            MirrorTarget t = j.Targets[0];
+            Assert.Equal("", t.Confirmed);
+            Assert.False(j.IsConfirmed(t));
+            Assert.Equal(j.Targets, j.Unconfirmed());
+            string fp = j.Fingerprint(t);
+
+            j.Sources[0].Path = @"D:\Daten\Anders";   // seit dem Probelauf geändert
+            Assert.False(j.Confirm(t.Id, fp));
+            Assert.Equal("", t.Confirmed);
+            Assert.False(j.Confirm("unbekannt", j.Fingerprint(t)));
+            Assert.False(j.Confirm(t.Id, ""));
+            Assert.Equal("", t.Confirmed);
+
+            Assert.True(j.Confirm(t.Id, j.Fingerprint(t)));
+            Assert.Equal(j.Fingerprint(t), t.Confirmed);
+            Assert.True(j.IsConfirmed(t));
+            Assert.Equal([j.Targets[1], j.Targets[2]], j.Unconfirmed());
+
+            // später geändert: nicht mehr bestätigt
+            t.Path = @"E:\Woanders";
+            Assert.False(j.IsConfirmed(t));
+            Assert.Equal(3, j.Unconfirmed().Count);
+        }
+
+        [Fact]
+        public void Confirmed_SurvivesSaveAndLoad()
+        {
+            MirrorJob j = Sample();
+            Assert.True(j.Confirm(j.Targets[1].Id, j.Fingerprint(j.Targets[1])));
+            var store = new JobStore(_t.Root);
+            store.Save(j, null);
+            MirrorJob back = Assert.IsType<MirrorJob>(Assert.Single(new JobStore(_t.Root).All()));
+            Assert.Equal("", back.Targets[0].Confirmed);
+            Assert.Equal(j.Targets[1].Confirmed, back.Targets[1].Confirmed);
+            Assert.False(back.IsConfirmed(back.Targets[0]));
+            Assert.True(back.IsConfirmed(back.Targets[1]));
+        }
+
+        [Fact]
+        public void HandWritten_ConfirmedNull_Normalized()
+        {
+            Directory.CreateDirectory(_t.P("Jobs"));
+            File.WriteAllText(Path.Combine(_t.P("Jobs"), "Kurz.json"),
+                "{\"art\":\"spiegeln\",\"Id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0\",\"Name\":\"Kurz\",\"Targets\":[{\"Path\":\"x\",\"Confirmed\":null}]}");
+            MirrorJob j = Assert.IsType<MirrorJob>(Assert.Single(new JobStore(_t.Root).All()));
+            Assert.Equal("", j.Targets[0].Confirmed);
+            Assert.False(j.IsConfirmed(j.Targets[0]));
         }
 
         [Fact]

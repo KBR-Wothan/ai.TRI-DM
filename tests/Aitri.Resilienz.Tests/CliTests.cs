@@ -251,6 +251,37 @@ namespace Aitri.Resilienz.Tests
             Assert.Empty(Directory.GetFileSystemEntries(z));
         }
 
+        // R4 auch über jobs.json (Aufträge alter Art): ein Spiegelziel kennt dort keine Bestätigung – ein echter Lauf lehnt es ab (19),
+        // ohne rclone aufzurufen; ein Probelauf geht, ein Ziel mit Zeitreise läuft wie bisher
+        [Fact]
+        public void Cli_JobsJsonMirrorTarget_RealRunRefused19_DryRunAllowed()
+        {
+            string z1 = Path.Combine(dir.Path, "z1"), sp = Path.Combine(dir.Path, "spiegel");
+            Directory.CreateDirectory(z1); Directory.CreateDirectory(sp);
+            dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
+            var j = new BackupJob { Name = "Test" };
+            j.AddSource(src);
+            j.Targets.Add(new BackupTarget { Name = "S", Path = sp, Mode = StoreMode.Mirror });
+            BackupJobStore.Save(new List<BackupJob> { j });
+            string o;
+            Assert.Equal(19, Cli("Test", out o));
+            Assert.Contains("Test -> S: " + L.T("nicht bestätigt"), o);
+            Assert.Empty(Directory.GetFileSystemEntries(sp));
+            Assert.Equal(19, Cli("Test", out o, "full=1"));
+            Assert.Empty(Directory.GetFileSystemEntries(sp));
+            Assert.Equal(0, Cli("Test", out o, "dryrun=1"));
+            Assert.Empty(Directory.GetFileSystemEntries(sp));
+
+            j.Targets.Insert(0, new BackupTarget { Name = "Z", Path = z1 });
+            BackupJobStore.Save(new List<BackupJob> { j });
+            Assert.Equal(19, Cli("Test", out o));   // die Zeitreise läuft, das Spiegelziel nicht
+            Assert.Contains("Test -> Z: ", o);
+            Assert.Empty(Directory.GetFileSystemEntries(sp));
+            Assert.Equal(19, BackupCli.ExitCode(new[] { BackupResult.TargetUnreachable }, notConfirmed: true));
+            Assert.Equal(16, BackupCli.ExitCode(new[] { BackupResult.AuthExpired }, notConfirmed: true));
+            Assert.Equal(14, BackupCli.ExitCode(new[] { BackupResult.TargetUnreachable }, notConfirmed: false));
+        }
+
         [Fact]
         public void Readme_JobsJsonExample_Deserializes()
         {

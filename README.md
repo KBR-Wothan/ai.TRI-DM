@@ -6,7 +6,8 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Aktuell ist Version 0.7.0: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*).
+**Aktuell ist Version 0.7.1: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
+seit 0.7.1 mit **Bestätigung vor dem ersten Lauf** je Ziel (siehe *Version 0.7.1*).
 Davor kam **Stand 6 (Version 0.6.0, bis 0.6.1): KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0* und *Version 0.6.1*), davor **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
@@ -185,17 +186,36 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
 
+**Version 0.7.1 – Bestätigung vor dem ersten Lauf:** Ein Spiegel löscht am Ziel, was nicht in der Quelle liegt. Deshalb läuft ein Ziel
+jetzt erst, wenn es **bestätigt** ist: „Jetzt ausführen“ bzw. „Abgleichlauf“ im Fenster „Spiegeln (Daten verteilen)“ macht für jedes
+noch nicht bestätigte Ziel zuerst einen **Probelauf** und zeigt dann je Ziel, wie viele Dateien kopiert, geändert und **gelöscht** würden
+(gezählt wird jede Löschung des echten Laufs, auch die alte Schreibweise umbenannter Dateien und beim Abgleichlauf, was am Ziel von Hand
+dazukam – bei Google Drive, das Groß-/Kleinschreibung unterscheidet, auch eine Datei, die es in der Quelle nur in anderer Schreibweise
+gibt), mit den ersten 20 zu löschenden Pfaden. „Bestätigen und spiegeln“ speichert die Bestätigung und startet den Lauf; „Abbrechen“
+speichert nichts und startet nichts. Bestätigen lassen sich nur Ziele, deren Probelauf gelang; hat sich der Job seit dem Probelauf
+geändert, wird nichts bestätigt. Die Bestätigung gilt für Art, Konto und Ort des Ziels und die Quellen des Jobs: **Ändert sich etwas
+davon** – auch in der Job-Datei von Hand –, ist das Ziel wieder unbestätigt. Ein echter Lauf ohne Fenster (Zeitplan, Start von ai.TRI,
+Infobereich, `--job`, `--cli job`) **lässt unbestätigte Ziele aus** und meldet je Ziel „Name: Das Ziel … ist noch nicht bestätigt …“;
+die Liste im Fenster zeigt „nicht bestätigt“ mit dem Grund (neues Ziel bzw. Ort oder Quellen geändert). Ein Probelauf braucht keine
+Bestätigung und bestätigt nichts. Rückgabewerte: Bei `--job` ergibt „alle Ziele unbestätigt“ 2, „ein Teil unbestätigt“ 1; bei
+`--cli job` gibt es den neuen Wert **19** („Ziel nicht bestätigt“, Vorrang 16 > 17 > 18 > 19 > 14 > 15 > 13 > 0); ein Spiegelziel aus
+einer alten `jobs.json` des ArchiveManagers lässt sich nicht bestätigen und läuft über `--cli job` nur noch als Probelauf (sonst 19). Der
+Job-Editor zeigt je Ziel „bestätigt“ bzw. „nicht bestätigt“ und lehnt zwei Ziele mit derselben Kennung oder demselben Namen ab; ein von
+Hand so bearbeiteter Job läuft gar nicht (ungültig, `--job` 2). **Wichtig beim Update:** Spiegel-Jobs aus Version 0.7.0 sind
+noch nicht bestätigt – jedes Ziel braucht **einmal** „Jetzt ausführen“ und die Bestätigung, sonst lassen geplante Läufe es aus.
+
 **Version 0.7.0 – Daten verteilen: Spiegeln:** Ein Ordner lässt sich jetzt als **Job** spiegeln. Menü „Daten verteilen“ › „Spiegeln …“
-öffnet das Fenster **„Daten verteilen › Spiegeln“** mit allen Spiegel-Jobs, ihrem letzten Lauf und dem Ergebnis je Ziel; der Job-Editor
+öffnet das Fenster **„Spiegeln (Daten verteilen)“** mit allen Spiegel-Jobs, ihrem letzten Lauf und dem Ergebnis je Ziel; der Job-Editor
 legt Name, Quelle, Ziele und Zeitplan fest. Ziele sind **lokale Ordner, Netzordner, Dropbox,
 OneDrive und Google Drive**; die Cloud-Konten verwaltet das Fenster **„Cloud-Konten“** (anmelden, neu anmelden bei abgelaufener
 Anmeldung, abmelden, solange kein Ziel das Konto nutzt). Der **Probelauf** zeigt, was ein Lauf ändern würde, ohne am Ziel etwas zu
 ändern. Ein regulärer Lauf vertraut dem lokalen Stand; der **Abgleichlauf** vergleicht das Ziel vollständig und holt auch dort von Hand
 gelöschte oder geänderte Dateien nach. Für Aufgabenplanung und Skripte gibt es `ai.TRI.exe --cli job <Name> [ziel=…] [full=1] [dryrun=1]`
 mit den **Rückgabewerten des ArchiveManagers** (0 in Ordnung, 2 falscher Aufruf, 3 Job oder Ziel nicht gefunden, 4 rclone fehlt, 5 Jobs
-nicht lesbar, 13 Fehler, 14 Ziel nicht erreichbar, 15 läuft bereits, 16 Anmeldung, 17 Speicher voll, 18 gesperrt).
-**Vorsicht:** Ein Spiegel **löscht am Ziel, was in der Quelle nicht (mehr) liegt.** Eine Bestätigung vor dem ersten echten Lauf kommt
-mit der nächsten Version – bis dahin zuerst einen **Probelauf** machen und nur in **leere oder eigene Zielordner** spiegeln.
+nicht lesbar, 13 Fehler, 14 Ziel nicht erreichbar, 15 läuft bereits, 16 Anmeldung, 17 Speicher voll, 18 gesperrt; seit 0.7.1 auch
+19 Ziel nicht bestätigt).
+**Vorsicht:** Ein Spiegel **löscht am Ziel, was in der Quelle nicht (mehr) liegt.** Seit Version 0.7.1 läuft deshalb jedes Ziel erst nach
+einer **Bestätigung** des Probelaufs (siehe *Version 0.7.1*); auch dann nur in **leere oder eigene Zielordner** spiegeln.
 Neu sind außerdem **Updates direkt aus dem Programm** (siehe *Updates*): Noch ist kein Signaturschlüssel eingebaut, deshalb bietet ai.TRI
 noch keine Updates an – bis dahin von Hand aktualisieren. Und bei der Cloud-Anmeldung steht das **Kennwort der rclone-Konfiguration
 nicht mehr in der Umgebung** des Browsers, den rclone öffnet: rclone bekommt es über eine benannte Pipe, die nur der angemeldete Benutzer

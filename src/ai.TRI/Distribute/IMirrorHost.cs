@@ -9,6 +9,18 @@ namespace Aitri.Views
     /// <summary>Stand eines Ziels nach dem letzten echten Lauf (ohne Probeläufe): Ergebnis übersetzt, Zeitpunkt, ausführliches Protokoll.</summary>
     public sealed record MirrorTargetState(string TargetId, string Result, DateTime? When, string? LogPath, bool Ok);
 
+    /// <summary>
+    /// Ergebnis des Probelaufs eines Ziels (R4): Fingerabdruck, den der Probelauf las (<see cref="MirrorJob.Fingerprint"/>; bestätigt wird nur,
+    /// wenn er noch gilt), Ergebnis übersetzt, <see cref="Ok"/> = in Ordnung oder mit Warnungen (nur dann bestätigbar), Zahl der Dateien zum
+    /// Kopieren, Ändern und Löschen, die ersten <see cref="MaxShown"/> zu löschenden Pfade und die Zeilen für die Anzeige des Probelaufs.
+    /// </summary>
+    public sealed record MirrorPreview(string TargetId, string TargetName, string Fingerprint, string Result, bool Ok, int New, int Changed, int Deleted,
+        IReadOnlyList<string> Deletes, IReadOnlyList<string> Lines)
+    {
+        /// <summary>So viele zu löschende Pfade zeigt die Bestätigung.</summary>
+        public const int MaxShown = 20;
+    }
+
     /// <summary>Ein Cloud-Konto (rclone-Remote) als mögliches Ziel: Anzeigename, Art und Name des Remotes.</summary>
     public sealed record MirrorAccount(string Name, MirrorTargetKind Kind, string Remote);
 
@@ -30,10 +42,12 @@ namespace Aitri.Views
         Task StartRunAsync(string jobName);
 
         /// <summary>
-        /// Probelauf: was ein Lauf jetzt je Ziel täte, ohne etwas zu ändern – je Ziel eine Kopfzeile, dann die geplanten Änderungen („+ “ neu,
-        /// „* “ geändert, „- “ gelöscht). <paramref name="progress"/>: Fortschrittstext (beliebiger Thread). Im Hintergrund.
+        /// Probelauf: was ein Lauf jetzt je Ziel täte, ohne etwas zu ändern – je Ziel eine <see cref="MirrorPreview"/> mit dem Fingerabdruck, den
+        /// er aus <paramref name="job"/> las. <paramref name="targets"/>: nur diese Ziele (Ids), null = alle; <paramref name="full"/>: als
+        /// Abgleichlauf. Bestätigt nie etwas. <paramref name="progress"/>: Fortschrittstext (beliebiger Thread). Im Hintergrund.
         /// </summary>
-        Task<IReadOnlyList<string>> DryRunAsync(MirrorJob job, Action<string> progress, CancellationToken ct);
+        Task<IReadOnlyList<MirrorPreview>> DryRunAsync(MirrorJob job, IReadOnlyCollection<string>? targets, bool full, Action<string> progress,
+            CancellationToken ct);
 
         /// <summary>Stand je Ziel nach dem letzten echten Lauf (fehlt ein Ziel, ist es noch nie gelaufen). Liest Dateien: nicht auf dem UI-Thread.</summary>
         IReadOnlyList<MirrorTargetState> History(MirrorJob job);
