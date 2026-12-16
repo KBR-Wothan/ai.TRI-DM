@@ -10,6 +10,8 @@
       <TextBlock x:Name="HeadingText" FontWeight="SemiBold" TextWrapping="Wrap" />
       <TextBlock x:Name="PathBlock" TextWrapping="Wrap" />
       <TextBlock x:Name="ReasonBlock" Classes="error" TextWrapping="Wrap" />
+      <!-- Zusatzangabe, etwa welcher Schritt beim Kopieren scheiterte -->
+      <TextBlock x:Name="DetailBlock" Classes="muted" TextWrapping="Wrap" IsVisible="False" />
       <TextBlock x:Name="LockedByBlock" TextWrapping="Wrap" IsVisible="False" />
       <!-- Fehler erklären (KI): Ursache und Lösung als Text, schreibgeschützt, im Fokusweg -->
       <TextBox x:Name="ExplanationBox" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="200" IsVisible="False"

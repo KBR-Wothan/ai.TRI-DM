@@ -4150,3 +4150,17 @@
 5035	Default profile
 5036	Additional parameters (_5)
 5037	Applies to “Open in Terminal” and the command line. As administrator: separate entry in the context menu, Windows asks for confirmation. In the shell, AITRI_OTHER holds the folder of the other panel (not with “Automatic” in Windows Terminal). PowerShell, pwsh, cmd, Git Bash.
+5038	Reading the source
+5039	Creating the temporary file
+5040	Hiding the temporary file
+5041	Writing
+5042	Writing to disk
+5043	Times and attributes
+5044	Renaming to the final name
+5045	Creating under the final name
+5046	Size check
+5047	Times/attributes not kept on this drive
+5048	Failed at step: {0}
+5049	The copy at the destination is incomplete.
+5053	The drive does not support this operation (code {0}) – for example a virtual or cloud drive.
+5054	Not supported by the drive

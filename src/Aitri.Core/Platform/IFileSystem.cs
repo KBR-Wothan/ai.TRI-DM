@@ -63,6 +63,13 @@ namespace Aitri
         /// <summary>Setzt Zeiten (UTC) und, wenn angegeben, die änderbaren Attribute (Schreibschutz, Versteckt, System, Archiv).</summary>
         void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes);
 
+        /// <summary>
+        /// Setzt die Zeiten (UTC) über den noch offenen Schreibstrom aus <see cref="Create"/> – wie der Explorer, ohne zweites Öffnen der
+        /// Datei (das manche virtuellen Laufwerke nicht können). False = mit diesem Strom nicht möglich (dann bleibt es bei
+        /// <see cref="SetMetadata"/> nach dem Schließen). Fehler als <see cref="FsException"/>. Standard: false.
+        /// </summary>
+        bool SetTimes(Stream written, DateTime modifiedUtc, DateTime createdUtc) => false;
+
         /// <summary>Freier Platz des Laufwerks in Byte, -1 wenn unbekannt.</summary>
         long FreeSpace(string dir);
 

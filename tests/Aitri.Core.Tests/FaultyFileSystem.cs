@@ -112,6 +112,14 @@ namespace Aitri.Core.Tests
             inner.SetMetadata(path, modifiedUtc, createdUtc, attributes);
         }
 
+        /// <summary>Zählt als Aufruf „SetTimes“; reicht den echten Strom unter dem Schreibhaken an das echte Dateisystem.</summary>
+        public bool SetTimes(Stream written, DateTime modifiedUtc, DateTime createdUtc)
+        {
+            if (written is not WriteTap tap) return false;
+            Hit(nameof(SetTimes), tap.TargetPath);
+            return inner.SetTimes(tap.InnerStream, modifiedUtc, createdUtc);
+        }
+
         public long FreeSpace(string dir) { Hit(nameof(FreeSpace), dir); return FreeSpaceResult ?? inner.FreeSpace(dir); }
         public bool SameVolume(string a, string b) { Hit(nameof(SameVolume), a); return SameVolumeResult ?? inner.SameVolume(a, b); }
         public bool IsInUse(string path) { Hit(nameof(IsInUse), path); return inner.IsInUse(path); }
@@ -136,6 +144,9 @@ namespace Aitri.Core.Tests
         /// <summary>Schreibstrom mit Haken; <see cref="Flush"/> zählt als Aufruf „Flush“ und schreibt wie ein FileStream bis auf den Datenträger.</summary>
         sealed class WriteTap(FaultyFileSystem owner, string path, Stream inner) : Stream
         {
+            public string TargetPath => path;
+            public Stream InnerStream => inner;
+
             public override bool CanRead => false;
             public override bool CanSeek => inner.CanSeek;
             public override bool CanWrite => true;
