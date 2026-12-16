@@ -19,9 +19,15 @@ namespace Aitri.Resilienz
         /// Hand (F1): ein Lauf ohne Fenster endet sonst mit <see cref="RunReport.Unclaimed"/>, ohne etwas zu schreiben – so landen keine
         /// Daten auf einem fremden Laufwerk, das denselben Buchstaben bekommen hat. Ein Probelauf darf immer (er schreibt nichts).</summary>
         public bool MayClaim = true;
+        /// <summary>Verschlüsseltes Ziel: das Kennwort des Jobs (gelesen vom Aufrufer über IJobSecrets); null = keins – dann läuft ein
+        /// verschlüsseltes Ziel nicht (<see cref="BackupResult.PasswordMissing"/>). Geht nur über die Umgebung an restic, nie in Protokolle,
+        /// Verlauf oder Meldungen.</summary>
+        public string Password;
     }
 
-    public enum BackupResult { Ok, Warnings, Failed, TargetUnreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning }
+    /// <summary>Ergebnis eines Laufs. Nur verschlüsselte Ziele: PasswordMissing (Kennwort fehlt, ist nicht lesbar oder passt nicht),
+    /// RepoMismatch (Sicherung am Ziel fehlt oder ist eine andere). Im Verlauf stehen die Namen – neue Werte nur am Ende, nie umbenennen.</summary>
+    public enum BackupResult { Ok, Warnings, Failed, TargetUnreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning, PasswordMissing, RepoMismatch }
 
     /// <summary>Bericht eines Sicherungslaufs.</summary>
     public sealed class RunReport
@@ -39,6 +45,10 @@ namespace Aitri.Resilienz
         public int Corrected;
         public List<string> CorrectedRels = new List<string>();
         public bool Full, DryRun;
+        /// <summary>Verschlüsseltes Ziel: Kennung des Stands, den dieser Lauf angelegt hat (leer: keiner), und die Anzahl der Stände des
+        /// Jobs am Ziel danach (0: unbekannt).</summary>
+        public string Snapshot = "";
+        public int Snapshots;
         public BackupResult Result;
         /// <summary>Der Lauf wurde abgebrochen (Ergebnis Failed mit „Abgebrochen.“): gefahrlos, der nächste Lauf setzt fort –
         /// die Oberfläche zeigt das nicht als Fehler.</summary>
@@ -144,6 +154,14 @@ namespace Aitri.Resilienz
         internal sealed class NotClaimed : Exception
         {
             public NotClaimed(string msg) : base(msg) { }
+        }
+
+        /// <summary>Der Lauf endet mit einem bestimmten Ergebnis (verschlüsselte Ziele: Kennwort, Sicherung am Ziel); RunLocked übernimmt
+        /// Meldung und Ergebnis.</summary>
+        internal sealed class RunStopped : Exception
+        {
+            public BackupResult Result { get; }
+            public RunStopped(BackupResult result, string message) : base(message) { Result = result; }
         }
 
         /// <summary>So viel Platz muss am Ziel über die zu kopierenden Bytes hinaus frei bleiben (Verwaltungsdateien, Protokoll); darunter
@@ -384,6 +402,10 @@ namespace Aitri.Resilienz
             bad = JobCheck.RunConflict(job, target, others);
             if (bad != null) return Stop(rep, BackupResult.Failed, bad);
 
+            // Verschlüsseltes Ziel ohne Kennwort: nicht einmal das Ziel ansehen (der Aufrufer liest es; ohne Kennwort startet restic nie)
+            if (target.Mode == StoreMode.Encrypted && string.IsNullOrEmpty(o.Password))
+                return Stop(rep, BackupResult.PasswordMissing, ResticRunner.PasswordMissingText);
+
             // 1. Ziel prüfen – bei Misserfolg nichts anfassen, auch lokal nicht
             Dest d;
             try
@@ -402,6 +424,7 @@ namespace Aitri.Resilienz
 
             FileStream runLock = null;
             var problem = RcloneProblem.None;
+            BackupResult? stopped = null;
             try
             {
                 string state = BackupPaths.TargetState(job.Id, target.Id);
@@ -412,11 +435,17 @@ namespace Aitri.Resilienz
 
                 // Spiegel: eigene Zielbindung über die Verwaltungsdatei statt _archivemanager/job.txt, eigener Ablauf. Den
                 // Stempel setzt MirrorRunner erst nach der Prüfung der Bindung (Protokolle schreibt ein Spiegel ohnehin
-                // nur lokal).
-                if (target.Mode == StoreMode.Mirror) MirrorRunner.Run(job, d.Fs, state, o, p, rep);
-                else RunTimeTravel(job, d, state, stamp, o, p, rep);
+                // nur lokal). Verschlüsselt: restic-Repository, gebunden über repo.txt im lokalen Stand (ResticRunner).
+                switch (target.Mode)
+                {
+                    case StoreMode.Mirror: MirrorRunner.Run(job, d.Fs, state, o, p, rep); break;
+                    case StoreMode.TimeTravel: RunTimeTravel(job, d, state, stamp, o, p, rep); break;
+                    case StoreMode.Encrypted: ResticRunner.Run(job, target, state, o, p, rep); break;
+                    default: throw new NotSupportedException(@"StoreMode " + target.Mode);
+                }
             }
             catch (NotClaimed ex) { rep.Errors.Add(ex.Message); rep.Unclaimed = true; }
+            catch (RunStopped ex) { rep.Errors.Add(ex.Message); stopped = ex.Result; }
             catch (RunFailed ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
             catch (TargetException ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
             catch (OperationCanceledException) { rep.Cancelled = true; rep.Errors.Add(L.T("Abgebrochen.")); }
@@ -460,7 +489,7 @@ namespace Aitri.Resilienz
             }
 
             rep.End = DateTime.Now;
-            rep.Result = rep.Errors.Count > 0 ? ResultOf(problem)
+            rep.Result = rep.Errors.Count > 0 ? stopped ?? ResultOf(problem)
                 : rep.Warnings.Count > 0 ? BackupResult.Warnings : BackupResult.Ok;
             return rep;
         }

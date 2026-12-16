@@ -4161,7 +4161,6 @@
 5046	The target folder contains an encrypted backup (restic) – please choose a folder of its own.
 5047	The target folder has not been set up for this job yet – a run without a window does not take over a folder.
 5048	“{0}” is not a backup job.
-5049	Encrypted targets cannot be backed up with this version of ai.TRI yet.
 5050	Log not written at the target
 5051	The emergency sheet for the target “{0}” has not been confirmed yet. Create and confirm the emergency sheet in the “Back up data” window.
 5052	The target “{0}” has not been set up yet or was not recognized (e.g. a different drive with the same letter). Start it once by hand in the “Back up data” window with “Run now”.
@@ -4173,9 +4172,9 @@
 5058	restic missing: {0}
 5059	restic could not be started ({0}): {1}
 5060	restic could not be attached to the child process management and was ended.
-5061	The password does not match the backup at the destination.
-5062	There is no encrypted backup at the destination.
-5063	The backup at the destination is locked: another run is still working there, or a run was cancelled.
+5061	The password does not match the backup at the target.
+5062	There is no encrypted backup at the target.
+5063	The backup at the target is locked: another run is still working there, or a run was cancelled.
 5064	Some files could not be backed up.
 5065	Encryption (restic) could not be started.
 5066	Encryption (restic) did not respond for too long and was ended.
@@ -4188,3 +4187,31 @@
 5073	The new key was not found.
 5074	The key of the backup was not found.
 5075	restic reports an error ({0}): {1}
+5076	Snapshot: {0}
+5077	Snapshots at the target: {0}
+5078	Password missing or does not match
+5079	Backup at the target missing or a different one
+5080	Its files are missing from the encrypted backup from the next snapshot on; older snapshots still contain them.
+5081	The stored password does not match the encrypted backup at the target. In the “Back up data” window, use “Enter password …” to enter the password from the emergency sheet.
+5082	The job's password is missing on this computer. In the “Back up data” window, use “Enter password …” to enter the password from the emergency sheet.
+5083	The job's password cannot be read on this computer (different user or computer). In the “Back up data” window, use “Enter password …” to enter the password from the emergency sheet.
+5084	Please try again in a minute.
+5085	The encrypted backup of this job is missing at the target, or a different one is there. No new one is created.
+5086	The encrypted backup at the target contains snapshots of several jobs, and this target has not remembered which belong to it. Please remove the target and connect the existing backup again; you can then choose which snapshots to continue.
+5087	Source not reachable: {0}. An encrypted snapshot must be complete – make the source reachable again or put it into a job of its own.
+5088	Checking the encrypted backup at the target …
+5089	{0} files exist only online and are missing from this snapshot. Older snapshots still contain them, as far as they were backed up earlier.
+5090	No files to back up – no snapshot was created.
+5091	Some files could not be read; which ones could not be determined. The next run will try again.
+5092	The number of snapshots at the target cannot be retrieved: {0}
+5093	The number of snapshots could not be saved: {0}
+5094	The target is not set up yet or was not recognized – a run without a window does not create a backup there.
+5095	Creating the encrypted backup at the target …
+5096	The key of the old password was not removed; the next run will try again: {0}
+5097	Removing the key of the old password …
+5098	The key of the old password has been removed, but the local state could not be updated: {0}
+5099	Encrypting and transferring files …
+5100	The backup at the target is locked – trying again …
+5101	File not backed up – restic cannot read names ending with a space or a dot: {0}
+5102	File not backed up: {0}
+5103	The job's password could not be read just now: {0}

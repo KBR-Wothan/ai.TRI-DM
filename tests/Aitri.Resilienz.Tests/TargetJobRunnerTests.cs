@@ -1078,33 +1078,6 @@ namespace Aitri.Resilienz.Tests
             Assert.Empty(Tree(inner.Targets[0].Path));
         }
 
-        // F8: bis die verschlüsselte Ablage kommt, lehnt der Lauf ein (bestätigtes) verschlüsseltes Ziel ab – nie als Zeitreise, nichts Lesbares am Ziel
-        [Fact]
-        public void Backup_Encrypted_RefusedUntilSupported_NothingWritten()
-        {
-            dir.Make("quelle/Docs/a.txt", "eins");
-            var j = new BackupJobDefinition { Name = "Geheim", Sources = [new JobSource { Path = src, Name = "Docs" }], SecretStamp = BackupJobDefinition.NewSecretStamp() };
-            j.Targets.Add(new JobTarget { Name = "Ziel", Path = ziel, Store = TargetStore.Encrypted });
-            Assert.True(j.Confirm(j.Targets[0].Id, j.Fingerprint(j.Targets[0])));
-            store.Save(j, null);
-            int calls = 0;
-            BackupRunner.TestAfterCall = res => { Interlocked.Increment(ref calls); return res; };
-            try
-            {
-                foreach (RunReason reason in new[] { RunReason.Manual, RunReason.Schedule })
-                foreach (JobRunOptions o in new[] { JobRunOptions.Default, new JobRunOptions(DryRun: true) })
-                {
-                    TargetResult t = Assert.Single(RunBackup(j, reason, o).Targets);
-                    Assert.Equal(TargetOutcome.Failed, t.Outcome);
-                    Assert.Null(t.LogPath);
-                }
-            }
-            finally { BackupRunner.TestAfterCall = null; }
-            Assert.Equal(0, calls);
-            Assert.Empty(Tree(ziel));
-            Assert.Empty(RunHistory.Read(j.Id.ToString("N"), j.Targets[0].Id));
-        }
-
         /// <summary>Ein Job „sichern“, einmal von Hand gelaufen (Ziel gebunden); dann eine große neue Datei in der Quelle.</summary>
         BackupJobDefinition BoundWithNewFile()
         {

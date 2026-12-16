@@ -9,8 +9,9 @@ namespace Aitri.Resilienz
 {
     public enum BackupDirection { OneWay }
     public enum TargetKind { Local, Network, Dropbox, OneDrive, GoogleDrive }
-    /// <summary>Ablageart am Ziel (Stufe 3 ergänzt Encrypted).</summary>
-    public enum StoreMode { TimeTravel, Mirror }
+    /// <summary>Ablageart am Ziel: Zeitreise, Spiegel oder verschlüsselt (restic-Repository, <see cref="ResticRunner"/>). Neue Werte nur am
+    /// Ende.</summary>
+    public enum StoreMode { TimeTravel, Mirror, Encrypted }
 
     /// <summary>Eine Quelle mit festem Namen (Unterordner am Ziel); der Name ändert sich nie von selbst.</summary>
     public class BackupSource
@@ -151,9 +152,16 @@ namespace Aitri.Resilienz
             }
         }
 
+        /// <summary>Lokaler Zustandsordner je Auftrag und Ziel, ohne ihn anzulegen (zum Lesen).</summary>
+        public static string TargetStatePath(string jobId, string targetId)
+        {
+            return System.IO.Path.Combine(DataDir, "stand", jobId, targetId);
+        }
+
+        /// <summary>Lokaler Zustandsordner je Auftrag und Ziel; wird angelegt.</summary>
         public static string TargetState(string jobId, string targetId)
         {
-            string d = System.IO.Path.Combine(DataDir, "stand", jobId, targetId);
+            string d = TargetStatePath(jobId, targetId);
             Directory.CreateDirectory(d);
             return d;
         }

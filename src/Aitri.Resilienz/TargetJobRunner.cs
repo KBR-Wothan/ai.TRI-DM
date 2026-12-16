@@ -17,8 +17,13 @@ namespace Aitri.Resilienz
     /// ausführliche Protokoll je Ziel und der Verlauf liegen im Datenordner der Sicherung (&lt;Einstellungsort&gt;\Sicherung).
     /// <para>Zeitreise ohne Fenster (F1): Einen Zielordner ohne Job-Kennung dieses Jobs übernimmt nur ein Lauf von Hand
     /// (<see cref="RunReason.Manual"/>); jeder andere lässt das Ziel unberührt mit <see cref="TargetOutcome.NotConfirmed"/> und dem Weg
-    /// dorthin (<see cref="NotConfirmedText"/>) – so landen keine Daten auf einem fremden Laufwerk mit demselben Buchstaben. Verschlüsselte Ziele
-    /// lehnt dieser Stand noch ab (<see cref="TargetOutcome.Failed"/>, ohne Aufruf des Kerns).</para>
+    /// dorthin (<see cref="NotConfirmedText"/>) – so landen keine Daten auf einem fremden Laufwerk mit demselben Buchstaben. Ebenso legt ein Lauf
+    /// ohne Fenster in einem verschlüsselten Ziel ohne gemerkte Bindung keine Sicherung an.</para>
+    /// <para>Verschlüsselte Ziele (Spec 4.3, Review 1): je Ziel in dieser Reihenfolge – Notfallblatt bestätigt (sonst
+    /// <see cref="TargetOutcome.NotConfirmed"/>, auch im Probelauf), restic vorhanden (sonst <see cref="TargetOutcome.Failed"/> „restic fehlt“),
+    /// Kennwort über <see cref="IJobSecrets"/> lesbar (fehlt oder nicht lesbar: <see cref="TargetOutcome.PasswordMissing"/> mit je eigenem Text;
+    /// ein Lesefehler: <see cref="TargetOutcome.Failed"/>). Erst dann bekommt der Kern das Ziel mit dem Kennwort (<see cref="RunOptions.Password"/>);
+    /// vorher startet restic nie. Das Kennwort steht in keinem Protokoll, Verlauf oder Ergebnis.</para>
     /// <para>Laufoptionen (<see cref="JobRunOptions"/>, Spec 4.2): Probelauf (ändert nichts, auch nicht den Zustand des Jobs, und zählt nicht als
     /// Termin, E17), Abgleichlauf (vergleicht Quelle und Ziel vollständig; als Probelauf zählt er alles, was der Abgleich löschen würde, auch
     /// am Ziel von Hand Hinzugefügtes), ein einzelnes Ziel (Id oder Name; kein Termin des Jobs – nur die Zeilen seiner Ziele in der Meldung
@@ -30,7 +35,7 @@ namespace Aitri.Resilienz
     /// <para>Erstlauf-Bestätigung (R4): Ein echter Lauf lehnt jedes Ziel ab, dessen Fingerabdruck nicht bestätigt ist
     /// (<see cref="TargetJob.IsConfirmed"/>) – gleich wer ihn auslöst, auch als Abgleich oder einzelnes Ziel: kein Aufruf des Sicherungskerns,
     /// kein Verlauf, eine Zeile im CSV-Protokoll, <see cref="TargetOutcome.NotConfirmed"/> und je Ziel eine Zeile „Name: …“ in der Meldung.
-    /// Ein Probelauf wird nie abgelehnt und bestätigt nie etwas.</para>
+    /// Ein Probelauf bestätigt nie etwas und wird nur bei einem verschlüsselten Ziel ohne bestätigtes Notfallblatt abgelehnt.</para>
     /// </summary>
     public sealed class TargetJobRunner : IJobRunner
     {
@@ -113,8 +118,7 @@ namespace Aitri.Resilienz
 
         /// <summary>
         /// Der Auftrag des Sicherungskerns zu einem Job mit Zielen: dieselbe Id (ohne Bindestriche); die Ziele eines Spiegel-Jobs als „Spiegel“,
-        /// die eines Sicherungs-Jobs als Zeitreise. (Verschlüsselte Ziele erscheinen hier nur für die Zielprüfung als Zeitreise – der Lauf gibt sie
-        /// dem Kern nie, bis die verschlüsselte Ablage kommt.)
+        /// die eines Sicherungs-Jobs als Zeitreise bzw. verschlüsselt (nach <see cref="JobTarget.Store"/>).
         /// </summary>
         public static BackupJob ToBackupJob(TargetJob j)
         {
@@ -137,10 +141,22 @@ namespace Aitri.Resilienz
                     Path = t.Path,
                     Kind = (TargetKind)(int)t.Kind,
                     Remote = t.Remote,
-                    Mode = j is MirrorJob ? StoreMode.Mirror : StoreMode.TimeTravel,
+                    Mode = ModeOf(j, t),
                 });
             BackupJobStore.Normalize(b);
             return b;
+        }
+
+        /// <summary>Ablageart im Kern: Spiegel-Jobs immer Spiegel; „sichern“ nach der Ablage des Ziels – eine unbekannte nie still als Zeitreise.</summary>
+        static StoreMode ModeOf(TargetJob j, JobTarget t)
+        {
+            if (j is MirrorJob) return StoreMode.Mirror;
+            return t.Store switch
+            {
+                TargetStore.TimeTravel => StoreMode.TimeTravel,
+                TargetStore.Encrypted => StoreMode.Encrypted,
+                _ => throw new NotSupportedException(@"TargetStore " + t.Store),
+            };
         }
 
         /// <summary>
@@ -212,21 +228,25 @@ namespace Aitri.Resilienz
             bool single = targets.Count < job.Targets.Count;
             RunKind kind = options.DryRun ? RunKind.DryRun : options.Full ? RunKind.Full : RunKind.Regular;
 
-            // R4: unbestätigte Ziele eines echten Laufs (Fingerabdruck aus dem Job, wie er diesem Lauf übergeben wurde)
+            // R4: unbestätigte Ziele eines echten Laufs (Fingerabdruck aus dem Job, wie er diesem Lauf übergeben wurde); ein verschlüsseltes Ziel
+            // ohne bestätigtes Notfallblatt läuft auch als Probelauf nicht (er läse das Ziel mit dem Kennwort)
             var prints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var refusedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            // F8: verschlüsselte Ziele gibt dieser Stand dem Kern nie (auch nicht im Probelauf) – sonst sicherte er sie lesbar als Zeitreise
-            var encryptedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var byId = new Dictionary<string, JobTarget>(StringComparer.OrdinalIgnoreCase);
             foreach (JobTarget mt in j.Targets)
             {
                 byId[mt.Id] = mt;
                 prints[mt.Id] = j.Fingerprint(mt);
-                if (!options.DryRun && !j.IsConfirmed(mt)) refusedIds.Add(mt.Id);
-                else if (j is BackupJobDefinition && mt.Store != TargetStore.TimeTravel) encryptedIds.Add(mt.Id);
+                bool sheet = j is BackupJobDefinition && mt.Store == TargetStore.Encrypted;
+                if ((!options.DryRun || sheet) && !j.IsConfirmed(mt)) refusedIds.Add(mt.Id);
             }
+            // verschlüsselte Ziele: restic und Kennwort vor jedem Blick aufs Ziel (Spec 4.3); was fehlt, endet ohne Aufruf des Kerns
+            var stops = new Dictionary<string, RunReport>(StringComparer.OrdinalIgnoreCase);
+            string? password = null;
+            foreach (BackupTarget t in targets)
+                if (t.Mode == StoreMode.Encrypted && !refusedIds.Contains(t.Id) && Ready(job, t, j.Id, ref password) is { } stop) stops[t.Id] = stop;
             // läuft kein Ziel (alle abgelehnt), braucht es die Sperre je Benutzer nicht
-            bool anyRuns = targets.Any(t => !refusedIds.Contains(t.Id) && !encryptedIds.Contains(t.Id));
+            bool anyRuns = targets.Any(t => !refusedIds.Contains(t.Id) && !stops.ContainsKey(t.Id));
 
             string jobDir = _store.DirOf(j.Name);
             IDisposable? runLock;
@@ -312,26 +332,25 @@ namespace Aitri.Resilienz
                         Refuse(t, NotConfirmedText(j, byId[t.Id]), i, targets.Count, print, log, refused, results, progress);
                         continue;
                     }
-                    if (encryptedIds.Contains(t.Id))
-                    {
-                        // ohne Aufruf des Kerns, ohne Verlauf und ausführliches Protokoll: ein Fehler des Ziels
-                        var no = new RunReport { JobId = job.Id, JobName = job.Name, TargetId = t.Id, TargetName = t.Name, Result = BackupResult.Failed };
-                        no.Errors.Add(L.T("Verschlüsselte Ziele lassen sich mit diesem Stand von ai.TRI noch nicht sichern."));
-                        log.Add(t.Name, Step, BackupLog.ResultText(no.Result), Reason(no));
-                        Report(progress, new JobRunProgress(Display(t), i + 1, targets.Count, BackupLog.ResultText(no.Result), 0, 0, null, false));
-                        reports.Add((t, no));
-                        results.Add(ToResult(t, no, null, false, print));
-                        continue;
-                    }
-                    var p = new Progress();
                     RunReport rep;
-                    using (ct.Register(() => p.Cancel = true))
-                    using (new Reporter(progress, p, Display(t), i + 1, targets.Count))
-                        rep = BackupRunner.Run(job, t, o, p, heldLock);
+                    if (stops.TryGetValue(t.Id, out RunReport? stopped))
+                        rep = stopped;   // verschlüsselt ohne restic oder Kennwort: ohne Aufruf des Kerns, sonst wie ein Lauf (Protokoll, Verlauf)
+                    else
+                    {
+                        var p = new Progress();
+                        o.Password = t.Mode == StoreMode.Encrypted ? password : null;
+                        try
+                        {
+                            using (ct.Register(() => p.Cancel = true))
+                            using (new Reporter(progress, p, Display(t), i + 1, targets.Count))
+                                rep = BackupRunner.Run(job, t, o, p, heldLock);
+                        }
+                        finally { o.Password = null; }
+                    }
                     if (rep.Unclaimed)
                     {
-                        // F1: Zielordner ohne Job-Kennung, Lauf ohne Fenster – wie ein unbestätigtes Ziel (nichts geändert, kein Verlauf)
-                        Refuse(t, NotConfirmedText(j, byId[t.Id]), i, targets.Count, print, log, refused, results, progress);
+                        // F1: Zielordner ohne Job-Kennung bzw. Bindung, Lauf ohne Fenster – wie ein unbestätigtes Ziel (nichts geändert, kein Verlauf)
+                        Refuse(t, NotSetUpText(byId[t.Id]), i, targets.Count, print, log, refused, results, progress);
                         continue;
                     }
                     string? detail = null;
@@ -370,6 +389,43 @@ namespace Aitri.Resilienz
                     else SaveStatus(jobDir, start, result, Notice(reports, refused), log);
                 }
                 return result;
+            }
+        }
+
+        /// <summary>
+        /// Vorprüfung eines (bestätigten) verschlüsselten Ziels, ohne restic zu starten: restic vorhanden, dann das Kennwort des Jobs lesbar
+        /// (einmal je Lauf gelesen, in <paramref name="password"/>). null = bereit; sonst der Bericht, mit dem das Ziel endet –
+        /// <see cref="BackupResult.Failed"/> (restic fehlt, Kennwort gerade nicht lesbar: Datei gesperrt, Zugriff verweigert) oder
+        /// <see cref="BackupResult.PasswordMissing"/> (fehlt bzw. auf diesem Rechner nicht lesbar – nie überschrieben).
+        /// </summary>
+        RunReport? Ready(BackupJob job, BackupTarget t, Guid jobId, ref string? password)
+        {
+            RunReport Stop(BackupResult r, string text)
+            {
+                var rep = new RunReport { JobId = job.Id, JobName = job.Name, TargetId = t.Id, TargetName = t.Name, Start = DateTime.Now, Result = r };
+                rep.Errors.Add(text);
+                rep.End = rep.Start;
+                return rep;
+            }
+
+            string restic = BackupPaths.Restic;
+            if (!File.Exists(restic)) return Stop(BackupResult.Failed, L.F("restic fehlt: {0}", restic));
+            if (password != null) return null;
+            if (_secrets == null) return Stop(BackupResult.PasswordMissing, ResticRunner.PasswordMissingText);
+            JobSecret secret;
+            try { secret = _secrets.Read(jobId); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // gerade nicht lesbar ist kein Verlust: kein „Kennwort fehlt“, nichts ersetzt
+                return Stop(BackupResult.Failed, L.F("Das Kennwort des Jobs ließ sich gerade nicht lesen: {0}", e.Message));
+            }
+            switch (secret.State)
+            {
+                case SecretState.Ok when !string.IsNullOrEmpty(secret.Value):
+                    password = secret.Value;
+                    return null;
+                case SecretState.Unreadable: return Stop(BackupResult.PasswordMissing, ResticRunner.PasswordUnreadableText);
+                default: return Stop(BackupResult.PasswordMissing, ResticRunner.PasswordMissingText);
             }
         }
 
@@ -491,6 +547,8 @@ namespace Aitri.Resilienz
                 BackupResult.QuotaFull => TargetOutcome.QuotaFull,
                 BackupResult.Blocked => TargetOutcome.Blocked,
                 BackupResult.AlreadyRunning => TargetOutcome.AlreadyRunning,
+                BackupResult.PasswordMissing => TargetOutcome.PasswordMissing,
+                BackupResult.RepoMismatch => TargetOutcome.RepoMismatch,
                 _ => TargetOutcome.Failed,
             };
         }
@@ -509,6 +567,8 @@ namespace Aitri.Resilienz
             TargetOutcome.QuotaFull => BackupResult.QuotaFull,
             TargetOutcome.Blocked => BackupResult.Blocked,
             TargetOutcome.AlreadyRunning => BackupResult.AlreadyRunning,
+            TargetOutcome.PasswordMissing => BackupResult.PasswordMissing,
+            TargetOutcome.RepoMismatch => BackupResult.RepoMismatch,
             _ => BackupResult.Failed,
         };
 
@@ -534,8 +594,15 @@ namespace Aitri.Resilienz
                 return L.F("Das Ziel „{0}“ ist noch nicht bestätigt. Einmal im Fenster „Spiegeln (Daten verteilen)“ mit „Jetzt ausführen“ starten und den Probelauf bestätigen.", name);
             if (t.Store == TargetStore.Encrypted)
                 return L.F("Das Notfallblatt für das Ziel „{0}“ ist noch nicht bestätigt. Im Fenster „Daten sichern“ das Notfallblatt erzeugen und bestätigen.", name);
-            return L.F("Das Ziel „{0}“ ist noch nicht eingerichtet oder nicht wiedererkannt (z. B. ein anderes Laufwerk mit demselben Buchstaben). Einmal von Hand im Fenster „Daten sichern“ mit „Jetzt ausführen“ starten.", name);
+            return NotSetUpText(t);
         }
+
+        /// <summary>
+        /// Ein Zielordner ohne Kennung bzw. gemerkte Bindung dieses Jobs, den ein Lauf ohne Fenster nicht übernimmt (F1; Zeitreise und
+        /// verschlüsselt), mit dem Weg dorthin.
+        /// </summary>
+        static string NotSetUpText(JobTarget t) =>
+            L.F("Das Ziel „{0}“ ist noch nicht eingerichtet oder nicht wiedererkannt (z. B. ein anderes Laufwerk mit demselben Buchstaben). Einmal von Hand im Fenster „Daten sichern“ mit „Jetzt ausführen“ starten.", TargetJob.DisplayName(t));
 
         /// <summary>Ein abgelehntes Ziel (<see cref="TargetOutcome.NotConfirmed"/>): Zeile im CSV-Protokoll, Meldung, Ergebnis, Fortschritt.</summary>
         void Refuse(BackupTarget t, string why, int i, int count, string print, RunLog log, List<(BackupTarget Target, string Text)> refused,

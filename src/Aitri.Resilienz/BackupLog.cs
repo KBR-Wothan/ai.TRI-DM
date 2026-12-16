@@ -39,6 +39,9 @@ namespace Aitri.Resilienz
             line(L.F("nur online: {0}", r.Online));
             line(L.F("Datenmenge: {0}", Fmt.Size(r.Bytes)));
             if (r.Corrected > 0) line(L.F("am Ziel korrigiert: {0}", r.Corrected));
+            // verschlüsseltes Ziel: der angelegte Stand (Kennung, wie restic sie kurz zeigt) und die Anzahl der Stände
+            if (!string.IsNullOrEmpty(r.Snapshot)) line(L.F("Stand: {0}", r.Snapshot.Length > 8 ? r.Snapshot.Substring(0, 8) : r.Snapshot));
+            if (r.Snapshots > 0) line(L.F("Stände am Ziel: {0}", r.Snapshots));
 
             if (r.Planned.Count > 0)
             {
@@ -84,6 +87,8 @@ namespace Aitri.Resilienz
                 case BackupResult.QuotaFull: return L.T("Speicher voll");
                 case BackupResult.Blocked: return L.T("Vom Unternehmen gesperrt");
                 case BackupResult.AlreadyRunning: return L.T("Lauf läuft bereits");
+                case BackupResult.PasswordMissing: return L.T("Kennwort fehlt oder passt nicht");
+                case BackupResult.RepoMismatch: return L.T("Sicherung am Ziel fehlt oder ist eine andere");
                 default: return L.T("Fehlgeschlagen");
             }
         }
@@ -104,7 +109,13 @@ namespace Aitri.Resilienz
         public static string WriteTarget(RunReport r, BackupTarget t)
         {
             // nur Zeitreise: ein Spiegel bleibt eine genaue Kopie, und an ein verschlüsseltes Ziel kommt nie etwas Lesbares (F8)
-            if (t.Mode != StoreMode.TimeTravel) return null;
+            switch (t.Mode)
+            {
+                case StoreMode.Mirror: return null;
+                case StoreMode.Encrypted: return null;
+                case StoreMode.TimeTravel: break;
+                default: throw new NotSupportedException(@"StoreMode " + t.Mode);
+            }
             if (r.DryRun || r.Cancelled || string.IsNullOrEmpty(r.Stamp) || !TargetUsable(r.Result)) return null;
             var fs = new TargetFs(t, Rclone.For(t));
             const string dir = TargetLayout.Meta + "/" + TargetLayout.Logs;
@@ -124,13 +135,17 @@ namespace Aitri.Resilienz
 
         /// <summary>
         /// Meldung „Ziel voll“ für ein lokales oder Netz-Ziel (U17): bei Zeitreise mit dem Hinweis, dass ältere Fassungen in „versionen“ liegen
-        /// und sich dort von Hand löschen lassen; sonst nur der erste Satz.
+        /// und sich dort von Hand löschen lassen; sonst (Spiegel, verschlüsselt) nur der erste Satz.
         /// </summary>
         public static string TargetFullText(StoreMode mode)
         {
-            return mode == StoreMode.TimeTravel
-                ? L.T("Am Ziel ist kein Platz mehr frei. Ältere Fassungen liegen in „versionen“ und lassen sich dort von Hand löschen.")
-                : L.T("Am Ziel ist kein Platz mehr frei.");
+            switch (mode)
+            {
+                case StoreMode.TimeTravel: return L.T("Am Ziel ist kein Platz mehr frei. Ältere Fassungen liegen in „versionen“ und lassen sich dort von Hand löschen.");
+                case StoreMode.Mirror:
+                case StoreMode.Encrypted: return L.T("Am Ziel ist kein Platz mehr frei.");
+                default: throw new NotSupportedException(@"StoreMode " + mode);
+            }
         }
 
         static bool TargetUsable(BackupResult res)
@@ -142,7 +157,9 @@ namespace Aitri.Resilienz
                 case BackupResult.AuthMissing:
                 case BackupResult.QuotaFull:
                 case BackupResult.Blocked:
-                case BackupResult.AlreadyRunning: return false;
+                case BackupResult.AlreadyRunning:
+                case BackupResult.PasswordMissing:
+                case BackupResult.RepoMismatch: return false;
                 default: return true;
             }
         }
@@ -175,7 +192,7 @@ namespace Aitri.Resilienz
 
     /// <summary>
     /// Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1] für Aufträge alter Art (jobs.json). Rückgabe 0 / 3 / 4 / 5 /
-    /// 13-19 (siehe ExitCode). Einen Zielordner ohne Job-Kennung übernimmt dieser Weg nie (F1, ohne Fenster). Spiegelziele haben hier keine Erstlauf-Bestätigung (R4): Ein echter Lauf lehnt sie ab (19), ein Probelauf geht.
+    /// 13-21 (siehe ExitCode). Einen Zielordner ohne Job-Kennung übernimmt dieser Weg nie (F1, ohne Fenster). Spiegelziele haben hier keine Erstlauf-Bestätigung (R4): Ein echter Lauf lehnt sie ab (19), ein Probelauf geht.
     /// </summary>
     public static class BackupCli
     {
@@ -262,19 +279,21 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>
-        /// Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 19 &gt; 14 &gt; 15 &gt; 13 &gt; 0 – 19, wenn ein Ziel nicht bestätigt war
+        /// Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 20 &gt; 21 &gt; 19 &gt; 14 &gt; 15 &gt; 13 &gt; 0 – 19, wenn ein Ziel nicht bestätigt war
         /// (<paramref name="notConfirmed"/>, R4).
         /// </summary>
         public static int ExitCode(IEnumerable<BackupResult> results, bool notConfirmed)
         {
             int code = ExitCode(results);
-            return notConfirmed && code != 16 && code != 17 && code != 18 ? 19 : code;
+            return notConfirmed && code is not (16 or 17 or 18 or 20 or 21) ? 19 : code;
         }
 
-        /// <summary>Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 14 &gt; 15 &gt; 13 &gt; 0.</summary>
+        /// <summary>Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 20 &gt; 21 &gt; 14 &gt; 15 &gt; 13 &gt; 0 (20 Kennwort fehlt, ist nicht lesbar
+        /// oder passt nicht; 21 Sicherung am Ziel fehlt oder ist eine andere – nur verschlüsselte Ziele).</summary>
         public static int ExitCode(IEnumerable<BackupResult> results)
         {
             bool auth = false, quota = false, blocked = false, unreach = false, running = false, other = false;
+            bool password = false, repo = false;
             foreach (var r in results)
                 switch (r)
                 {
@@ -285,11 +304,15 @@ namespace Aitri.Resilienz
                     case BackupResult.Blocked: blocked = true; break;
                     case BackupResult.TargetUnreachable: unreach = true; break;
                     case BackupResult.AlreadyRunning: running = true; break;
+                    case BackupResult.PasswordMissing: password = true; break;
+                    case BackupResult.RepoMismatch: repo = true; break;
                     default: other = true; break;
                 }
             if (auth) return 16;
             if (quota) return 17;
             if (blocked) return 18;
+            if (password) return 20;
+            if (repo) return 21;
             if (unreach) return 14;
             if (running) return 15;
             return other ? 13 : 0;

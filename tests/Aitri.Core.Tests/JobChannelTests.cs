@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Testing;
@@ -285,6 +286,26 @@ namespace Aitri.Core.Tests
             await FakeJobRunner.Until(() => stolen.Count >= 10);
             Assert.DoesNotContain(true, stolen);
             Assert.True(await JobChannelClient.TryPingAsync(pipe, Ct));
+        }
+
+        /// <summary>
+        /// Die Ergebnisse verschlüsselter Ziele (Stand 8) gehen über den Kanal und kommen unverändert zurück: Kennwort fehlt und Sicherung am Ziel
+        /// fehlt oder ist eine andere – nicht als „unbekannt“ verworfen.
+        /// </summary>
+        [Fact]
+        public void Channel_NewOutcomes_RoundTrip()
+        {
+            TargetResult[] targets =
+            [
+                new("t1", "Tresor", TargetOutcome.PasswordMissing, 0, 0, 0, 0, 0, "Kennwort fehlt", null),
+                new("t2", "Cloud", TargetOutcome.RepoMismatch, 0, 0, 0, 0, 0, "andere Sicherung", null),
+            ];
+            var sent = new RunResult(RunOutcome.Failed, 0, 0, 0, 2, 0, 0, 0, null, "Zusammenfassung", null, Targets: targets);
+            using JsonDocument doc = JsonDocument.Parse(JobChannelProtocol.OkLine(sent));
+            RunResult? back = JobChannelProtocol.ReadResult(doc.RootElement.GetProperty("result"));
+            Assert.NotNull(back);
+            Assert.Equal(targets, back!.Targets!);
+            Assert.Equal([TargetOutcome.PasswordMissing, TargetOutcome.RepoMismatch], back.Targets!.Select(t => t.Outcome));
         }
 
         /// <summary>

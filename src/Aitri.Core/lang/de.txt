@@ -4883,7 +4883,6 @@
 5046	Im Zielordner liegt eine verschlüsselte Sicherung (restic) – bitte einen eigenen Zielordner wählen.
 5047	Der Zielordner ist noch nicht für diesen Job eingerichtet – ein Lauf ohne Fenster übernimmt keinen Ordner.
 5048	„{0}“ ist kein Job zum Sichern.
-5049	Verschlüsselte Ziele lassen sich mit diesem Stand von ai.TRI noch nicht sichern.
 5050	Protokoll am Ziel nicht geschrieben
 5051	Das Notfallblatt für das Ziel „{0}“ ist noch nicht bestätigt. Im Fenster „Daten sichern“ das Notfallblatt erzeugen und bestätigen.
 5052	Das Ziel „{0}“ ist noch nicht eingerichtet oder nicht wiedererkannt (z. B. ein anderes Laufwerk mit demselben Buchstaben). Einmal von Hand im Fenster „Daten sichern“ mit „Jetzt ausführen“ starten.
@@ -4910,3 +4909,31 @@
 5073	Der neue Schlüssel wurde nicht gefunden.
 5074	Der Schlüssel der Sicherung wurde nicht gefunden.
 5075	restic meldet einen Fehler ({0}): {1}
+5076	Stand: {0}
+5077	Stände am Ziel: {0}
+5078	Kennwort fehlt oder passt nicht
+5079	Sicherung am Ziel fehlt oder ist eine andere
+5080	In der verschlüsselten Sicherung fehlen seine Dateien ab dem nächsten Stand; die älteren Stände enthalten sie weiter.
+5081	Das gespeicherte Kennwort passt nicht zur verschlüsselten Sicherung am Ziel. Im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5082	Das Kennwort des Jobs fehlt auf diesem Rechner. Im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5083	Das Kennwort des Jobs ist auf diesem Rechner nicht lesbar (anderer Benutzer oder Rechner). Im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5084	Bitte in einer Minute erneut versuchen.
+5085	Am Ziel fehlt die verschlüsselte Sicherung dieses Jobs, oder dort liegt eine andere. Es wird keine neue angelegt.
+5086	Die verschlüsselte Sicherung am Ziel enthält Stände mehrerer Jobs, und dieses Ziel hat sich nicht gemerkt, welche zu ihm gehören. Bitte das Ziel entfernen und die vorhandene Sicherung neu verbinden; dabei lässt sich wählen, welche Stände fortgesetzt werden.
+5087	Quelle nicht erreichbar: {0}. Ein verschlüsselter Stand muss vollständig sein – die Quelle wieder erreichbar machen oder in einen eigenen Job legen.
+5088	Prüfe die verschlüsselte Sicherung am Ziel …
+5089	{0} Dateien sind nur online vorhanden und fehlen in diesem Stand. Ältere Stände enthalten sie weiter, soweit sie früher gesichert wurden.
+5090	Keine Dateien zu sichern – es wurde kein Stand angelegt.
+5091	Einige Dateien konnten nicht gelesen werden; welche, ließ sich nicht zuordnen. Der nächste Lauf versucht es erneut.
+5092	Die Anzahl der Stände am Ziel ist nicht abrufbar: {0}
+5093	Die Anzahl der Stände ließ sich nicht speichern: {0}
+5094	Das Ziel ist noch nicht eingerichtet oder nicht wiedererkannt – ein Lauf ohne Fenster legt dort keine Sicherung an.
+5095	Lege die verschlüsselte Sicherung am Ziel an …
+5096	Der Schlüssel des alten Kennworts wurde nicht entfernt, der nächste Lauf versucht es erneut: {0}
+5097	Entferne den Schlüssel des alten Kennworts …
+5098	Der Schlüssel des alten Kennworts ist entfernt, der lokale Stand ließ sich aber nicht anpassen: {0}
+5099	Verschlüssele und übertrage Dateien …
+5100	Die Sicherung am Ziel ist gesperrt – neuer Versuch …
+5101	Datei nicht gesichert – restic kann Namen mit Leerzeichen oder Punkt am Ende nicht lesen: {0}
+5102	Datei nicht gesichert: {0}
+5103	Das Kennwort des Jobs ließ sich gerade nicht lesen: {0}
