@@ -68,6 +68,7 @@ namespace Aitri.Tests
         public Task OpenMirrorAsync(bool newJob = false) => Done(nameof(OpenMirrorAsync));
         public Task OpenBackupAsync(bool newJob = false) => Done(nameof(OpenBackupAsync) + (newJob ? ":neu" : ""));
         public Task OpenRestoreAsync() => Done(nameof(OpenRestoreAsync));
+        public Task ImportLegacyAsync() => Done(nameof(ImportLegacyAsync));
         public Task<string?> PickJobAsync(IReadOnlyList<string> jobNames) => None<string>(nameof(PickJobAsync));
         public Task<bool> AuthorizeSendAsync(InboxJob job) { Calls.Add(nameof(AuthorizeSendAsync)); return Task.FromResult(false); }
         public Task<T> RunCancelableAsync<T>(string busyText, Func<System.Threading.CancellationToken, Task<T>> work)

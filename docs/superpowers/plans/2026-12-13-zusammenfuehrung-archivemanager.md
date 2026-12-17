@@ -83,7 +83,7 @@ Prüfzeit des Autors unter Windows. Größen: S ≈ 1 Block, M ≈ 2–3, L ≈ 
   in ai.TRI-DM zusammenführen (`--allow-unrelated-histories`), statt Dateien nur zu kopieren. Dann bleibt `git blame`/`log` für
   jede Zeile erhalten (nach dem Verschieben in neue Projekte mit `git log --follow`; Herkunft zusätzlich per Tag `archivemanager-v1.8.2`). 
 - Ordner im neuen Repo: `legacy/ArchiveManager/` (unveränderter Stand, wird nicht gebaut) als Quelle für die folgenden Schritte;
-  er wird mit U6 gelöscht.
+  er wird mit U6 gelöscht (geschehen mit 0.8.0; die Geschichte bleibt über die Tags `archivemanager-*`).
 
 ### U1a – Kern als Bibliothek übernehmen (S) – erledigt 2026-12-13
 **Geändert bei der Umsetzung:** Ein Probe-Build zeigte, dass die 32 oberflächenfreien Dateien des ArchiveManagers (beide Kerne samt
@@ -231,14 +231,25 @@ dann ein normaler Lauf; die Liste zeigt einen wartenden Abgleich. Kommandozeile 
 Zustand (Probelauf ohne Zustand); andere Namen gehen an `BackupCli` (jobs.json, `data=`). Rückgabewerte wie im ArchiveManager.
 Prüfliste `docs/Pruefliste-Verteilen.md`. U4 ist damit funktional fertig; offen nur die Windows-Prüfungen.
 
-### U5 – „Resilienz › Sichern“ (M)
+### U5 – „Resilienz › Sichern“ (M) – erledigt (0.8.0)
+**Erledigt mit 0.8.0 (Stand 8, `docs/superpowers/specs/2026-12-16-stand-8-sichern-design.md`):** Job-Art `sichern` auf der gemeinsamen
+Basis `TargetJob` (Fenster „Resilienz › Daten sichern“, derselbe Job-Dialog wie Spiegeln); je Ziel Zeitreise (aktueller Stand plus
+`versionen`) oder verschlüsselt mit restic samt Notfallblatt, „Kennwort ändern …“ und „Wiederherstellen …“; Zielvergleich als Tab mit
+„Kopie holen“ (F5); Sichern nach Zeitplan und beim Anstecken des Laufwerks; `--cli job` für Spiegeln und Sichern (`jobs.json` wird
+nicht mehr gelesen). Prüfliste `docs/Pruefliste-Sichern.md`. Ursprünglicher Plan:
 - Sichern mit Zeitreise als weitere `JobDefinition`-Art (`sichern`) auf Basis von U4 (Ziele, Konten, Auftragsliste sind schon da).
 - **Vergleichsansicht** Quelle ↔ Ziel als Tab im Bereich „Dateien“ (Konzept 5.2a), `TargetCompare` als Kern, vorhandene `CompareView`
   als Darstellung; „Kopie holen“ = F5.
 - **Neu, war im ArchiveManager offen:** Sicherung nach Zeitplan (kommt aus dem Job-Modell) und beim Anstecken eines Laufwerks.
 - Prüfliste `docs/Pruefliste-Sichern.md`.
 
-### U6 – Übernahme und Ablösung (S)
+### U6 – Übernahme und Ablösung (S) – erledigt (0.8.0)
+**Erledigt mit 0.8.0:** Befehl `resilienz.importLegacy` „Aus dem CSS ArchiveManager übernehmen …“ (nur Befehlspalette, Bereich
+Resilienz): fragt nach der `CSS ArchiveManager.ini`, übernimmt die eigenen Abkürzungen (nicht ab Werk, nicht ausgeschaltet, mit Kurzform)
+als Begriffe nach Einstellungen → Benennung, wenn die Langform dort fehlt, und kopiert den Ideenspeicher aus
+`%LOCALAPPDATA%\CSS ArchiveManager\Woerter` nach `Pruefen\Woerter` im Einstellungsort (vorhandene Dateien bleiben). Originale bleiben
+unverändert, Wiederholen schadet nicht. `legacy/ArchiveManager/` ist gelöscht (Geschichte über die Tags `archivemanager-*`); Konzept
+5.9 und 6 sind auf „erledigt“ gesetzt. Ursprünglicher Plan:
 - Der ArchiveManager wird **nicht produktiv genutzt** (Autor, 2026-12-13): kein Parallelbetrieb, keine Übernahme von Aufträgen, Ständen
   oder Verläufen. Optional und klein: einmalig die **Abkürzungsliste** aus `CSS ArchiveManager.ini` (Pfad abfragen) und den
   **Ideenspeicher** aus `%LOCALAPPDATA%\CSS ArchiveManager\Woerter` einlesen, falls dort etwas Gepflegtes liegt.
@@ -296,6 +307,8 @@ Eigene Vorschläge:
    Sichern prüfen – es ist besser (Dedup, Kompression), aber ein zweites Werkzeug und nicht dateiweise lesbar. Empfehlung: zuerst
    rclone `crypt`, restic später, wenn Speicherplatz drückt. Pflicht dazu: **Notfallblatt** (Kennwort, Wiederherstellungsweg),
    sonst ist eine verschlüsselte Sicherung bei Verlust des Rechners wertlos.
+   > **Korrektur (0.8.0): gilt nicht** – Verschlüsselung nur für Sichern, mit restic (Stand 8, S3); Spiegel-Ziele lassen sich nicht
+   > verschlüsseln. Das Notfallblatt gehört dazu (Spec `docs/superpowers/specs/2026-12-16-stand-8-sichern-design.md`).
 2. **Prüfen gehört in beide Richtungen:** nicht nur Quellen auditieren, sondern **Sicherungen regelmäßig prüfen** (rclone `check`
    bzw. `cryptcheck`, Stichproben mit Prüfsumme, „letzte erfolgreiche Wiederherstellungsprobe“). Ein Backup ohne Probe-Restore ist
    eine Vermutung – als Job-Art „Sicherung prüfen“ mit Zeitplan, Ergebnis in „Ziele & Aufgaben“ als Aufgabe bei Abweichung.

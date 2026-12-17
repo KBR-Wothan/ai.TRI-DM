@@ -56,7 +56,7 @@ Im Repository liegen in `docs/superpowers/`:
 - [Bauplan Stand 4](docs/superpowers/plans/2026-12-11-aitri-stand-4.md)
 - [Bauplan Stand 5](docs/superpowers/plans/2026-12-13-aitri-stand-5.md)
 
-Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen CSS ArchiveManager, der danach in ai.TRI aufgeht. Sein Quelltext samt Git-Geschichte liegt seit 2026-12-13 unter `legacy/ArchiveManager/` (wird nicht gebaut); Ablauf siehe `docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md`.
+Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen CSS ArchiveManager, der danach in ai.TRI aufgeht. Sein Quelltext lag von 2026-12-13 bis zur Ablösung mit 0.8.0 unter `legacy/ArchiveManager/`; die Git-Geschichte bleibt über die Tags `archivemanager-*`. Ablauf siehe `docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md`.
 
 ## Technik
 
@@ -227,7 +227,7 @@ Infobereich, `--job`, `--cli job`) **lässt unbestätigte Ziele aus** und meldet
 die Liste im Fenster zeigt „nicht bestätigt“ mit dem Grund (neues Ziel bzw. Ort oder Quellen geändert). Ein Probelauf braucht keine
 Bestätigung und bestätigt nichts. Rückgabewerte: Bei `--job` ergibt „alle Ziele unbestätigt“ 2, „ein Teil unbestätigt“ 1; bei
 `--cli job` gibt es den neuen Wert **19** („Ziel nicht bestätigt“, Vorrang 16 > 17 > 18 > 19 > 14 > 15 > 13 > 0); ein Spiegelziel aus
-einer alten `jobs.json` des ArchiveManagers lässt sich nicht bestätigen und läuft über `--cli job` nur noch als Probelauf (sonst 19). Der
+einer alten `jobs.json` des ArchiveManagers lässt sich nicht bestätigen und läuft über `--cli job` nur noch als Probelauf (sonst 19). (Seit 0.8.0 liest `--cli job` keine `jobs.json` mehr – nur noch Jobs „Spiegeln“ und „Daten sichern“; siehe *Version 0.8.0*.) Der
 Job-Editor zeigt je Ziel „bestätigt“ bzw. „nicht bestätigt“ und lehnt zwei Ziele mit derselben Kennung oder demselben Namen ab; ein von
 Hand so bearbeiteter Job läuft gar nicht (ungültig, `--job` 2). **Wichtig beim Update:** Spiegel-Jobs aus Version 0.7.0 sind
 noch nicht bestätigt – jedes Ziel braucht **einmal** „Jetzt ausführen“ und die Bestätigung, sonst lassen geplante Läufe es aus.

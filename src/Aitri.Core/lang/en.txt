@@ -4486,3 +4486,13 @@
 5393	data= is no longer evaluated; the settings location applies.
 5394	Jobs from jobs.json (CSS ArchiveManager) are no longer read; please create them again as a “Back up data” job.
 5395	“{0}” is not a mirror or backup job – use: ai.TRI.exe --job \"{0}\"
+5396	Importing from CSS ArchiveManager is only available on Windows.
+5397	Nothing can be imported here: the settings location is not writable.
+5398	The CSS ArchiveManager settings could not be read: {0}
+5399	{0} abbreviations imported, {1} already present; the idea store could not be copied: {2}
+5400	{0} abbreviations imported, {1} already present; {2} idea store files imported, {3} already present.
+5401	CSS ArchiveManager settings
+5402	Choose CSS ArchiveManager.ini
+5404	Import from CSS ArchiveManager …
+5405	archivemanager css import take over abbreviations terms idea store words old legacy
+5406	The file “{0}” does not exist.

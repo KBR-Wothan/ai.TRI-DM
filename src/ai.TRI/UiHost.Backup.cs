@@ -41,6 +41,97 @@ namespace Aitri
             await new RestoreDialog(host).ShowDialog<bool>(owner);
         }
 
+        /// <summary>Für Tests: liefert den Pfad der ini statt des Dateidialogs (null = abgebrochen).</summary>
+        internal Func<Task<string?>>? PickLegacyIni { get; set; }
+
+        /// <summary>Für Tests: Ideenspeicher des ArchiveManagers statt <see cref="LegacyImport.DefaultIdeasDir"/>.</summary>
+        internal string? LegacyIdeasDir { get; set; }
+
+        /// <summary>
+        /// <c>resilienz.importLegacy</c> (U6, Spec 4.14): Dateiwahl der <c>CSS ArchiveManager.ini</c>; ihre eigenen Abkürzungen kommen als Begriffe nach
+        /// Einstellungen → Benennung, wenn die Langform dort noch fehlt (gespeichert wie in <see cref="CheckTermsAsync"/>), der Ideenspeicher
+        /// des ArchiveManagers wird nach <c>Pruefen\Woerter</c> kopiert (vorhandene Dateien bleiben). Lesen und Kopieren im Hintergrund; die
+        /// Originale bleiben unverändert, Wiederholen schadet nicht. Meldung mit den Anzahlen.
+        /// </summary>
+        public async Task ImportLegacyAsync()
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                Notify(L.T("Die Übernahme aus dem CSS ArchiveManager gibt es nur unter Windows."), error: true);
+                return;
+            }
+            if (Resilienz.Settings.ReadOnly || !_rt.Store.Place.CanSave)
+            {
+                Notify(L.T("Hier lässt sich nichts übernehmen: Der Einstellungsort ist nicht beschreibbar."), error: true);
+                return;
+            }
+            string? ini = PickLegacyIni != null ? await PickLegacyIni() : await PickLegacyIniAsync();
+            if (ini == null) return;
+            string ideasFrom = LegacyIdeasDir ?? LegacyImport.DefaultIdeasDir();
+            string ideasTo = Path.Combine(ResilienzPaths.Check, @"Woerter");
+            IReadOnlyList<KeyValuePair<string, string>> abbreviations;
+            Task<(int Copied, int Kept)> ideas;
+            try { abbreviations = await Task.Run(() => LegacyImport.ReadAbbreviations(ini)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Notify(L.F("Die Einstellungen des CSS ArchiveManagers ließen sich nicht lesen: {0}", e.Message), error: true);
+                return;
+            }
+            ideas = Task.Run(() => LegacyImport.CopyIdeas(ideasFrom, ideasTo));
+
+            var naming = new NamingStore(_rt.Store);
+            var (_, senders) = await LoadNamingAsync(naming);
+            SenderList before = senders.Clone();
+            int added = 0, existing = 0;
+            foreach (KeyValuePair<string, string> a in abbreviations)
+            {
+                if (senders.Contains(a.Key))
+                {
+                    existing++;
+                    continue;
+                }
+                try
+                {
+                    senders.Add(a.Key, a.Value, term: true);
+                    added++;
+                }
+                catch (ArgumentException e) { AppLog.Warn(@"Übernahme ArchiveManager: Abkürzung ausgelassen: " + e.Message); }   // in Benennung nicht zulässig
+            }
+            if (added > 0)
+            {
+                SenderList edited = senders;
+                _namingSaved = _rt.Saver.SaveAsync(NamingStore.FileName, () => naming.SaveSenders(edited, before));
+                await _namingSaved;
+            }
+
+            (int copied, int kept) result;
+            try { result = await ideas; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Notify(L.F("{0} Abkürzungen übernommen, {1} schon vorhanden; der Ideenspeicher ließ sich nicht kopieren: {2}", added, existing, e.Message), error: true);
+                return;
+            }
+            Notify(L.F("{0} Abkürzungen übernommen, {1} schon vorhanden; {2} Dateien des Ideenspeichers übernommen, {3} schon vorhanden.",
+                added, existing, result.copied, result.kept));
+        }
+
+        /// <summary>Dateidialog des Systems für die ini des ArchiveManagers; liefert ihren lokalen Pfad (sonst null, mit Hinweis).</summary>
+        async Task<string?> PickLegacyIniAsync()
+        {
+            var ini = new FilePickerFileType(L.T("Einstellungen des CSS ArchiveManagers")) { Patterns = [@"*.ini"] };
+            IStorageFile? file = (await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = L.T("CSS ArchiveManager.ini wählen"), AllowMultiple = false, FileTypeFilter = [ini, FilePickerFileTypes.All],
+            })).FirstOrDefault();
+            if (file == null) return null;
+            using (file)
+            {
+                string? path = file.TryGetLocalPath();
+                if (path == null) Notify(L.T("Nur Dateien mit einem lokalen Pfad lassen sich verwenden."), true);
+                return path;
+            }
+        }
+
         /// <summary>
         /// Die Verschlüsselung für das Fenster „Daten sichern“ (Spec 4.5–4.8) über den Sicherungskern: restic (<see cref="ResticRepo"/>),
         /// Notfallblatt (<see cref="EmergencySheet"/>), Kennwortwechsel (<see cref="PasswordChange"/>) und das Kennwort je Job

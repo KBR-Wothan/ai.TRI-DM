@@ -338,6 +338,12 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        public Task ImportLegacyAsync()
+        {
+            Calls.Add(nameof(ImportLegacyAsync));
+            return Task.CompletedTask;
+        }
+
         public Task OpenTasksAsync()
         {
             Calls.Add(nameof(OpenTasksAsync));

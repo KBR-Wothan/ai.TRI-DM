@@ -570,5 +570,128 @@ namespace Aitri.Tests
             Assert.Contains("bleibt am alten Ort", d.Options.Effects.Text);
             d.Close();
         }
+
+        // ---------- U6: Übernahme aus dem CSS ArchiveManager (Spec 4.14) ----------
+
+        static string MessageOf(Window w) => w.FindControl<TextBlock>("MessageText")!.Text ?? "";
+
+        /// <summary>
+        /// Eine ArchiveManager-Installation zum Übernehmen unter <paramref name="env"/>: ini mit drei eigenen Abkürzungen (eine davon schon in
+        /// Benennung), einer ab Werk und einer ausgeschalteten; Ideenspeicher mit zwei Dateien (eine davon gibt es am Ziel schon).
+        /// </summary>
+        static (string Ini, string Ideas) Legacy(TestEnv env)
+        {
+            string dir = Directory.CreateDirectory(Path.Combine(env.Root, "archivemanager")).FullName;
+            string ini = Path.Combine(dir, "CSS ArchiveManager.ini");
+            File.WriteAllText(ini, "Sprache=de\r\nAbkuerzungen=Auftragsbestätigung=AB|Mietvertrag=MV|Versicherungsschein=VS|Lieferschein=LS|Nebenkostenabrechnung=NKA\r\n"
+                + "AbkuerzungenAus=Lieferschein\r\nAbkuerzungenGespeichert=1\r\n", new System.Text.UTF8Encoding(true));
+            string ideas = Directory.CreateDirectory(Path.Combine(dir, "Woerter")).FullName;
+            File.WriteAllText(Path.Combine(ideas, "eins.words"), "alt eins");
+            File.WriteAllText(Path.Combine(ideas, "zwei.words"), "alt zwei");
+            return (ini, ideas);
+        }
+
+        static MainWindow StartWithNaming(TestEnv env, AppRuntime rt)
+        {
+            MainWindow main = App.CreateMainWindow(rt);
+            main.Show();
+            Pump.Until(() => rt.StartupTime > TimeSpan.Zero);
+            return main;
+        }
+
+        static IReadOnlyList<(string Long, string Short)> Terms(TestEnv env, AppRuntime rt)
+        {
+            Pump.Until(() => rt.Saver.Pending == 0);
+            return new NamingStore(env.Store).Load().Senders.Terms;
+        }
+
+        [AvaloniaFact]
+        public void ImportLegacy_AddsTermsToNaming_Message()
+        {
+            using var env = new TestEnv();
+            var before = new SenderList();
+            before.Add("Mietvertrag", "MVtr", term: true);
+            before.Add("Stadtwerke Musterstadt", "SWM");
+            new NamingStore(env.Store).Save(new NamingProfile(), before);
+            (string ini, string ideas) = Legacy(env);
+            AppRuntime rt = env.Start();
+            MainWindow main = StartWithNaming(env, rt);
+            string woerter = Path.Combine(Resilienz.ResilienzPaths.Check, "Woerter");
+            Directory.CreateDirectory(woerter);
+            File.WriteAllText(Path.Combine(woerter, "zwei.words"), "neu zwei");
+            byte[] iniBytes = File.ReadAllBytes(ini);
+            int picks = 0;
+            main.Host.PickLegacyIni = () => { picks++; return Task.FromResult<string?>(ini); };
+            main.Host.LegacyIdeasDir = ideas;
+
+            Assert.True(rt.Commands.CanExecute("resilienz.importLegacy", main.NewContext()));
+            _ = rt.Commands.ExecuteAsync("resilienz.importLegacy", main.NewContext());
+            Pump.Until(() => MessageOf(main).Contains("Abkürzungen übernommen"));
+            Assert.Equal("2 Abkürzungen übernommen, 1 schon vorhanden; 1 Dateien des Ideenspeichers übernommen, 1 schon vorhanden.", MessageOf(main));
+            Assert.Equal(1, picks);
+
+            IReadOnlyList<(string Long, string Short)> terms = Terms(env, rt);
+            // vorhandene Langform bleibt mit ihrer Kurzform; neu als Begriffe: die eigenen, nicht die ab Werk und nicht die ausgeschaltete
+            Assert.Contains(("Mietvertrag", "MVtr"), terms);
+            Assert.Contains(("Versicherungsschein", "VS"), terms);
+            Assert.Contains(("Nebenkostenabrechnung", "NKA"), terms);
+            Assert.DoesNotContain(terms, t => t.Long is "Auftragsbestätigung" or "Lieferschein");
+            Assert.Equal("SWM", new NamingStore(env.Store).Load().Senders.ShortFor("Stadtwerke Musterstadt"));
+            // Ideenspeicher: fehlende Datei kopiert, vorhandene bleibt; Originale unverändert
+            Assert.Equal("alt eins", File.ReadAllText(Path.Combine(woerter, "eins.words")));
+            Assert.Equal("neu zwei", File.ReadAllText(Path.Combine(woerter, "zwei.words")));
+            Assert.Equal("alt zwei", File.ReadAllText(Path.Combine(ideas, "zwei.words")));
+            Assert.Equal(iniBytes, File.ReadAllBytes(ini));
+        }
+
+        [AvaloniaFact]
+        public void ImportLegacy_Repeat_AddsNothing()
+        {
+            using var env = new TestEnv();
+            (string ini, string ideas) = Legacy(env);
+            AppRuntime rt = env.Start();
+            MainWindow main = StartWithNaming(env, rt);
+            string? picked = ini;
+            main.Host.PickLegacyIni = () => Task.FromResult(picked);
+            main.Host.LegacyIdeasDir = ideas;
+
+            _ = rt.Commands.ExecuteAsync("resilienz.importLegacy", main.NewContext());
+            Pump.Until(() => MessageOf(main).Contains("Abkürzungen übernommen"));
+            Assert.Equal("3 Abkürzungen übernommen, 0 schon vorhanden; 2 Dateien des Ideenspeichers übernommen, 0 schon vorhanden.", MessageOf(main));
+            IReadOnlyList<(string Long, string Short)> first = Terms(env, rt);
+
+            _ = rt.Commands.ExecuteAsync("resilienz.importLegacy", main.NewContext());
+            Pump.Until(() => MessageOf(main).StartsWith("0 Abkürzungen"));
+            Assert.Equal("0 Abkürzungen übernommen, 3 schon vorhanden; 0 Dateien des Ideenspeichers übernommen, 2 schon vorhanden.", MessageOf(main));
+            Assert.Equal(first, Terms(env, rt));
+
+            // abgebrochene Dateiwahl: nichts geschieht; fehlende ini: Meldung mit dem Pfad, nichts übernommen
+            picked = null;
+            Task<bool> none = rt.Commands.ExecuteAsync("resilienz.importLegacy", main.NewContext());
+            Pump.Until(() => none.IsCompleted);
+            Assert.StartsWith("0 Abkürzungen", MessageOf(main));
+            picked = Path.Combine(env.Root, "fehlt", "CSS ArchiveManager.ini");
+            _ = rt.Commands.ExecuteAsync("resilienz.importLegacy", main.NewContext());
+            Pump.Until(() => MessageOf(main).Contains(picked));
+            Assert.Equal(first, Terms(env, rt));
+        }
+
+        [AvaloniaFact]
+        public void ImportLegacyCommand_PaletteOnly_Resilienz()
+        {
+            var r = new CommandRegistry();
+            BackupCommands.Register(r);
+            CommandDef import = r.All.Single(x => x.Id == "resilienz.importLegacy");
+            Assert.Equal(("Aus dem CSS ArchiveManager übernehmen …", "Resilienz"), (import.Name, import.Category));
+            var ui = new FakeUiHost();
+            var services = new AppServices { Visits = new VisitStore(), Favorites = new Favorites(), Keys = KeyMap.FromTemplate("commander") };
+            var c = new CommandContext { Ws = null!, Platform = new FakePlatform(), Ui = ui, Services = services };
+            Assert.True(r.CanExecute("resilienz.importLegacy", c));   // braucht keine Jobs
+            Task<bool> run = r.ExecuteAsync("resilienz.importLegacy", c);
+            Pump.Until(() => run.IsCompleted);
+            Assert.Equal(["ImportLegacyAsync"], ui.Calls);
+            // nur in der Befehlspalette, nicht im Menü
+            Assert.DoesNotContain(MainWindow.MenuBarMenus.SelectMany(a => a.Items), x => x.CommandId == "resilienz.importLegacy");
+        }
     }
 }

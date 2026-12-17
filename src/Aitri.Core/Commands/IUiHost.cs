@@ -288,6 +288,12 @@ namespace Aitri
         /// <summary>„Resilienz › Wiederherstellen …“ (Spec 4.9): Stand eines verschlüsselten Ziels wählen und in einen neuen oder leeren Ordner holen.</summary>
         Task OpenRestoreAsync();
 
+        /// <summary>
+        /// „Resilienz › Aus dem CSS ArchiveManager übernehmen …“ (U6, Spec 4.14): fragt nach der <c>CSS ArchiveManager.ini</c>, übernimmt die eigenen
+        /// Abkürzungen als Begriffe nach Einstellungen → Benennung und kopiert den Ideenspeicher; Originale bleiben unverändert, Wiederholen schadet nicht.
+        /// </summary>
+        Task ImportLegacyAsync();
+
         /// <summary>Wahl eines Jobs, wenn es mehrere gibt (Befehle des Belegeingangs); liefert den gewählten Namen, null = abgebrochen.</summary>
         Task<string?> PickJobAsync(IReadOnlyList<string> jobNames);
 

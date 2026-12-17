@@ -5206,3 +5206,15 @@
 5393	data= wird nicht mehr ausgewertet; es gilt der Einstellungsort.
 5394	Aufträge aus jobs.json (CSS ArchiveManager) werden nicht mehr gelesen; bitte als Job „Daten sichern“ neu anlegen.
 5395	„{0}“ ist kein Job zum Spiegeln oder Sichern – dafür: ai.TRI.exe --job \"{0}\"
+5396	Die Übernahme aus dem CSS ArchiveManager gibt es nur unter Windows.
+5397	Hier lässt sich nichts übernehmen: Der Einstellungsort ist nicht beschreibbar.
+5398	Die Einstellungen des CSS ArchiveManagers ließen sich nicht lesen: {0}
+5399	{0} Abkürzungen übernommen, {1} schon vorhanden; der Ideenspeicher ließ sich nicht kopieren: {2}
+5400	{0} Abkürzungen übernommen, {1} schon vorhanden; {2} Dateien des Ideenspeichers übernommen, {3} schon vorhanden.
+5401	Einstellungen des CSS ArchiveManagers
+5402	CSS ArchiveManager.ini wählen
+5403	resilienz.importLegacy
+5404	Aus dem CSS ArchiveManager übernehmen …
+5405	archivemanager css übernehmen import abkürzungen begriffe ideenspeicher wörter alt
+5406	Die Datei „{0}“ gibt es nicht.
+5407	CSS ArchiveManager
