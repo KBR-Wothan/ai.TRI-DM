@@ -391,40 +391,5 @@ namespace Aitri.Resilienz
             else if (exists(root)) plan.Path = root;
             return plan;
         }
-
-        // ---------- Auftrag löschen ----------
-
-        /// <summary>
-        /// Löscht einen Auftrag: aus jobs.json und seinen lokalen Zustand &lt;DataDir&gt;\stand\&lt;Id&gt; (Stände, Verlauf). Nichts
-        /// an den Zielen – die Sicherungen bleiben dort, die Zielordner bleiben an den gelöschten Auftrag gebunden; die
-        /// Protokolle im Datenordner bleiben ebenfalls. Läufe des Auftrags dürfen dabei nicht laufen (prüft der Aufrufer an
-        /// Laufsperre und JobHost). Rückgabe: null oder eine Meldung, warum nichts bzw. nicht alles gelöscht wurde.
-        /// </summary>
-        public static string DeleteJob(string jobId)
-        {
-            if (!IsPlainId(jobId)) return L.T("Die Kennung des Auftrags ist ungültig – gelöscht wird nichts.");
-            List<BackupJob> jobs;
-            try { jobs = BackupJobStore.Load(); }
-            catch (Exception ex) { return L.T("Die Aufträge sind nicht lesbar – gelöscht wird nichts:") + @" " + ex.Message; }
-            if (jobs.RemoveAll(j => string.Equals(j.Id, jobId, StringComparison.OrdinalIgnoreCase)) == 0)
-                return L.T("Diesen Auftrag gibt es nicht mehr.");
-            try { BackupJobStore.Save(jobs); }
-            catch (Exception ex) { return L.T("Der Auftrag konnte nicht gelöscht werden:") + @" " + ex.Message; }
-            string state = Path.Combine(BackupPaths.DataDir, @"stand", jobId);
-            try { if (Directory.Exists(state)) Directory.Delete(state, true); }
-            catch (Exception ex)
-            {
-                return L.F("Der Auftrag ist gelöscht, sein lokaler Zustand aber nicht vollständig: {0} ({1})", state, ex.Message);
-            }
-            return null;
-        }
-
-        /// <summary>Eine Kennung, die als einzelner Ordnername taugt (nie „.“, „..“ oder ein Pfad).</summary>
-        static bool IsPlainId(string id)
-        {
-            if (string.IsNullOrWhiteSpace(id) || id != id.Trim() || id.Length > 64) return false;
-            if (id == @"." || id == @"..") return false;
-            return id.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && id.IndexOf('/') < 0 && id.IndexOf('\\') < 0 && id.IndexOf(':') < 0;
-        }
     }
 }

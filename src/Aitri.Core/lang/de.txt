@@ -2823,7 +2823,6 @@
 2931	tools
 2932	rclone.exe
 2933	stand
-2934	jobs.json
 2935	regulär
 2936	Probelauf
 2938	Ziel: {0}
@@ -2858,17 +2857,9 @@
 2967	protokolle
 2968	job
 2969	yyyy-MM-dd_HHmmss
-2970	data
-2971	Die Jobdatei ist nicht lesbar: {0} ({1})
 2972	Job nicht gefunden: {0}
-2973	ziel
 2974	Ziel nicht gefunden: {0}
 2975	rclone fehlt: {0}
-2976	full
-2977	dryrun
-2978	Protokoll nicht geschrieben: {0}
-2979	Protokoll am Ziel nicht geschrieben: {0}
-2980	Verlauf nicht geschrieben: {0}
 2982	Abgebrochen.
 2983	aktuell
 2984	versionen
@@ -2976,11 +2967,6 @@
 3093	Eine Sicherung läuft – bitte warten oder abbrechen.
 3094	Eine Sicherung läuft. Anmelden geht erst, wenn sie fertig ist oder abgebrochen wurde: Die Anmeldung ändert die gespeicherten Anmeldedaten, die die Sicherung gerade benutzt.
 3095	Eine Prüfung läuft – bitte warten oder abbrechen.
-3098	Die Kennung des Auftrags ist ungültig – gelöscht wird nichts.
-3099	Die Aufträge sind nicht lesbar – gelöscht wird nichts:
-3100	Diesen Auftrag gibt es nicht mehr.
-3101	Der Auftrag konnte nicht gelöscht werden:
-3102	Der Auftrag ist gelöscht, sein lokaler Zustand aber nicht vollständig: {0} ({1})
 3103	Befundlisten
 3105	.scan
 3106	*.scan
@@ -4765,7 +4751,6 @@
 4925	_Release-Seite
 4926	_Installieren und neu starten
 4927	Aufruf: ai.TRI.exe --cli job \"<Name oder Id>\" [ziel=<Ziel>] [full=1] [dryrun=1]
-4928	„{0}“ ist kein Job zum Spiegeln – dafür: ai.TRI.exe --job \"{0}\"
 4929	_Anmelden
 4930	_Weiter
 4931	Cloud-Konto einrichten
@@ -4831,7 +4816,6 @@
 4994	Das Ziel „{0}“ ist noch nicht bestätigt. Einmal im Fenster „Spiegeln (Daten verteilen)“ mit „Jetzt ausführen“ starten und den Probelauf bestätigen.
 4995	Bestätigen und _spiegeln
 4996	{0} – bestätigt
-4997	Das Ziel „{0}“ ist ein Spiegel aus jobs.json und lässt sich nicht bestätigen – nur ein Probelauf (dryrun=1) ist möglich. Zum Spiegeln einen Spiegel-Job in ai.TRI anlegen.
 4998	Für „{0}“ gibt es keinen Probelauf, Abgleichlauf oder Lauf eines einzelnen Ziels.
 4999	Anfrage ohne gültige Laufoptionen.
 5000	{0}: Probelauf
@@ -5218,3 +5202,7 @@
 5389	Der Dialog „Kopie holen“ ist noch offen.
 5390	Ziel „{0}“ beim Anstecken nicht gesichert, weil {1} Minuten lang ein anderer Lauf lief.
 5391	Ziel „{0}“ jetzt unter {1} – nicht gesichert; bitte den Pfad im Fenster „Daten sichern“ ändern.
+5392	Spiegeln und Sichern gibt es bisher nur unter Windows.
+5393	data= wird nicht mehr ausgewertet; es gilt der Einstellungsort.
+5394	Aufträge aus jobs.json (CSS ArchiveManager) werden nicht mehr gelesen; bitte als Job „Daten sichern“ neu anlegen.
+5395	„{0}“ ist kein Job zum Spiegeln oder Sichern – dafür: ai.TRI.exe --job \"{0}\"

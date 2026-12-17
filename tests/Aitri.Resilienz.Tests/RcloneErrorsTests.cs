@@ -177,18 +177,5 @@ namespace Aitri.Resilienz.Tests
             Assert.Contains("OneDrive", RcloneErrors.Text(RcloneProblem.QuotaFull, TargetKind.OneDrive));
             Assert.False(string.IsNullOrEmpty(RcloneErrors.Text(RcloneProblem.Unreachable, TargetKind.Local)));
         }
-
-        [Fact]
-        public void ExitCode_PicksMostImportant()
-        {
-            Assert.Equal(16, BackupCli.ExitCode(new[] { BackupResult.Warnings, BackupResult.TargetUnreachable, BackupResult.AuthExpired }));
-            Assert.Equal(15, BackupCli.ExitCode(new[] { BackupResult.Ok, BackupResult.AlreadyRunning }));
-            Assert.Equal(0, BackupCli.ExitCode(new[] { BackupResult.Ok }));
-            Assert.Equal(16, BackupCli.ExitCode(new[] { BackupResult.AuthMissing }));
-            Assert.Equal(17, BackupCli.ExitCode(new[] { BackupResult.Failed, BackupResult.QuotaFull, BackupResult.Blocked }));
-            Assert.Equal(18, BackupCli.ExitCode(new[] { BackupResult.Blocked, BackupResult.TargetUnreachable }));
-            Assert.Equal(14, BackupCli.ExitCode(new[] { BackupResult.Failed, BackupResult.TargetUnreachable, BackupResult.AlreadyRunning }));
-            Assert.Equal(13, BackupCli.ExitCode(new[] { BackupResult.Ok, BackupResult.Failed }));
-        }
     }
 }

@@ -390,7 +390,7 @@ namespace Aitri.Resilienz
             // Jeder Quellname muss ein einzelner Ordnername sein (R26), vor jedem Zugriff aufs Ziel
             string bad = InvalidSourceName(job);
             if (bad != null) return Stop(rep, BackupResult.Failed, bad);
-            // M10: die Prüfungen des Auftragsfensters für Ziele noch einmal (--cli job, von Hand geschriebene jobs.json): Ziel
+            // M10: die Prüfungen des Auftragsfensters für Ziele noch einmal (--cli job, von Hand bearbeitete Job-Dateien): Ziel
             // in einer Quelle oder eine Quelle darin, Ziele ineinander – auch mit denen anderer gespeicherter Aufträge (I1: deren
             // Abgleich löschte bzw. versionierte diese Sicherung). Sind die Aufträge nicht lesbar, läuft der Lauf mit Warnung.
             List<BackupJob> others = null;

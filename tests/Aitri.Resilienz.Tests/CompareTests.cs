@@ -660,7 +660,7 @@ namespace Aitri.Resilienz.Tests
         }
 
         // I3: Die Vergleichsansicht ist nicht modal – vor jedem Einlesen, Holen und Einreihen schlägt sie Auftrag und Ziel per
-        // Id neu nach (über einen übergebenen Nachschlag, Task 12: aus dem JobStore, nie aus jobs.json); fehlen sie, lehnt sie ab
+        // Id neu nach (über einen übergebenen Nachschlag, Task 12: aus dem JobStore); fehlen sie, lehnt sie ab
         [Fact]
         public void Stored_LooksUpJobAndTargetById_NullWhenGone()
         {
@@ -692,8 +692,6 @@ namespace Aitri.Resilienz.Tests
             // Auftrag gelöscht
             saved.Clear();
             Assert.Null(TargetCompare.Stored(lookup, job.Id, t2.Id, out found));
-            // jobs.json wird weder gelesen noch geschrieben
-            Assert.False(File.Exists(Path.Combine(data, "jobs.json")));
         }
 
         // ---------- Zielvergleich für die Vergleichsansicht (Task 12, Spec 4.10) ----------
@@ -778,7 +776,6 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(CompareState.LeftOnly, Assert.Single(docs.Children, c => c.Left == "Docs/neu.txt").State);
             var sub = Assert.Single(docs.Children, c => c.Left == "Docs/sub");
             Assert.Equal("Docs/sub/b.txt", Assert.Single(sub.Children).Right);
-            Assert.False(File.Exists(Path.Combine(data, "jobs.json")));
         }
 
         // Review 4: Ziel entfernt, während die Ansicht offen ist – „Kopie holen“ (und Prüfen, Neu laden) lehnen ab, nichts geholt

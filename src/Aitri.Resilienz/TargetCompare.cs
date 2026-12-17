@@ -216,7 +216,7 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>I3: Auftrag und Ziel, wie sie jetzt gespeichert sind, per Id – nachgeschlagen über <paramref name="lookup"/> (Id des
-        /// Auftrags → der gespeicherte Auftrag im Kern oder null; ai.TRI: aus dem JobStore, nie aus jobs.json). Die Vergleichsansicht ist
+        /// Auftrags → der gespeicherte Auftrag im Kern oder null; ai.TRI: aus dem JobStore). Die Vergleichsansicht ist
         /// nicht modal – der Auftrag kann inzwischen bearbeitet oder gelöscht sein; sie schlägt ihn deshalb vor jedem Einlesen, Holen und
         /// Einreihen hier neu nach. null (und target null), wenn es den Auftrag oder das Ziel nicht mehr gibt; sind die Aufträge nicht
         /// lesbar, die Ausnahme des Nachschlagens.</summary>

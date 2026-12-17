@@ -672,12 +672,6 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(BackupResult.PasswordMissing, TargetJobRunner.ToBackupResult(TargetOutcome.PasswordMissing));
             Assert.Equal(BackupResult.RepoMismatch, TargetJobRunner.ToBackupResult(TargetOutcome.RepoMismatch));
             Assert.Equal("Kennwort fehlt oder passt nicht", TargetJobRunner.OutcomeText(TargetOutcome.PasswordMissing));
-            // --cli: 16 > 17 > 18 > 20 > 21 > 19 > 14 > 15 > 13 > 0
-            Assert.Equal(20, BackupCli.ExitCode(new[] { BackupResult.PasswordMissing, BackupResult.RepoMismatch, BackupResult.TargetUnreachable }));
-            Assert.Equal(21, BackupCli.ExitCode(new[] { BackupResult.RepoMismatch, BackupResult.Failed }, true));
-            Assert.Equal(20, BackupCli.ExitCode(new[] { BackupResult.PasswordMissing }, true));
-            Assert.Equal(16, BackupCli.ExitCode(new[] { BackupResult.PasswordMissing, BackupResult.AuthExpired }));
-            Assert.Equal(19, BackupCli.ExitCode(new[] { BackupResult.TargetUnreachable }, true));
         }
     }
 }

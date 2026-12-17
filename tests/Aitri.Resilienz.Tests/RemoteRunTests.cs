@@ -192,17 +192,6 @@ namespace Aitri.Resilienz.Tests
         // Lokaler Zustand aller Aufträge (Stände, offene Listen, Sperren je Auftrag und Ziel)
         string LocalState { get { return Path.Combine(data, "stand"); } }
 
-        // --cli job mit den gespeicherten Aufträgen; Rückgabewert
-        static int Cli(string name, params string[] kv)
-        {
-            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string s in kv) { int i = s.IndexOf('='); d[s.Substring(0, i)] = s.Substring(i + 1); }
-            var old = Console.Out;
-            Console.SetOut(new StringWriter());
-            try { return BackupCli.Run(name, d); }
-            finally { Console.SetOut(old); }
-        }
-
         // Stempel des lokalen Stands
         string LastStamp(BackupJob job)
         {
@@ -600,22 +589,22 @@ namespace Aitri.Resilienz.Tests
             Assert.Null(BackupLog.WriteTarget(r2, target));
             Assert.Equal(ziel, Bytes(zielDir));
 
-            // fremder Auftrag über --cli job: Kennung passt nicht – Ziel unberührt, kein Protokoll dort
+            // fremder Auftrag (ohne Fenster, wie über --cli job): Kennung passt nicht – Ziel unberührt, kein Protokoll dort
             string src2 = Path.Combine(dir.Path, "quelle2", "Andere");
             dir.Make(@"quelle2\Andere\x.txt", "fremd");
             var b = new BackupJob { Name = "Fremd" };
             b.AddSource(src2);
             b.Targets.Add(new BackupTarget { Name = "Z", Kind = TargetKind.Dropbox, Remote = TestRemote.Name, Path = "ziel" });
-            BackupJobStore.Save(new List<BackupJob> { job, b });
-            Assert.Equal(13, Cli("Fremd"));
+            var rb = BackupRunner.Run(b, b.Targets[0], new RunOptions { Now = T(4), MayClaim = false }, new Progress());
+            Assert.Equal(BackupResult.Failed, rb.Result);
+            Assert.Null(BackupLog.WriteTarget(rb, b.Targets[0]));
             Assert.Equal(ziel, Bytes(zielDir));
             Assert.False(Directory.Exists(logs));
-            Assert.Single(Directory.GetFiles(Path.Combine(data, "protokolle", b.Id), "*.txt"));   // lokal schon
         }
 
         // R19: Das Konto (Remote) fehlt in der Konfiguration, das Kennwort ist in Ordnung → Anmeldung fehlt, nicht „nicht erreichbar“.
         [Fact]
-        public void CloudTarget_RemoteMissingInConfig_ResultAuthMissing_Exit16()
+        public void CloudTarget_RemoteMissingInConfig_ResultAuthMissing_OtherTargetRuns()
         {
             Src("a.txt", "eins", M1);
             var job = Job();
@@ -633,11 +622,8 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(ziel, Bytes(zielDir));
             Assert.Equal(lokal, Bytes(LocalState));
 
-            BackupJobStore.Save(new List<BackupJob> { job });
-            Assert.Equal(16, Cli(job.Name, "ziel=Weg"));
-            Assert.Equal(ziel, Bytes(zielDir));
             // das vorhandene Konto läuft weiter
-            Assert.Equal(0, Cli(job.Name, "ziel=Remote"));
+            AssertOk(Run(job, 3));
         }
 
         [Fact]

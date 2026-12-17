@@ -170,50 +170,6 @@ namespace Aitri.Resilienz.Tests
         }
 
         [Fact]
-        public void DeleteJob_RemovesDefinitionAndLocalStateOnly()
-        {
-            string target = Path.Combine(dir.Path, "ziel");
-            string kept = dir.Make(@"ziel\aktuell\Docs\a.txt", "a");
-            dir.Make(@"ziel\_archivemanager\job.txt", "#CSAM-JOB 1");
-            var a = new BackupJob { Name = "A" };
-            a.AddSource(Path.Combine(dir.Path, "quelle"));
-            a.Targets.Add(new BackupTarget { Name = "Ziel", Path = target });
-            var b = new BackupJob { Name = "B" };
-            b.Targets.Add(new BackupTarget { Name = "Andere", Path = Path.Combine(dir.Path, "anders") });
-            BackupJobStore.Save(new List<BackupJob> { a, b });
-            RunHistory.Append(a.Id, a.Targets[0].Id, RunKind.Regular, Report(BackupResult.Ok, DateTime.Now), null);
-            RunHistory.Append(b.Id, b.Targets[0].Id, RunKind.Regular, Report(BackupResult.Ok, DateTime.Now), null);
-            string logDir = Path.Combine(data, "protokolle", a.Id);
-            Directory.CreateDirectory(logDir);
-
-            Assert.Null(BackupStatus.DeleteJob(a.Id));
-
-            var left = BackupJobStore.Load();
-            Assert.Single(left);
-            Assert.Equal(b.Id, left[0].Id);
-            Assert.False(Directory.Exists(Path.Combine(data, "stand", a.Id)));
-            Assert.True(Directory.Exists(Path.Combine(data, "stand", b.Id)));
-            // nichts am Ziel, Protokolle bleiben
-            Assert.True(File.Exists(kept));
-            Assert.True(File.Exists(Path.Combine(target, "_archivemanager", "job.txt")));
-            Assert.True(Directory.Exists(logDir));
-        }
-
-        [Fact]
-        public void DeleteJob_UnsafeOrUnknownId_ChangesNothing()
-        {
-            var a = new BackupJob { Name = "A" };
-            BackupJobStore.Save(new List<BackupJob> { a });
-            string outside = Path.Combine(data, "stand-x");
-            Directory.CreateDirectory(outside);
-            foreach (var bad in new[] { "", ".", "..", @"..\stand-x", "a/b", null })
-                Assert.NotNull(BackupStatus.DeleteJob(bad));
-            Assert.NotNull(BackupStatus.DeleteJob("unbekannt"));
-            Assert.Single(BackupJobStore.Load());
-            Assert.True(Directory.Exists(outside));
-        }
-
-        [Fact]
         public void JobState_OnlyCancelledWarnings_SaysCancelled()
         {
             var cancelled = new RunEntry { Result = BackupResult.Failed, Cancelled = true };

@@ -78,7 +78,7 @@ namespace Aitri.Resilienz
     /// <summary>
     /// Der Zielvergleich des Sicherungskerns für die Vergleichsansicht (Spec 4.10): <see cref="TargetCompare.Run"/>, <see cref="TargetCompare.CheckFetchDir"/>
     /// und <see cref="TargetCompare.Fetch"/> für ein Ziel eines Jobs mit Zielen („spiegeln“ oder „sichern“). Job und Ziel werden vor jedem Laden,
-    /// Prüfen und Holen neu aus dem <see cref="JobStore"/> gelesen (<see cref="TargetCompare.Stored"/>, nie aus jobs.json): ein inzwischen entfernter
+    /// Prüfen und Holen neu aus dem <see cref="JobStore"/> gelesen (<see cref="TargetCompare.Stored"/>): ein inzwischen entfernter
     /// Job oder ein entferntes Ziel wird mit Meldung abgelehnt, ein inzwischen verschlüsseltes ebenso. Verschlüsselte Ziele lassen sich nicht
     /// vergleichen: der Konstruktor lehnt sie ab (<see cref="ArgumentException"/>).
     /// </summary>

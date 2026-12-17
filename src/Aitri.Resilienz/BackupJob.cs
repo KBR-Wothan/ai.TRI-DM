@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Aitri.Resilienz
@@ -76,30 +74,6 @@ namespace Aitri.Resilienz
         }
     }
 
-    /// <summary>Liest Quellen als Objekte oder (alte Dateien) als einfache Pfadtexte.</summary>
-    sealed class BackupSourceListConverter : JsonConverter<List<BackupSource>>
-    {
-        public override List<BackupSource> Read(ref Utf8JsonReader r, Type t, JsonSerializerOptions o)
-        {
-            var l = new List<BackupSource>();
-            if (r.TokenType == JsonTokenType.Null) return l;
-            if (r.TokenType != JsonTokenType.StartArray) throw new JsonException();
-            while (r.Read() && r.TokenType != JsonTokenType.EndArray)
-            {
-                if (r.TokenType == JsonTokenType.String) l.Add(new BackupSource { Path = r.GetString() ?? "" });
-                else l.Add(JsonSerializer.Deserialize<BackupSource>(ref r, o) ?? new BackupSource());
-            }
-            return l;
-        }
-
-        public override void Write(Utf8JsonWriter w, List<BackupSource> v, JsonSerializerOptions o)
-        {
-            w.WriteStartArray();
-            foreach (var s in v) JsonSerializer.Serialize(w, s, o);
-            w.WriteEndArray();
-        }
-    }
-
     /// <summary>Ablageorte der Sicherung (Datenordner, rclone, Stand je Ziel).</summary>
     public static class BackupPaths
     {
@@ -167,26 +141,21 @@ namespace Aitri.Resilienz
         }
     }
 
-    /// <summary>Lädt und speichert die Aufträge in &lt;DataDir&gt;\jobs.json.</summary>
+    /// <summary>
+    /// Die Aufträge des Sicherungskerns, gegen deren Ziele ein Lauf prüft (keine Ziele ineinander). Seit Stand 8 ohne eigene Datei: die Jobs mit
+    /// Zielen von ai.TRI kommen über <see cref="OtherJobs"/> (TargetJobRunner.Register); Aufträge des ArchiveManagers werden nicht mehr
+    /// gelesen (U13).
+    /// </summary>
     public static class BackupJobStore
     {
-        static readonly JsonSerializerOptions Opt = new JsonSerializerOptions
-        {
-            IncludeFields = true,
-            WriteIndented = true,
-            Converters = { new JsonStringEnumConverter(), new BackupSourceListConverter() }
-        };
-
-        static string FilePath { get { return System.IO.Path.Combine(BackupPaths.DataDir, "jobs.json"); } }
-
-        /// <summary>Weitere Aufträge außerhalb von jobs.json, die ein Lauf beim Prüfen der Ziele mit ansieht (ai.TRI: die Jobs mit Zielen,
-        /// TargetJobRunner.Register); null = keine. Nur gelesen, nie gespeichert.</summary>
+        /// <summary>Die Aufträge, die ein Lauf beim Prüfen der Ziele mit ansieht (ai.TRI: die Jobs mit Zielen, TargetJobRunner.Register);
+        /// null = keine. Nur gelesen, nie gespeichert.</summary>
         public static Func<IEnumerable<BackupJob>> OtherJobs;
 
-        /// <summary>Alle Aufträge, deren Ziele ein Lauf auf Überschneidungen prüft: jobs.json und OtherJobs.</summary>
+        /// <summary>Alle Aufträge, deren Ziele ein Lauf auf Überschneidungen prüft (<see cref="OtherJobs"/>); eine Ausnahme dort kommt durch.</summary>
         public static List<BackupJob> LoadForConflicts()
         {
-            var all = Load();
+            var all = new List<BackupJob>();
             var more = OtherJobs;
             if (more != null)
                 foreach (var j in more() ?? Array.Empty<BackupJob>())
@@ -194,18 +163,8 @@ namespace Aitri.Resilienz
             return all;
         }
 
-        public static List<BackupJob> Load()
-        {
-            string f = FilePath;
-            if (!File.Exists(f)) return new List<BackupJob>();
-            var jobs = JsonSerializer.Deserialize<List<BackupJob>>(File.ReadAllText(f, Encoding.UTF8), Opt);
-            jobs = jobs ?? new List<BackupJob>();
-            foreach (var j in jobs) Normalize(j);
-            return jobs;
-        }
-
-        /// <summary>Hebt alte Dateien auf den heutigen Stand: fehlende Quellnamen (wie Stufe 1 zur Laufzeit, in
-        /// Listenreihenfolge) und Netzziele (UNC oder Netzlaufwerk). Pfade und Ids bleiben unverändert.</summary>
+        /// <summary>Hebt einen Auftrag auf den heutigen Stand: fehlende Quellnamen (in Listenreihenfolge) und Netzziele (UNC oder
+        /// Netzlaufwerk). Pfade und Ids bleiben unverändert.</summary>
         public static void Normalize(BackupJob job)
         {
             var taken = new List<string>();
@@ -222,22 +181,6 @@ namespace Aitri.Resilienz
             if (p.StartsWith(@"\\") || p.StartsWith("//")) return true;
             try { return p.Length >= 2 && p[1] == ':' && new DriveInfo(p.Substring(0, 1)).DriveType == DriveType.Network; }
             catch (Exception) { return false; }
-        }
-
-        public static void Save(List<BackupJob> jobs)
-        {
-            string f = FilePath, tmp = f + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(jobs, Opt), new UTF8Encoding(false));
-            if (File.Exists(f)) File.Replace(tmp, f, null);
-            else File.Move(tmp, f);
-        }
-
-        public static BackupJob Find(string nameOrId)
-        {
-            foreach (var j in Load())
-                if (string.Equals(j.Id, nameOrId, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(j.Name, nameOrId, StringComparison.OrdinalIgnoreCase)) return j;
-            return null;
         }
     }
 }

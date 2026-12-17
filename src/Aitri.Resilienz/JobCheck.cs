@@ -70,7 +70,7 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>
-        /// M10 – zweite Verteidigungslinie im Lauf (auch für --cli job und von Hand geschriebene jobs.json): Darf target des
+        /// M10 – zweite Verteidigungslinie im Lauf (auch für --cli job und von Hand bearbeitete Job-Dateien): Darf target des
         /// Auftrags job laufen? Rückgabe: die erste Meldung wie beim Speichern oder null – Ziel in einer Quelle oder eine
         /// Quelle im Ziel; Ziel doppelt bzw. ineinander mit einem anderen Ziel desselben Auftrags (die Bindung job.txt bzw.
         /// Verwaltungsdatei nennt nur den Auftrag und unterscheidet seine Ziele nicht); Ziel ineinander mit einem Ziel eines

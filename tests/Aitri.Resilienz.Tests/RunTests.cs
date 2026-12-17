@@ -33,6 +33,7 @@ namespace Aitri.Resilienz.Tests
             BackupPaths.RcloneOverride = null;
             BackupRunner.TestLister = null;
             BackupRunner.FreeBytes = BackupRunner.DefaultFreeBytes;
+            BackupJobStore.OtherJobs = null;
             dir.Dispose();
         }
 
@@ -245,7 +246,7 @@ namespace Aitri.Resilienz.Tests
         }
 
         // I1/M10: Das Ziel liegt in einem Ziel eines anderen gespeicherten Auftrags (dessen Spiegel löschte es beim nächsten
-        // Abgleich) – auch über --cli job oder eine von Hand geschriebene jobs.json scheitert der Lauf vor jedem Zugriff aufs Ziel
+        // Abgleich) – auch über --cli job oder eine von Hand bearbeitete Job-Datei scheitert der Lauf vor jedem Zugriff aufs Ziel
         [Fact]
         public void TargetNestedInTargetOfOtherJob_FailsBeforeAnyTargetAccess()
         {
@@ -254,7 +255,7 @@ namespace Aitri.Resilienz.Tests
             var other = new BackupJob { Name = "Spiegel" };
             other.AddSource(src);
             other.Targets.Add(new BackupTarget { Name = "Oben", Path = dir.Path.ToUpperInvariant(), Mode = StoreMode.Mirror });
-            BackupJobStore.Save(new List<BackupJob> { other, job });
+            BackupJobStore.OtherJobs = () => new List<BackupJob> { other, job };
             var calls = new List<string>();
             BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
             RunReport r;
@@ -389,8 +390,7 @@ namespace Aitri.Resilienz.Tests
         public void OtherJobsUnreadable_RunsWithWarning()
         {
             Src("a.txt", "eins", M1);
-            Directory.CreateDirectory(data);
-            File.WriteAllText(Path.Combine(data, "jobs.json"), "{ kaputt");
+            BackupJobStore.OtherJobs = () => throw new IOException("kaputt");
             var r = Run(Job(), 1);
             Assert.Equal(BackupResult.Warnings, r.Result);
             Assert.Single(r.Warnings);

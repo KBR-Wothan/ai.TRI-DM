@@ -173,10 +173,10 @@ namespace Aitri
             public IReadOnlyList<string> Check(TargetJob job)
             {
                 BackupJob b = TargetJobRunner.ToBackupJob(job);
-                b.Name = b.Id;   // Namen prüft JobStore (Aufträge alter Art heißen womöglich gleich)
+                b.Name = b.Id;   // Namen prüft JobStore
                 List<BackupJob>? others;
                 try { others = BackupJobStore.LoadForConflicts(); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { others = null; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { others = null; }
                 return JobCheck.Validate(b, others);
             }
 

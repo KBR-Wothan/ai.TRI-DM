@@ -2474,13 +2474,9 @@
 2964	Storage full
 2965	Blocked by the organization
 2966	Run already in progress
-2971	The job file cannot be read: {0} ({1})
 2972	Job not found: {0}
 2974	Target not found: {0}
 2975	rclone is missing: {0}
-2978	Log not written: {0}
-2979	Log not written at the target: {0}
-2980	History not written: {0}
 2982	Cancelled.
 2999	This name exists more than once at the target: {0}
 3001	The jobs cannot be read – it was not checked whether a target of another job lies within this target: {0}
@@ -2551,11 +2547,6 @@
 3093	A backup is running – please wait or cancel it.
 3094	A backup is running. Signing in is possible only once it has finished or been cancelled: signing in changes the stored login data that the backup is using right now.
 3095	A check is running – please wait or cancel it.
-3098	The job ID is invalid – nothing is deleted.
-3099	The jobs cannot be read – nothing is deleted:
-3100	This job no longer exists.
-3101	The job could not be deleted:
-3102	The job is deleted, but its local state only partly: {0} ({1})
 3107	The account list could not be saved:
 3108	Yes
 3109	rclone's shared client ID will be retired in 2026; sign-ins with it are throttled and may then stop working.
@@ -4043,7 +4034,6 @@
 4925	_Release page
 4926	_Install and restart
 4927	Usage: ai.TRI.exe --cli job \"<name or id>\" [ziel=<target>] [full=1] [dryrun=1]
-4928	“{0}” is not a mirror job – use: ai.TRI.exe --job \"{0}\"
 4929	_Sign in
 4930	_Next
 4931	Set up cloud account
@@ -4109,7 +4099,6 @@
 4994	The target “{0}” has not been confirmed yet. Start it once with “Run now” in the “Mirror (Distribute data)” window and confirm the dry run.
 4995	Confirm and _mirror
 4996	{0} – confirmed
-4997	The target “{0}” is a mirror from jobs.json and cannot be confirmed – only a dry run (dryrun=1) is possible. To mirror, create a mirror job in ai.TRI.
 4998	There is no dry run, sync run or single-target run for “{0}”.
 4999	Request without valid run options.
 5000	{0}: dry run
@@ -4493,3 +4482,7 @@
 5389	The “Get copy” dialog is still open.
 5390	Target “{0}” was not backed up on plug-in because another run was active for {1} minutes.
 5391	Target “{0}” is now at {1} – not backed up; please change the path in the “Back up data” window.
+5392	Mirroring and backing up are only available on Windows so far.
+5393	data= is no longer evaluated; the settings location applies.
+5394	Jobs from jobs.json (CSS ArchiveManager) are no longer read; please create them again as a “Back up data” job.
+5395	“{0}” is not a mirror or backup job – use: ai.TRI.exe --job \"{0}\"
