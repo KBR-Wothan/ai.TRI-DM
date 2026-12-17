@@ -190,7 +190,7 @@ li { margin-bottom: 8pt; }
                 sb.Append(P(@"note", L.T("Befehle für dieses Ziel:")));
                 sb.Append(Pre(RestoreCommands(t, TagOf(job, core, t), restoreDir, sources)));
                 if (share)
-                    sb.Append(P(@"note", L.F("Eine Quelle liegt auf einer Netzfreigabe: Darum steht für jedes Laufwerk und jede Freigabe ein eigener Befehl „restore“. Geben Sie sie nacheinander ein. Eine Datei {0} liegt danach in {1}.", @"\\server\freigabe\a.jpg", CleanPath(restoreDir).TrimEnd('/', '\\') + @"\server\freigabe\a.jpg")));
+                    sb.Append(P(@"note", L.F("Eine Quelle liegt auf einer Netzfreigabe: Darum steht für jedes Laufwerk und jede Freigabe ein eigener Befehl „restore“. Geben Sie sie nacheinander ein. Eine Datei {0} liegt danach in {1}.", @"\\server\share\a.jpg", CleanPath(restoreDir).TrimEnd('/', '\\') + @"\server\share\a.jpg")));
                 if (t.IsCloud)
                     sb.Append(P(@"note", L.T("NAME steht für den Namen, den Sie beim Einrichten von rclone (Befehl „rclone config“) frei wählen; im Befehl muss derselbe Name stehen wie dort.")));
                 sb.Append(@"</div>" + NL);

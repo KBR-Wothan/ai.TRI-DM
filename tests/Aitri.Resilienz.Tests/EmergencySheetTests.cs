@@ -308,7 +308,7 @@ namespace Aitri.Resilienz.Tests
             Assert.Contains(@"restic -r ""rclone:NAME:Backups/Büro"" restore ""latest:/\\server\freigabe"" --tag " + SheetTag, shown);
             Assert.DoesNotContain(" restore latest ", shown);
             Assert.Equal(2, Regex.Matches(shown, "Eine Quelle liegt auf einer Netzfreigabe").Count);
-            Assert.Contains(@"C:\Wiederherstellung\server\freigabe\a.jpg", shown);
+            Assert.Contains(@"C:\Wiederherstellung\server\share\a.jpg", shown);
             // ohne Freigabe kein Hinweis
             Assert.DoesNotContain("Eine Quelle liegt auf einer Netzfreigabe", EmergencySheet.Html(SheetJob(), Pw, Accounts(), Now));
         }
