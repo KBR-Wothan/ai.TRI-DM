@@ -52,17 +52,47 @@ li { margin-bottom: 8pt; }
         /// Die wörtlichen Befehle für ein Ziel: Stände der Marke <paramref name="tag"/> auflisten und den letzten in den Ordner
         /// <paramref name="restoreDir"/> zurückholen. Mit „restic“ (nicht dem Pfad der mitgelieferten Datei) und ohne Kennwort: restic fragt
         /// danach. Bei Cloud-Zielen steht statt des Namens des rclone-Kontos der Platzhalter NAME in der Adresse.
+        /// <para>Liegt eine der Quellen <paramref name="sources"/> auf einer Netzfreigabe (\\server\freigabe), steht statt des einen
+        /// „restore latest“ je Laufwerk bzw. Freigabe ein eigener Befehl "restore latest:/&lt;Laufwerk&gt;" in den Unterordner gleichen Namens –
+        /// wie <see cref="ResticRestore.Restore"/>: restic 0.20.0 holt einen Stand mit einer Netzfreigabe als oberstem Eintrag nicht als Ganzes
+        /// („invalid child node name“), den Teilbaum darunter schon. Die Dateien landen so an derselben Stelle wie beim Holen des ganzen Stands
+        /// (&lt;Ordner&gt;\C\…, &lt;Ordner&gt;\server\freigabe\…).</para>
         /// </summary>
-        public static IReadOnlyList<string> RestoreCommands(JobTarget t, string tag, string restoreDir)
+        public static IReadOnlyList<string> RestoreCommands(JobTarget t, string tag, string restoreDir, IEnumerable<string>? sources = null)
         {
             ArgumentNullException.ThrowIfNull(t);
             string repo = @"restic -r """ + Address(t) + @"""";
             string tg = @" --tag " + Quote(tag);
-            return new List<string>
+            var list = new List<string> { repo + @" snapshots" + tg };
+            List<ResticRestore.Volume> volumes = Volumes(sources);
+            if (!HasShare(volumes))
             {
-                repo + @" snapshots" + tg,
-                repo + @" restore latest" + tg + @" --target """ + CleanPath(restoreDir) + @"""",
-            };
+                list.Add(repo + @" restore latest" + tg + @" --target """ + CleanPath(restoreDir) + @"""");
+                return list;
+            }
+            string dir = CleanPath(restoreDir).TrimEnd('/', '\\');
+            foreach (ResticRestore.Volume v in volumes)
+                list.Add(repo + @" restore ""latest:" + v.Subtree + @"""" + tg + @" --target """ + dir + @"\" + v.Folder + @"""");
+            return list;
+        }
+
+        /// <summary>Liegt eine Quelle auf einer Netzfreigabe (dann je Laufwerk bzw. Freigabe ein Befehl „restore“)?</summary>
+        static bool HasShare(List<ResticRestore.Volume> volumes) => volumes.Any(v => v.Subtree.StartsWith(@"/\\", StringComparison.Ordinal));
+
+        /// <summary>Die Laufwerke und Freigaben der Quellen in deren Reihenfolge, jedes einmal (<see cref="ResticRestore.Locate"/>); ein Pfad,
+        /// der weder Laufwerks- noch Netzpfad ist, zählt nicht.</summary>
+        static List<ResticRestore.Volume> Volumes(IEnumerable<string>? sources)
+        {
+            var list = new List<ResticRestore.Volume>();
+            foreach (string s in sources ?? Enumerable.Empty<string>())
+            {
+                if (string.IsNullOrWhiteSpace(s)) continue;
+                ResticRestore.Volume v;
+                try { v = ResticRestore.Locate(s); }
+                catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { continue; }
+                if (!list.Any(x => string.Equals(x.Subtree, v.Subtree, StringComparison.OrdinalIgnoreCase))) list.Add(v);
+            }
+            return list;
         }
 
         /// <summary>Marken sind „aitri-“ (bzw. „csam-“) und Hexzeichen und brauchen keine Anführungszeichen; eine übernommene Marke mit anderen
@@ -123,6 +153,8 @@ li { margin-bottom: 8pt; }
             BackupJob core = TargetJobRunner.ToBackupJob(job);
             string version = ResticVersion();
             string restoreDir = RestoreDirText;
+            List<string> sources = job.Sources.Where(s => s != null).Select(s => s.Path ?? "").ToList();
+            bool share = HasShare(Volumes(sources));
             const string toolDir = @"C:\restic";
             string title = L.T("Notfallblatt der verschlüsselten Sicherung");
 
@@ -156,7 +188,9 @@ li { margin-bottom: 8pt; }
                 sb.Append(@"<tr><th>").Append(E(L.T("Ordner"))).Append(@"</th><td>").Append(E(folder)).Append(@"</td></tr>" + NL);
                 sb.Append(@"</table>" + NL);
                 sb.Append(P(@"note", L.T("Befehle für dieses Ziel:")));
-                sb.Append(Pre(RestoreCommands(t, TagOf(job, core, t), restoreDir)));
+                sb.Append(Pre(RestoreCommands(t, TagOf(job, core, t), restoreDir, sources)));
+                if (share)
+                    sb.Append(P(@"note", L.F("Eine Quelle liegt auf einer Netzfreigabe: Darum steht für jedes Laufwerk und jede Freigabe ein eigener Befehl „restore“. Geben Sie sie nacheinander ein. Eine Datei {0} liegt danach in {1}.", @"\\server\freigabe\a.jpg", CleanPath(restoreDir).TrimEnd('/', '\\') + @"\server\freigabe\a.jpg")));
                 if (t.IsCloud)
                     sb.Append(P(@"note", L.T("NAME steht für den Namen, den Sie beim Einrichten von rclone (Befehl „rclone config“) frei wählen; im Befehl muss derselbe Name stehen wie dort.")));
                 sb.Append(@"</div>" + NL);

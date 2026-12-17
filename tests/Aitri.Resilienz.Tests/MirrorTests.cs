@@ -84,7 +84,7 @@ namespace Aitri.Resilienz.Tests
 
         RunReport Run(BackupJob job, int now, bool full = false, bool dry = false, string failAfter = null)
         {
-            return BackupRunner.Run(job, target, new RunOptions { Now = T(now), Full = full, DryRun = dry, FailAfter = failAfter }, new Progress());
+            return BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(now), Full = full, DryRun = dry, FailAfter = failAfter }, new Progress());
         }
 
         string Src(string rel, string content, DateTime mtime)
@@ -369,7 +369,7 @@ namespace Aitri.Resilienz.Tests
 
             foreach (bool full in new[] { false, true })
             {
-                var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(2), Full = full }, new Progress());
+                var r = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(2), Full = full }, new Progress());
                 Assert.Equal(BackupResult.Failed, r.Result);
                 Assert.Equal(new[] { L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", "Erster", a.Id) }, r.Errors.ToArray());
                 Assert.True(string.IsNullOrEmpty(r.Stamp));
@@ -728,12 +728,12 @@ namespace Aitri.Resilienz.Tests
             job.Targets.Add(cs);
             Assert.False(new TargetFs(cs, Rclone.For(cs)).CaseInsensitive());
             Assert.True(new TargetFs(target, Rclone.For(target)).CaseInsensitive());
-            AssertOk(BackupRunner.Run(job, cs, new RunOptions { Now = T(1) }, new Progress()));
+            AssertOk(BackupRunner.Run(job, cs, new RunOptions { MayClaim = true, Now = T(1) }, new Progress()));
             Assert.True(File.Exists(Ziel(@"Docs\Bericht.PDF")));
             File.Move(Path.Combine(src, "Bericht.PDF"), Path.Combine(src, "zw.pdf"));
             File.Move(Path.Combine(src, "zw.pdf"), Path.Combine(src, "bericht.pdf"));
 
-            var rf = BackupRunner.Run(job, cs, new RunOptions { Now = T(2), Full = true, DryRun = true }, new Progress());
+            var rf = BackupRunner.Run(job, cs, new RunOptions { MayClaim = true, Now = T(2), Full = true, DryRun = true }, new Progress());
             AssertOk(rf);
             Assert.Contains("- Docs/Bericht.PDF", rf.Planned);
             Assert.Equal(1, rf.Deleted);
@@ -1039,7 +1039,7 @@ namespace Aitri.Resilienz.Tests
             var b = new BackupJob { Name = "Zeitreise" };
             b.AddSource(Path.Combine(dir.Path, "quelle2", "Andere"));
             b.Targets.Add(tt);
-            AssertOk(BackupRunner.Run(b, tt, new RunOptions { Now = T(1) }, new Progress()));
+            AssertOk(BackupRunner.Run(b, tt, new RunOptions { MayClaim = true, Now = T(1) }, new Progress()));
 
             var job = Job();
             string jobTxt = Ziel(@"_archivemanager\job.txt");
@@ -1110,7 +1110,7 @@ namespace Aitri.Resilienz.Tests
             {
                 if (tmp) File.Move(Marker, Marker + ".tmp");
                 var ziel = Bytes(zielDir);
-                var r = BackupRunner.Run(b, tt, new RunOptions { Now = T(2) }, new Progress());
+                var r = BackupRunner.Run(b, tt, new RunOptions { MayClaim = true, Now = T(2) }, new Progress());
                 Assert.Equal(BackupResult.Failed, r.Result);
                 Assert.Equal(new[] { L.F("Der Zielordner ist ein Spiegel ({0}) – bitte einen eigenen Zielordner wählen.", shown) }, r.Errors.ToArray());
                 Assert.Null(BackupLog.WriteTarget(r, tt));

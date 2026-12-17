@@ -57,7 +57,7 @@ namespace Aitri.Resilienz.Tests
 
         RunReport Run(BackupJob job, int now, bool full = false, bool dry = false, string failAfter = null)
         {
-            return BackupRunner.Run(job, target, new RunOptions { Now = T(now), Full = full, DryRun = dry, FailAfter = failAfter }, new Progress());
+            return BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(now), Full = full, DryRun = dry, FailAfter = failAfter }, new Progress());
         }
 
         string Src(string rel, string content, DateTime mtime)
@@ -103,7 +103,7 @@ namespace Aitri.Resilienz.Tests
             var job = new BackupJob { Name = "Kodiert", Hash = true };
             job.AddSource(src);
             job.Targets.Add(t);
-            Func<int, bool, RunReport> run = (now, full) => BackupRunner.Run(job, t, new RunOptions { Now = T(now), Full = full }, new Progress());
+            Func<int, bool, RunReport> run = (now, full) => BackupRunner.Run(job, t, new RunOptions { MayClaim = true, Now = T(now), Full = full }, new Progress());
             Func<string, string> raw = p => @"\\?\" + p;
             Action<string, string, DateTime> make = (rel, content, mtime) =>
             {
@@ -344,7 +344,7 @@ namespace Aitri.Resilienz.Tests
             var ziel = Bytes(zielDir);
             var lokal = Bytes(Path.Combine(LocalState, a.Id));
 
-            var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(2) }, new Progress());
+            var r = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(2) }, new Progress());
             Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", a.Name, a.Id) }, r.Errors.ToArray());
             Assert.True(string.IsNullOrEmpty(r.Stamp));
@@ -573,7 +573,7 @@ namespace Aitri.Resilienz.Tests
             string logs = Path.Combine(zielDir, "_archivemanager", "protokolle");
 
             // abgebrochen während der Prüfung des Ziels
-            var r1 = BackupRunner.Run(job, target, new RunOptions { Now = T(2) }, new Progress { Cancel = true });
+            var r1 = BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(2) }, new Progress { Cancel = true });
             Assert.Equal(BackupResult.Failed, r1.Result);
             Assert.Equal(new[] { L.T("Abgebrochen.") }, r1.Errors.ToArray());
             Assert.Null(r1.Stamp);
@@ -615,7 +615,7 @@ namespace Aitri.Resilienz.Tests
             var ziel = Bytes(zielDir);
             var lokal = Bytes(LocalState);
 
-            var r = BackupRunner.Run(job, gone, new RunOptions { Now = T(2) }, new Progress());
+            var r = BackupRunner.Run(job, gone, new RunOptions { MayClaim = true, Now = T(2) }, new Progress());
             Assert.Equal(BackupResult.AuthMissing, r.Result);
             Assert.Equal(new[] { L.F("Anmeldung bei {0} fehlt – bitte neu anmelden.", "Dropbox") }, r.Errors.ToArray());
             Assert.Null(BackupLog.WriteTarget(r, gone));
@@ -653,7 +653,7 @@ namespace Aitri.Resilienz.Tests
             var lt = new BackupTarget { Name = "Lokal", Path = Path.Combine(dir.Path, "lokal") };
             Directory.CreateDirectory(lt.Path);
             job.Targets.Add(lt);
-            AssertOk(BackupRunner.Run(job, lt, new RunOptions { Now = T(3) }, new Progress()));
+            AssertOk(BackupRunner.Run(job, lt, new RunOptions { MayClaim = true, Now = T(3) }, new Progress()));
             Assert.Equal("eins, geändert", File.ReadAllText(Path.Combine(lt.Path, "aktuell", "Docs", "a.txt")));
         }
 

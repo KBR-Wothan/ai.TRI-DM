@@ -57,7 +57,7 @@ namespace Aitri.Resilienz.Tests
 
         RunReport Run(BackupJob job, int now, bool full = false, bool dry = false, string failAfter = null)
         {
-            return BackupRunner.Run(job, target, new RunOptions { Now = T(now), Full = full, DryRun = dry, FailAfter = failAfter }, new Progress());
+            return BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(now), Full = full, DryRun = dry, FailAfter = failAfter }, new Progress());
         }
 
         string Src(string rel, string content, DateTime mtime)

@@ -730,6 +730,56 @@ namespace Aitri.Tests
             Assert.Equal(2, runner.Calls.Count);
         }
 
+        /// <summary>
+        /// Schlussprüfung B-M4: Eine unerwartete Ausnahme in einem Takt der Wiederholung (hier aus der Prüfung der Bindung) beendet nur diesen
+        /// Takt – die Schleife wartet weiter, ein späteres Anstecken mit „läuft gerade“ wird wieder versucht.
+        /// </summary>
+        [AvaloniaFact]
+        public void Tray_Arrival_RetryThrows_LoopKeepsRunning()
+        {
+            JobStore store = Store();
+            string tresor = _env.Folder("Tresor B-M4");
+            File.WriteAllText(Path.Combine(tresor, "config"), "x");
+            Directory.CreateDirectory(Path.Combine(tresor, "keys"));
+            BackupJobDefinition j = ArrivalJob(store, "Tresor", new JobTarget { Name = "Geheim", Path = tresor, Store = TargetStore.Encrypted });
+            Assert.True(j.Confirm(j.Targets[0].Id, j.Fingerprint(j.Targets[0])));
+            store.Save(j, j.Name);
+            int calls = 0, checks = 0;
+            var runner = new FakeOptionsJobRunner(BackupJobDefinition.Art)
+            {
+                Result = (job, _, _) => Interlocked.Increment(ref calls) <= 2
+                    ? new RunResult(RunOutcome.Busy, 0, 0, 0, 0, 0, 0, 0, null, "läuft gerade", null)
+                    : new RunResult(RunOutcome.Done, 0, 0, 0, 0, 0, 0, 0, null, "Testlauf: " + job.Name, null),
+            };
+            var volumes = new FakeVolumeWatcher();
+            var clock = new FakeClock(DateTime.UtcNow) { HoldDelays = true };
+            TrayHost tray = StartWith(store, runner, volumes, clock, (_, _) =>
+                Interlocked.Increment(ref checks) == 2 ? throw new InvalidOperationException("unerwartet") : true);
+            string root = Path.GetPathRoot(tresor)!;
+            Pump.Until(() => clock.Waiting(ArrivalRetry.Every) == 1);
+
+            volumes.Raise(root);
+            Pump.Until(() => runner.Calls.Count == 1);
+            Settle(tray);
+
+            // der Takt der Wiederholung wirft: die Schleife wartet trotzdem auf den nächsten
+            clock.Advance(ArrivalRetry.Every);
+            Pump.Until(() => Volatile.Read(ref checks) >= 2);
+            Pump.Until(() => clock.Waiting(ArrivalRetry.Every) == 1);
+            Settle(tray);
+            Assert.Single(runner.Calls);
+
+            // ein späteres Anstecken mit „läuft gerade“ wird wieder versucht
+            clock.Advance(ArrivalRetry.Debounce);
+            Pump.Until(() => clock.Waiting(ArrivalRetry.Every) == 1);
+            volumes.Raise(root);
+            Pump.Until(() => runner.Calls.Count == 2);
+            Settle(tray);
+            clock.Advance(ArrivalRetry.Every);
+            Pump.Until(() => runner.Calls.Count == 3);
+            Assert.Equal((RunReason.DriveArrived, j.Targets[0].Id), (runner.Calls[2].Reason, runner.Calls[2].Options.TargetId));
+        }
+
         /// <summary>„Beenden“ stoppt die Laufwerksmeldungen; danach startet ein Anstecken nichts mehr.</summary>
         [AvaloniaFact]
         public void Tray_Exit_StopsWatcher()

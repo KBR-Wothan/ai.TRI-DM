@@ -44,6 +44,9 @@ USB-Sticks (einer davon klein, z. B. 1 GB) und ein zweiter Windows-Benutzer auf 
 - [ ] Die Befehle des Blatts **von Hand** in einer Eingabeaufforderung ausführen (restic von der restic-Seite oder `tools\restic.exe`,
       Kennwort abtippen) → Stände werden gelistet, eine Datei lässt sich in einen leeren Ordner zurückholen. Bei einem Cloud-Ziel den
       Platzhalter `NAME` wie beschrieben durch ein eigenes rclone-Konto ersetzen.
+- [ ] Job mit einer Quelle auf einem Laufwerk und einer auf einer **Netzfreigabe** (`\\server\freigabe\…`): Das Blatt zeigt je Laufwerk
+      und Freigabe einen eigenen Befehl `restore "latest:/…"` mit Hinweis; alle von Hand ausführen → beide Quellen liegen vollständig im
+      Zielordner (`…\C\…` bzw. `…\server\freigabe\…`).
 
 ## D. Kennwort
 
@@ -51,9 +54,13 @@ USB-Sticks (einer davon klein, z. B. 1 GB) und ein zweiter Windows-Benutzer auf 
       bestätigen, Lauf gelingt. Die Befehle des **alten** Blatts öffnen die Sicherung nicht mehr.
 - [ ] Kennwort ändern, während ein Ziel **abgezogen** ist (USB-Stick ab) → abgelehnt mit dem Namen des Ziels, nichts geändert.
 - [ ] Kennwort ändern, während der Job läuft → abgelehnt.
-- [ ] **Zweiter Windows-Benutzer:** ai.TRI mit demselben (portablen) Einstellungsort starten → Zielzeile „Kennwort fehlt“ bzw. nicht
-      lesbar, kein Lauf, restic startet nicht; „Kennwort eingeben …“ mit dem Kennwort vom Notfallblatt → danach läuft es für diesen
-      Benutzer. Beim ersten Benutzer bleibt das Kennwort unverändert lesbar.
+- [ ] **Zweiter Windows-Benutzer:** ai.TRI mit demselben (portablen) Einstellungsort starten → Zielzeile „Kennwort fehlt“ (jeder
+      Windows-Benutzer hat seine eigene Kennwortdatei `<JobId>.<Benutzerschlüssel>.pass` in `Sicherung\kennwort`), kein Lauf, restic
+      startet nicht; „Kennwort eingeben …“ mit dem Kennwort vom Notfallblatt → danach läuft es für diesen Benutzer, im Ordner liegt eine
+      zweite Datei. Beim ersten Benutzer bleibt das Kennwort unverändert lesbar (seine Datei wird nicht angefasst), seine Läufe gehen weiter.
+- [ ] **Falsches abgelegtes Kennwort:** Kennwort auf einem anderen Rechner (gleiches Ziel) ändern und dort das neue Blatt bestätigen und
+      einmal laufen lassen → hier endet der Lauf mit „Kennwort fehlt“; „Kennwort eingeben …“ (auch ohne rote Zeile bereit) mit dem
+      Kennwort vom neuen Blatt → Lauf gelingt.
 
 ## E. Wiederherstellen
 
@@ -67,9 +74,10 @@ USB-Sticks (einer davon klein, z. B. 1 GB) und ein zweiter Windows-Benutzer auf 
 
 ## F. Vergleich und Kopie holen
 
-- [ ] Zeitreise-Ziel wählen, „Vergleichen“ → Tab „Vergleich … ↔ … (nur lesen)“ mit gleichen, nur hier, nur dort und anderen Dateien;
-      Ausgeschlossenes „bleibt am Ziel“.
-- [ ] Auf der Zielseite Dateien markieren, F5 → „Kopie holen“ in einen Ordner; vorhandene Dateien werden nicht überschrieben („a (2).txt“).
+- [ ] Zeitreise-Ziel wählen, „Vergleichen“ → Vergleichsansicht über den Dateilisten (kein neuer Tab), Titel „Vergleich … ↔ … (nur
+      lesen)“, mit gleichen, nur hier, nur dort und anderen Dateien; Ausgeschlossenes „bleibt am Ziel“.
+- [ ] Auf der Zielseite eine Zeile (Datei oder Ordner) wählen, F5 → „Kopie holen“ dieser Zeile in einen Ordner; vorhandene Dateien
+      werden nicht überschrieben („a (2).txt“). Markierte weitere Zeilen zählen nicht – geholt wird nur die Zeile unter dem Cursor.
 - [ ] Ziel im Job-Dialog entfernen, während der Vergleich offen ist → „Kopie holen“ wird abgelehnt.
 - [ ] Verschlüsseltes Ziel: „Vergleichen“ gesperrt mit Hinweis auf „Wiederherstellen …“.
 

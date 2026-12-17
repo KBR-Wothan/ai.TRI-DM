@@ -479,7 +479,8 @@ namespace Aitri.Tests
             TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.BackupParts.Sheet.IsEnabled);
             Assert.True(w.BackupParts.Sheet.IsVisible);
-            Assert.False(w.BackupParts.EnterPassword.IsVisible);
+            // B-I1: auch bei lesbarem Kennwort bereit (es könnte die Sicherung nicht mehr öffnen)
+            Assert.True(w.BackupParts.EnterPassword.IsVisible);
             Click(w.BackupParts.Sheet);
             EmergencySheetDialog sheet = Owned<EmergencySheetDialog>(w);
             Pump.Until(() => sheet.Ready);
@@ -596,8 +597,32 @@ namespace Aitri.Tests
             Pump.Until(() => !e.IsVisible);
             Assert.Equal(Typed, Backup.Secrets[j.Id].Value);
             Assert.Equal(["Falsches-Kennwort-1", Typed], Backup.CheckedPasswords);
-            Pump.Until(() => !w.BackupParts.EnterPassword.IsVisible);
-            Assert.Null(w.Rows[0].SecretText);
+            Pump.Until(() => w.Rows.Count == 1 && w.Rows[0].SecretText == null);
+            Assert.True(w.BackupParts.EnterPassword.IsVisible);
+            w.Close();
+        }
+
+        // Schlussprüfung B-I1: das abgelegte Kennwort ist lesbar, öffnet die Sicherung aber nicht mehr (Lauf: „Kennwort fehlt“, Meldung verweist
+        // auf „Kennwort eingeben …“) – der Knopf ist da, die geprüfte Eingabe ersetzt das falsche Kennwort
+        [AvaloniaFact]
+        public void PasswordEntry_StoredPasswordReadableButWrong_ButtonAvailable_Replaces()
+        {
+            BackupJobDefinition j = SaveEncrypted(confirmed: true);
+            Backup.Secrets[j.Id] = new JobSecret(SecretState.Ok, "Altes-Kennwort-passt-nicht-1");
+            Backup.Check = (_, pw) => pw == Typed ? new PasswordEntryCheck(true, null, [])
+                : new PasswordEntryCheck(true, "Das Kennwort öffnet die Sicherung am Ziel „Geheim“ nicht.", []);
+            TargetJobWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.BackupParts.EnterPassword.IsVisible && w.BackupParts.EnterPassword.IsEnabled);
+            Assert.Null(w.Rows[0].SecretText);   // lesbar: keine rote Zeile – und doch zu ersetzen
+            Assert.True(w.BackupParts.Sheet.IsEnabled);
+            Click(w.BackupParts.EnterPassword);
+            PasswordEntryDialog e = Owned<PasswordEntryDialog>(w);
+            Assert.Contains(e.GetLogicalDescendants().OfType<TextBlock>(), t => (t.Text ?? "").Contains("öffnet die Sicherung nicht mehr"));
+            e.Parts.Password.Text = Typed;
+            Click(e.Parts.Store);
+            Pump.Until(() => !e.IsVisible);
+            Assert.Equal(Typed, Backup.Secrets[j.Id].Value);
+            Assert.Equal([Typed], Backup.CheckedPasswords);
             w.Close();
         }
 

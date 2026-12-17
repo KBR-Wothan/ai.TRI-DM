@@ -17,7 +17,7 @@ namespace Aitri
     /// gelesen (U13), <c>data=</c> nicht mehr ausgewertet (U21). Rückgabewerte wie beim ArchiveManager: 0 in Ordnung, 2 falscher Aufruf, 3 Job
     /// bzw. Ziel nicht gefunden, 4 rclone fehlt bzw. restic fehlt (nur wenn ein verschlüsseltes, bestätigtes Ziel laufen soll), 5 Jobs nicht
     /// lesbar, 13 Fehler, 14 Ziel nicht erreichbar, 15 läuft bereits, 16 Anmeldung, 17 Speicher voll, 18 gesperrt, 19 Ziel nicht bestätigt bzw.
-    /// nicht eingerichtet, 20 Kennwort fehlt oder ist nicht lesbar, 21 Sicherung am Ziel fehlt oder ist eine andere. Nur unter Windows.
+    /// nicht eingerichtet, 20 Kennwort fehlt, ist nicht lesbar oder falsch, 21 Sicherung am Ziel fehlt oder ist eine andere. Nur unter Windows.
     /// </summary>
     public static class CommandLineCli
     {
@@ -198,7 +198,7 @@ namespace Aitri
 
         /// <summary>
         /// Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 20 &gt; 21 &gt; 19 &gt; 14 &gt; 15 &gt; 13 &gt; 0 (wie beim ArchiveManager; 19 = Ziel nicht
-        /// bestätigt bzw. nicht eingerichtet, 20 = Kennwort fehlt oder ist nicht lesbar, 21 = Sicherung am Ziel fehlt oder ist eine andere;
+        /// bestätigt bzw. nicht eingerichtet, 20 = Kennwort fehlt, ist nicht lesbar oder falsch, 21 = Sicherung am Ziel fehlt oder ist eine andere;
         /// Warnungen, Fehler und abgebrochen 13).
         /// </summary>
         internal static int ExitCode(IReadOnlyList<TargetResult> targets)

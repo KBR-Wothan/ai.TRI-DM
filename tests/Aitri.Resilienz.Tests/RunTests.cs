@@ -52,7 +52,7 @@ namespace Aitri.Resilienz.Tests
 
         RunReport Run(BackupJob job, int now, bool dry = false, string failAfter = null)
         {
-            return BackupRunner.Run(job, target, new RunOptions { Now = T(now), DryRun = dry, FailAfter = failAfter }, new Progress());
+            return BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(now), DryRun = dry, FailAfter = failAfter }, new Progress());
         }
 
         string Src(string rel, string content, DateTime mtime)
@@ -280,7 +280,7 @@ namespace Aitri.Resilienz.Tests
             var calls = new List<string>();
             BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
             RunReport r;
-            try { r = BackupRunner.Run(job, inner, new RunOptions { Now = T(1) }, new Progress()); }
+            try { r = BackupRunner.Run(job, inner, new RunOptions { MayClaim = true, Now = T(1) }, new Progress()); }
             finally { BackupRunner.TestAfterCall = null; }
             Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { L.F("Das Ziel „{0}“ liegt in einer Quelle des Auftrags. Dort würde die Sicherung sich selbst mitsichern – bitte einen Ordner außerhalb der Quellen wählen.", "Innen") }, r.Errors.ToArray());
@@ -360,7 +360,7 @@ namespace Aitri.Resilienz.Tests
             Assert.Single(Partials());
             Assert.Contains("/aktuell/Docs/neu/*.csam-partial", File.ReadAllText(Path.Combine(StateDir(job), "teildateien.txt")));
 
-            var r3 = BackupRunner.Run(job, target, new RunOptions { Now = T(3), Full = full }, new Progress());
+            var r3 = BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(3), Full = full }, new Progress());
             AssertOk(r3);
             Assert.Empty(Partials());
             Assert.False(File.Exists(Path.Combine(StateDir(job), "teildateien.txt")));
@@ -378,7 +378,7 @@ namespace Aitri.Resilienz.Tests
             AssertOk(Run(job, 1));
             string stray = Akt(@"Docs\sub\a.txt.0badf00d.csam-partial");
             File.WriteAllText(stray, "halb");
-            var r = BackupRunner.Run(job, target, new RunOptions { Now = T(2), Full = true }, new Progress());
+            var r = BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(2), Full = true }, new Progress());
             AssertOk(r);
             Assert.Equal(0, r.Versioned);
             Assert.False(Directory.Exists(Path.Combine(dst, "versionen", S(2))));
@@ -851,7 +851,7 @@ namespace Aitri.Resilienz.Tests
             Src("a.txt", "eins", M1);
             var job = Job();
             var t = new BackupTarget { Name = "weg", Path = Path.Combine(dir.Path, "gibt-es-nicht", "ziel") };
-            var r = BackupRunner.Run(job, t, new RunOptions { Now = T(1) }, null);
+            var r = BackupRunner.Run(job, t, new RunOptions { MayClaim = true, Now = T(1) }, null);
             Assert.Equal(BackupResult.TargetUnreachable, r.Result);
             Assert.False(Directory.Exists(t.Path));
         }
@@ -1065,7 +1065,7 @@ namespace Aitri.Resilienz.Tests
             string aState = Path.Combine(data, "stand", a.Id);
             var lokal = Bytes(aState);
 
-            var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(2) }, new Progress());
+            var r = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(2) }, new Progress());
             Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { ForeignMsg(a) }, r.Errors.ToArray());
             Assert.True(string.IsNullOrEmpty(r.Stamp));
@@ -1106,7 +1106,7 @@ namespace Aitri.Resilienz.Tests
             BackupTarget tb;
             var b = OtherJob(out tb);
             var ziel = Bytes(dst);
-            var rb = BackupRunner.Run(b, tb, new RunOptions { Now = T(13), DryRun = true }, new Progress());
+            var rb = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(13), DryRun = true }, new Progress());
             Assert.Equal(BackupResult.Failed, rb.Result);
             Assert.Equal(new[] { ForeignMsg(job) }, rb.Errors.ToArray());
             Assert.Empty(rb.Planned);
@@ -1147,7 +1147,7 @@ namespace Aitri.Resilienz.Tests
             // fremder Job ohne lokalen Stand
             BackupTarget tb;
             var b = OtherJob(out tb);
-            var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(32) }, new Progress());
+            var r = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(32) }, new Progress());
             Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { msg }, r.Errors.ToArray());
             Assert.Null(BackupLog.WriteTarget(r, tb));
@@ -1251,7 +1251,7 @@ namespace Aitri.Resilienz.Tests
             AssertOk(Run(job, 1));
             Src("a.txt", "eins, geändert", M2);
             Src("b.txt", "neu", M2);
-            var r = BackupRunner.Run(job, target, new RunOptions { Now = T(2), Full = full, FailAfter = "diskfull" }, new Progress());
+            var r = BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(2), Full = full, FailAfter = "diskfull" }, new Progress());
             Assert.Equal(BackupResult.QuotaFull, r.Result);
             Assert.Equal(BackupLog.TargetFullText(StoreMode.TimeTravel), r.Errors[0]);
             Assert.Empty(Partials());
@@ -1272,10 +1272,10 @@ namespace Aitri.Resilienz.Tests
             BackupTarget tb;
             var b = OtherJob(out tb);
             BackupRunner.FreeBytes = path => 0;
-            var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(2) }, new Progress());
+            var r = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(2) }, new Progress());
             Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { ForeignMsg(a) }, r.Errors.ToArray());
-            var dry = BackupRunner.Run(b, tb, new RunOptions { Now = T(3), DryRun = true }, new Progress());
+            var dry = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(3), DryRun = true }, new Progress());
             Assert.Equal(BackupResult.Failed, dry.Result);
             Assert.DoesNotContain(dry.Errors, e => e.Contains("versionen"));
             Assert.Equal(ziel, Bytes(dst));
@@ -1284,7 +1284,7 @@ namespace Aitri.Resilienz.Tests
             Directory.CreateDirectory(Path.Combine(other, "keys"));
             File.WriteAllText(Path.Combine(other, "config"), "restic");
             var tr = new BackupTarget { Name = "R", Path = other };
-            var rr = BackupRunner.Run(Job(), tr, new RunOptions { Now = T(4) }, new Progress());
+            var rr = BackupRunner.Run(Job(), tr, new RunOptions { MayClaim = true, Now = T(4) }, new Progress());
             Assert.Equal(BackupResult.Failed, rr.Result);
             Assert.DoesNotContain(rr.Errors, e => e.Contains("versionen"));
         }

@@ -130,9 +130,12 @@ namespace Aitri
                 if (_exiting) return;
                 Interlocked.Increment(ref _arrivalChecks);
                 try { RetryOnce(ct); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+                catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    Trace.TraceWarning(@"TrayHost: retry " + e.GetType().Name);
+                    // jede unerwartete Ausnahme nur für diesen Takt: die Schleife (und mit ihr alle vorgemerkten Läufe der Sitzung) läuft weiter
+                    // (Schlussprüfung B-M4)
+                    Trace.TraceWarning(@"TrayHost: retry " + e.GetType().Name + @": " + e.Message);
                 }
                 finally { Interlocked.Decrement(ref _arrivalChecks); }
             }

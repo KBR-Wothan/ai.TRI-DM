@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using Xunit;
 
@@ -14,7 +15,9 @@ namespace Aitri.Platform.Windows.Tests
     {
         const string Password = "TESTA-TESTB-TESTC-TESTD-TESTE-TESTF";
 
-        static string PassFile(string dir, Guid id) => Path.Combine(dir, id.ToString("N") + ".pass");
+        /// <summary>Die Datei des angemeldeten Benutzers:         static string PassFile(string dir, Guid id) => Path.Combine(dir, id.ToString("N") + ".pass");lt;JobId        static string PassFile(string dir, Guid id) => Path.Combine(dir, id.ToString("N") + ".pass");gt;.        static string PassFile(string dir, Guid id) => Path.Combine(dir, id.ToString("N") + ".pass");lt;Benutzerschlüssel        static string PassFile(string dir, Guid id) => Path.Combine(dir, id.ToString("N") + ".pass");gt;.pass (Schlussprüfung B-I2).</summary>
+        static string PassFile(string dir, Guid id) =>
+            Path.Combine(dir, id.ToString("N") + "." + WinJobSecrets.UserKey(WindowsIdentity.GetCurrent().User!.Value) + ".pass");
 
         [Fact]
         public void Secrets_WriteRead_Ok()
@@ -185,6 +188,46 @@ namespace Aitri.Platform.Windows.Tests
             var secrets = new WinJobSecrets(t.Path);
             Assert.Throws<ArgumentException>(() => secrets.Write(Guid.NewGuid(), ""));
             Assert.Empty(Directory.GetFiles(t.Path));
+        }
+
+        /// <summary>Schlussprüfung B-I2: gemeinsamer (portabler) Einstellungsort – je Windows-Benutzer eine eigene Datei. Gibt Benutzer B das
+        /// Kennwort ein, bleibt die Datei von A unverändert; B sieht A's Datei nicht („fehlt“, nicht „nicht lesbar“). Löschen des Jobs nimmt
+        /// beide Dateien mit, nicht die eines anderen Jobs.</summary>
+        [Fact]
+        public void Secrets_TwoUserKeys_TwoFiles_NeverOverwritten()
+        {
+            using var t = new TempDir();
+            var id = Guid.NewGuid();
+            var a = new WinJobSecrets(t.Path, "S-1-5-21-1000-1000-1000-1001");
+            var b = new WinJobSecrets(t.Path, "S-1-5-21-1000-1000-1000-1002");
+            Assert.NotEqual(WinJobSecrets.UserKey("S-1-5-21-1000-1000-1000-1001"), WinJobSecrets.UserKey("S-1-5-21-1000-1000-1000-1002"));
+            Assert.Equal(WinJobSecrets.UserKey("S-1-5-21-1000-1000-1000-1001"), WinJobSecrets.UserKey("s-1-5-21-1000-1000-1000-1001"));   // stabil
+            Assert.Matches("^[0-9a-f]{16}$", WinJobSecrets.UserKey("S-1-5-21-1000-1000-1000-1001"));
+
+            a.Write(id, Password);
+            string fileA = Assert.Single(Directory.GetFiles(t.Path));
+            byte[] before = File.ReadAllBytes(fileA);
+            DateTime written = File.GetLastWriteTimeUtc(fileA);
+            Assert.Equal(SecretState.Missing, b.Read(id).State);
+
+            b.Write(id, "kennwort-von-b-12");
+            Assert.Equal(2, Directory.GetFiles(t.Path).Length);
+            Assert.Equal(before, File.ReadAllBytes(fileA));
+            Assert.Equal(written, File.GetLastWriteTimeUtc(fileA));
+            Assert.Equal(Password, a.Read(id).Value);
+            Assert.Equal("kennwort-von-b-12", b.Read(id).Value);
+            Assert.Equal(id.ToString("N") + "." + WinJobSecrets.UserKey("S-1-5-21-1000-1000-1000-1001") + ".pass", Path.GetFileName(fileA));
+            Assert.True(File.Exists(Path.Combine(t.Path, id.ToString("N") + "." + WinJobSecrets.UserKey("S-1-5-21-1000-1000-1000-1002") + ".pass")));
+            Assert.DoesNotContain("S-1-5-21", string.Join("|", Directory.GetFiles(t.Path)));   // die SID steht nicht im Dateinamen
+
+            // ein anderer Job desselben Ordners bleibt beim Löschen
+            var other = Guid.NewGuid();
+            a.Write(other, Password);
+            b.Delete(id);
+            Assert.Equal(SecretState.Missing, a.Read(id).State);
+            Assert.Equal(SecretState.Missing, b.Read(id).State);
+            Assert.Equal(Password, a.Read(other).Value);
+            Assert.Single(Directory.GetFiles(t.Path));
         }
     }
 }

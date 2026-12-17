@@ -33,7 +33,9 @@ namespace Aitri.Resilienz
     /// <summary>Startet restic.exe für ein verschlüsseltes Ziel und wertet das JSON der Ausgabe aus. Übernommen aus ArchiveManager
     /// v1.9.0. Das Kennwort geht nur über die Umgebung des Kindprozesses (RESTIC_PASSWORD), nie als Argument; geerbte RESTIC_*-
     /// und RCLONE_*-Variablen werden entfernt. Cloud-Ziele erreicht restic über das mitgelieferte rclone mit der verschlüsselten
-    /// Konfiguration des Programms. Gestartet wird nur <see cref="BackupPaths.Restic"/> als voller Pfad (keine Suche über PATH).
+    /// Konfiguration des Programms. Dieses rclone startet restic selbst mit seiner eigenen Umgebung: RESTIC_PASSWORD ist darum auch in
+    /// der Umgebung des rclone-Prozesses sichtbar (restic braucht die Variable, ein enger Weg ist nicht möglich). Hingenommen, weil rclone
+    /// mitgeliefert ist und seine Umgebung nicht protokolliert (Schlussprüfung A-M7). Gestartet wird nur <see cref="BackupPaths.Restic"/> als voller Pfad (keine Suche über PATH).
     /// Jeder Aufruf ist abbrechbar (Progress.Cancel) und zeitlich begrenzt (<see cref="Timeout"/>, <see cref="IdleTimeout"/>);
     /// beendet wird immer der ganze Prozessbaum (restic und sein rclone).</summary>
     public sealed class Restic

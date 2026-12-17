@@ -17,8 +17,9 @@ namespace Aitri.Resilienz
         public string FailAfter;
         /// <summary>Darf der Lauf einen Zielordner ohne Job-Kennung (_archivemanager/job.txt) für diesen Job übernehmen? Nur ein Lauf von
         /// Hand (F1): ein Lauf ohne Fenster endet sonst mit <see cref="RunReport.Unclaimed"/>, ohne etwas zu schreiben – so landen keine
-        /// Daten auf einem fremden Laufwerk, das denselben Buchstaben bekommen hat. Ein Probelauf darf immer (er schreibt nichts).</summary>
-        public bool MayClaim = true;
+        /// Daten auf einem fremden Laufwerk, das denselben Buchstaben bekommen hat. Ein Probelauf darf immer (er schreibt nichts).
+        /// Vorgabe false (sicher): Wer übernehmen lassen will, setzt es ausdrücklich (TargetJobRunner: nur bei RunReason.Manual ohne NoClaim).</summary>
+        public bool MayClaim;
         /// <summary>Verschlüsseltes Ziel: das Kennwort des Jobs (gelesen vom Aufrufer über IJobSecrets); null = keins – dann läuft ein
         /// verschlüsseltes Ziel nicht (<see cref="BackupResult.PasswordMissing"/>). Geht nur über die Umgebung an restic, nie in Protokolle,
         /// Verlauf oder Meldungen.</summary>

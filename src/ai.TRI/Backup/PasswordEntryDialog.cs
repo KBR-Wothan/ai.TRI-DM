@@ -11,7 +11,8 @@ using Avalonia.Media;
 namespace Aitri.Views
 {
     /// <summary>
-    /// „Kennwort eingeben“ (Spec 4.5): das Kennwort des Jobs fehlt auf diesem Rechner oder ist nicht lesbar. Eingabe vom Notfallblatt, lesend
+    /// „Kennwort eingeben“ (Spec 4.5): das Kennwort des Jobs fehlt auf diesem Rechner, ist nicht lesbar oder öffnet die Sicherung nicht mehr
+    /// (Schlussprüfung B-I1). Eingabe vom Notfallblatt, lesend
     /// geprüft gegen die gemerkten Sicherungen der verschlüsselten Ziele (<see cref="IBackupHost.CheckPasswordAsync"/>), erst dann abgelegt – ein
     /// nicht lesbares Kennwort wird nie ohne geprüfte Eingabe ersetzt. Ohne gemerkte Sicherung lässt sich nichts prüfen: dann zweimal eingeben,
     /// mit Warnung (F25). Ist der Schlüssel des Kennworts als alter Schlüssel vermerkt (ein früheres Kennwort), warnt der Dialog und speichert erst
@@ -40,7 +41,7 @@ namespace Aitri.Views
             Title = L.F("Kennwort von „{0}“ eingeben", job.Name);
             EncryptionUi.Dress(this, 580, 400);
             var p = new StackPanel { Spacing = 8, Margin = new Thickness(16) };
-            p.Children.Add(EncryptionUi.Text(L.T("Das Kennwort dieses Jobs fehlt auf diesem Rechner oder ist nicht lesbar (z. B. anderer Benutzer oder neuer Rechner). Bitte das Kennwort vom Notfallblatt eingeben – es wird gegen die Sicherung am Ziel geprüft und erst dann gespeichert.")));
+            p.Children.Add(EncryptionUi.Text(L.T("Das Kennwort dieses Jobs fehlt auf diesem Rechner, ist nicht lesbar (z. B. neuer Rechner) oder öffnet die Sicherung nicht mehr (z. B. nach einem Kennwortwechsel auf einem anderen Rechner). Bitte das Kennwort vom Notfallblatt eingeben – es wird gegen die Sicherung am Ziel geprüft und erst dann gespeichert.")));
             p.Children.Add(EncryptionUi.Field(L.T("_Kennwort vom Notfallblatt:"), _password));
             _repeatField = EncryptionUi.Field(L.T("_Wiederholen:"), _repeat);
             _repeatField.IsVisible = false;

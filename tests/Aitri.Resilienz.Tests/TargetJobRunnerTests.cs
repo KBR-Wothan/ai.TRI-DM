@@ -1169,7 +1169,7 @@ namespace Aitri.Resilienz.Tests
         {
             BackupJobDefinition j = BoundWithNewFile();
             var job = TargetJobRunner.ToBackupJob(j);
-            RunReport rep = BackupRunner.Run(job, job.Targets[0], new RunOptions { FailAfter = "diskfull" }, new Progress());
+            RunReport rep = BackupRunner.Run(job, job.Targets[0], new RunOptions { MayClaim = true, FailAfter = "diskfull" }, new Progress());
             Assert.Equal(BackupResult.QuotaFull, rep.Result);
             Assert.Equal(FullText, rep.Errors[0]);
             RunResult next = RunBackup(j);

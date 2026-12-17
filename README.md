@@ -41,11 +41,13 @@ durchsuchbar machen, von der KI benennen und ablegen lassen, Jobs mit Zeitplan, 
 **Zwischenstand 3.1** (Bedienkomfort), **Stand 2.1 (Version 0.2.1)** mit Feinschliff nach dem Test von Hand (Programmsymbol, sichtbare
 Befehlspalette, F-Tasten-Leiste, eigenes Rechtsklickmenü, Adresszeile wie im Explorer, „Pfad kopieren“) und **Stand 2 (Version 0.2.0)**:
 Rückgängig, Mehrfach-Umbenennen, Betrachter, Schnellansicht, externe Betrachter und Editoren sowie die KI-Grundlage mit vier KI-Funktionen.
-Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
+Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant ist noch:
 
-6. Bereich **„Prüfen“**: die übrigen Funktionen des ArchiveManagers (Verweise reparieren, übergroße Dateien verschieben; Prüfen auch auf
-   anderen Systemen als Windows). Prüfen und Bereinigen sind schon enthalten (siehe *Prüfen (Archivtauglichkeit)*).
-7. Bereich **„Sichern“**: Sicherung mit Aufträgen, Cloud-Zielen, Spiegeln und Vergleichsansicht.
+- Bereich **„Prüfen“**: die übrigen Funktionen des ArchiveManagers (Verweise reparieren, übergroße Dateien verschieben; Prüfen auch auf
+  anderen Systemen als Windows). Prüfen und Bereinigen sind schon enthalten (siehe *Prüfen (Archivtauglichkeit)*).
+
+Der Bereich **„Sichern“** (Jobs mit Zeitreise- und verschlüsselten Zielen, Cloud-Zielen, Spiegeln und Zielvergleich) ist mit Stand 8
+(Version 0.8.0) fertig.
 
 Im Repository liegen in `docs/superpowers/`:
 
@@ -53,6 +55,8 @@ Im Repository liegen in `docs/superpowers/`:
 - [Konzept Belegeingang](docs/superpowers/specs/2026-12-10-belegeingang-design.md) – vom Scanner ins Archiv: Prüfung, Texterkennung, Benennung und Ablage mit KI
 - [Konzept Suche, flache Ansicht, Ordnervergleich](docs/superpowers/specs/2026-12-11-suche-vergleich-design.md) – Stand 4: Suchindex, Suche, Vergleichen und Angleichen
 - [Konzept Stand 5](docs/superpowers/specs/2026-12-13-stand-5-design.md) – zip, Werkzeuge, eigene Übersichten, MCP-Server
+- [Konzept Stand 6](docs/superpowers/specs/2026-12-14-stand-6-design.md) – KI-Aufräum-Hinweise im Prüffenster
+- [Konzept Stand 8](docs/superpowers/specs/2026-12-16-stand-8-sichern-design.md) – Sichern: Zeitreise, verschlüsselte Ziele mit restic, Notfallblatt, Wiederherstellen
 - [Bauplan Stand 1](docs/superpowers/plans/2026-12-09-aitri-stand-1.md)
 - [Bauplan Stand 2](docs/superpowers/plans/2026-12-10-aitri-stand-2.md)
 - [Bauplan Stand 2.1](docs/superpowers/plans/2026-12-10-aitri-stand-2-1.md)
@@ -60,8 +64,11 @@ Im Repository liegen in `docs/superpowers/`:
 - [Bauplan Zwischenstand 3.1](docs/superpowers/plans/2026-12-11-aitri-stand-3-1.md)
 - [Bauplan Stand 4](docs/superpowers/plans/2026-12-11-aitri-stand-4.md)
 - [Bauplan Stand 5](docs/superpowers/plans/2026-12-13-aitri-stand-5.md)
+- [Bauplan Stand 6](docs/superpowers/plans/2026-12-14-aitri-stand-6.md)
+- [Bauplan Zusammenführung mit dem ArchiveManager](docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md)
+- [Bauplan Stand 8 (Sichern)](docs/superpowers/plans/2026-12-16-aitri-stand-8-sichern.md)
 
-Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen CSS ArchiveManager, der danach in ai.TRI aufgeht. Sein Quelltext lag von 2026-12-13 bis zur Ablösung mit 0.8.0 unter `legacy/ArchiveManager/`; die Git-Geschichte bleibt über die Tags `archivemanager-*`. Ablauf siehe `docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md`.
+ai.TRI hat drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern haben die Funktionen des bisherigen CSS ArchiveManager übernommen, der mit 0.8.0 in ai.TRI aufgegangen ist. Sein Quelltext lag von 2026-12-13 bis zur Ablösung mit 0.8.0 unter `legacy/ArchiveManager/`; die Git-Geschichte bleibt über die Tags `archivemanager-*`. Ablauf siehe `docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md`.
 
 ## Technik
 
@@ -212,12 +219,14 @@ Das **Notfallblatt** (HTML-Seite zum Drucken, A4) enthält Kennwort, Ziele und d
 mit restic zurückholen lässt; ai.TRI behält keine Kopie. **Ohne Bestätigung des Notfallblatts läuft kein verschlüsseltes Ziel** – weder
 aus dem Fenster noch nach Zeitplan, beim Anstecken, über `--job` oder `--cli job`; restic startet dann gar nicht. **„Kennwort ändern …“**
 im Job-Dialog wechselt das Kennwort an allen verschlüsselten Zielen (alle müssen erreichbar sein, der Job darf nicht laufen); danach sind
-die Ziele wieder unbestätigt und brauchen ein neues Notfallblatt. Fehlt das Kennwort auf einem Rechner oder ist es nicht lesbar (etwa
-für einen anderen Benutzer), zeigt die Zielzeile „Kennwort fehlt“ und „Kennwort eingeben …“ nimmt es vom Notfallblatt.
+die Ziele wieder unbestätigt und brauchen ein neues Notfallblatt. Das Kennwort liegt je Windows-Benutzer in einer eigenen, geschützten
+Datei – bei einem gemeinsamen (portablen) Einstellungsort ersetzt kein Benutzer das des anderen. Fehlt es auf einem Rechner oder für
+diesen Benutzer, zeigt die Zielzeile „Kennwort fehlt“; „Kennwort eingeben …“ im Fenster „Daten sichern“ nimmt es vom Notfallblatt – auch,
+wenn das abgelegte Kennwort die Sicherung nicht mehr öffnet (etwa nach einem Kennwortwechsel auf einem anderen Rechner).
 **„Wiederherstellen …“** holt einen Stand eines verschlüsselten Ziels – alles oder eine Quelle – als Auftrag der Warteschlange **nur in
 einen leeren Ordner** zurück; ein nicht leerer Ordner wird abgelehnt, auch wenn er sich erst kurz vor dem Start füllt. Zeitreise- und
-Spiegelziele lassen sich **vergleichen** (Tab „Vergleich … ↔ … (nur lesen)“); F5 auf der Zielseite **holt eine Kopie** markierter
-Dateien in einen Ordner, ohne Vorhandenes zu überschreiben. **Beim Anstecken des Laufwerks sichern** (Job-Dialog) startet den Lauf,
+Spiegelziele lassen sich **vergleichen** (Vergleichsansicht über den Dateilisten, Titel „Vergleich … ↔ … (nur lesen)“); F5 auf einer
+Zeile der Zielseite **holt eine Kopie** dieser Datei bzw. dieses Ordners in einen Ordner, ohne Vorhandenes zu überschreiben. **Beim Anstecken des Laufwerks sichern** (Job-Dialog) startet den Lauf,
 sobald der USB-Datenträger eines lokalen Ziels angesteckt wird – dafür muss der **Infobereich** laufen; hält gerade ein anderer Lauf die
 Sperre, versucht er es jede Minute erneut, nach 30 Minuten kommt eine Meldung.
 Kommandozeile: `ai.TRI.exe --cli job <Name|Id> [ziel=…] [full=1] [dryrun=1]` läuft für Spiegel- und Sicherungs-Jobs; neu sind die

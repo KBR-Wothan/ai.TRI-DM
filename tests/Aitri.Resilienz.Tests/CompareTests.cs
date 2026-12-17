@@ -72,7 +72,7 @@ namespace Aitri.Resilienz.Tests
 
         static void Backup(BackupJob job, BackupTarget t, int now)
         {
-            var r = BackupRunner.Run(job, t, new RunOptions { Now = T(now) }, new Progress());
+            var r = BackupRunner.Run(job, t, new RunOptions { MayClaim = true, Now = T(now) }, new Progress());
             Assert.True(r.Result == BackupResult.Ok, "Lauf: " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
         }
 

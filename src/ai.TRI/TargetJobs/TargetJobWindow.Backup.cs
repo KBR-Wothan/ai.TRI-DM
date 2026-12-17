@@ -7,8 +7,9 @@ namespace Aitri.Views
 {
     /// <summary>
     /// Fenster „Daten sichern“: Notfallblatt und Kennwort (Spec 4.5, 4.6, 4.12). „Notfallblatt …“ erzeugt das Blatt des gewählten Jobs neu (und
-    /// lässt es bestätigen); „Kennwort eingeben …“ erscheint nur, wenn das Kennwort eines Jobs mit verschlüsselten Zielen auf diesem Rechner fehlt
-    /// oder nicht lesbar ist – die Liste sagt es in einer roten Zeile. „Wiederherstellen …“ öffnet <see cref="RestoreDialog"/> für den gewählten
+    /// lässt es bestätigen); „Kennwort eingeben …“ steht für jeden Job mit verschlüsselten Zielen bereit: Das Kennwort fehlt auf diesem Rechner,
+    /// ist nicht lesbar (die Liste sagt es in einer roten Zeile) oder ist lesbar, öffnet die Sicherung aber nicht mehr (Lauf endet mit
+    /// „Kennwort fehlt“, dessen Meldung auf diesen Knopf verweist; Schlussprüfung B-I1). „Wiederherstellen …“ öffnet <see cref="RestoreDialog"/> für den gewählten
     /// Job (Spec 4.9).
     /// </summary>
     public sealed partial class TargetJobWindow
@@ -44,8 +45,9 @@ namespace Aitri.Views
             TargetJobRow? r = Selected;
             _sheetButton.IsVisible = on;
             _sheetButton.IsEnabled = on && one && !dry && r is { Busy: false, Job: BackupJobDefinition { HasEncrypted: true }, Secret: SecretState.Ok };
-            _enterPassword.IsVisible = on && r?.Secret is SecretState.Missing or SecretState.Unreadable;
-            _enterPassword.IsEnabled = _enterPassword.IsVisible && !dry && r?.Busy != true;
+            // auch bei lesbarem Kennwort: ein falsches (Lauf endet mit „Kennwort fehlt“) lässt sich nur hier ersetzen (Schlussprüfung B-I1)
+            _enterPassword.IsVisible = on;
+            _enterPassword.IsEnabled = on && one && !dry && r is { Busy: false, Job: BackupJobDefinition { HasEncrypted: true } };
             // Wiederherstellen liest die Sicherung nur: auch während eines Laufs
             _restoreButton.IsVisible = on;
             _restoreButton.IsEnabled = on && one && !dry && r?.Job is BackupJobDefinition;

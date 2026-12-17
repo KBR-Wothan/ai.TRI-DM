@@ -2,23 +2,53 @@ using System;
 using System.IO;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 
 namespace Aitri.Platform.Windows
 {
     /// <summary>
-    /// Kennwort je Job unter Windows: <c>&lt;dir&gt;\&lt;JobId ohne Bindestriche&gt;.pass</c>, Base64 eines DPAPI-Blobs für den angemeldeten
-    /// Benutzer mit eigener Entropie je Job (<c>ai.TRI job password:&lt;JobId&gt;</c>) – unter die Id eines anderen Jobs kopiert oder vom
-    /// ArchiveManager geschrieben, ist die Datei nicht lesbar. Geschrieben wird atomar über eine Zwischendatei im selben Ordner. Das Kennwort
-    /// erscheint in keiner Ausnahme.
+    /// Kennwort je Job und Windows-Benutzer: <c>&lt;dir&gt;\&lt;JobId ohne Bindestriche&gt;.&lt;Benutzerschlüssel&gt;.pass</c>, Base64 eines
+    /// DPAPI-Blobs für den angemeldeten Benutzer mit eigener Entropie je Job (<c>ai.TRI job password:&lt;JobId&gt;</c>) – unter die Id eines
+    /// anderen Jobs kopiert oder vom ArchiveManager geschrieben, ist die Datei nicht lesbar. Geschrieben wird atomar über eine Zwischendatei im
+    /// selben Ordner. Das Kennwort erscheint in keiner Ausnahme.
+    /// <para>Der Benutzerschlüssel (16 Hexzeichen aus SHA-256 der SID des angemeldeten Benutzers) trennt die Benutzer eines gemeinsamen
+    /// (portablen) Einstellungsorts: Gibt ein zweiter Benutzer das Kennwort ein, entsteht seine eigene Datei, die des ersten bleibt unberührt
+    /// (Schlussprüfung B-I2). Ein anderer Benutzer sieht darum „fehlt“, nicht „nicht lesbar“.</para>
     /// </summary>
     [SupportedOSPlatform("windows")]
-    public sealed class WinJobSecrets(string dir) : IJobSecrets
+    public sealed class WinJobSecrets : IJobSecrets
     {
         /// <summary>Größer ist keine Kennwortdatei; so etwas gilt als nicht lesbar (und wird nicht ganz eingelesen).</summary>
         const long MaxFileBytes = 64 * 1024;
 
-        string FileOf(Guid jobId) => Path.Combine(dir, jobId.ToString("N") + @".pass");
+        readonly string dir;
+        readonly string user;
+
+        /// <summary>Kennwörter des angemeldeten Windows-Benutzers in <paramref name="dir"/>.</summary>
+        public WinJobSecrets(string dir) : this(dir, CurrentUserSid()) { }
+
+        /// <summary>Nur für Tests: Kennwörter unter dem Schlüssel des Benutzers mit der Kennung <paramref name="userId"/> (sonst die SID).</summary>
+        internal WinJobSecrets(string dir, string userId)
+        {
+            this.dir = dir ?? throw new ArgumentNullException(nameof(dir));
+            if (string.IsNullOrEmpty(userId)) throw new ArgumentException(@"userId", nameof(userId));
+            user = UserKey(userId);
+        }
+
+        static string CurrentUserSid()
+        {
+            using var me = WindowsIdentity.GetCurrent();
+            return me.User?.Value ?? me.Name;
+        }
+
+        /// <summary>Der Benutzerschlüssel im Dateinamen: stabil je Benutzer, ohne die SID selbst zu nennen.</summary>
+        internal static string UserKey(string userId) =>
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(@"ai.TRI user:" + userId.ToUpperInvariant()))).Substring(0, 16).ToLowerInvariant();
+
+        string Prefix(Guid jobId) => jobId.ToString("N") + @".";
+
+        string FileOf(Guid jobId) => Path.Combine(dir, Prefix(jobId) + user + @".pass");
 
         static byte[] Entropy(Guid jobId) => Encoding.UTF8.GetBytes(@"ai.TRI job password:" + jobId.ToString("N"));
 
@@ -78,7 +108,11 @@ namespace Aitri.Platform.Windows
             }
         }
 
-        /// <summary>Entfernt die Kennwortdatei und liegen gebliebene Zwischendateien dieses Jobs (abgebrochenes Schreiben).</summary>
+        /// <summary>
+        /// Entfernt die Kennwortdatei dieses Benutzers und liegen gebliebene Zwischendateien (abgebrochenes Schreiben). Der Job ist dann für
+        /// alle gelöscht (bzw. eben neu angelegt): Die Dateien anderer Benutzer zu diesem Job gehen nach Möglichkeit mit; scheitert das (Rechte),
+        /// bleiben sie liegen, ohne Fehler – sie sind ohne den Job und ohne die Anmeldung ihres Benutzers wertlos.
+        /// </summary>
         public void Delete(Guid jobId)
         {
             string file = FileOf(jobId);
@@ -88,8 +122,17 @@ namespace Aitri.Platform.Windows
                 foreach (string tmp in Directory.EnumerateFiles(dir, Path.GetFileName(file) + @".*.tmp"))
                     File.Delete(tmp);
             }
-            catch (DirectoryNotFoundException) { }   // fehlt der Ordner: nichts
+            catch (DirectoryNotFoundException) { return; }   // fehlt der Ordner: nichts
             catch (UnauthorizedAccessException ex) { throw new IOException(ex.Message, ex); }
+            try
+            {
+                foreach (string other in Directory.EnumerateFiles(dir, Prefix(jobId) + @"*"))
+                {
+                    try { File.Delete(other); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* Datei eines anderen Benutzers: bleibt */ }
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* Ordner nicht aufzählbar: die eigene ist weg */ }
         }
     }
 }

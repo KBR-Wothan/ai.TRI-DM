@@ -5078,7 +5078,6 @@
 5263	Das bisherige Kennwort gilt weiter.
 5264	Prüfen und _speichern
 5265	Kennwort von „{0}“ eingeben
-5266	Das Kennwort dieses Jobs fehlt auf diesem Rechner oder ist nicht lesbar (z. B. anderer Benutzer oder neuer Rechner). Bitte das Kennwort vom Notfallblatt eingeben – es wird gegen die Sicherung am Ziel geprüft und erst dann gespeichert.
 5267	Das Kennwort wird gegen die Sicherung am Ziel geprüft …
 5268	Der Job hat noch keine Sicherung, gegen die sich das Kennwort prüfen ließe – es lässt sich nicht prüfen. Bitte zweimal genau so eingeben, wie es auf dem Notfallblatt steht.
 5269	_Trotzdem speichern
@@ -5235,4 +5234,6 @@
 5421	Das Kennwort darf nicht mit einem Leerzeichen beginnen oder enden.
 5422	Das Kennwort darf keine Steuerzeichen enthalten.
 5423	Bitte nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen verwenden – sonst lässt sich das Kennwort im Notfall nicht sicher eintippen.
+5424	Das Kennwort dieses Jobs fehlt auf diesem Rechner, ist nicht lesbar (z. B. neuer Rechner) oder öffnet die Sicherung nicht mehr (z. B. nach einem Kennwortwechsel auf einem anderen Rechner). Bitte das Kennwort vom Notfallblatt eingeben – es wird gegen die Sicherung am Ziel geprüft und erst dann gespeichert.
+5425	Eine Quelle liegt auf einer Netzfreigabe: Darum steht für jedes Laufwerk und jede Freigabe ein eigener Befehl „restore“. Geben Sie sie nacheinander ein. Eine Datei {0} liegt danach in {1}.
 6000	Ein Dateiname darf keines der folgenden Zeichen enthalten:\n{0}

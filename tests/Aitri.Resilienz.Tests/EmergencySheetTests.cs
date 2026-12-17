@@ -277,6 +277,104 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(@"restic -r ""\\server\freigabe\tresor"" snapshots --tag aitri-1", EmergencySheet.RestoreCommands(net, "aitri-1", @"C:\x")[0]);
         }
 
+        // Schlussprüfung A-I1: restic 0.20.0 holt einen Stand mit einer Netzfreigabe als oberstem Eintrag nicht als Ganzes – mit einer Quelle
+        // auf einer Freigabe steht je Laufwerk bzw. Freigabe ein eigener „restore“ in den Unterordner gleichen Namens (wie ResticRestore)
+        [Fact]
+        public void RestoreCommands_MixedLocalAndShareSources_OneRestorePerVolume()
+        {
+            var local = new JobTarget { Kind = JobTargetKind.Local, Path = @"E:\Ziel", Store = TargetStore.Encrypted };
+            string[] sources = { @"C:\Daten", @"\\server\freigabe\Ordner", @"D:\x\", @"c:\Andere", @"\\SERVER\Freigabe\zwei", @"\\server\andere" };
+            Assert.Equal(new[]
+            {
+                @"restic -r ""E:\Ziel"" snapshots --tag aitri-1",
+                @"restic -r ""E:\Ziel"" restore ""latest:/C"" --tag aitri-1 --target ""C:\Zurück\C""",
+                @"restic -r ""E:\Ziel"" restore ""latest:/\\server\freigabe"" --tag aitri-1 --target ""C:\Zurück\server\freigabe""",
+                @"restic -r ""E:\Ziel"" restore ""latest:/D"" --tag aitri-1 --target ""C:\Zurück\D""",
+                @"restic -r ""E:\Ziel"" restore ""latest:/\\server\andere"" --tag aitri-1 --target ""C:\Zurück\server\andere""",
+            }, EmergencySheet.RestoreCommands(local, "aitri-1", @"C:\Zurück\", sources).ToArray());
+            // nur Laufwerksbuchstaben: weiter der eine Befehl für den ganzen Stand
+            Assert.Equal(new[]
+            {
+                @"restic -r ""E:\Ziel"" snapshots --tag aitri-1",
+                @"restic -r ""E:\Ziel"" restore latest --tag aitri-1 --target ""C:\Zurück""",
+            }, EmergencySheet.RestoreCommands(local, "aitri-1", @"C:\Zurück", new[] { @"C:\Daten", @"D:\x" }).ToArray());
+
+            // auf dem Blatt: die Befehle je Laufwerk und der Hinweis dazu, bei jedem verschlüsselten Ziel
+            BackupJobDefinition j = SheetJob();
+            j.Sources.Add(new JobSource { Path = @"\\server\freigabe\Ordner" });
+            string shown = EmergencySheet.Html(j, Pw, Accounts(), Now).Replace("&quot;", "\"");
+            Assert.Contains(@"restic -r ""E:\Sicherung Büro"" restore ""latest:/C"" --tag " + SheetTag + @" --target ""C:\Wiederherstellung\C""", shown);
+            Assert.Contains(@"restic -r ""E:\Sicherung Büro"" restore ""latest:/\\server\freigabe"" --tag " + SheetTag + @" --target ""C:\Wiederherstellung\server\freigabe""", shown);
+            Assert.Contains(@"restic -r ""rclone:NAME:Backups/Büro"" restore ""latest:/\\server\freigabe"" --tag " + SheetTag, shown);
+            Assert.DoesNotContain(" restore latest ", shown);
+            Assert.Equal(2, Regex.Matches(shown, "Eine Quelle liegt auf einer Netzfreigabe").Count);
+            Assert.Contains(@"C:\Wiederherstellung\server\freigabe\a.jpg", shown);
+            // ohne Freigabe kein Hinweis
+            Assert.DoesNotContain("Eine Quelle liegt auf einer Netzfreigabe", EmergencySheet.Html(SheetJob(), Pw, Accounts(), Now));
+        }
+
+        // Schlussprüfung A-I1: die Befehle des Blatts für eine Quelle auf dem eigenen Laufwerk und eine auf einer Netzfreigabe (die
+        // Verwaltungsfreigabe \\localhost\C$ auf den Testordner) wörtlich ausgeführt – beide Quellen kommen vollständig zurück
+        [Fact]
+        public void Sheet_CommandsLiterally_LocalAndShareSource_RestoreEqualsSource()
+        {
+            string full = Path.GetFullPath(dir.Path);
+            // xunit 2 kennt kein Überspringen zur Laufzeit: ohne Laufwerksbuchstaben bzw. ohne erreichbare Verwaltungsfreigabe (keine Rechte) endet
+            // der Test ohne Prüfung – die Form der Befehle prüft RestoreCommands_MixedLocalAndShareSources_OneRestorePerVolume immer
+            if (full.Length < 3 || full[1] != ':') return;
+            string drive = full.Substring(0, 1);
+            string srcLocal = Path.Combine(full, "quelle lokal");
+            string srcShareLocal = Path.Combine(full, "quelle netz");
+            string srcShare = @"\\localhost\" + drive + "$" + srcShareLocal.Substring(2);
+            Directory.CreateDirectory(srcLocal);
+            Directory.CreateDirectory(srcShareLocal);
+            if (!Directory.Exists(srcShare)) return;
+            File.WriteAllText(Path.Combine(srcLocal, "lokal.txt"), "lokal", new UTF8Encoding(false));
+            Directory.CreateDirectory(Path.Combine(srcShareLocal, "unter"));
+            File.WriteAllText(Path.Combine(srcShareLocal, "unter", "netz äö.txt"), "netz", new UTF8Encoding(false));
+
+            string zielDir = Path.Combine(full, "ziel unc");
+            Directory.CreateDirectory(zielDir);
+            var j = new BackupJobDefinition { Name = "Blatt UNC", SecretStamp = BackupJobDefinition.NewSecretStamp() };
+            j.Sources.Add(new JobSource { Path = srcLocal });
+            j.Sources.Add(new JobSource { Path = srcShare });
+            j.Targets.Add(new JobTarget { Name = "Tresor", Path = zielDir, Store = TargetStore.Encrypted });
+            Assert.True(j.Confirm(j.Targets[0].Id, j.Fingerprint(j.Targets[0])));
+            var secrets = new MemorySecrets();
+            secrets.Write(j.Id, Pw);
+            store.Save(j, null);
+            RunResult r = new TargetJobRunner(store, TargetJobRunner.BackupKind, secrets).RunAsync(j, RunReason.Manual, JobRunOptions.Default, null, default)
+                .GetAwaiter().GetResult();
+            TargetResult tr = r.Targets.Single();
+            Assert.True(tr.Outcome == TargetOutcome.Ok, "Lauf: " + tr.Outcome + " " + tr.Detail);
+
+            string restoreDir = Path.Combine(full, "zurueck unc");
+            IReadOnlyList<string> cmds = EmergencySheet.RestoreCommands(j.Targets[0], ResticRepo.ReadBinding(j.Id.ToString("N"), j.Targets[0].Id).Tag,
+                restoreDir, j.Sources.Select(s => s.Path));
+            Assert.Equal(3, cmds.Count);
+            string shown = EmergencySheet.Html(j, Pw, null, Now).Replace("&quot;", "\"").Replace("&#39;", "'").Replace("&lt;", "<").Replace("&gt;", ">").Replace("&amp;", "&");
+            foreach (string c in cmds) Assert.Contains(c.Substring(0, c.IndexOf(" --target", StringComparison.Ordinal) is int i && i > 0 ? i : c.Length), shown);
+
+            var snaps = RunLiterally(cmds[0], Pw);
+            Assert.True(snaps.Code == 0, "snapshots: " + snaps.Code + " " + snaps.Err);
+            foreach (string c in cmds.Skip(1))
+            {
+                var rest = RunLiterally(c, Pw);
+                if (rest.Code == 0) continue;
+                // erlaubt ist nur die bekannte Meldung zu schreibgeschützten Ordnern über den Quellen (C:\Users), sonst nichts
+                var lines = (rest.Out + "\n" + rest.Err).Split('\n').Select(l => l.Trim())
+                    .Where(l => l.Length > 0 && !l.StartsWith("restoring snapshot") && !l.StartsWith("Summary:")).ToList();
+                string why = "restore: " + c + " → " + rest.Code + " " + rest.Out + " " + rest.Err;
+                Assert.True(rest.Code == 1, why);
+                Assert.All(lines, l => Assert.True(l.StartsWith("ignoring error for ", StringComparison.Ordinal) && l.Contains("failed to restore timestamp", StringComparison.Ordinal)
+                                                   || l.StartsWith("Fatal: There were ", StringComparison.Ordinal), why));
+            }
+
+            Assert.Equal("lokal", File.ReadAllText(Path.Combine(restoreDir, drive, srcLocal.Substring(3), "lokal.txt"), Encoding.UTF8));
+            Assert.Equal("netz", File.ReadAllText(Path.Combine(restoreDir, "localhost", drive + "$", srcShareLocal.Substring(3), "unter", "netz äö.txt"), Encoding.UTF8));
+            Assert.Equal(2, Directory.EnumerateFiles(restoreDir, "*", SearchOption.AllDirectories).Count());
+        }
+
         // ---------- Die Befehle wörtlich ausgeführt ----------
 
         /// <summary>Führt einen Befehl des Blatts wörtlich über "cmd /c" aus. Nur "restic" am Anfang wird durch die mitgelieferte restic.exe

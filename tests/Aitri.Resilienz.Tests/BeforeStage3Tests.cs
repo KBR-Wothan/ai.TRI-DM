@@ -316,7 +316,7 @@ namespace Aitri.Resilienz.Tests
             Directory.CreateDirectory(ziel);
             var t = new BackupTarget { Name = "Lokal", Path = ziel };
             job.Targets.Add(t);
-            var r = BackupRunner.Run(job, t, new RunOptions { Now = new DateTime(2026, 7, 1, 10, 0, 0) }, new Progress());
+            var r = BackupRunner.Run(job, t, new RunOptions { MayClaim = true, Now = new DateTime(2026, 7, 1, 10, 0, 0) }, new Progress());
             Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { msg }, r.Errors.ToArray());
             Assert.Empty(Directory.GetFileSystemEntries(ziel));

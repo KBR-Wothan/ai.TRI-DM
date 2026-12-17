@@ -383,7 +383,12 @@ namespace Aitri.Resilienz
             string tmp = f + "." + Guid.NewGuid().ToString(@"N") + @".tmp";
             try
             {
-                File.WriteAllText(tmp, b.RepoId + "\n" + b.Tag + "\n", new UTF8Encoding(false));
+                using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    byte[] bytes = new UTF8Encoding(false).GetBytes(b.RepoId + "\n" + b.Tag + "\n");
+                    fs.Write(bytes, 0, bytes.Length);
+                    fs.Flush(true);   // erst auf dem Datenträger, dann an ihren Platz (Stromausfall: alte oder neue Bindung, nie eine leere)
+                }
                 File.Move(tmp, f, true);
             }
             catch (Exception)

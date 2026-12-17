@@ -70,7 +70,9 @@ namespace Aitri.Tests
             IJobSecrets secrets = Assert.IsType<Aitri.Platform.Windows.WinJobSecrets>(rt.JobSecrets);
             var id = Guid.NewGuid();
             secrets.Write(id, "TESTA-TESTB-TESTC-TESTD-TESTE-TESTF");
-            Assert.True(File.Exists(Path.Combine(_env.SettingsDir, "Sicherung", "kennwort", id.ToString("N") + ".pass")));
+            // je Windows-Benutzer eine Datei (Schlussprüfung B-I2): <JobId>.<Benutzerschlüssel>.pass
+            string key = Aitri.Platform.Windows.WinJobSecrets.UserKey(System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value);
+            Assert.True(File.Exists(Path.Combine(_env.SettingsDir, "Sicherung", "kennwort", id.ToString("N") + "." + key + ".pass")));
             Assert.Equal(SecretState.Ok, secrets.Read(id).State);
             secrets.Delete(id);
             Assert.Equal(SecretState.Missing, secrets.Read(id).State);

@@ -4359,7 +4359,6 @@
 5263	The previous password remains valid.
 5264	Check and _save
 5265	Enter password of “{0}”
-5266	This job's password is missing on this computer or cannot be read (e.g. different user or new computer). Please enter the password from the emergency sheet – it is checked against the backup at the target and only then stored.
 5267	Checking the password against the backup at the target …
 5268	The job has no backup yet against which the password could be checked – it cannot be checked. Please enter it twice exactly as it appears on the emergency sheet.
 5269	Save _anyway
@@ -4513,4 +4512,6 @@
 5421	The password must not begin or end with a space.
 5422	The password must not contain control characters.
 5423	Please use only letters without umlauts, digits and common punctuation – otherwise the password cannot be typed in reliably in an emergency.
+5424	This job's password is missing on this computer, cannot be read (e.g. new computer) or no longer opens the backup (e.g. after a password change on another computer). Please enter the password from the emergency sheet – it is checked against the backup at the target and only then stored.
+5425	A source is on a network share: that is why there is a separate “restore” command for each drive and each share. Enter them one after the other. A file {0} then ends up in {1}.
 6000	A file name can't contain any of the following characters:\n{0}

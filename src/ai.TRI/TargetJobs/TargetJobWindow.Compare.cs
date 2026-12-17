@@ -62,9 +62,11 @@ namespace Aitri.Views
             foreach (JobTarget t in job.Targets)
             {
                 bool ok = TargetJobTexts.Comparable(t);
+                // „_“ im Namen ist keine Zugriffstaste (Schlussprüfung B-M9)
+                string name = TargetJob.DisplayName(t).Replace("_", "__", StringComparison.Ordinal);
                 var item = new MenuItem
                 {
-                    Header = ok ? TargetJob.DisplayName(t) : L.F("{0} – {1}", TargetJob.DisplayName(t), TargetJobTexts.CompareEncrypted),
+                    Header = ok ? name : L.F("{0} – {1}", name, TargetJobTexts.CompareEncrypted),
                     IsEnabled = ok,
                 };
                 JobTarget chosen = t;
