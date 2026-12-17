@@ -12,11 +12,23 @@ namespace Aitri.Resilienz
         public bool Full;
         public bool DryRun;
         public DateTime Now = DateTime.Now;
-        /// <summary>Nur für Tests: "move" bricht nach dem Versionieren ab, "copy" nach dem Kopieren.</summary>
+        /// <summary>Nur für Tests: "move" bricht nach dem Versionieren ab, "copy" nach dem Kopieren, "sync" nach dem Abgleich;
+        /// "diskfull" wirft beim Kopieren bzw. Abgleichen eine IOException mit HResult 0x80070070 (Datenträger voll).</summary>
         public string FailAfter;
+        /// <summary>Darf der Lauf einen Zielordner ohne Job-Kennung (_archivemanager/job.txt) für diesen Job übernehmen? Nur ein Lauf von
+        /// Hand (F1): ein Lauf ohne Fenster endet sonst mit <see cref="RunReport.Unclaimed"/>, ohne etwas zu schreiben – so landen keine
+        /// Daten auf einem fremden Laufwerk, das denselben Buchstaben bekommen hat. Ein Probelauf darf immer (er schreibt nichts).
+        /// Vorgabe false (sicher): Wer übernehmen lassen will, setzt es ausdrücklich (TargetJobRunner: nur bei RunReason.Manual ohne NoClaim).</summary>
+        public bool MayClaim;
+        /// <summary>Verschlüsseltes Ziel: das Kennwort des Jobs (gelesen vom Aufrufer über IJobSecrets); null = keins – dann läuft ein
+        /// verschlüsseltes Ziel nicht (<see cref="BackupResult.PasswordMissing"/>). Geht nur über die Umgebung an restic, nie in Protokolle,
+        /// Verlauf oder Meldungen.</summary>
+        public string Password;
     }
 
-    public enum BackupResult { Ok, Warnings, Failed, TargetUnreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning }
+    /// <summary>Ergebnis eines Laufs. Nur verschlüsselte Ziele: PasswordMissing (Kennwort fehlt, ist nicht lesbar oder passt nicht),
+    /// RepoMismatch (Sicherung am Ziel fehlt oder ist eine andere). Im Verlauf stehen die Namen – neue Werte nur am Ende, nie umbenennen.</summary>
+    public enum BackupResult { Ok, Warnings, Failed, TargetUnreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning, PasswordMissing, RepoMismatch }
 
     /// <summary>Bericht eines Sicherungslaufs.</summary>
     public sealed class RunReport
@@ -34,10 +46,17 @@ namespace Aitri.Resilienz
         public int Corrected;
         public List<string> CorrectedRels = new List<string>();
         public bool Full, DryRun;
+        /// <summary>Verschlüsseltes Ziel: Kennung des Stands, den dieser Lauf angelegt hat (leer: keiner), und die Anzahl der Stände des
+        /// Jobs am Ziel danach (0: unbekannt).</summary>
+        public string Snapshot = "";
+        public int Snapshots;
         public BackupResult Result;
         /// <summary>Der Lauf wurde abgebrochen (Ergebnis Failed mit „Abgebrochen.“): gefahrlos, der nächste Lauf setzt fort –
         /// die Oberfläche zeigt das nicht als Fehler.</summary>
         public bool Cancelled;
+        /// <summary>Der Zielordner gehört noch keinem Job (keine Job-Kennung), und der Lauf durfte ihn nicht übernehmen
+        /// (<see cref="RunOptions.MayClaim"/>): Ergebnis Failed, am Ziel nichts geändert.</summary>
+        public bool Unclaimed;
     }
 
     /// <summary>Feste, sprachunabhängige Ordnernamen im Ziel.</summary>
@@ -132,6 +151,78 @@ namespace Aitri.Resilienz
             }
         }
 
+        /// <summary>Zielordner ohne Job-Kennung, den der Lauf nicht übernehmen darf (RunOptions.MayClaim).</summary>
+        internal sealed class NotClaimed : Exception
+        {
+            public NotClaimed(string msg) : base(msg) { }
+        }
+
+        /// <summary>Der Lauf endet mit einem bestimmten Ergebnis (verschlüsselte Ziele: Kennwort, Sicherung am Ziel); RunLocked übernimmt
+        /// Meldung und Ergebnis.</summary>
+        internal sealed class RunStopped : Exception
+        {
+            public BackupResult Result { get; }
+            public RunStopped(BackupResult result, string message) : base(message) { Result = result; }
+        }
+
+        /// <summary>So viel Platz muss am Ziel über die zu kopierenden Bytes hinaus frei bleiben (Verwaltungsdateien, Protokoll); darunter
+        /// gilt ein lokales oder Netz-Ziel nach einem Fehler als voll.</summary>
+        internal const long FreeReserve = 64L * 1024 * 1024;
+
+        static readonly IFileSystem WinFs = OperatingSystem.IsWindows() ? new global::Aitri.Platform.Windows.WinFileSystem() : null;
+
+        /// <summary>Freier Platz eines lokalen oder Netz-Pfads (auch UNC; fehlt der Ordner, zählt der nächste vorhandene darüber) in Bytes;
+        /// null = unbekannt. Tests: ersetzbar (Sammlung „BackupPaths“).</summary>
+        internal static Func<string, long?> FreeBytes = DefaultFreeBytes;
+
+        /// <summary>Der freie Platz über die Dateisystem-Schicht von Windows (Aitri.Platform.Windows).</summary>
+        internal static long? DefaultFreeBytes(string path)
+        {
+            if (WinFs == null || string.IsNullOrEmpty(path)) return null;
+            try
+            {
+                long f = WinFs.FreeSpace(path);
+                return f < 0 ? null : f;
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>Ist das der Windows-Fehler „Datenträger voll“ (0x70 ERROR_DISK_FULL bzw. 0x27 ERROR_HANDLE_DISK_FULL)?</summary>
+        internal static bool IsDiskFull(Exception ex)
+        {
+            return ex is IOException && (ex.HResult == unchecked((int)0x80070070) || ex.HResult == unchecked((int)0x80070027));
+        }
+
+        // Freier Platz am lokalen oder Netz-Ziel (null: Cloud oder unbekannt)
+        static long? FreeAt(Dest d)
+        {
+            if (!d.Fs.IsLocal) return null;
+            try { return FreeBytes(d.Path); }
+            catch (Exception) { return null; }
+        }
+
+        // U17: Vorabprüfung vor dem ersten Verschieben oder Kopieren – reicht der freie Platz am lokalen oder Netz-Ziel nicht für die zu
+        // kopierenden Bytes und die Reserve, endet der Lauf als „Ziel voll“, ohne am Ziel etwas zu ändern.
+        static void CheckFreeSpace(Dest d, long bytes)
+        {
+            long? free = FreeAt(d);
+            if (free == null || free.Value >= bytes + FreeReserve)
+            {
+                // ab hier ändert der Lauf das Ziel: erst jetzt heißt „kaum noch Platz nach einem Fehler“ auch „Ziel voll“
+                d.Changing = true;
+                return;
+            }
+            throw new RunFailed(BackupLog.TargetFullText(StoreMode.TimeTravel) + " "
+                + L.F("Frei: {0}, nötig: {1}.", Fmt.Size(free.Value), Fmt.Size(bytes + FreeReserve)), RcloneProblem.QuotaFull);
+        }
+
+        // Ein Schreibfehler „Datenträger voll“ (Windows 0x70/0x27) beim Schreiben ans Ziel: „Ziel voll“. Heute schreibt der Lauf ans Ziel nur
+        // über rclone (Fehlertext, Call) – diesen Weg nimmt nur der Testhaken FailAfter = "diskfull" beim Kopieren bzw. Abgleichen.
+        static RunFailed TargetDiskFull()
+        {
+            return new RunFailed(BackupLog.TargetFullText(StoreMode.TimeTravel), RcloneProblem.QuotaFull);
+        }
+
         internal sealed class Source
         {
             public string Root, Name;
@@ -159,6 +250,10 @@ namespace Aitri.Resilienz
             public readonly TargetFs Fs;
             public readonly Rclone Rc;
             public readonly TargetKind Kind;
+            // Pfad des Ziels (lokal, UNC; bei Cloud-Zielen der Ordner beim Anbieter) – für den freien Platz
+            public readonly string Path;
+            // Zeitreise: die Vorabprüfung ist bestanden, der Lauf ändert das Ziel (CheckFreeSpace)
+            public bool Changing;
             readonly RunReport rep;
             readonly HashSet<string> dups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             List<string> stands;
@@ -168,6 +263,7 @@ namespace Aitri.Resilienz
                 Fs = fs;
                 Rc = rc;
                 Kind = kind;
+                Path = fs.TargetPath;
                 this.rep = rep;
             }
 
@@ -295,7 +391,7 @@ namespace Aitri.Resilienz
             // Jeder Quellname muss ein einzelner Ordnername sein (R26), vor jedem Zugriff aufs Ziel
             string bad = InvalidSourceName(job);
             if (bad != null) return Stop(rep, BackupResult.Failed, bad);
-            // M10: die Prüfungen des Auftragsfensters für Ziele noch einmal (--cli job, von Hand geschriebene jobs.json): Ziel
+            // M10: die Prüfungen des Auftragsfensters für Ziele noch einmal (--cli job, von Hand bearbeitete Job-Dateien): Ziel
             // in einer Quelle oder eine Quelle darin, Ziele ineinander – auch mit denen anderer gespeicherter Aufträge (I1: deren
             // Abgleich löschte bzw. versionierte diese Sicherung). Sind die Aufträge nicht lesbar, läuft der Lauf mit Warnung.
             List<BackupJob> others = null;
@@ -306,6 +402,10 @@ namespace Aitri.Resilienz
             }
             bad = JobCheck.RunConflict(job, target, others);
             if (bad != null) return Stop(rep, BackupResult.Failed, bad);
+
+            // Verschlüsseltes Ziel ohne Kennwort: nicht einmal das Ziel ansehen (der Aufrufer liest es; ohne Kennwort startet restic nie)
+            if (target.Mode == StoreMode.Encrypted && string.IsNullOrEmpty(o.Password))
+                return Stop(rep, BackupResult.PasswordMissing, ResticRunner.PasswordMissingText);
 
             // 1. Ziel prüfen – bei Misserfolg nichts anfassen, auch lokal nicht
             Dest d;
@@ -325,6 +425,7 @@ namespace Aitri.Resilienz
 
             FileStream runLock = null;
             var problem = RcloneProblem.None;
+            BackupResult? stopped = null;
             try
             {
                 string state = BackupPaths.TargetState(job.Id, target.Id);
@@ -335,22 +436,61 @@ namespace Aitri.Resilienz
 
                 // Spiegel: eigene Zielbindung über die Verwaltungsdatei statt _archivemanager/job.txt, eigener Ablauf. Den
                 // Stempel setzt MirrorRunner erst nach der Prüfung der Bindung (Protokolle schreibt ein Spiegel ohnehin
-                // nur lokal).
-                if (target.Mode == StoreMode.Mirror) MirrorRunner.Run(job, d.Fs, state, o, p, rep);
-                else RunTimeTravel(job, d, state, stamp, o, p, rep);
+                // nur lokal). Verschlüsselt: restic-Repository, gebunden über repo.txt im lokalen Stand (ResticRunner).
+                switch (target.Mode)
+                {
+                    case StoreMode.Mirror: MirrorRunner.Run(job, d.Fs, state, o, p, rep); break;
+                    case StoreMode.TimeTravel: RunTimeTravel(job, d, state, stamp, o, p, rep); break;
+                    case StoreMode.Encrypted: ResticRunner.Run(job, target, state, o, p, rep); break;
+                    default: throw new NotSupportedException(@"StoreMode " + target.Mode);
+                }
             }
+            catch (NotClaimed ex) { rep.Errors.Add(ex.Message); rep.Unclaimed = true; }
+            catch (RunStopped ex) { rep.Errors.Add(ex.Message); stopped = ex.Result; }
             catch (RunFailed ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
             catch (TargetException ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
             catch (OperationCanceledException) { rep.Cancelled = true; rep.Errors.Add(L.T("Abgebrochen.")); }
-            catch (Exception ex) { rep.Errors.Add(ex.Message); }
+            catch (Exception ex)
+            {
+                // „Datenträger voll“ direkt aus System.IO betrifft nur dieses Laufwerk (Datenordner mit dem Zwischenstand, Temp-Dateien) – das
+                // Ziel schreibt der Lauf nur über rclone. Eigener Text, Ergebnis bleibt „Fehlgeschlagen“ (nicht „Ziel voll“)
+                rep.Errors.Add(IsDiskFull(ex)
+                    ? L.F("Auf dem eigenen Laufwerk ist kein Platz für den Zwischenstand der Sicherung (Datenordner oder Temp-Ordner): {0}", ex.Message)
+                    : ex.Message);
+            }
             finally
             {
                 if (runLock != null) runLock.Dispose();
                 p.EndAmounts();    // auch nach einem Fehler mitten in der Übertragung: keine Mengenangabe mehr
             }
 
+            // F3: Ziel voll, sprachunabhängig – gescheitert ohne erkannte Fehlerart, und am lokalen oder Netz-Ziel ist (fast) kein Platz mehr frei
+            // Nur, wenn der Lauf das Ziel schon änderte (Vorabprüfung bestanden): nie bei Ablehnungen der Zielbindung, Probeläufen, Spiegeln
+            if (rep.Errors.Count > 0 && problem == RcloneProblem.None && !rep.Cancelled && !rep.Unclaimed && d.Changing)
+            {
+                long? free = FreeAt(d);
+                if (free != null && free.Value < FreeReserve) problem = RcloneProblem.QuotaFull;
+            }
+            // Ziel voll am lokalen oder Netz-Ziel: der Hinweis (bei Zeitreise: ältere Fassungen in „versionen“) als erste Meldung
+            if (problem == RcloneProblem.QuotaFull && d.Fs.IsLocal)
+            {
+                string full = BackupLog.TargetFullText(target.Mode), first = BackupLog.TargetFullText(StoreMode.Mirror);
+                if (!rep.Errors.Exists(e => e.StartsWith(full, StringComparison.Ordinal)))
+                {
+                    // die Meldung von rclone beginnt schon mit dem ersten Satz („Am Ziel ist kein Platz mehr frei.“): einmal, mit dem Hinweis
+                    int i = rep.Errors.FindIndex(e => e.StartsWith(first, StringComparison.Ordinal));
+                    if (i < 0) rep.Errors.Insert(0, full);
+                    else
+                    {
+                        string rest = rep.Errors[i].Substring(first.Length);
+                        rep.Errors.RemoveAt(i);
+                        rep.Errors.Insert(0, full + rest);
+                    }
+                }
+            }
+
             rep.End = DateTime.Now;
-            rep.Result = rep.Errors.Count > 0 ? ResultOf(problem)
+            rep.Result = rep.Errors.Count > 0 ? stopped ?? ResultOf(problem)
                 : rep.Warnings.Count > 0 ? BackupResult.Warnings : BackupResult.Ok;
             return rep;
         }
@@ -404,7 +544,7 @@ namespace Aitri.Resilienz
         {
             // Gehört der Zielordner diesem Job? Vor jedem Blick auf die Stände und vor jeder Änderung.
             // Scheitert die Prüfung, bleibt der Stempel leer: dann schreibt auch das Protokoll nichts ins Ziel.
-            CheckOwner(job, d, state, o.DryRun);
+            CheckOwner(job, d, state, o.DryRun, o.MayClaim);
             rep.Stamp = stamp;
             // Halbe Dateien eines hart beendeten Laufs (I5) – vor allem anderen, nicht im Probelauf
             if (!o.DryRun) CleanPartial(d, state);
@@ -557,7 +697,16 @@ namespace Aitri.Resilienz
 
             string listPath = Path.Combine(state, ListFile);
 
+            // U17: reicht der Platz am lokalen oder Netz-Ziel für die neuen und geänderten Dateien? Sonst „Ziel voll“, bevor etwas verschoben
+            // wird (Verschieben nach versionen braucht auf demselben Datenträger keinen Platz)
+            long need = 0;
+            foreach (var n in cs.New) if (!blocked.Contains(n.Rel)) need += n.Size;
+            foreach (var n in cs.Changed) if (!locked.Contains(n.Rel)) need += n.Size;
+            need += SizeOf(redo);
+            CheckFreeSpace(d, need);
+
             // 5. Verschiebeliste sichern, dann versionieren
+            if (o.FailAfter == @"localfull") throw DiskFullForTest();   // Testhaken: eigenes Laufwerk voll (Datenordner)
             if (planned.Count > 0) WriteLocalAtomic(openPath, s => MoveJournal.Write(s, planned));
             var moveFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             p.Text = L.T("Versioniere geänderte und gelöschte Dateien …");
@@ -602,7 +751,11 @@ namespace Aitri.Resilienz
                 string dest = akt + "/" + grp.Key;
                 var args = new List<string> { "copy", src.Root, d.Fs.Address(dest) };
                 args.AddRange(PartialArgs(d));
-                var r = Transfer(d, state, PartialRules(dest, lines), () => Counted(p, SizeOf(grp.Value), false, () => RunWithList(d, p, listPath, lines, args, rep)));
+                var r = Transfer(d, state, PartialRules(dest, lines), () =>
+                {
+                    if (o.FailAfter == @"diskfull") throw TargetDiskFull();
+                    return Counted(p, SizeOf(grp.Value), false, () => RunWithList(d, p, listPath, lines, args, rep));
+                });
                 var failed = new HashSet<string>(r.FailedRel, StringComparer.OrdinalIgnoreCase);
                 // Erfolg nur, wenn in aktuell genau die erwartete Fassung liegt (Größe und Zeit; eine Abfrage je Quelle)
                 var sent = new List<string>();
@@ -711,6 +864,13 @@ namespace Aitri.Resilienz
                 return;
             }
 
+            // U17: reicht der Platz am lokalen oder Netz-Ziel für den Abgleich (neue und geänderte Dateien laut letztem Stand)? Sonst
+            // „Ziel voll“ vor der ersten Änderung
+            var estimate = SyncEstimate(sc, cs);
+            long planned = 0;
+            foreach (var kv in estimate) planned += kv.Value;
+            CheckFreeSpace(d, planned);
+
             // Vor der ersten Änderung im Ziel: Stempel sichern, damit ein Abbruch fortgesetzt wird
             WriteLocalAtomic(markPath, s => { var b = Encoding.UTF8.GetBytes(rep.Stamp); s.Write(b, 0, b.Length); });
 
@@ -790,9 +950,6 @@ namespace Aitri.Resilienz
             p.Text = L.T("Gleiche Ziel mit der Quelle ab …");
             // Gesamtmenge vor dem ersten Abgleich, je Quelle geschätzt (SyncEstimate); rclone prüft mit --check-first erst
             // alles und überträgt dann – ab da gilt je Quelle seine feste Summe
-            var estimate = SyncEstimate(sc, cs);
-            long planned = 0;
-            foreach (var kv in estimate) planned += kv.Value;
             p.BeginAmounts(planned);
             foreach (var src in sc.Sources)
             {
@@ -810,7 +967,11 @@ namespace Aitri.Resilienz
                         "--backup-dir", d.Fs.Address(ver + "/" + src.Name), "--filter-from", filterPath,
                         "--ignore-case", "--fix-case", "--retries", "1", "--check-first" };
                     args.AddRange(PartialArgs(d));
-                    r = Transfer(d, state, PartialRules(dest, null), () => Counted(p, estimate[src.Name], true, () => Call(d, p, args, rep)));
+                    r = Transfer(d, state, PartialRules(dest, null), () =>
+                    {
+                        if (o.FailAfter == @"diskfull") throw TargetDiskFull();
+                        return Counted(p, estimate[src.Name], true, () => Call(d, p, args, rep));
+                    });
                 }
                 finally { try { File.Delete(filterPath); } catch (Exception) { } }
                 foreach (var f in r.FailedRel) failed.Add(src.Name + "/" + f);
@@ -1164,13 +1325,19 @@ namespace Aitri.Resilienz
         }
 
         // Gehört der Zielordner diesem Job (_archivemanager/job.txt)? Sonst RunFailed, ohne etwas zu ändern.
-        // Fehlt die Kennung, wird sie geschrieben (nicht im Probelauf): bei einem neuen Ziel (noch kein
-        // Stand) und bei einem Ziel aus der Zeit vor der Kennung, wenn der lokale Stand dort liegt.
-        static void CheckOwner(BackupJob job, Dest d, string state, bool dryRun)
+        // Fehlt die Kennung, wird sie geschrieben (nicht im Probelauf; nur mit mayClaim, sonst NotClaimed): bei einem
+        // neuen Ziel (noch kein Stand) und bei einem Ziel aus der Zeit vor der Kennung, wenn der lokale Stand dort liegt.
+        // Ein Spiegel oder eine verschlüsselte Sicherung (restic) im Ordner: immer RunFailed.
+        static void CheckOwner(BackupJob job, Dest d, string state, bool dryRun, bool mayClaim)
         {
             // Ein Spiegel (Verwaltungsdatei oder ihre .tmp, R13) im selben Ordner: nie mischen (R25)
             if (d.Fs.Exists(TargetLayout.MirrorMarker))
                 throw new RunFailed(L.F("Der Zielordner ist ein Spiegel ({0}) – bitte einen eigenen Zielordner wählen.", d.Fs.Display(TargetLayout.MirrorMarker)));
+            // Eine verschlüsselte Sicherung (restic-Repository: Datei „config“ und Ordner „keys“ in der Wurzel): nie mischen, auch nicht von Hand
+            var top = d.List("", false);
+            TargetEntry cfg, keys;
+            if (top.TryGetValue(@"config", out cfg) && !cfg.IsDir && top.TryGetValue(@"keys", out keys) && keys.IsDir)
+                throw new RunFailed(L.T("Im Zielordner liegt eine verschlüsselte Sicherung (restic) – bitte einen eigenen Zielordner wählen."));
 
             const string rel = TargetLayout.Meta + "/" + TargetLayout.JobMarker;
             string path = d.Fs.Display(rel);
@@ -1192,6 +1359,11 @@ namespace Aitri.Resilienz
                 string name = lines.Length > 2 ? lines[2].Trim() : "";
                 throw new RunFailed(L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", name, id));
             }
+
+            // F1: ohne Kennung übernimmt nur ein Lauf von Hand den Ordner (auch einen aus der Zeit vor der Kennung) – ein Lauf ohne Fenster
+            // schriebe sonst auf ein fremdes Laufwerk, das denselben Buchstaben bekommen hat. Der Probelauf schreibt nichts und darf.
+            if (!mayClaim && !dryRun)
+                throw new NotClaimed(L.T("Der Zielordner ist noch nicht für diesen Job eingerichtet – ein Lauf ohne Fenster übernimmt keinen Ordner."));
 
             var stands = d.Stands();
             if (stands.Count > 0)
@@ -1342,6 +1514,13 @@ namespace Aitri.Resilienz
                 // den Fehler einer Datei zuordnet (geprüft werden nur die Meldungen, nicht die Dateinamen). Der Lauf endet
                 // sofort, ohne abzuschließen; der nächste setzt fort.
                 var problem = RcloneErrors.Classify(r);
+                // F3: Ziel voll, auch wenn rclone den Fehler einer Datei zuordnet und der Text unbekannt ist (Sprache): am lokalen oder
+                // Netz-Ziel ist (fast) kein Platz mehr frei. Nur, wenn der Lauf das Ziel schon ändert (Vorabprüfung bestanden; Dest.Changing)
+                if (problem == RcloneProblem.None && d.Changing)
+                {
+                    long? free = FreeAt(d);
+                    if (free != null && free.Value < FreeReserve) problem = RcloneProblem.QuotaFull;
+                }
                 bool account = problem == RcloneProblem.AuthExpired || problem == RcloneProblem.QuotaFull || problem == RcloneProblem.Blocked;
                 if (unexplained || account)
                     throw new RunFailed(RcloneErrors.Describe(r, problem, d.Kind), problem, r);
@@ -1476,6 +1655,12 @@ namespace Aitri.Resilienz
                 l.Add(it);
             }
             return res;
+        }
+
+        // Testhaken FailAfter = "diskfull": wie Windows bei vollem Datenträger (ERROR_DISK_FULL)
+        static IOException DiskFullForTest()
+        {
+            return new IOException(@"FailAfter=diskfull", unchecked((int)0x80070070));
         }
 
         /// <summary>Nur für Tests: ersetzt das Auflisten der Quellordner (null = Dateisystem).

@@ -77,6 +77,29 @@ namespace Aitri
             return list;
         }
 
+        /// <summary>
+        /// Beim Anstecken (U18): ein Ziel lief nicht, weil <see cref="ArrivalRetry.GiveUp"/> lang ein anderer Lauf die Sperre hielt (nicht
+        /// gespeichert – der Lauf begann nie).
+        /// </summary>
+        public static JobNotice ArrivalGaveUp(string job, string target)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            ArgumentNullException.ThrowIfNull(target);
+            return new JobNotice(job, L.F("Ziel „{0}“ beim Anstecken nicht gesichert, weil {1} Minuten lang ein anderer Lauf lief.", target,
+                (int)ArrivalRetry.GiveUp.TotalMinutes), false);
+        }
+
+        /// <summary>
+        /// Beim Anstecken (U19): das Kennzeichen eines Ziels liegt auf einem anderen Laufwerk als sein gespeicherter Pfad – nicht gesichert, der
+        /// Nutzer ändert den Pfad im Fenster (nicht gespeichert).
+        /// </summary>
+        public static JobNotice ArrivalMoved(ArrivalMoved m)
+        {
+            ArgumentNullException.ThrowIfNull(m);
+            return new JobNotice(m.JobName, L.F("Ziel „{0}“ jetzt unter {1} – nicht gesichert; bitte den Pfad im Fenster „Daten sichern“ ändern.",
+                m.TargetName, m.NewPath), false);
+        }
+
         /// <summary>Nach dem Zeigen: eine gespeicherte Meldung als gemeldet vermerken (<see cref="JobStatus.MarkNotified"/>); scheitert das, bleibt sie offen.</summary>
         public static void MarkNotified(JobStore store, JobNotice n)
         {

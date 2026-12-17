@@ -18,15 +18,21 @@ namespace Aitri.Resilienz
         /// <summary>Das Job-Objekt des Programms; lebt bis zum Prozessende.</summary>
         public static readonly ChildJob Shared = new ChildJob();
 
+        /// <summary>Zweites Job-Objekt für restic: Auch die Prozesse, die ein gebundener Prozess selbst startet (restic startet
+        /// rclone), gehören dazu und enden mit ihm – ohne SILENT_BREAKAWAY_OK.</summary>
+        public static readonly ChildJob Tree = new ChildJob(true);
+
         IntPtr handle;
 
-        public ChildJob()
+        /// <param name="includeChildren">true: Enkel gehören zum Job (nur KILL_ON_JOB_CLOSE); false (Vorgabe, wie bisher):
+        /// zusätzlich SILENT_BREAKAWAY_OK, Prozesse eines gebundenen Prozesses bleiben außerhalb.</param>
+        public ChildJob(bool includeChildren = false)
         {
             if (!OperatingSystem.IsWindows()) return;
             handle = CreateJobObjectW(IntPtr.Zero, null);
             if (handle == IntPtr.Zero) return;
             var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
-            info.BasicLimitInformation.LimitFlags = KillOnJobClose | SilentBreakawayOk;
+            info.BasicLimitInformation.LimitFlags = includeChildren ? KillOnJobClose : KillOnJobClose | SilentBreakawayOk;
             int size = Marshal.SizeOf(typeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION));
             IntPtr mem = Marshal.AllocHGlobal(size);
             try

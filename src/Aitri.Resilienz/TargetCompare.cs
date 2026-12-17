@@ -126,10 +126,15 @@ namespace Aitri.Resilienz
         internal const string TempPrefix = @".ArchiveManager-holen-";
 
         /// <summary>Teil des Ziels, der zu einer Quelle gehört (relativ zur Zielwurzel, '/'): Zeitreise "aktuell/&lt;Name&gt;",
-        /// Spiegel "&lt;Name&gt;".</summary>
+        /// Spiegel "&lt;Name&gt;". Verschlüsselte Ziele haben nichts Lesbares am Ziel: NotSupportedException.</summary>
         public static string TargetDir(BackupTarget t, BackupSource s)
         {
-            return t.Mode == StoreMode.Mirror ? s.Name : TargetLayout.Current + "/" + s.Name;
+            switch (t.Mode)
+            {
+                case StoreMode.Mirror: return s.Name;
+                case StoreMode.TimeTravel: return TargetLayout.Current + "/" + s.Name;
+                default: throw new NotSupportedException(@"Kein Vergleich für StoreMode " + t.Mode);
+            }
         }
 
         // ---------- Einlesen ----------
@@ -138,6 +143,7 @@ namespace Aitri.Resilienz
         /// (OperationCanceledException). Fehler am Ziel: TargetException mit der erkannten Fehlerart (Anmeldung …).</summary>
         public static CompareResult Run(BackupJob job, BackupTarget t, Progress p)
         {
+            if (t.Mode == StoreMode.Encrypted) throw new NotSupportedException(@"Kein Vergleich für StoreMode " + t.Mode);
             if (p == null) p = new Progress();
             DateTime taken = DateTime.Now;
             job = Prepared(job);
@@ -209,20 +215,19 @@ namespace Aitri.Resilienz
             return fs;
         }
 
-        /// <summary>I3: Auftrag und Ziel, wie sie jetzt gespeichert sind (BackupJobStore), per Id. Die Vergleichsansicht ist nicht modal
-        /// – der Auftrag kann inzwischen bearbeitet oder gelöscht sein; sie schlägt ihn deshalb vor jedem Einlesen, Holen und
-        /// Einreihen hier neu nach. null (und target null), wenn es den Auftrag oder das Ziel nicht mehr gibt; sind die
-        /// Aufträge nicht lesbar, die Ausnahme von BackupJobStore.Load.</summary>
-        public static BackupJob Stored(string jobId, string targetId, out BackupTarget target)
+        /// <summary>I3: Auftrag und Ziel, wie sie jetzt gespeichert sind, per Id – nachgeschlagen über <paramref name="lookup"/> (Id des
+        /// Auftrags → der gespeicherte Auftrag im Kern oder null; ai.TRI: aus dem JobStore). Die Vergleichsansicht ist
+        /// nicht modal – der Auftrag kann inzwischen bearbeitet oder gelöscht sein; sie schlägt ihn deshalb vor jedem Einlesen, Holen und
+        /// Einreihen hier neu nach. null (und target null), wenn es den Auftrag oder das Ziel nicht mehr gibt; sind die Aufträge nicht
+        /// lesbar, die Ausnahme des Nachschlagens.</summary>
+        public static BackupJob Stored(Func<string, BackupJob> lookup, string jobId, string targetId, out BackupTarget target)
         {
+            if (lookup == null) throw new ArgumentNullException(nameof(lookup));
             target = null;
-            foreach (var j in BackupJobStore.Load())
-            {
-                if (!string.Equals(j.Id, jobId, StringComparison.OrdinalIgnoreCase)) continue;
-                target = j.Targets.Find(x => string.Equals(x.Id, targetId, StringComparison.OrdinalIgnoreCase));
-                return target == null ? null : j;
-            }
-            return null;
+            var j = lookup(jobId);
+            if (j == null || !string.Equals(j.Id, jobId, StringComparison.OrdinalIgnoreCase)) return null;
+            target = j.Targets.Find(x => string.Equals(x.Id, targetId, StringComparison.OrdinalIgnoreCase));
+            return target == null ? null : j;
         }
 
         // Quelle ohne Namen (von Hand angelegter Auftrag): Namen wie beim Laden vergeben, an einer Kopie
@@ -519,6 +524,7 @@ namespace Aitri.Resilienz
         /// (bei Zeitreise "aktuell"). Ruft rclone nie auf.</summary>
         public static string Place(BackupJob job, BackupTarget t, string rel, bool target)
         {
+            if (t.Mode == StoreMode.Encrypted) throw new NotSupportedException(@"Kein Vergleich für StoreMode " + t.Mode);
             rel = Norm(rel);
             var fs = new TargetFs(t, null);   // nur für Display, ohne rclone
             if (rel.Length == 0) return target ? fs.Display(t.Mode == StoreMode.Mirror ? "" : TargetLayout.Current) : "";

@@ -70,7 +70,7 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>
-        /// M10 – zweite Verteidigungslinie im Lauf (auch für --cli job und von Hand geschriebene jobs.json): Darf target des
+        /// M10 – zweite Verteidigungslinie im Lauf (auch für --cli job und von Hand bearbeitete Job-Dateien): Darf target des
         /// Auftrags job laufen? Rückgabe: die erste Meldung wie beim Speichern oder null – Ziel in einer Quelle oder eine
         /// Quelle im Ziel; Ziel doppelt bzw. ineinander mit einem anderen Ziel desselben Auftrags (die Bindung job.txt bzw.
         /// Verwaltungsdatei nennt nur den Auftrag und unterscheidet seine Ziele nicht); Ziel ineinander mit einem Ziel eines
@@ -183,7 +183,8 @@ namespace Aitri.Resilienz
             return (dir + "/").StartsWith(parent + "/", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Gibt es mindestens ein Ziel mit Zeitreise? Sonst hält der Auftrag keine älteren Fassungen vor.</summary>
+        /// <summary>Gibt es mindestens ein Ziel mit Zeitreise? Sonst hält der Auftrag keine älteren Fassungen in „versionen“ vor (ein verschlüsseltes
+        /// Ziel zählt nicht: seine älteren Stände liegen im Repository).</summary>
         public static bool HasTimeTravel(BackupJob job)
         {
             foreach (var t in job.Targets) if (t.Mode == StoreMode.TimeTravel) return true;
@@ -218,11 +219,19 @@ namespace Aitri.Resilienz
         /// Bis ArchiveManager 1.8.2 in JobForm (Oberfläche); als Logik hierher verlegt.</summary>
         public static string RemoveNote(BackupJob job)
         {
-            bool time = false, mirror = false;
-            foreach (var t in job.Targets) { if (t.Mode == StoreMode.Mirror) mirror = true; else time = true; }
+            bool time = false, mirror = false, encrypted = false;
+            foreach (var t in job.Targets)
+                switch (t.Mode)
+                {
+                    case StoreMode.Mirror: mirror = true; break;
+                    case StoreMode.TimeTravel: time = true; break;
+                    case StoreMode.Encrypted: encrypted = true; break;
+                    default: throw new NotSupportedException(@"StoreMode " + t.Mode);
+                }
             string n = "";
             if (time) n += "\r\n\r\n" + L.T("Ihre Dateien werden beim nächsten Lauf am Ziel nach „versionen“ verschoben und bleiben dort erhalten.");
             if (mirror) n += "\r\n\r\n" + L.T("Ihr Ordner wird beim nächsten Lauf aus dem Spiegel entfernt.");
+            if (encrypted) n += "\r\n\r\n" + L.T("In der verschlüsselten Sicherung fehlen seine Dateien ab dem nächsten Stand; die älteren Stände enthalten sie weiter.");
             return n;
         }
     }

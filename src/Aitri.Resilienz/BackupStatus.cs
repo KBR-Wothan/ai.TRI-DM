@@ -233,7 +233,16 @@ namespace Aitri.Resilienz
             }
         }
 
-        public static string ModeText(StoreMode m) { return m == StoreMode.Mirror ? L.T("Spiegel") : L.T("mit Zeitreise"); }
+        public static string ModeText(StoreMode m)
+        {
+            switch (m)
+            {
+                case StoreMode.Mirror: return L.T("Spiegel");
+                case StoreMode.TimeTravel: return L.T("mit Zeitreise");
+                case StoreMode.Encrypted: return L.T("verschlüsselt");
+                default: throw new NotSupportedException(@"StoreMode " + m);
+            }
+        }
 
         /// <summary>Zähler eines Laufs, nur die von null verschiedenen: „128 neu, 3 geändert, 1 gelöscht, 2 Warnungen“; ohne
         /// Änderungen „keine Änderungen“. Für abgebrochene Läufe nicht verwenden (History, Finished): ihre Zähler sind geplant.</summary>
@@ -330,8 +339,8 @@ namespace Aitri.Resilienz
         /// <summary>Meldung, wenn ein Lauf starten soll, während im Bereich „Prüfen“ etwas läuft.</summary>
         public static string CheckRunningText { get { return L.T("Eine Prüfung läuft – bitte warten oder abbrechen."); } }
 
-        /// <summary>M5: Läuft eine Sicherung – ein Spiegel-Lauf in diesem Prozess (laufend oder auf einen anderen Lauf wartend,
-        /// MirrorJobRunner.RunningHere) oder ein Lauf in einem anderen Prozess (BackupRunLock gehalten, z. B. --cli job)? Die eine
+        /// <summary>M5: Läuft eine Sicherung – ein Lauf eines Jobs mit Zielen in diesem Prozess (laufend oder auf einen anderen Lauf wartend,
+        /// TargetJobRunner.RunningHere) oder ein Lauf in einem anderen Prozess (BackupRunLock gehalten, z. B. --cli job)? Die eine
         /// Prüfung vor allem, was eine Anmeldung erneuern oder die gemeinsame rclone.conf schreiben kann (Verbundene Konten, Neu
         /// anmelden, ein neues Konto anmelden, Vergleichen): Zwei rclone-Prozesse dürfen dieselbe Anmeldung nicht gleichzeitig
         /// erneuern (Spec 5.1). Der Zielassistent listet, legt Ordner an und testet auf einer Kopie der Konfiguration
@@ -339,7 +348,7 @@ namespace Aitri.Resilienz
         /// in diesem Prozess kein Lauf zählt).</summary>
         public static bool BackupRunning()
         {
-            return MirrorJobRunner.RunningHere > 0 || BackupRunLock.IsHeld();
+            return TargetJobRunner.RunningHere > 0 || BackupRunLock.IsHeld();
         }
 
         /// <summary>Wie BackupRunning, als Ausnahme (BackupRunningException) für Arbeit im Hintergrund.</summary>
@@ -367,48 +376,20 @@ namespace Aitri.Resilienz
             if (t.IsCloud) { plan.Url = TargetSetup.WebUrl(t); return plan; }
             string root = t.Path ?? "";
             if (root.Length == 0) return plan;
-            string inner = t.Mode == StoreMode.Mirror
-                ? (job != null && job.Sources.Count > 0 && !string.IsNullOrEmpty(job.Sources[0].Name) ? Path.Combine(root, job.Sources[0].Name) : null)
-                : Path.Combine(root, TargetLayout.Current);
+            // verschlüsselt: nur das Repository, kein lesbarer Unterordner – die Zielwurzel
+            string inner;
+            switch (t.Mode)
+            {
+                case StoreMode.Mirror:
+                    inner = job != null && job.Sources.Count > 0 && !string.IsNullOrEmpty(job.Sources[0].Name) ? Path.Combine(root, job.Sources[0].Name) : null;
+                    break;
+                case StoreMode.TimeTravel: inner = Path.Combine(root, TargetLayout.Current); break;
+                default: inner = null; break;
+            }
             Func<string, bool> exists = p => { try { return dirExists(p); } catch (Exception) { return false; } };
             if (inner != null && exists(inner)) { plan.Path = inner; plan.Select = true; }
             else if (exists(root)) plan.Path = root;
             return plan;
-        }
-
-        // ---------- Auftrag löschen ----------
-
-        /// <summary>
-        /// Löscht einen Auftrag: aus jobs.json und seinen lokalen Zustand &lt;DataDir&gt;\stand\&lt;Id&gt; (Stände, Verlauf). Nichts
-        /// an den Zielen – die Sicherungen bleiben dort, die Zielordner bleiben an den gelöschten Auftrag gebunden; die
-        /// Protokolle im Datenordner bleiben ebenfalls. Läufe des Auftrags dürfen dabei nicht laufen (prüft der Aufrufer an
-        /// Laufsperre und JobHost). Rückgabe: null oder eine Meldung, warum nichts bzw. nicht alles gelöscht wurde.
-        /// </summary>
-        public static string DeleteJob(string jobId)
-        {
-            if (!IsPlainId(jobId)) return L.T("Die Kennung des Auftrags ist ungültig – gelöscht wird nichts.");
-            List<BackupJob> jobs;
-            try { jobs = BackupJobStore.Load(); }
-            catch (Exception ex) { return L.T("Die Aufträge sind nicht lesbar – gelöscht wird nichts:") + @" " + ex.Message; }
-            if (jobs.RemoveAll(j => string.Equals(j.Id, jobId, StringComparison.OrdinalIgnoreCase)) == 0)
-                return L.T("Diesen Auftrag gibt es nicht mehr.");
-            try { BackupJobStore.Save(jobs); }
-            catch (Exception ex) { return L.T("Der Auftrag konnte nicht gelöscht werden:") + @" " + ex.Message; }
-            string state = Path.Combine(BackupPaths.DataDir, @"stand", jobId);
-            try { if (Directory.Exists(state)) Directory.Delete(state, true); }
-            catch (Exception ex)
-            {
-                return L.F("Der Auftrag ist gelöscht, sein lokaler Zustand aber nicht vollständig: {0} ({1})", state, ex.Message);
-            }
-            return null;
-        }
-
-        /// <summary>Eine Kennung, die als einzelner Ordnername taugt (nie „.“, „..“ oder ein Pfad).</summary>
-        static bool IsPlainId(string id)
-        {
-            if (string.IsNullOrWhiteSpace(id) || id != id.Trim() || id.Length > 64) return false;
-            if (id == @"." || id == @"..") return false;
-            return id.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && id.IndexOf('/') < 0 && id.IndexOf('\\') < 0 && id.IndexOf(':') < 0;
         }
     }
 }

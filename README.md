@@ -6,7 +6,10 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Aktuell ist Version 0.7.4: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
+**Aktuell ist Version 0.8.0: Resilienz › Daten sichern** – Sicherungs-Jobs mit **Zeitreise** (`aktuell` und `versionen`) und
+**verschlüsselten Zielen** (restic), Notfallblatt, Kennwort ändern, Wiederherstellen, Vergleichen mit „Kopie holen“ und Sichern beim
+Anstecken; der CSS ArchiveManager geht damit in ai.TRI auf (siehe *Version 0.8.0*).
+Davor kam **Stand 7 (Version 0.7.0, bis 0.7.5): Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
 seit 0.7.1 mit **Bestätigung vor dem ersten Lauf** je Ziel (siehe *Version 0.7.1*), seit 0.7.2 mit **Fortschritt und Abbruch** in der
 Warteschlange (siehe *Version 0.7.2*); 0.7.3 erweitert **„In Terminal öffnen“** um Ordnermenü, Shell-Wahl und Administrator und
 schließt eine Sicherheitslücke bei Ordnernamen mit Sonderzeichen (siehe *Version 0.7.3*); 0.7.4 kopiert und verschiebt auch auf
@@ -38,11 +41,13 @@ durchsuchbar machen, von der KI benennen und ablegen lassen, Jobs mit Zeitplan, 
 **Zwischenstand 3.1** (Bedienkomfort), **Stand 2.1 (Version 0.2.1)** mit Feinschliff nach dem Test von Hand (Programmsymbol, sichtbare
 Befehlspalette, F-Tasten-Leiste, eigenes Rechtsklickmenü, Adresszeile wie im Explorer, „Pfad kopieren“) und **Stand 2 (Version 0.2.0)**:
 Rückgängig, Mehrfach-Umbenennen, Betrachter, Schnellansicht, externe Betrachter und Editoren sowie die KI-Grundlage mit vier KI-Funktionen.
-Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
+Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant ist noch:
 
-6. Bereich **„Prüfen“**: die übrigen Funktionen des ArchiveManagers (Verweise reparieren, übergroße Dateien verschieben; Prüfen auch auf
-   anderen Systemen als Windows). Prüfen und Bereinigen sind schon enthalten (siehe *Prüfen (Archivtauglichkeit)*).
-7. Bereich **„Sichern“**: Sicherung mit Aufträgen, Cloud-Zielen, Spiegeln und Vergleichsansicht.
+- Bereich **„Prüfen“**: die übrigen Funktionen des ArchiveManagers (Verweise reparieren, übergroße Dateien verschieben; Prüfen auch auf
+  anderen Systemen als Windows). Prüfen und Bereinigen sind schon enthalten (siehe *Prüfen (Archivtauglichkeit)*).
+
+Der Bereich **„Sichern“** (Jobs mit Zeitreise- und verschlüsselten Zielen, Cloud-Zielen, Spiegeln und Zielvergleich) ist mit Stand 8
+(Version 0.8.0) fertig.
 
 Im Repository liegen in `docs/superpowers/`:
 
@@ -50,6 +55,8 @@ Im Repository liegen in `docs/superpowers/`:
 - [Konzept Belegeingang](docs/superpowers/specs/2026-12-10-belegeingang-design.md) – vom Scanner ins Archiv: Prüfung, Texterkennung, Benennung und Ablage mit KI
 - [Konzept Suche, flache Ansicht, Ordnervergleich](docs/superpowers/specs/2026-12-11-suche-vergleich-design.md) – Stand 4: Suchindex, Suche, Vergleichen und Angleichen
 - [Konzept Stand 5](docs/superpowers/specs/2026-12-13-stand-5-design.md) – zip, Werkzeuge, eigene Übersichten, MCP-Server
+- [Konzept Stand 6](docs/superpowers/specs/2026-12-14-stand-6-design.md) – KI-Aufräum-Hinweise im Prüffenster
+- [Konzept Stand 8](docs/superpowers/specs/2026-12-16-stand-8-sichern-design.md) – Sichern: Zeitreise, verschlüsselte Ziele mit restic, Notfallblatt, Wiederherstellen
 - [Bauplan Stand 1](docs/superpowers/plans/2026-12-09-aitri-stand-1.md)
 - [Bauplan Stand 2](docs/superpowers/plans/2026-12-10-aitri-stand-2.md)
 - [Bauplan Stand 2.1](docs/superpowers/plans/2026-12-10-aitri-stand-2-1.md)
@@ -57,8 +64,11 @@ Im Repository liegen in `docs/superpowers/`:
 - [Bauplan Zwischenstand 3.1](docs/superpowers/plans/2026-12-11-aitri-stand-3-1.md)
 - [Bauplan Stand 4](docs/superpowers/plans/2026-12-11-aitri-stand-4.md)
 - [Bauplan Stand 5](docs/superpowers/plans/2026-12-13-aitri-stand-5.md)
+- [Bauplan Stand 6](docs/superpowers/plans/2026-12-14-aitri-stand-6.md)
+- [Bauplan Zusammenführung mit dem ArchiveManager](docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md)
+- [Bauplan Stand 8 (Sichern)](docs/superpowers/plans/2026-12-16-aitri-stand-8-sichern.md)
 
-Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen CSS ArchiveManager, der danach in ai.TRI aufgeht. Sein Quelltext samt Git-Geschichte liegt seit 2026-12-13 unter `legacy/ArchiveManager/` (wird nicht gebaut); Ablauf siehe `docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md`.
+ai.TRI hat drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern haben die Funktionen des bisherigen CSS ArchiveManager übernommen, der mit 0.8.0 in ai.TRI aufgegangen ist. Sein Quelltext lag von 2026-12-13 bis zur Ablösung mit 0.8.0 unter `legacy/ArchiveManager/`; die Git-Geschichte bleibt über die Tags `archivemanager-*`. Ablauf siehe `docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md`.
 
 ## Technik
 
@@ -190,6 +200,43 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
 
+**Version 0.8.0 – Sichern (Stand 8):** Menü „Resilienz“ › „Daten sichern …“ öffnet das Fenster **„Daten sichern (Resilienz)“** mit
+allen Sicherungs-Jobs, „Daten sichern: neuer Job …“ gleich den Job-Dialog; Quellen, Ausschlüsse, Zeitplan und Ziele (lokale Ordner,
+Netzordner, Dropbox, OneDrive, Google Drive) wie beim Spiegeln, und jede Einstellung bleibt später änderbar. Je Ziel gibt es zwei
+**Ablagearten**, auch gemischt in einem Job:
+- **mit Zeitreise:** Am Ziel liegt in `aktuell` der Stand der Quelle als lesbare Kopie; geänderte und gelöschte Dateien wandern nach
+  `versionen\<Zeitpunkt>\…`. **`versionen` wächst ohne Ausdünnen** – ältere Fassungen löscht ai.TRI nie von selbst, sie lassen sich dort
+  von Hand löschen. Ist das Ziel voll, endet der Lauf mit „Ziel voll“ (`--cli job` 17) und dem Hinweis auf `versionen`; reicht der Platz
+  schon vorher nicht, ändert der Lauf nichts, bricht er mitten im Kopieren ab, setzt der nächste Lauf fort. Ein Zeitreise-Ziel braucht
+  keine Bestätigung wie ein Spiegel (es löscht nichts).
+- **verschlüsselt** (mit **restic**, mitgeliefert unter `tools\restic.exe`, siehe [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)): Am Ziel
+  ist weder Job-Name noch Quellpfad noch Dateiname lesbar. Das **Kennwort gilt je Job**; ai.TRI erzeugt es (Vorgabe) oder man gibt es
+  zweimal ein (mindestens 12 Zeichen). Es liegt nur auf diesem Rechner für diesen Windows-Benutzer geschützt (DPAPI), nie in der
+  Job-Datei, in Protokollen oder Befehlszeilen. Ein leerer Ordner wird beim ersten echten Lauf eingerichtet; eine **vorhandene Sicherung**
+  lässt sich mit ihrem Kennwort verbinden, alles andere im Ordner wird abgelehnt.
+
+Das **Notfallblatt** (HTML-Seite zum Drucken, A4) enthält Kennwort, Ziele und die Befehle, mit denen sich die Sicherung **ohne ai.TRI**
+mit restic zurückholen lässt; ai.TRI behält keine Kopie. **Ohne Bestätigung des Notfallblatts läuft kein verschlüsseltes Ziel** – weder
+aus dem Fenster noch nach Zeitplan, beim Anstecken, über `--job` oder `--cli job`; restic startet dann gar nicht. **„Kennwort ändern …“**
+im Job-Dialog wechselt das Kennwort an allen verschlüsselten Zielen (alle müssen erreichbar sein, der Job darf nicht laufen); danach sind
+die Ziele wieder unbestätigt und brauchen ein neues Notfallblatt. Das Kennwort liegt je Windows-Benutzer in einer eigenen, geschützten
+Datei – bei einem gemeinsamen (portablen) Einstellungsort ersetzt kein Benutzer das des anderen. Fehlt es auf einem Rechner oder für
+diesen Benutzer, zeigt die Zielzeile „Kennwort fehlt“; „Kennwort eingeben …“ im Fenster „Daten sichern“ nimmt es vom Notfallblatt – auch,
+wenn das abgelegte Kennwort die Sicherung nicht mehr öffnet (etwa nach einem Kennwortwechsel auf einem anderen Rechner).
+**„Wiederherstellen …“** holt einen Stand eines verschlüsselten Ziels – alles oder eine Quelle – als Auftrag der Warteschlange **nur in
+einen leeren Ordner** zurück; ein nicht leerer Ordner wird abgelehnt, auch wenn er sich erst kurz vor dem Start füllt. Zeitreise- und
+Spiegelziele lassen sich **vergleichen** (Vergleichsansicht über den Dateilisten, Titel „Vergleich … ↔ … (nur lesen)“); F5 auf einer
+Zeile der Zielseite **holt eine Kopie** dieser Datei bzw. dieses Ordners in einen Ordner, ohne Vorhandenes zu überschreiben. **Beim Anstecken des Laufwerks sichern** (Job-Dialog) startet den Lauf,
+sobald der USB-Datenträger eines lokalen Ziels angesteckt wird – dafür muss der **Infobereich** laufen; hält gerade ein anderer Lauf die
+Sperre, versucht er es jede Minute erneut, nach 30 Minuten kommt eine Meldung.
+Kommandozeile: `ai.TRI.exe --cli job <Name|Id> [ziel=…] [full=1] [dryrun=1]` läuft für Spiegel- und Sicherungs-Jobs; neu sind die
+Rückgabewerte **20** (Kennwort fehlt, ist nicht lesbar oder falsch) und **21** (am Ziel liegt nicht die gebundene Sicherung), 4 auch,
+wenn restic für ein verschlüsseltes Ziel fehlt, 19 auch bei nicht bestätigtem Notfallblatt (Vorrang 16 > 17 > 18 > 20 > 21 > 19 > 14 >
+15 > 13 > 0). **Die `jobs.json` des CSS ArchiveManagers wird nicht mehr gelesen** (sie bleibt unverändert liegen); `data=` gibt nur noch
+eine Warnzeile aus. Eigene Abkürzungen und den Ideenspeicher übernimmt der Befehl „Aus dem CSS ArchiveManager übernehmen …“ (nur in der
+Befehlspalette). Der Quelltext des ArchiveManagers unter `legacy/` ist entfernt; seine Geschichte bleibt über die Tags `archivemanager-*`.
+Prüfliste für den Test von Hand: [docs/Pruefliste-Sichern.md](docs/Pruefliste-Sichern.md).
+
 **Version 0.7.5 – Umbenennen per Klick wie im Explorer:** Ein Klick mit der linken Maustaste auf den **Namen** des Eintrags, der schon
 vorher allein gewählt war, öffnet nach der **Doppelklickzeit von Windows** (Mauseinstellung) das Feld zum Umbenennen direkt in der Zeile –
 derselbe Weg wie F2, mit denselben Prüfungen und Rückgängig. Ein Doppelklick in dieser Zeit öffnet den Eintrag stattdessen. Kein Umbenennen
@@ -254,7 +301,8 @@ Infobereich, `--job`, `--cli job`) **lässt unbestätigte Ziele aus** und meldet
 die Liste im Fenster zeigt „nicht bestätigt“ mit dem Grund (neues Ziel bzw. Ort oder Quellen geändert). Ein Probelauf braucht keine
 Bestätigung und bestätigt nichts. Rückgabewerte: Bei `--job` ergibt „alle Ziele unbestätigt“ 2, „ein Teil unbestätigt“ 1; bei
 `--cli job` gibt es den neuen Wert **19** („Ziel nicht bestätigt“, Vorrang 16 > 17 > 18 > 19 > 14 > 15 > 13 > 0); ein Spiegelziel aus
-einer alten `jobs.json` des ArchiveManagers lässt sich nicht bestätigen und läuft über `--cli job` nur noch als Probelauf (sonst 19). Der
+einer alten `jobs.json` des ArchiveManagers ließ sich nicht bestätigen und lief über `--cli job` bis 0.7.5 nur noch als Probelauf (sonst 19);
+seit 0.8.0 liest `--cli job` gar keine `jobs.json` mehr, sondern nur noch Jobs „Spiegeln“ und „Daten sichern“ (siehe *Version 0.8.0*). Der
 Job-Editor zeigt je Ziel „bestätigt“ bzw. „nicht bestätigt“ und lehnt zwei Ziele mit derselben Kennung oder demselben Namen ab; ein von
 Hand so bearbeiteter Job läuft gar nicht (ungültig, `--job` 2). **Wichtig beim Update:** Spiegel-Jobs aus Version 0.7.0 sind
 noch nicht bestätigt – jedes Ziel braucht **einmal** „Jetzt ausführen“ und die Bestätigung, sonst lassen geplante Läufe es aus.

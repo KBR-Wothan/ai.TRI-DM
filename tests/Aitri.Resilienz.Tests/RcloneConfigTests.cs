@@ -450,7 +450,7 @@ namespace Aitri.Resilienz.Tests
             public IPasswordOffer Offer(string password) { Offered++; return inner.Offer(password); }
         }
 
-        // Die Kontoverwaltung von „Daten verteilen › Spiegeln“ (UiHost.Mirror: IMirrorLogin über NewLogin/Relogin) meldet über
+        // Die Kontoverwaltung von „Daten verteilen › Spiegeln“ (UiHost.Mirror: IAccountLogin über NewLogin/Relogin) meldet über
         // CloudLogin an. Jeder rclone-Schritt dieses Ablaufs (neu: Start und Antwort, neu anmelden: Start) bekommt das Kennwort
         // der Konfiguration über die Pipe, keiner über die Umgebung.
         [Fact]

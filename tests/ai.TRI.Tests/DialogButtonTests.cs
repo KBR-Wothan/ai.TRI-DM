@@ -27,8 +27,10 @@ namespace Aitri.Tests
         public void Dispose() => L.Init(L.Detect());
 
         // ein leerer Einstellungsort für die Spiegel-Fenster (nur ihre Knöpfe zählen hier)
-        static FakeMirrorHost? _mirror;
-        static FakeMirrorHost Mirror => _mirror ??= new FakeMirrorHost();
+        static FakeTargetJobHost? _mirror;
+        static FakeTargetJobHost Mirror => _mirror ??= new FakeTargetJobHost();
+        static FakeTargetJobHost? _backup;
+        static FakeTargetJobHost Backup => _backup ??= new FakeTargetJobHost(BackupJobDefinition.Art);
 
         static IEnumerable<Button> Buttons(Control root) => root.GetLogicalDescendants().OfType<Button>();
 
@@ -91,14 +93,28 @@ namespace Aitri.Tests
                     () => DateTime.UtcNow), () => DateTime.UtcNow, _ => Task.FromResult<string?>(null))),
                 ("ChecksumOpenDialog", new ChecksumOpenDialog("a.sha256")),
                 // U4: Daten verteilen › Spiegeln
-                ("MirrorWindow", new MirrorWindow(Mirror)),
-                ("MirrorJobDialog", new MirrorJobDialog(null, Mirror)),
-                ("MirrorAccountDialog", new MirrorAccountDialog(Mirror, null, [])),
-                ("MirrorAccountsWindow", new MirrorAccountsWindow(Mirror)),
+                ("TargetJobWindow", new TargetJobWindow(Mirror)),
+                ("TargetJobDialog", new TargetJobDialog(null, Mirror)),
+                ("AccountDialog", new AccountDialog(Mirror, null, [])),
+                ("AccountsWindow", new AccountsWindow(Mirror)),
+                // Stand 8: dieselben Fenster nach Art „sichern“
+                ("TargetJobWindow sichern", new TargetJobWindow(Backup)),
+                ("TargetJobDialog sichern", new TargetJobDialog(null, Backup)),
+                // Stand 8, Task 10: Verschlüsselung
+                ("EncryptedTargetDialog neu", new EncryptedTargetDialog()),
+                ("EncryptedTargetDialog verbinden", new EncryptedTargetDialog(Backup.BackupFake!,
+                    new JobTarget { Name = "x", Path = Path.Combine(Path.GetTempPath(), "x"), Store = TargetStore.Encrypted }, null)),
+                ("EmergencySheetDialog", new EmergencySheetDialog(Backup.BackupFake!, Backup, Guid.NewGuid(), null)),
+                ("PasswordChangeDialog", new PasswordChangeDialog(Backup.BackupFake!, new BackupJobDefinition { Name = "x" })),
+                ("PasswordEntryDialog", new PasswordEntryDialog(Backup.BackupFake!, new BackupJobDefinition { Name = "x" })),
+                // Stand 8, Task 11: Wiederherstellen
+                ("RestoreDialog", new RestoreDialog(Backup)),
+                // Stand 8, Task 12: Kopie holen aus dem Zielvergleich
+                ("FetchDialog", new FetchDialog(new TargetCompareUiTests.FakeSource(Path.Combine(Path.GetTempPath(), "Quelle")), "Docs/a.txt", "")),
                 // R4: Bestätigung vor dem ersten Lauf (ein Ziel bestätigbar, eines nicht)
-                ("MirrorConfirmDialog", new MirrorConfirmDialog("NAS", [
-                    new MirrorPreview("a", "Platte", "0123456789abcdef", "in Ordnung", true, 1, 2, 1, ["Docs/alt.txt"], []),
-                    new MirrorPreview("b", "NAS", "fedcba9876543210", "Ziel nicht erreichbar", false, 0, 0, 0, [], [])])),
+                ("TargetConfirmDialog", new TargetConfirmDialog("NAS", [
+                    new TargetPreview("a", "Platte", "0123456789abcdef", "in Ordnung", true, 1, 2, 1, ["Docs/alt.txt"], []),
+                    new TargetPreview("b", "NAS", "fedcba9876543210", "Ziel nicht erreichbar", false, 0, 0, 0, [], [])])),
             };
             // alle Textpaare, mit denen das Programm Rückfragen stellt (Text aus dem Code, daher hier über L.T)
             (string, string)[] pairs =
@@ -110,6 +126,8 @@ namespace Aitri.Tests
                 ("_Korrigieren", "_Nein"),
                 // U4: Spiegel-Job löschen
                 ("_Löschen", "B_ehalten"), ("Ab_melden", "B_ehalten"),
+                // Stand 8: Ziel erst nach Rückfrage einrichten (Ruling T3)
+                ("_Einrichten und sichern", "Abbrechen"),
             };
             foreach ((string yes, string no) in pairs)
             {

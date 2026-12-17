@@ -116,7 +116,7 @@ namespace Aitri.Resilienz.Tests
         }
 
         // M5: eine Prüfung „Sicherung läuft?“ für alle Einstiege, die eine Anmeldung erneuern können: ein anderer Prozess hält
-        // die Sperre (ein Spiegel-Lauf dieses Prozesses, auch ein wartender: MirrorJobRunnerTests.BackupRunning_LockOrRunHere)
+        // die Sperre (ein Spiegel-Lauf dieses Prozesses, auch ein wartender: TargetJobRunnerTests.BackupRunning_LockOrRunHere)
         [Fact]
         public void BackupRunning_LockHeld()
         {
@@ -167,50 +167,6 @@ namespace Aitri.Resilienz.Tests
             RunHistory.Append("j1", "t1", RunKind.Regular, Report(BackupResult.Failed, t0.AddHours(1)), null);
             Assert.False(RunHistory.LastReal("j1", "t1").Cancelled);
             Assert.Equal(TargetStatus.Failed, BackupStatus.Of(RunHistory.LastReal("j1", "t1"), false, false));
-        }
-
-        [Fact]
-        public void DeleteJob_RemovesDefinitionAndLocalStateOnly()
-        {
-            string target = Path.Combine(dir.Path, "ziel");
-            string kept = dir.Make(@"ziel\aktuell\Docs\a.txt", "a");
-            dir.Make(@"ziel\_archivemanager\job.txt", "#CSAM-JOB 1");
-            var a = new BackupJob { Name = "A" };
-            a.AddSource(Path.Combine(dir.Path, "quelle"));
-            a.Targets.Add(new BackupTarget { Name = "Ziel", Path = target });
-            var b = new BackupJob { Name = "B" };
-            b.Targets.Add(new BackupTarget { Name = "Andere", Path = Path.Combine(dir.Path, "anders") });
-            BackupJobStore.Save(new List<BackupJob> { a, b });
-            RunHistory.Append(a.Id, a.Targets[0].Id, RunKind.Regular, Report(BackupResult.Ok, DateTime.Now), null);
-            RunHistory.Append(b.Id, b.Targets[0].Id, RunKind.Regular, Report(BackupResult.Ok, DateTime.Now), null);
-            string logDir = Path.Combine(data, "protokolle", a.Id);
-            Directory.CreateDirectory(logDir);
-
-            Assert.Null(BackupStatus.DeleteJob(a.Id));
-
-            var left = BackupJobStore.Load();
-            Assert.Single(left);
-            Assert.Equal(b.Id, left[0].Id);
-            Assert.False(Directory.Exists(Path.Combine(data, "stand", a.Id)));
-            Assert.True(Directory.Exists(Path.Combine(data, "stand", b.Id)));
-            // nichts am Ziel, Protokolle bleiben
-            Assert.True(File.Exists(kept));
-            Assert.True(File.Exists(Path.Combine(target, "_archivemanager", "job.txt")));
-            Assert.True(Directory.Exists(logDir));
-        }
-
-        [Fact]
-        public void DeleteJob_UnsafeOrUnknownId_ChangesNothing()
-        {
-            var a = new BackupJob { Name = "A" };
-            BackupJobStore.Save(new List<BackupJob> { a });
-            string outside = Path.Combine(data, "stand-x");
-            Directory.CreateDirectory(outside);
-            foreach (var bad in new[] { "", ".", "..", @"..\stand-x", "a/b", null })
-                Assert.NotNull(BackupStatus.DeleteJob(bad));
-            Assert.NotNull(BackupStatus.DeleteJob("unbekannt"));
-            Assert.Single(BackupJobStore.Load());
-            Assert.True(Directory.Exists(outside));
         }
 
         [Fact]

@@ -2433,7 +2433,6 @@
 2852	Goals & tasks
 2853	Distribute data
 2855	Resilience
-2857	Back up data (coming soon)
 2865	The long form must not start with #.
 2866	Long and short form must not contain any of these characters: \\ / : * ? \" < > | =
 2867	The short form must be shorter than the long form.
@@ -2475,13 +2474,9 @@
 2964	Storage full
 2965	Blocked by the organization
 2966	Run already in progress
-2971	The job file cannot be read: {0} ({1})
 2972	Job not found: {0}
 2974	Target not found: {0}
 2975	rclone is missing: {0}
-2978	Log not written: {0}
-2979	Log not written at the target: {0}
-2980	History not written: {0}
 2982	Cancelled.
 2999	This name exists more than once at the target: {0}
 3001	The jobs cannot be read – it was not checked whether a target of another job lies within this target: {0}
@@ -2552,11 +2547,6 @@
 3093	A backup is running – please wait or cancel it.
 3094	A backup is running. Signing in is possible only once it has finished or been cancelled: signing in changes the stored login data that the backup is using right now.
 3095	A check is running – please wait or cancel it.
-3098	The job ID is invalid – nothing is deleted.
-3099	The jobs cannot be read – nothing is deleted:
-3100	This job no longer exists.
-3101	The job could not be deleted:
-3102	The job is deleted, but its local state only partly: {0} ({1})
 3107	The account list could not be saved:
 3108	Yes
 3109	rclone's shared client ID will be retired in 2026; sign-ins with it are throttled and may then stop working.
@@ -4044,7 +4034,6 @@
 4925	_Release page
 4926	_Install and restart
 4927	Usage: ai.TRI.exe --cli job \"<name or id>\" [ziel=<target>] [full=1] [dryrun=1]
-4928	“{0}” is not a mirror job – use: ai.TRI.exe --job \"{0}\"
 4929	_Sign in
 4930	_Next
 4931	Set up cloud account
@@ -4110,7 +4099,6 @@
 4994	The target “{0}” has not been confirmed yet. Start it once with “Run now” in the “Mirror (Distribute data)” window and confirm the dry run.
 4995	Confirm and _mirror
 4996	{0} – confirmed
-4997	The target “{0}” is a mirror from jobs.json and cannot be confirmed – only a dry run (dryrun=1) is possible. To mirror, create a mirror job in ai.TRI.
 4998	There is no dry run, sync run or single-target run for “{0}”.
 4999	Request without valid run options.
 5000	{0}: dry run
@@ -4162,9 +4150,368 @@
 5047	Times/attributes not kept on this drive
 5048	Failed at step: {0}
 5049	The copy at the destination is incomplete.
+5050	Log not written at the target
+5051	The emergency sheet for the target “{0}” has not been confirmed yet. Create and confirm the emergency sheet in the “Back up data” window.
+5052	The target “{0}” has not been set up yet or was not recognized (e.g. a different drive with the same letter). Start it once by hand in the “Back up data” window with “Run now”.
 5053	The drive does not support this operation (code {0}) – for example a virtual or cloud drive.
 5054	Not supported by the drive
 5055	Times not kept on this drive
 5056	Attributes not kept on this drive
 5057	Function not supported by this drive (code {0})
+5058	restic missing: {0}
+5059	restic could not be started ({0}): {1}
+5060	restic could not be attached to the child process management and was ended.
+5061	The password does not match the backup at the target.
+5062	There is no encrypted backup at the target.
+5063	The backup at the target is locked: another run is still working there, or a run was cancelled.
+5064	Some files could not be backed up.
+5065	Encryption (restic) could not be started.
+5066	Encryption (restic) did not respond for too long and was ended.
+5067	The stored link between this target and its backup is damaged: {0}
+5068	Creating the encrypted backup in this folder was interrupted. Please empty the folder and start again.
+5069	The target folder already contains an unencrypted backup. Please choose an empty folder.
+5070	The target folder is not empty and does not contain an encrypted backup. Please choose an empty folder.
+5071	The backup has been created, but its key file at the target still names the Windows user and computer name in plain text: {0}
+5072	The reply from the backup at the target cannot be read: {0}
+5073	The new key was not found.
+5074	The key of the backup was not found.
+5075	restic reports an error ({0}): {1}
+5076	Snapshot: {0}
+5077	Snapshots at the target: {0}
+5078	Password missing or does not match
+5079	Backup at the target missing or a different one
+5080	Its files are missing from the encrypted backup from the next snapshot on; older snapshots still contain them.
+5081	The stored password does not match the encrypted backup at the target. In the “Back up data” window, use “Enter password …” to enter the password from the emergency sheet.
+5082	The job's password is missing on this computer. In the “Back up data” window, use “Enter password …” to enter the password from the emergency sheet.
+5083	The job's password cannot be read on this computer (different user or computer). In the “Back up data” window, use “Enter password …” to enter the password from the emergency sheet.
+5084	Please try again in a minute.
+5085	The encrypted backup of this job is missing at the target, or a different one is there. No new one is created.
+5086	The encrypted backup at the target contains snapshots of several jobs, and this target has not remembered which belong to it. Please remove the target and connect the existing backup again; you can then choose which snapshots to continue.
+5087	Source not reachable: {0}. An encrypted snapshot must be complete – make the source reachable again or put it into a job of its own.
+5088	Checking the encrypted backup at the target …
+5089	{0} files exist only online and are missing from this snapshot. Older snapshots still contain them, as far as they were backed up earlier.
+5090	No files to back up – no snapshot was created.
+5091	Some files could not be read; which ones could not be determined. The next run will try again.
+5092	The number of snapshots at the target cannot be retrieved: {0}
+5093	The number of snapshots could not be saved: {0}
+5094	The target is not set up yet or was not recognized – a run without a window does not create a backup there.
+5095	Creating the encrypted backup at the target …
+5096	The key of the old password was not removed; the next run will try again: {0}
+5097	Removing the key of the old password …
+5098	The key of the old password has been removed, but the local state could not be updated: {0}
+5099	Encrypting and transferring files …
+5100	The backup at the target is locked – trying again …
+5101	File not backed up – restic cannot read names ending with a space or a dot: {0}
+5102	File not backed up: {0}
+5103	The job's password could not be read just now: {0}
+5104	C:\\Restore
+5105	Emergency sheet for the encrypted backup
+5106	Created on
+5107	Password
+5108	Type it exactly as shown here: upper and lower case, hyphens and spaces are part of it. Without this password the backed-up data is lost for good; there is no way to reset it.
+5109	Do not store this sheet only in a folder that goes solely into this encrypted backup: the password would then be locked away exactly where it cannot be reached without the password. Print it and keep it in a safe place. Whoever has this sheet can read the backup: do not pass it on.
+5110	Where the encrypted backup is stored
+5111	Commands for this target:
+5112	NAME stands for the name you freely choose when setting up rclone (command “rclone config”); the command must use the same name as there.
+5113	How to get your data back
+5114	The backup was created with restic {0}. Use this version or a newer one.
+5115	Get restic: on {0} choose the download for Windows, unzip the ZIP file and rename the file inside to “restic.exe”. Put it into a folder of its own, for example {1}. Then open the Command Prompt (Windows key, type “cmd”, press Enter) and tell it the folder:
+5116	In PowerShell the line reads instead:
+5117	If you chose a different folder, enter that folder in these lines instead.
+5118	Only for a cloud target (Dropbox, OneDrive, Google Drive): get rclone. On {0} choose the download for Windows, unzip it and put “rclone.exe” into the same folder. Then enter “rclone config”, create a new connection with “n”, give it the name NAME (or one of your own, then replace it everywhere in the command), choose the service and sign in in the browser with the account named above. For a target on a drive or on the network this step does not apply.
+5119	List the snapshots: enter the “snapshots” command from above. restic asks for the password: type the password from this sheet (it is not shown while you type) and press Enter. If a list appears, target and password are correct.
+5120	Get the latest snapshot back: enter the “restore” command from above and answer the password question as in the previous step. The folder after “--target” should be empty or not exist yet (here {0}); choose a folder with enough free space. restic recreates the original path of the files in it: a file {1} then ends up in {2}.
+5121	If restic ends with “Fatal: There were 1 errors” and “failed to restore timestamp” for a folder such as C:\\Users, the files have still been restored completely: Windows merely does not allow setting the modification date of such write-protected folders.
+5122	This job is running right now or waiting for its run. The password can be changed as soon as it has finished.
+5123	A backup is running right now. The password can be changed as soon as it has finished.
+5124	The lock of the backup runs could not be checked: {0}
+5125	The password could not be changed; nothing was changed: {0}
+5126	The job has just been renamed. Please change the password again.
+5127	This job no longer exists.
+5128	The current password could not be read just now; nothing was changed: {0}
+5129	The current password of this job is not available on this computer. In the “Back up data” window, first use “Enter password …” to enter the password from the emergency sheet.
+5130	The new password is the current one.
+5131	Target “{0}”: {1}
+5132	Checking the target “{0}” …
+5133	The target “{0}” no longer holds the remembered backup; nothing was changed.
+5134	The target “{0}” cannot be reached or the password does not fit; nothing was changed: {1}
+5135	Adding the new password to the target “{0}” …
+5136	Storing the new password …
+5137	The target “{0}” did not accept the new password; nothing was changed: {1}
+5139	The new password could not be stored; nothing was changed: {0}
+5140	The job has been changed in the meantime.
+5141	The job could not be saved.
+5142	The current password and the current emergency sheet remain valid; the emergency sheet must be confirmed again, though.
+5143	Removing the key of an earlier password at the target “{0}” …
+5144	At the target “{0}” the key of an earlier password could not be removed; nothing was changed: {1}
+5145	An extra key was left at the target {0}; it does no harm and is removed at the next run.
+5146	An extra key was left at the target “{0}” (ID {1}); with it, the discarded new password also opens the backup. It is not removed automatically; it can be removed with “restic key remove {1}”.
+5147	At the target {0} it could not be checked whether a key with the discarded new password was left; “restic key list” shows the keys.
+5149	Please save and confirm the new emergency sheet now.
+5150	The password has been changed.
+5152	The password has been changed. Please save and confirm the new emergency sheet now – the old one is no longer valid.
+5153	The new password has been stored. At {0}, the old password still opens the backup, and this could not be recorded – no run removes it by itself. Once the new emergency sheet has been saved and confirmed, it can be removed with restic and the new password (commands as on the emergency sheet): {1}.
+5154	The password has been changed. At the target {0} the old password also still opens the backup until the new emergency sheet is confirmed and the next run removes the old key there.
+5157	{0} snapshots, latest {1}
+5158	{0} snapshots
+5159	Checksum has no effect on encrypted targets (restic compares contents anyway).
+5160	Back up when the dr_ive is connected
+5161	For this, ai.TRI must be running in the notification area.
+5162	wit_h time travel
+5163	encr_ypted
+5164	New target with other stora_ge …
+5165	Change target _location …
+5166	Storage for new targets:
+5167	With time travel: readable at the target; whatever is replaced or deleted moves to “versionen”.
+5168	Encrypted: readable at the target only with the job's password; the provider sees neither file nor folder names.
+5170	Folder target: choose another folder. Cloud target: enter account and folder at the provider below.
+5171	The storage of an existing target cannot be switched – add a new target with the other storage instead.
+5172	As soon as the drive of a target is connected, ai.TRI backs up into this target – only if it recognizes the target by its marker file.
+5173	{0} – emergency sheet not confirmed
+5175	Please first choose a cloud account below and enter the folder at the provider.
+5176	Storage for new targets: {0} – now choose account and folder below and “Add cloud target”.
+5177	Back up data (Resilience)
+5178	Backup jobs
+5179	No backup job yet – create one with “New …”.
+5180	{0}: never backed up
+5181	Back up the selected job now (in the background)
+5182	Shows what a run would back up now – without changing anything
+5183	Back up now and compare source and target completely – also finds what is missing at the target or was changed by hand. Takes longer.
+5184	New backup job
+5185	Backup job “{0}”
+5186	Delete the backup job “{0}”? The backups at the targets remain unchanged.
+5187	Each folder becomes its own subfolder in the target. Whatever is replaced or disappears in the source is kept at the target as an older version.
+5188	A target folder belongs to exactly one job. With time travel the backup stays readable; replaced and deleted files move to “versionen”.
+5189	The first manual run (“Run now”) sets up a new target – a scheduled run never takes over a foreign folder.
+5190	e.g. Backup/Archive
+5191	One name, pattern (* and ?) or partial path per line that is not backed up
+5192	Download files that OneDrive keeps online only (“on demand”) for the backup; otherwise they are skipped.
+5193	Back up once every time ai.TRI starts.
+5194	Name: nothing changes at the target. The emergency sheet stays confirmed; it can be recreated with the new name.
+5195	Name: nothing changes at the target.
+5196	Sources: applies from the next run. A removed source stays at the target in “aktuell” or in the older snapshots.
+5197	Exclusions, clutter, online files: apply from the next run; what is already backed up stays.
+5198	New target “{0}”: start it once by hand with “Run now” – only then does it also back up on schedule.
+5199	Target “{0}”: the new location must contain the same backup; then confirm the emergency sheet again.
+5200	Target “{0}”: new folder, new binding at the next manual run – the previous backup stays at the old location.
+5201	Target “{0}” removed: the backup there remains unchanged.
+5202	Schedule, drive connection, checksum: apply from the next run.
+5203	{0}: emergency sheet not confirmed
+5204	The backup at the target remains and can then only be read with the emergency sheet.
+5205	Backing up is only available on Windows so far.
+5206	back up backup time travel versions encrypted restic usb disk drive connect resilience archive
+5207	Back up data …
+5208	Back up data: new job …
+5209	Please enter the new folder at the provider below (“/” = top level of the account).
+5210	Target “{0}” removed: the encrypted backup there remains unchanged and can be read with the job's password or the emergency sheet.
+5211	The target “{0}” has not been set up for the job “{1}” yet or was not recognized – e.g. because a different drive got the same letter. Location: {2}\n\nOnly set it up if this really is the target of this job. Set it up here and back up?
+5212	_Set up and back up
+5213	The target “{0}” was not set up – nothing was written there.
+5214	The job's password is deleted as well: earlier encrypted backups of this job can then only be read with the emergency sheet.
+5215	_Save emergency sheet …
+5216	Open for _printing
+5217	_I have printed the emergency sheet or stored it safely.
+5218	_Done
+5219	Emergency sheet
+5220	The emergency sheet contains the password and, for each encrypted target, the commands to restore the backup even without ai.TRI. Without the password the backup is lost.
+5221	Please print it or store it in a safe place – not only in a folder that is backed up solely to this encrypted target. ai.TRI keeps no copy.
+5222	Until the sheet is confirmed, the job does not back up to its encrypted targets.
+5223	Opens the saved sheet with the associated program (for printing).
+5224	Creating the emergency sheet …
+5225	The job no longer exists.
+5226	The job has no encrypted target.
+5227	The job's password is missing on this computer or cannot be read. First use “Enter password …” in the “Back up data” window to enter the password from the emergency sheet.
+5228	The emergency sheet is ready – please save it.
+5229	The emergency sheet could not be created: {0}
+5230	Saved: {0}. Now print it or store it safely, then confirm.
+5231	The emergency sheet could not be saved: {0}
+5232	Emergency sheet {0}
+5233	Since it was created, the location or password of {0} has changed – this sheet does not apply to it. Please create the emergency sheet again.
+5234	Password from the emergency sheet
+5235	Password for encrypted targets
+5236	_Password from the emergency sheet:
+5237	Backup _tag:
+5238	Encrypted targets need a password – one for all encrypted targets of this job. Without the password the backup cannot be read; that is why the emergency sheet follows after saving.
+5239	Connect existing backup
+5240	Co_nnect
+5241	Backup tag
+5242	There already is an encrypted backup at the location of “{0}”. This job can continue it if its password is known.
+5243	Enter the password from this backup's emergency sheet; it is checked read-only and then becomes this job's password.
+5244	The job already has a password; it is checked against the backup.
+5245	Please enter the password from the emergency sheet.
+5246	{0} This job's password does not open the backup there. A backup with a different password can only be connected in a job of its own.
+5247	The backup contains snapshots of several jobs. Please choose the tag whose snapshots this job continues.
+5248	_Generate password (recommended)
+5249	_Enter my own password
+5250	Repeat password
+5251	30 characters in six groups, easy to copy; ai.TRI stores it protected for this user, and it is printed on the emergency sheet.
+5252	_Password:
+5253	_Repeat:
+5254	At least {0} characters; only letters without umlauts, digits and common punctuation.
+5255	The two entries do not match. Please try again.
+5256	C_hange password
+5257	Change password of “{0}”
+5258	The new password applies to all encrypted targets of this job. Every target must be reachable for this.
+5259	Afterwards, the new emergency sheet has to be saved and confirmed; until then the job does not back up to its encrypted targets. The change takes effect immediately – a later “Cancel” in the job dialog does not undo it.
+5260	Cancelling …
+5261	Changing the password …
+5262	Cancelled – the previous password remains valid.
+5263	The previous password remains valid.
+5264	Check and _save
+5265	Enter password of “{0}”
+5267	Checking the password against the backup at the target …
+5268	The job has no backup yet against which the password could be checked – it cannot be checked. Please enter it twice exactly as it appears on the emergency sheet.
+5269	Save _anyway
+5270	This is an earlier password: after a password change it opens the backup at the target {0} only temporarily. Better enter the password from the newest emergency sheet. If you save this one anyway, it remains valid.
+5271	The password could not be stored: {0}
+5272	Encrypted targets are not possible here: there is no protected place for the password.
+5273	Change pass_word …
+5274	Re_build emergency sheet …
+5275	_Quit check
+5276	Creates the emergency sheet of the saved job again (e.g. after a new name); a confirmation stays as it is.
+5277	Stops checking the target location; no target is added.
+5278	Please choose a new, empty folder.
+5279	The target location cannot be reached: {0}
+5280	Check cancelled – no target added.
+5281	Changing the password and the emergency sheet become available once the job has been saved with an encrypted target.
+5282	Save first: changing the password applies to the saved job.
+5283	Changes the password at all encrypted targets of this job; afterwards the new emergency sheet has to be saved and confirmed.
+5284	The password could not be stored – nothing saved: {0}
+5285	Check cancelled – nothing saved.
+5286	The connected backup at the target “{0}” could not be remembered: {1}
+5287	The job has meanwhile been given a password elsewhere. Please close the dialog and open the job again – nothing saved.
+5288	Emergency _sheet …
+5289	Enter pass_word …
+5290	Creates the emergency sheet of the selected job (password and commands to restore without ai.TRI); then save and confirm it.
+5291	Enter the password from the emergency sheet – it is checked against the backup at the target and then stored on this computer.
+5292	Emergency sheet of “{0}” confirmed.
+5293	The password of “{0}” has been checked and stored.
+5294	Password missing – “Enter password …” with the password from the emergency sheet
+5295	Password cannot be read on this computer – “Enter password …” with the password from the emergency sheet
+5296	Target “{0}”: the remembered backup is not there.
+5297	The password does not open the backup at the target {0}. Please enter the password from the newest emergency sheet.
+5298	The password could not be checked: {0}
+5299	Web page (HTML)
+5300	Save emergency sheet
+5301	The backup at the new location is not the same encrypted backup. Only change the location if the backup has moved there – otherwise add a new target.
+5302	The backup at the new location cannot be opened: {0}
+5303	New encrypted target “{0}”: first save and confirm the emergency sheet, then start it once by hand with “Run now” – only then does it also back up on schedule.
+5304	The password has just been changed. Please create the emergency sheet again.
+5305	Stop _loading
+5306	_All
+5307	_One source:
+5308	_Browse …
+5309	_Restore
+5310	This target is not encrypted: its files are readable at the target. To get them back, choose “Compare” in the “Back up data” window and use “Get copy” (F5) to copy them into a folder of your own.
+5311	Restore
+5312	Checks the destination folder and restores the chosen snapshot as a task in the queue (progress and cancel there).
+5313	Stop loading the snapshots (e.g. if the target does not respond).
+5314	Restores a snapshot of an encrypted target into a new or empty folder. Existing files are never overwritten; nothing changes at the sources or the target.
+5315	_Job and target:
+5316	_Snapshots:
+5317	Destination _folder:
+5318	There is no backup job with targets yet.
+5319	Loading the snapshots of the target …
+5320	The target has no snapshot of this job yet.
+5321	Loading the snapshots was stopped.
+5322	The files come back in the folder structure of the backup (drive as the first folder): {0}
+5323	The files come back in the folder structure of the backup: the drive as the first folder, e.g. “C\\Data\\Docs” in the chosen folder.
+5324	Destination folder for restoring (new or empty)
+5325	Please choose a destination folder – a new or empty folder outside the sources and the target.
+5326	Please choose a source.
+5327	Checking the destination folder …
+5328	The job or this target no longer exists.
+5329	The source “{0}” no longer belongs to the job.
+5330	{0}: restore to {1}
+5331	Restore cancelled – the folder is incomplete.
+5332	Restored: {0} files in {1}.
+5333	Restored: {0} files in {1} – some entries not, see the queue.
+5334	Restore failed: {0}
+5335	Opening the encrypted backup …
+5337	Restore from bac_kup …
+5338	Restore a snapshot of an encrypted target of the selected job into a new or empty folder.
+5339	Restore from “{0}” started – progress and cancel in the queue.
+5340	Encrypted targets cannot be opened here: the password store is missing.
+5341	The target no longer exists in the job “{0}”.
+5342	The password of the job could not be read: {0}
+5343	The stored password does not open the backup at the target. In the “Back up data” window, use “Enter password …” to enter the password from the emergency sheet.
+5344	Restore …
+5346	There is a file at this location: {0}. Please choose a new or empty folder.
+5347	The folder is not empty: {0}. Restoring only goes into a new or empty folder – so nothing is overwritten.
+5348	The folder cannot be read: {0} ({1})
+5349	Invalid snapshot ID: {0}
+5350	This source does not belong to the job: {0}
+5351	Fetching files from the encrypted backup …
+5352	restore recover get back snapshot backup encrypted restic emergency
+5353	The snapshot contains nothing from “{0}” – this source was probably added to the job later.
+5354	The chosen snapshot contains no files of the source “{0}” – nothing was restored. Perhaps the source was added to the job after this snapshot.
+5355	“{0}” was not restored: {1}
+5356	_Get
+5357	Get copy
+5358	Gets the copy as a queue job (progress and cancel there).
+5359	Choose a folder
+5360	Gets “{0}” from the target “{1}” into a folder of your own.
+5361	Existing files are never overwritten – a copy is then named e.g. “a (2).txt”. Nothing changes at the sources or at the target.
+5362	Folder for the copy
+5363	Please choose a folder for the copy.
+5364	The folder is fine.
+5365	Get copy: {0} to {1}
+5366	Copy done: {0} files from {1} into {2}.
+5367	Get copy cancelled – nothing was placed.
+5368	Get copy failed: {0}
+5369	Reading the target …
+5370	Encrypted targets cannot be compared – Restore … gets a snapshot into a folder of your own.
+5371	Co_mpare
+5372	Compare sources and target side by side (read only); press F5 on the target side to get a copy into a folder of your own.
+5373	Which target to compare?
+5374	This target cannot be compared.
+5375	Comparison with “{0}” opened in the main window (read only; F5 on the target side gets a copy).
+5376	Compare {0} ↔ {1} (read only)
+5377	reading sources and target …
+5378	Read only · ↑ ↓ PgUp PgDn Home End: select · → ← Enter: expand/collapse folder · Tab: switch side · {0} on the target side: get copy … · {1}: copy · {2}: save as CSV · {3} … {4}: filter · Esc: cancel or close
+5379	The target comparison is read only – a run of the job brings the target in line, “Get copy” (F5) gets files back.
+5380	Nothing can be viewed in the target comparison – use “Get copy” (F5) to get a copy into a folder of your own.
+5381	“Get copy” works from the target side: press Tab to switch there and select a row.
+5382	This entry does not exist on the target side – nothing to get.
+5383	Jobs cannot be processed here.
+5384	“{0}” started – progress and cancel in the queue.
+5385	excluded – stays at the target
+5386	online only – not read
+5387	Source: not readable – not compared
+5388	The target no longer exists.
+5389	The “Get copy” dialog is still open.
+5390	Target “{0}” was not backed up on plug-in because another run was active for {1} minutes.
+5391	Target “{0}” is now at {1} – not backed up; please change the path in the “Back up data” window.
+5392	Mirroring and backing up are only available on Windows so far.
+5393	data= is no longer evaluated; the settings location applies.
+5394	Jobs from jobs.json (CSS ArchiveManager) are no longer read; please create them again as a “Back up data” job.
+5395	“{0}” is not a mirror or backup job – use: ai.TRI.exe --job \"{0}\"
+5396	Importing from CSS ArchiveManager is only available on Windows.
+5397	Nothing can be imported here: the settings location is not writable.
+5398	The CSS ArchiveManager settings could not be read: {0}
+5399	{0} abbreviations imported, {1} already present; the idea store could not be copied: {2}
+5400	{0} abbreviations imported, {1} already present; {2} idea store files imported, {3} already present.
+5401	CSS ArchiveManager settings
+5402	Choose CSS ArchiveManager.ini
+5404	Import from CSS ArchiveManager …
+5405	archivemanager css import take over abbreviations terms idea store words old legacy
+5406	The file “{0}” does not exist.
+5408	Backing up on drive connection only works with a target on a drive of this computer.
+5409	The job's password for the encrypted targets is missing.
+5410	on drive connection
+5411	Mirror targets cannot be encrypted.
+5412	The target “{0}” has an unknown storage type.
+5413	There is no free space left at the target. Older versions are in “versionen” and can be deleted there by hand.
+5414	There is no free space left at the target.
+5415	Free: {0}, needed: {1}.
+5416	The target folder contains an encrypted backup (restic) – please choose a folder of its own.
+5417	The target folder has not been set up for this job yet – a run without a window does not take over a folder.
+5418	“{0}” is not a backup job.
+5419	There is no space on this computer's own drive for the interim state of the backup (data folder or temp folder): {0}
+5420	The password must be at least {0} characters long.
+5421	The password must not begin or end with a space.
+5422	The password must not contain control characters.
+5423	Please use only letters without umlauts, digits and common punctuation – otherwise the password cannot be typed in reliably in an emergency.
+5424	This job's password is missing on this computer, cannot be read (e.g. new computer) or no longer opens the backup (e.g. after a password change on another computer). Please enter the password from the emergency sheet – it is checked against the backup at the target and only then stored.
+5425	A source is on a network share: that is why there is a separate “restore” command for each drive and each share. Enter them one after the other. A file {0} then ends up in {1}.
 6000	A file name can't contain any of the following characters:\n{0}

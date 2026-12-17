@@ -21,5 +21,7 @@
     <!-- Listenquelle für Listen-Tabs (Suchergebnis, flache Ansicht), gemeinsam mit den Kerntests -->
     <Compile Include="..\Aitri.Core.Tests\TestListSource.cs" Link="TestListSource.cs" />
     <Compile Include="..\Aitri.Core.Tests\FakePdfTools.cs" Link="FakePdfTools.cs" />
+    <!-- Uhr, die nie echt wartet (Wiederholung beim Anstecken im Infobereich) -->
+    <Compile Include="..\Aitri.Core.Tests\FakeClock.cs" Link="FakeClock.cs" />
   </ItemGroup>
 </Project>

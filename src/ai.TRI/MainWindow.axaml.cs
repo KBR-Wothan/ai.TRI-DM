@@ -110,6 +110,7 @@ namespace Aitri
             Compare.Init(rt.Platform.Fs, () => Keys, ui);
             Compare.Closed += OnCompareClosed;
             Compare.InitSync(rt.Platform, rt.Services, id => _router!.ExecuteFromView(id));
+            Compare.InitTarget(ActiveFolder, RefreshFolder);
             Queue.FocusReturnRequested += FocusMain;
             if (rt.Services.Queue is { } queue)
             {
@@ -343,6 +344,41 @@ namespace Aitri
         internal void ShowCompare(string left, string right, CompareOptions o)
         {
             Compare.Open(left, right, o);
+            ShowCompareView();
+        }
+
+        /// <summary>
+        /// Zielvergleich (Spec 4.10): Quellen ↔ Ziel eines Jobs mit Zielen in derselben Ansicht, nur lesen; F5 auf der Zielseite holt eine Kopie
+        /// (Vorgabe: Ordner des aktiven Panels), danach liest das Panel mit diesem Ordner neu.
+        /// </summary>
+        internal void ShowCompareTarget(ITargetCompareSource source)
+        {
+            Compare.OpenTarget(source);
+            ShowCompareView();
+        }
+
+        /// <summary>Der Ordner des aktiven Panels (Vorgabe für „Kopie holen“); eine Liste oder kein Ordner: null.</summary>
+        string? ActiveFolder() => _rt?.Ws.Active.Active is { IsList: false, Path.Length: > 0 } tab ? tab.Path : null;
+
+        /// <summary>Nach „Kopie holen“ nach <paramref name="dir"/>: jedes Panel, das diesen Ordner oder einen darüber zeigt, liest neu.</summary>
+        void RefreshFolder(string dir)
+        {
+            if (_rt is not { } rt) return;
+            StringComparer names = rt.Platform.Fs.NameComparer;
+            string target = dir.TrimEnd('\\', '/');
+            foreach (PanelSide side in new[] { rt.Ws.Left, rt.Ws.Right })
+            {
+                PanelTab tab = side.Active;
+                if (tab.IsList || tab.Path.Length == 0) continue;
+                string shown = tab.Path.TrimEnd('\\', '/');
+                bool same = names.Equals(shown, target);
+                bool above = target.Length > shown.Length && target[shown.Length] is '\\' or '/' && names.Equals(target[..shown.Length], shown);
+                if (same || above) _ = tab.RefreshAsync();
+            }
+        }
+
+        void ShowCompareView()
+        {
             PanelArea.IsVisible = false;
             FKeys.IsEnabled = false;
             CmdLine.IsEnabled = false;

@@ -57,7 +57,7 @@ namespace Aitri.Resilienz.Tests
 
         RunReport Run(BackupJob job, int now, bool full = false, bool dry = false, string failAfter = null)
         {
-            return BackupRunner.Run(job, target, new RunOptions { Now = T(now), Full = full, DryRun = dry, FailAfter = failAfter }, new Progress());
+            return BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(now), Full = full, DryRun = dry, FailAfter = failAfter }, new Progress());
         }
 
         string Src(string rel, string content, DateTime mtime)
@@ -103,7 +103,7 @@ namespace Aitri.Resilienz.Tests
             var job = new BackupJob { Name = "Kodiert", Hash = true };
             job.AddSource(src);
             job.Targets.Add(t);
-            Func<int, bool, RunReport> run = (now, full) => BackupRunner.Run(job, t, new RunOptions { Now = T(now), Full = full }, new Progress());
+            Func<int, bool, RunReport> run = (now, full) => BackupRunner.Run(job, t, new RunOptions { MayClaim = true, Now = T(now), Full = full }, new Progress());
             Func<string, string> raw = p => @"\\?\" + p;
             Action<string, string, DateTime> make = (rel, content, mtime) =>
             {
@@ -191,17 +191,6 @@ namespace Aitri.Resilienz.Tests
 
         // Lokaler Zustand aller Aufträge (Stände, offene Listen, Sperren je Auftrag und Ziel)
         string LocalState { get { return Path.Combine(data, "stand"); } }
-
-        // --cli job mit den gespeicherten Aufträgen; Rückgabewert
-        static int Cli(string name, params string[] kv)
-        {
-            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string s in kv) { int i = s.IndexOf('='); d[s.Substring(0, i)] = s.Substring(i + 1); }
-            var old = Console.Out;
-            Console.SetOut(new StringWriter());
-            try { return BackupCli.Run(name, d); }
-            finally { Console.SetOut(old); }
-        }
 
         // Stempel des lokalen Stands
         string LastStamp(BackupJob job)
@@ -355,7 +344,7 @@ namespace Aitri.Resilienz.Tests
             var ziel = Bytes(zielDir);
             var lokal = Bytes(Path.Combine(LocalState, a.Id));
 
-            var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(2) }, new Progress());
+            var r = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(2) }, new Progress());
             Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", a.Name, a.Id) }, r.Errors.ToArray());
             Assert.True(string.IsNullOrEmpty(r.Stamp));
@@ -584,7 +573,7 @@ namespace Aitri.Resilienz.Tests
             string logs = Path.Combine(zielDir, "_archivemanager", "protokolle");
 
             // abgebrochen während der Prüfung des Ziels
-            var r1 = BackupRunner.Run(job, target, new RunOptions { Now = T(2) }, new Progress { Cancel = true });
+            var r1 = BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(2) }, new Progress { Cancel = true });
             Assert.Equal(BackupResult.Failed, r1.Result);
             Assert.Equal(new[] { L.T("Abgebrochen.") }, r1.Errors.ToArray());
             Assert.Null(r1.Stamp);
@@ -600,22 +589,22 @@ namespace Aitri.Resilienz.Tests
             Assert.Null(BackupLog.WriteTarget(r2, target));
             Assert.Equal(ziel, Bytes(zielDir));
 
-            // fremder Auftrag über --cli job: Kennung passt nicht – Ziel unberührt, kein Protokoll dort
+            // fremder Auftrag (ohne Fenster, wie über --cli job): Kennung passt nicht – Ziel unberührt, kein Protokoll dort
             string src2 = Path.Combine(dir.Path, "quelle2", "Andere");
             dir.Make(@"quelle2\Andere\x.txt", "fremd");
             var b = new BackupJob { Name = "Fremd" };
             b.AddSource(src2);
             b.Targets.Add(new BackupTarget { Name = "Z", Kind = TargetKind.Dropbox, Remote = TestRemote.Name, Path = "ziel" });
-            BackupJobStore.Save(new List<BackupJob> { job, b });
-            Assert.Equal(13, Cli("Fremd"));
+            var rb = BackupRunner.Run(b, b.Targets[0], new RunOptions { Now = T(4), MayClaim = false }, new Progress());
+            Assert.Equal(BackupResult.Failed, rb.Result);
+            Assert.Null(BackupLog.WriteTarget(rb, b.Targets[0]));
             Assert.Equal(ziel, Bytes(zielDir));
             Assert.False(Directory.Exists(logs));
-            Assert.Single(Directory.GetFiles(Path.Combine(data, "protokolle", b.Id), "*.txt"));   // lokal schon
         }
 
         // R19: Das Konto (Remote) fehlt in der Konfiguration, das Kennwort ist in Ordnung → Anmeldung fehlt, nicht „nicht erreichbar“.
         [Fact]
-        public void CloudTarget_RemoteMissingInConfig_ResultAuthMissing_Exit16()
+        public void CloudTarget_RemoteMissingInConfig_ResultAuthMissing_OtherTargetRuns()
         {
             Src("a.txt", "eins", M1);
             var job = Job();
@@ -626,18 +615,15 @@ namespace Aitri.Resilienz.Tests
             var ziel = Bytes(zielDir);
             var lokal = Bytes(LocalState);
 
-            var r = BackupRunner.Run(job, gone, new RunOptions { Now = T(2) }, new Progress());
+            var r = BackupRunner.Run(job, gone, new RunOptions { MayClaim = true, Now = T(2) }, new Progress());
             Assert.Equal(BackupResult.AuthMissing, r.Result);
             Assert.Equal(new[] { L.F("Anmeldung bei {0} fehlt – bitte neu anmelden.", "Dropbox") }, r.Errors.ToArray());
             Assert.Null(BackupLog.WriteTarget(r, gone));
             Assert.Equal(ziel, Bytes(zielDir));
             Assert.Equal(lokal, Bytes(LocalState));
 
-            BackupJobStore.Save(new List<BackupJob> { job });
-            Assert.Equal(16, Cli(job.Name, "ziel=Weg"));
-            Assert.Equal(ziel, Bytes(zielDir));
             // das vorhandene Konto läuft weiter
-            Assert.Equal(0, Cli(job.Name, "ziel=Remote"));
+            AssertOk(Run(job, 3));
         }
 
         [Fact]
@@ -667,7 +653,7 @@ namespace Aitri.Resilienz.Tests
             var lt = new BackupTarget { Name = "Lokal", Path = Path.Combine(dir.Path, "lokal") };
             Directory.CreateDirectory(lt.Path);
             job.Targets.Add(lt);
-            AssertOk(BackupRunner.Run(job, lt, new RunOptions { Now = T(3) }, new Progress()));
+            AssertOk(BackupRunner.Run(job, lt, new RunOptions { MayClaim = true, Now = T(3) }, new Progress()));
             Assert.Equal("eins, geändert", File.ReadAllText(Path.Combine(lt.Path, "aktuell", "Docs", "a.txt")));
         }
 

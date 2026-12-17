@@ -21,9 +21,13 @@ namespace Aitri
     /// Ergebnis eines Ziels (Spec 4.1): <see cref="Ok"/>, <see cref="Warnings"/> (gelaufen, mit Hinweisen), <see cref="Failed"/> (gescheitert,
     /// auch: Ziel in einer Quelle oder ineinander mit einem anderen Ziel), <see cref="Unreachable"/>, <see cref="AuthExpired"/>,
     /// <see cref="AuthMissing"/>, <see cref="QuotaFull"/>, <see cref="Blocked"/>, <see cref="AlreadyRunning"/>, <see cref="NotConfirmed"/>
-    /// (ohne Bestätigung nicht gespiegelt), <see cref="Cancelled"/>.
+    /// (ohne Bestätigung nicht gelaufen), <see cref="Cancelled"/>; nur verschlüsselte Ziele: <see cref="PasswordMissing"/> (Kennwort fehlt, ist
+    /// auf diesem Rechner nicht lesbar oder passt nicht – restic wurde dann nicht gestartet bzw. öffnete die Sicherung nicht),
+    /// <see cref="RepoMismatch"/> (am Ziel fehlt die gebundene Sicherung oder dort liegt eine andere; nie still neu angelegt). Neue Werte nur
+    /// am Ende (der Kanal überträgt die Namen).
     /// </summary>
-    public enum TargetOutcome { Ok, Warnings, Failed, Unreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning, NotConfirmed, Cancelled }
+    public enum TargetOutcome { Ok, Warnings, Failed, Unreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning, NotConfirmed, Cancelled,
+        PasswordMissing, RepoMismatch }
 
     /// <summary>
     /// Ergebnis eines Laufs für ein Ziel: Id und Name des Ziels, Ergebnis, Zahl der neuen, geänderten, gelöschten und korrigierten Dateien,

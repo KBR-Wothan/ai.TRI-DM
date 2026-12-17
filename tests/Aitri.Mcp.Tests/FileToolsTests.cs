@@ -641,6 +641,7 @@ namespace Aitri.Mcp.Tests
             public IProcessLauncher Processes { get; } = new NoProcessLauncher();
             public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
             public IEverything? Everything => null;
+            public IVolumeWatcher Volumes => NullVolumeWatcher.Instance;
         }
 
         sealed class MemReader : IIndexTextReader

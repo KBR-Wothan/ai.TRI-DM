@@ -32,6 +32,8 @@ namespace Aitri.Resilienz.Tests
             BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             BackupRunner.TestLister = null;
+            BackupRunner.FreeBytes = BackupRunner.DefaultFreeBytes;
+            BackupJobStore.OtherJobs = null;
             dir.Dispose();
         }
 
@@ -50,7 +52,7 @@ namespace Aitri.Resilienz.Tests
 
         RunReport Run(BackupJob job, int now, bool dry = false, string failAfter = null)
         {
-            return BackupRunner.Run(job, target, new RunOptions { Now = T(now), DryRun = dry, FailAfter = failAfter }, new Progress());
+            return BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(now), DryRun = dry, FailAfter = failAfter }, new Progress());
         }
 
         string Src(string rel, string content, DateTime mtime)
@@ -244,7 +246,7 @@ namespace Aitri.Resilienz.Tests
         }
 
         // I1/M10: Das Ziel liegt in einem Ziel eines anderen gespeicherten Auftrags (dessen Spiegel löschte es beim nächsten
-        // Abgleich) – auch über --cli job oder eine von Hand geschriebene jobs.json scheitert der Lauf vor jedem Zugriff aufs Ziel
+        // Abgleich) – auch über --cli job oder eine von Hand bearbeitete Job-Datei scheitert der Lauf vor jedem Zugriff aufs Ziel
         [Fact]
         public void TargetNestedInTargetOfOtherJob_FailsBeforeAnyTargetAccess()
         {
@@ -253,7 +255,7 @@ namespace Aitri.Resilienz.Tests
             var other = new BackupJob { Name = "Spiegel" };
             other.AddSource(src);
             other.Targets.Add(new BackupTarget { Name = "Oben", Path = dir.Path.ToUpperInvariant(), Mode = StoreMode.Mirror });
-            BackupJobStore.Save(new List<BackupJob> { other, job });
+            BackupJobStore.OtherJobs = () => new List<BackupJob> { other, job };
             var calls = new List<string>();
             BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
             RunReport r;
@@ -278,7 +280,7 @@ namespace Aitri.Resilienz.Tests
             var calls = new List<string>();
             BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
             RunReport r;
-            try { r = BackupRunner.Run(job, inner, new RunOptions { Now = T(1) }, new Progress()); }
+            try { r = BackupRunner.Run(job, inner, new RunOptions { MayClaim = true, Now = T(1) }, new Progress()); }
             finally { BackupRunner.TestAfterCall = null; }
             Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { L.F("Das Ziel „{0}“ liegt in einer Quelle des Auftrags. Dort würde die Sicherung sich selbst mitsichern – bitte einen Ordner außerhalb der Quellen wählen.", "Innen") }, r.Errors.ToArray());
@@ -358,7 +360,7 @@ namespace Aitri.Resilienz.Tests
             Assert.Single(Partials());
             Assert.Contains("/aktuell/Docs/neu/*.csam-partial", File.ReadAllText(Path.Combine(StateDir(job), "teildateien.txt")));
 
-            var r3 = BackupRunner.Run(job, target, new RunOptions { Now = T(3), Full = full }, new Progress());
+            var r3 = BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(3), Full = full }, new Progress());
             AssertOk(r3);
             Assert.Empty(Partials());
             Assert.False(File.Exists(Path.Combine(StateDir(job), "teildateien.txt")));
@@ -376,7 +378,7 @@ namespace Aitri.Resilienz.Tests
             AssertOk(Run(job, 1));
             string stray = Akt(@"Docs\sub\a.txt.0badf00d.csam-partial");
             File.WriteAllText(stray, "halb");
-            var r = BackupRunner.Run(job, target, new RunOptions { Now = T(2), Full = true }, new Progress());
+            var r = BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(2), Full = true }, new Progress());
             AssertOk(r);
             Assert.Equal(0, r.Versioned);
             Assert.False(Directory.Exists(Path.Combine(dst, "versionen", S(2))));
@@ -388,8 +390,7 @@ namespace Aitri.Resilienz.Tests
         public void OtherJobsUnreadable_RunsWithWarning()
         {
             Src("a.txt", "eins", M1);
-            Directory.CreateDirectory(data);
-            File.WriteAllText(Path.Combine(data, "jobs.json"), "{ kaputt");
+            BackupJobStore.OtherJobs = () => throw new IOException("kaputt");
             var r = Run(Job(), 1);
             Assert.Equal(BackupResult.Warnings, r.Result);
             Assert.Single(r.Warnings);
@@ -850,7 +851,7 @@ namespace Aitri.Resilienz.Tests
             Src("a.txt", "eins", M1);
             var job = Job();
             var t = new BackupTarget { Name = "weg", Path = Path.Combine(dir.Path, "gibt-es-nicht", "ziel") };
-            var r = BackupRunner.Run(job, t, new RunOptions { Now = T(1) }, null);
+            var r = BackupRunner.Run(job, t, new RunOptions { MayClaim = true, Now = T(1) }, null);
             Assert.Equal(BackupResult.TargetUnreachable, r.Result);
             Assert.False(Directory.Exists(t.Path));
         }
@@ -1064,7 +1065,7 @@ namespace Aitri.Resilienz.Tests
             string aState = Path.Combine(data, "stand", a.Id);
             var lokal = Bytes(aState);
 
-            var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(2) }, new Progress());
+            var r = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(2) }, new Progress());
             Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { ForeignMsg(a) }, r.Errors.ToArray());
             Assert.True(string.IsNullOrEmpty(r.Stamp));
@@ -1105,7 +1106,7 @@ namespace Aitri.Resilienz.Tests
             BackupTarget tb;
             var b = OtherJob(out tb);
             var ziel = Bytes(dst);
-            var rb = BackupRunner.Run(b, tb, new RunOptions { Now = T(13), DryRun = true }, new Progress());
+            var rb = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(13), DryRun = true }, new Progress());
             Assert.Equal(BackupResult.Failed, rb.Result);
             Assert.Equal(new[] { ForeignMsg(job) }, rb.Errors.ToArray());
             Assert.Empty(rb.Planned);
@@ -1146,7 +1147,7 @@ namespace Aitri.Resilienz.Tests
             // fremder Job ohne lokalen Stand
             BackupTarget tb;
             var b = OtherJob(out tb);
-            var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(32) }, new Progress());
+            var r = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(32) }, new Progress());
             Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { msg }, r.Errors.ToArray());
             Assert.Null(BackupLog.WriteTarget(r, tb));
@@ -1193,6 +1194,133 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal("eins", File.ReadAllText(Akt(@"Docs\a.txt")));
             Assert.Equal(new[] { "Docs" }, Directory.GetFileSystemEntries(Path.Combine(dst, "aktuell")).Select(Path.GetFileName).ToArray());
             Assert.Equal(new[] { "Docs/a.txt" }, Stand(1).Files.Keys.ToArray());
+        }
+
+        // ---------- Stand 8: Beanspruchen nur von Hand (F1), restic-Ordner, Ziel voll (U17) ----------
+
+        // Ohne MayClaim (Lauf ohne Fenster) übernimmt der Kern keinen Ordner ohne job.txt dieses Jobs: nichts geschrieben, kein Stempel
+        // (also auch kein Protokoll am Ziel); ein Probelauf darf; ein schon gebundener Ordner läuft
+        [Fact]
+        public void MayClaimOff_UnboundTarget_Unclaimed_NothingWritten()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            var r = BackupRunner.Run(job, target, new RunOptions { Now = T(1), MayClaim = false }, new Progress());
+            Assert.Equal(BackupResult.Failed, r.Result);
+            Assert.True(r.Unclaimed);
+            Assert.Null(r.Stamp);
+            Assert.Null(BackupLog.WriteTarget(r, target));
+            Assert.Empty(Directory.GetFileSystemEntries(dst));
+            AssertOk(BackupRunner.Run(job, target, new RunOptions { Now = T(2), MayClaim = false, DryRun = true }, new Progress()));
+            Assert.Empty(Directory.GetFileSystemEntries(dst));
+
+            AssertOk(Run(job, 3));
+            Src("a.txt", "zwei", M2);
+            var r2 = BackupRunner.Run(job, target, new RunOptions { Now = T(4), MayClaim = false }, new Progress());
+            AssertOk(r2);
+            Assert.False(r2.Unclaimed);
+            Assert.Equal("zwei", File.ReadAllText(Akt(@"Docs\a.txt")));
+        }
+
+        [Fact]
+        public void ResticRepoFolder_Refused_ChangesNothing()
+        {
+            Src("a.txt", "eins", M1);
+            File.WriteAllText(Path.Combine(dst, "config"), "restic");
+            Directory.CreateDirectory(Path.Combine(dst, "keys"));
+            File.WriteAllText(Path.Combine(dst, "keys", "0123"), "schlüssel");
+            var ziel = Bytes(dst);
+            var r = Run(Job(), 1);
+            Assert.Equal(BackupResult.Failed, r.Result);
+            Assert.Equal(new[] { L.T("Im Zielordner liegt eine verschlüsselte Sicherung (restic) – bitte einen eigenen Zielordner wählen.") }, r.Errors.ToArray());
+            Assert.Equal(ziel, Bytes(dst));
+            // nur „config“ ohne „keys“ ist kein Repository
+            Directory.Delete(Path.Combine(dst, "keys"), true);
+            AssertOk(Run(Job(), 2));
+        }
+
+        // U17: Windows-Fehler 0x70 (Datenträger voll) bzw. 0x27 (Datenträger voll, Handle) → „Ziel voll“ mit Hinweis auf versionen; der nächste
+        // Lauf setzt fort. Testhaken FailAfter = "diskfull" im regulären Lauf und im Abgleich
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void DiskFullException_QuotaFull_NextRunCompletes(bool full)
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "eins, geändert", M2);
+            Src("b.txt", "neu", M2);
+            var r = BackupRunner.Run(job, target, new RunOptions { MayClaim = true, Now = T(2), Full = full, FailAfter = "diskfull" }, new Progress());
+            Assert.Equal(BackupResult.QuotaFull, r.Result);
+            Assert.Equal(BackupLog.TargetFullText(StoreMode.TimeTravel), r.Errors[0]);
+            Assert.Empty(Partials());
+            AssertOk(Run(job, 3));
+            Assert.Equal("eins, geändert", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Equal("neu", File.ReadAllText(Akt(@"Docs\b.txt")));
+        }
+
+        // Korrektur I1: „kaum noch Platz nach einem Fehler“ heißt nur dann „Ziel voll“, wenn der Lauf das Ziel schon ändert – eine Ablehnung der
+        // Zielbindung (fremder Job, restic-Ordner) auf einem fast vollen Datenträger bleibt „Fehlgeschlagen“ mit ihrem Grund, ohne „versionen“
+        [Fact]
+        public void RefusedTarget_NearlyFullDisk_FailedWithReason_NoVersionenHint()
+        {
+            Src("a.txt", "eins", M1);
+            var a = Job();
+            AssertOk(Run(a, 1));
+            var ziel = Bytes(dst);
+            BackupTarget tb;
+            var b = OtherJob(out tb);
+            BackupRunner.FreeBytes = path => 0;
+            var r = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(2) }, new Progress());
+            Assert.Equal(BackupResult.Failed, r.Result);
+            Assert.Equal(new[] { ForeignMsg(a) }, r.Errors.ToArray());
+            var dry = BackupRunner.Run(b, tb, new RunOptions { MayClaim = true, Now = T(3), DryRun = true }, new Progress());
+            Assert.Equal(BackupResult.Failed, dry.Result);
+            Assert.DoesNotContain(dry.Errors, e => e.Contains("versionen"));
+            Assert.Equal(ziel, Bytes(dst));
+
+            string other = Path.Combine(dir.Path, "restic");
+            Directory.CreateDirectory(Path.Combine(other, "keys"));
+            File.WriteAllText(Path.Combine(other, "config"), "restic");
+            var tr = new BackupTarget { Name = "R", Path = other };
+            var rr = BackupRunner.Run(Job(), tr, new RunOptions { MayClaim = true, Now = T(4) }, new Progress());
+            Assert.Equal(BackupResult.Failed, rr.Result);
+            Assert.DoesNotContain(rr.Errors, e => e.Contains("versionen"));
+        }
+
+        // Korrektur I2: „Datenträger voll“ aus System.IO betrifft das eigene Laufwerk (Datenordner, Temp-Dateien), nicht das Ziel – eigener Text,
+        // „Fehlgeschlagen“, kein Hinweis auf versionen; der nächste Lauf setzt fort
+        [Fact]
+        public void LocalDiskFull_Failed_OwnText()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "eins, geändert", M2);
+            var r = Run(job, 2, failAfter: "localfull");
+            Assert.Equal(BackupResult.Failed, r.Result);
+            string err = Assert.Single(r.Errors);
+            Assert.StartsWith(L.F("Auf dem eigenen Laufwerk ist kein Platz für den Zwischenstand der Sicherung (Datenordner oder Temp-Ordner): {0}", ""), err);
+            Assert.DoesNotContain("versionen", err);
+            AssertOk(Run(job, 3));
+            Assert.Equal("eins, geändert", File.ReadAllText(Akt(@"Docs\a.txt")));
+        }
+
+        [Fact]
+        public void QuotaFullTexts_LocalAndNetwork()
+        {
+            L.Init("de");
+            Assert.Equal("Am Ziel ist kein Platz mehr frei.", RcloneErrors.Text(RcloneProblem.QuotaFull, TargetKind.Local));
+            Assert.Equal("Am Ziel ist kein Platz mehr frei.", RcloneErrors.Text(RcloneProblem.QuotaFull, TargetKind.Network));
+            Assert.Equal("Der Speicher bei OneDrive ist voll.", RcloneErrors.Text(RcloneProblem.QuotaFull, TargetKind.OneDrive));
+            Assert.Equal("Am Ziel ist kein Platz mehr frei. Ältere Fassungen liegen in „versionen“ und lassen sich dort von Hand löschen.",
+                BackupLog.TargetFullText(StoreMode.TimeTravel));
+            Assert.Equal("Am Ziel ist kein Platz mehr frei.", BackupLog.TargetFullText(StoreMode.Mirror));
+            Assert.True(BackupRunner.IsDiskFull(new IOException("voll", unchecked((int)0x80070070))));
+            Assert.True(BackupRunner.IsDiskFull(new IOException("voll", unchecked((int)0x80070027))));
+            Assert.False(BackupRunner.IsDiskFull(new IOException("gesperrt", unchecked((int)0x80070020))));
+            Assert.False(BackupRunner.IsDiskFull(new InvalidOperationException("x")));
         }
     }
 }

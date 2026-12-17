@@ -15,7 +15,7 @@ namespace Aitri.Resilienz.Tests
     public class CompareTests : IDisposable
     {
         readonly TestDir dir = new TestDir();
-        readonly string src, src2, zielDir, data, holen;
+        readonly string src, src2, zielDir, data, holen, lang;
 
         public CompareTests()
         {
@@ -29,10 +29,12 @@ namespace Aitri.Resilienz.Tests
             Directory.CreateDirectory(zielDir);
             BackupPaths.DataDirOverride = data;
             BackupPaths.RcloneOverride = Path.Combine(TestEnv.RepoRoot, "tools", "rclone.exe");
+            lang = Aitri.L.Current;
         }
 
         public void Dispose()
         {
+            Aitri.L.Init(lang);
             BackupRunner.TestAfterCall = null;
             BackupRunner.TestLister = null;
             BackupPaths.DataDirOverride = TestData.Default;
@@ -70,7 +72,7 @@ namespace Aitri.Resilienz.Tests
 
         static void Backup(BackupJob job, BackupTarget t, int now)
         {
-            var r = BackupRunner.Run(job, t, new RunOptions { Now = T(now) }, new Progress());
+            var r = BackupRunner.Run(job, t, new RunOptions { MayClaim = true, Now = T(now) }, new Progress());
             Assert.True(r.Result == BackupResult.Ok, "Lauf: " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
         }
 
@@ -348,6 +350,7 @@ namespace Aitri.Resilienz.Tests
             var calls = new List<string>();
             BackupRunner.TestAfterCall = res => { lock (calls) calls.Add(string.Join(" ", res.Args)); return res; };
             var r = TargetCompare.Run(job, t, new Progress());
+            Aitri.L.Init(lang);
             BackupRunner.TestAfterCall = null;
 
             Assert.Equal(3, r.Same);
@@ -402,6 +405,7 @@ namespace Aitri.Resilienz.Tests
             var held = new List<bool>();
             BackupRunner.TestAfterCall = res => { lock (held) held.Add(BackupRunLock.IsHeld()); return res; };
             TargetCompare.Run(job, t, new Progress());
+            Aitri.L.Init(lang);
             BackupRunner.TestAfterCall = null;
 
             Assert.True(held.Count >= 2);
@@ -412,6 +416,7 @@ namespace Aitri.Resilienz.Tests
             held.Clear();
             BackupRunner.TestAfterCall = res => { lock (held) held.Add(BackupRunLock.IsHeld()); return res; };
             Assert.Equal(1, TargetCompare.Fetch(job, t, "Docs", new[] { "a.txt" }, holen, new Progress()));
+            Aitri.L.Init(lang);
             BackupRunner.TestAfterCall = null;
             Assert.Single(held);
             Assert.True(held[0]);
@@ -594,6 +599,7 @@ namespace Aitri.Resilienz.Tests
 
             if (exitCode == -1) Assert.Throws<OperationCanceledException>(() => TargetCompare.Fetch(job, t, "Docs", new[] { "a.txt", "sub" }, holen, new Progress()));
             else Assert.Throws<TargetException>(() => TargetCompare.Fetch(job, t, "Docs", new[] { "a.txt", "sub" }, holen, new Progress()));
+            Aitri.L.Init(lang);
             BackupRunner.TestAfterCall = null;
 
             Assert.Equal(vorher, Bytes(holen));    // kein temporärer Ordner, keine (halben) Dateien
@@ -654,7 +660,7 @@ namespace Aitri.Resilienz.Tests
         }
 
         // I3: Die Vergleichsansicht ist nicht modal – vor jedem Einlesen, Holen und Einreihen schlägt sie Auftrag und Ziel per
-        // Id neu nach; fehlen sie, schließt sie
+        // Id neu nach (über einen übergebenen Nachschlag, Task 12: aus dem JobStore); fehlen sie, lehnt sie ab
         [Fact]
         public void Stored_LooksUpJobAndTargetById_NullWhenGone()
         {
@@ -662,32 +668,202 @@ namespace Aitri.Resilienz.Tests
             var job = Job(t);
             var t2 = new BackupTarget { Name = "Zwei", Path = Path.Combine(dir.Path, "ziel2") };
             job.Targets.Add(t2);
-            BackupJobStore.Save(new List<BackupJob> { job });
+            var saved = new List<BackupJob> { job.Clone() };
+            Func<string, BackupJob> lookup = id => saved.Find(j => string.Equals(j.Id, id, StringComparison.OrdinalIgnoreCase));
 
             job.AddSource(src2);   // nur in der offenen Kopie: zählt nicht
             BackupTarget found;
-            var stored = TargetCompare.Stored(job.Id, t.Id.ToUpperInvariant(), out found);
+            var stored = TargetCompare.Stored(lookup, job.Id, t.Id.ToUpperInvariant(), out found);
             Assert.NotNull(stored);
             Assert.Equal(t.Id, found.Id);
             Assert.Single(stored.Sources);
             Assert.Contains(found, stored.Targets);
 
             // nach dem Bearbeiten: neue Quelle sichtbar
-            var jobs = BackupJobStore.Load();
-            jobs[0].AddSource(src2);
-            BackupJobStore.Save(jobs);
-            Assert.Equal(2, TargetCompare.Stored(job.Id, t.Id, out found).Sources.Count);
+            saved[0].AddSource(src2);
+            Assert.Equal(2, TargetCompare.Stored(lookup, job.Id, t.Id, out found).Sources.Count);
 
             // Ziel entfernt
-            jobs[0].Targets.RemoveAll(x => x.Id == t.Id);
-            BackupJobStore.Save(jobs);
-            Assert.Null(TargetCompare.Stored(job.Id, t.Id, out found));
+            saved[0].Targets.RemoveAll(x => x.Id == t.Id);
+            Assert.Null(TargetCompare.Stored(lookup, job.Id, t.Id, out found));
             Assert.Null(found);
-            Assert.NotNull(TargetCompare.Stored(job.Id, t2.Id, out found));
+            Assert.NotNull(TargetCompare.Stored(lookup, job.Id, t2.Id, out found));
 
             // Auftrag gelöscht
-            Assert.Null(BackupStatus.DeleteJob(job.Id));
-            Assert.Null(TargetCompare.Stored(job.Id, t2.Id, out found));
+            saved.Clear();
+            Assert.Null(TargetCompare.Stored(lookup, job.Id, t2.Id, out found));
+        }
+
+        // ---------- Zielvergleich für die Vergleichsansicht (Task 12, Spec 4.10) ----------
+
+        static CompareEntry Entry(TargetCompareState state, bool inSource, bool inTarget) =>
+            new CompareEntry
+            {
+                Name = "a.txt", Rel = "Docs/a.txt", State = state, InSource = inSource, InTarget = inTarget, SrcSize = 3, DstSize = 4,
+                SrcTime = M1.ToFileTimeUtc(), DstTime = M2.ToFileTimeUtc(),
+            };
+
+        [Fact]
+        public void Map_States_AllSeven()
+        {
+            Aitri.L.Init("de");
+            var cases = new[]
+            {
+                (TargetCompareState.Same, true, true, CompareState.Equal, (string)null),
+                (TargetCompareState.OnlySource, true, false, CompareState.LeftOnly, null),
+                (TargetCompareState.OnlyTarget, false, true, CompareState.RightOnly, null),
+                (TargetCompareState.Different, true, true, CompareState.Different, null),
+                (TargetCompareState.Unread, false, true, CompareState.Unreadable, TargetCompareMap.UnreadNote),
+                (TargetCompareState.Excluded, false, true, CompareState.RightOnly, "ausgeschlossen – bleibt am Ziel"),
+                (TargetCompareState.OnlineOnly, true, false, CompareState.LeftOnly, "nur online – nicht gelesen"),
+            };
+            Assert.Equal(Enum.GetValues(typeof(TargetCompareState)).Length, cases.Length);
+            foreach (var (state, inSrc, inDst, want, note) in cases)
+            {
+                var e = Entry(state, inSrc, inDst);
+                var row = TargetCompareMap.ToRow(e, inSrc ? e.Rel : null, inDst ? e.Rel : null);
+                Assert.True(want == row.State, state + ": " + row.State);
+                Assert.Equal(note, row.Note);
+                Assert.Equal(inSrc ? "Docs/a.txt" : null, row.Left);
+                Assert.Equal(inDst ? "Docs/a.txt" : null, row.Right);
+                Assert.Equal(inSrc ? 3L : -1L, row.LeftEntry?.Size ?? -1L);
+                Assert.Equal(inDst ? 4L : -1L, row.RightEntry?.Size ?? -1L);
+                if (inDst) Assert.Equal(DateTime.FromFileTimeUtc(M2.ToFileTimeUtc()), row.RightEntry.ModifiedUtc);
+                Assert.False(row.IsFolder);
+                Assert.Empty(row.Children);
+            }
+        }
+
+        // Ein gespeicherter Job „sichern“ mit einem lokalen Zeitreise-Ziel (und einem zweiten Ziel) im JobStore
+        (JobStore Store, BackupJobDefinition Job, JobTarget Target) Saved(bool encrypted = false)
+        {
+            var store = new JobStore(Path.Combine(dir.Path, "einstellungen"));
+            var j = new BackupJobDefinition { Name = "Sichern Test", SecretStamp = encrypted ? BackupJobDefinition.NewSecretStamp() : "" };
+            j.Sources.Add(new JobSource { Path = src, Name = "Docs" });
+            var jt = new JobTarget { Name = "Platte", Path = zielDir, Store = encrypted ? TargetStore.Encrypted : TargetStore.TimeTravel };
+            j.Targets.Add(jt);
+            j.Targets.Add(new JobTarget { Name = "Zweite", Path = Path.Combine(dir.Path, "ziel2") });
+            store.Save(j, null);
+            return (store, j, jt);
+        }
+
+        // ein echter Lauf in das Ziel jt (wie die übrigen Tests direkt über den Kern)
+        static void BackupSaved(BackupJobDefinition j, JobTarget jt)
+        {
+            var core = TargetJobRunner.ToBackupJob(j);
+            Backup(core, core.Targets.Find(x => x.Id == jt.Id), 1);
+        }
+
+        [Fact]
+        public void Source_Load_RowsAsTree_NoJobsJson()
+        {
+            Aitri.L.Init("de");
+            Make(src, "a.txt", "a", M1);
+            Make(src, "sub/b.txt", "b", M1);
+            var (store, j, jt) = Saved();
+            BackupSaved(j, jt);
+            Make(src, "neu.txt", "neu", M2);
+
+            var source = new TargetCompareSource(store, j.Id, jt.Id);
+            Assert.Equal(src, source.LeftTitle);
+            Assert.Contains("aktuell", source.RightTitle);
+            var rows = source.LoadAsync(null, System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+
+            var docs = Assert.Single(rows);
+            Assert.Equal("Docs", docs.Left);
+            Assert.True(docs.IsFolder);
+            Assert.Equal(CompareState.Equal, Assert.Single(docs.Children, c => c.Left == "Docs/a.txt").State);
+            Assert.Equal(CompareState.LeftOnly, Assert.Single(docs.Children, c => c.Left == "Docs/neu.txt").State);
+            var sub = Assert.Single(docs.Children, c => c.Left == "Docs/sub");
+            Assert.Equal("Docs/sub/b.txt", Assert.Single(sub.Children).Right);
+        }
+
+        // Review 4: Ziel entfernt, während die Ansicht offen ist – „Kopie holen“ (und Prüfen, Neu laden) lehnen ab, nichts geholt
+        [Fact]
+        public void Source_TargetRemovedMeanwhile_Refused()
+        {
+            Aitri.L.Init("de");
+            Make(src, "a.txt", "a", M1);
+            var (store, j, jt) = Saved();
+            BackupSaved(j, jt);
+            var source = new TargetCompareSource(store, j.Id, jt.Id);
+            source.LoadAsync(null, System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.True(store.Update(j.Id, x =>
+            {
+                ((TargetJob)x).Targets.RemoveAll(t => t.Id == jt.Id);
+                return true;
+            }));
+            var e = Assert.Throws<InvalidOperationException>(() =>
+                source.FetchAsync("Docs", new[] { "a.txt" }, holen, null, System.Threading.CancellationToken.None).GetAwaiter().GetResult());
+            Assert.Equal("Das Ziel gibt es nicht mehr.", e.Message);
+            Assert.False(Directory.Exists(holen));   // nichts geholt
+            Assert.Equal("Das Ziel gibt es nicht mehr.", source.FetchProblem(holen));
+            Assert.Throws<InvalidOperationException>(() => source.LoadAsync(null, System.Threading.CancellationToken.None).GetAwaiter().GetResult());
+
+            // der Job wird gelöscht
+            store.Delete(store.Get(j.Name));
+            Assert.Equal("Den Job gibt es nicht mehr.", source.FetchProblem(holen));
+        }
+
+        [Fact]
+        public void Source_Encrypted_Refused()
+        {
+            Aitri.L.Init("de");
+            var (store, j, jt) = Saved(encrypted: true);
+            var e = Assert.Throws<ArgumentException>(() => new TargetCompareSource(store, j.Id, jt.Id));
+            Assert.StartsWith("Verschlüsselte Ziele lassen sich nicht vergleichen", e.Message);
+            Assert.Contains("Wiederherstellen", e.Message);
+        }
+
+        [Fact]
+        public void Source_FetchProblem_IntoSourceOrTarget_RefusedWithReason()
+        {
+            Aitri.L.Init("de");
+            var (store, j, jt) = Saved();
+            var source = new TargetCompareSource(store, j.Id, jt.Id);
+            Assert.Contains("liegt in der Quelle", source.FetchProblem(Path.Combine(src, "zurueck")));
+            Assert.Contains("liegt im Ziel", source.FetchProblem(Path.Combine(zielDir, "zurueck")));
+            Assert.Null(source.FetchProblem(holen));
+        }
+
+        [Fact]
+        public void Fetch_ExistingFile_NotOverwritten()
+        {
+            Aitri.L.Init("de");
+            Make(src, "a.txt", "a vom Ziel", M1);
+            var (store, j, jt) = Saved();
+            BackupSaved(j, jt);
+            Make(holen, "a.txt", "a lokal", M2);
+            var source = new TargetCompareSource(store, j.Id, jt.Id);
+
+            int n = source.FetchAsync("Docs", new[] { "a.txt" }, holen, new Collect(), System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.Equal(1, n);
+            Assert.Equal("a lokal", File.ReadAllText(Path.Combine(holen, "a.txt")));
+            Assert.Equal("a vom Ziel", File.ReadAllText(Path.Combine(holen, "a (2).txt")));
+            Assert.Equal(2, Directory.GetFileSystemEntries(holen).Length);
+        }
+
+        [Fact]
+        public void Source_Fetch_Cancelled_NothingPlaced()
+        {
+            Aitri.L.Init("de");
+            Make(src, "a.txt", "a", M1);
+            var (store, j, jt) = Saved();
+            BackupSaved(j, jt);
+            var source = new TargetCompareSource(store, j.Id, jt.Id);
+            using var cts = new System.Threading.CancellationTokenSource();
+            cts.Cancel();
+            Assert.ThrowsAny<OperationCanceledException>(() =>
+                source.FetchAsync("Docs", new[] { "a.txt" }, holen, null, cts.Token).GetAwaiter().GetResult());
+            Assert.False(File.Exists(Path.Combine(holen, "a.txt")));
+        }
+
+        sealed class Collect : IProgress<JobRunProgress>
+        {
+            public readonly List<JobRunProgress> Items = new List<JobRunProgress>();
+            public void Report(JobRunProgress value) { lock (Items) Items.Add(value); }
         }
     }
 }

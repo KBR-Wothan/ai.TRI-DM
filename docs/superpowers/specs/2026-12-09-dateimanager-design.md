@@ -283,6 +283,10 @@ Die bestehende KI-Kürzung des ArchiveManagers (Ai.cs, Claude) zieht mit Stand 6
 
 ### 5.9 Code aus dem CSS ArchiveManager
 
+> **Erledigt (0.8.0):** Der Umzug ist mit U0–U6 abgeschlossen. Prüfen (U3), Spiegeln (U4) und Sichern mit Zeitreise und verschlüsselten
+> Zielen (U5, Stand 8) laufen in ai.TRI; die Übernahme von Abkürzungen und Ideenspeicher ist der Befehl „Aus dem CSS ArchiveManager
+> übernehmen …“ (U6). `legacy/ArchiveManager/` ist gelöscht, die Geschichte bleibt über die Tags `archivemanager-*`.
+
 > **Geändert 2026-12-13:** Der Umzug kommt **früh, vor Stand 5**, als eigene Reihe U0–U6 nach
 > `docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md` (Oberflächen in der Reihenfolge Prüfen, Verteilen, Sichern;
 > kein Parallelbetrieb, weil der ArchiveManager nicht produktiv genutzt wird; Git-Geschichte unter `legacy/ArchiveManager/` übernommen,
@@ -320,6 +324,9 @@ Der Code zieht in das neue Repository um (Kopie mit Herkunftsvermerk im Commit; 
 - Ob Bearbeiten innerhalb bestehender zip-Archive und „Nach Updates suchen“ schon in V1 kommen.
 
 ## 6. Weg des CSS ArchiveManagers in das gemeinsame Programm
+
+> **Erledigt (0.8.0):** Weg A ist zu Ende gegangen – Stufe 2 im ArchiveManager, danach Umzug als Reihe U0–U6; der WinForms-ArchiveManager
+> ist abgelöst (U6), `legacy/ArchiveManager/` gelöscht. Die Vorgaben unten galten bis zur Ablösung.
 
 **Entschieden (Autor, 2026-12-09): Weg A.**
 

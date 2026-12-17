@@ -18,5 +18,8 @@ namespace Aitri
         /// Everything gerade läuft, sagt erst <see cref="IEverything.IsRunning"/> – nie auf dem UI-Thread fragen.
         /// </summary>
         IEverything? Everything { get; }
+
+        /// <summary>Meldet erscheinende Laufwerke (Sichern beim Anstecken, Spec 4.11); ohne solche Meldungen: <see cref="NullVolumeWatcher"/>.</summary>
+        IVolumeWatcher Volumes { get; }
     }
 }

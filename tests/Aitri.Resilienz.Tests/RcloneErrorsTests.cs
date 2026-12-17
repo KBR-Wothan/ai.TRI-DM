@@ -27,6 +27,19 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(RcloneProblem.QuotaFull, C("quotaLimitReached"));
         }
 
+        // U17/F3: ein voller lokaler oder Netz-Datenträger kommt als Windows-Fehlertext von rclone (englisch, je nach System auch deutsch)
+        [Fact]
+        public void Classify_LocalDiskFull()
+        {
+            Assert.Equal(RcloneProblem.QuotaFull, C(@"Failed to copy: write \\?\E:\ziel\aktuell\Q\a.bin.5eab9d55.csam-partial: There is not enough space on the disk."));
+            Assert.Equal(RcloneProblem.QuotaFull, C("Failed to copy: write E:\\x: Auf dem Datenträger ist nicht genügend Speicherplatz vorhanden."));
+            Assert.Equal(RcloneProblem.QuotaFull, C("Failed to copy: write /mnt/x: no space left on device"));
+            // ein Dateiname mit diesem Text macht keinen vollen Datenträger
+            var r = new RcloneResult { ExitCode = 1 };
+            r.ErrorEntries.Add(new KeyValuePair<string, string>("not enough space on the disk.txt", "Failed to copy: open not enough space on the disk.txt: Access is denied."));
+            Assert.Equal(RcloneProblem.None, RcloneErrors.Classify(r));
+        }
+
         [Fact]
         public void Classify_Blocked()
         {
@@ -163,19 +176,6 @@ namespace Aitri.Resilienz.Tests
             Assert.Contains("Dropbox", RcloneErrors.Text(RcloneProblem.AuthExpired, TargetKind.Dropbox));
             Assert.Contains("OneDrive", RcloneErrors.Text(RcloneProblem.QuotaFull, TargetKind.OneDrive));
             Assert.False(string.IsNullOrEmpty(RcloneErrors.Text(RcloneProblem.Unreachable, TargetKind.Local)));
-        }
-
-        [Fact]
-        public void ExitCode_PicksMostImportant()
-        {
-            Assert.Equal(16, BackupCli.ExitCode(new[] { BackupResult.Warnings, BackupResult.TargetUnreachable, BackupResult.AuthExpired }));
-            Assert.Equal(15, BackupCli.ExitCode(new[] { BackupResult.Ok, BackupResult.AlreadyRunning }));
-            Assert.Equal(0, BackupCli.ExitCode(new[] { BackupResult.Ok }));
-            Assert.Equal(16, BackupCli.ExitCode(new[] { BackupResult.AuthMissing }));
-            Assert.Equal(17, BackupCli.ExitCode(new[] { BackupResult.Failed, BackupResult.QuotaFull, BackupResult.Blocked }));
-            Assert.Equal(18, BackupCli.ExitCode(new[] { BackupResult.Blocked, BackupResult.TargetUnreachable }));
-            Assert.Equal(14, BackupCli.ExitCode(new[] { BackupResult.Failed, BackupResult.TargetUnreachable, BackupResult.AlreadyRunning }));
-            Assert.Equal(13, BackupCli.ExitCode(new[] { BackupResult.Ok, BackupResult.Failed }));
         }
     }
 }

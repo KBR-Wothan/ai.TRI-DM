@@ -172,6 +172,7 @@ namespace Aitri.Views
         {
             ArgumentNullException.ThrowIfNull(o);
             if (_fs == null) throw new InvalidOperationException(@"CompareView.Init fehlt");
+            LeaveTarget();
             _run?.Cancel();
             var run = _run = new Run(_list = new CompareList(left, right, o));
             _shown = [];
@@ -194,6 +195,7 @@ namespace Aitri.Views
             if (!IsVisible) return;
             CancelRun();
             _run = null;
+            LeaveTarget();
             _list = null;
             IsVisible = false;
             Closed?.Invoke();   // das Hauptfenster gibt den Fokus an die Panels, bevor die Zeilen verschwinden
@@ -290,8 +292,8 @@ namespace Aitri.Views
         void Refresh()
         {
             if (_list is not { } list) return;
-            TitleLine.Text = list.Title;
-            StatusLine.Text = list.Status(FileColumns.Culture);
+            TitleLine.Text = _target is { } target ? TargetTitle(target) : list.Title;
+            StatusLine.Text = TargetStatus(list) ?? list.Status(FileColumns.Culture);
             CancelButton.IsVisible = list.IsRunning;
             _syncing = true;
             try
@@ -352,6 +354,12 @@ namespace Aitri.Views
         }
 
         string Hint()
+        {
+            if (_target != null) return TargetHint();
+            return FolderHint();
+        }
+
+        string FolderHint()
         {
             KeyMap k = _keys();
             bool mac = k.Template == KeyMapTemplates.Mac;
@@ -416,6 +424,7 @@ namespace Aitri.Views
         public bool HandleKey(KeyEventArgs e)
         {
             if (!IsVisible || _list is not { } list) return false;
+            if (_target != null && HandleTargetKey(e)) return true;
             KeyModifiers m = e.KeyModifiers;
             bool none = m == KeyModifiers.None, cmd = m is KeyModifiers.Control or KeyModifiers.Meta;
             if (none)
@@ -778,7 +787,9 @@ namespace Aitri.Views
             IFileSystem fs = _fs;
             try
             {
-                string proposed = FsPath.Combine(list.LeftRoot, CompareExport.ProposedFileName(DateTime.Now));
+                // Zielvergleich: die Seiten sind keine Ordner – Vorschlag im Ordner des aktiven Panels
+                string folder = _target != null ? _activeFolder() ?? "" : list.LeftRoot;
+                string proposed = folder.Length > 0 ? FsPath.Combine(folder, CompareExport.ProposedFileName(DateTime.Now)) : CompareExport.ProposedFileName(DateTime.Now);
                 if (await ui.AskNameAsync(L.T("Vergleich als CSV speichern"), proposed, CompareExport.TargetWhyNot) is not { } answer) return;
                 string path = answer.Trim();
                 IReadOnlyList<CompareRow> rows = list.Filtered();

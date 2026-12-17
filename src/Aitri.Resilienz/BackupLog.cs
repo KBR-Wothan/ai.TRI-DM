@@ -39,6 +39,9 @@ namespace Aitri.Resilienz
             line(L.F("nur online: {0}", r.Online));
             line(L.F("Datenmenge: {0}", Fmt.Size(r.Bytes)));
             if (r.Corrected > 0) line(L.F("am Ziel korrigiert: {0}", r.Corrected));
+            // verschlüsseltes Ziel: der angelegte Stand (Kennung, wie restic sie kurz zeigt) und die Anzahl der Stände
+            if (!string.IsNullOrEmpty(r.Snapshot)) line(L.F("Stand: {0}", r.Snapshot.Length > 8 ? r.Snapshot.Substring(0, 8) : r.Snapshot));
+            if (r.Snapshots > 0) line(L.F("Stände am Ziel: {0}", r.Snapshots));
 
             if (r.Planned.Count > 0)
             {
@@ -84,6 +87,8 @@ namespace Aitri.Resilienz
                 case BackupResult.QuotaFull: return L.T("Speicher voll");
                 case BackupResult.Blocked: return L.T("Vom Unternehmen gesperrt");
                 case BackupResult.AlreadyRunning: return L.T("Lauf läuft bereits");
+                case BackupResult.PasswordMissing: return L.T("Kennwort fehlt oder passt nicht");
+                case BackupResult.RepoMismatch: return L.T("Sicherung am Ziel fehlt oder ist eine andere");
                 default: return L.T("Fehlgeschlagen");
             }
         }
@@ -103,7 +108,14 @@ namespace Aitri.Resilienz
         /// Rückgabe: Pfad zur Anzeige – bei Cloud-Zielen der Ordner beim Anbieter, ohne Remote-Namen.</summary>
         public static string WriteTarget(RunReport r, BackupTarget t)
         {
-            if (t.Mode == StoreMode.Mirror) return null;
+            // nur Zeitreise: ein Spiegel bleibt eine genaue Kopie, und an ein verschlüsseltes Ziel kommt nie etwas Lesbares (F8)
+            switch (t.Mode)
+            {
+                case StoreMode.Mirror: return null;
+                case StoreMode.Encrypted: return null;
+                case StoreMode.TimeTravel: break;
+                default: throw new NotSupportedException(@"StoreMode " + t.Mode);
+            }
             if (r.DryRun || r.Cancelled || string.IsNullOrEmpty(r.Stamp) || !TargetUsable(r.Result)) return null;
             var fs = new TargetFs(t, Rclone.For(t));
             const string dir = TargetLayout.Meta + "/" + TargetLayout.Logs;
@@ -121,6 +133,21 @@ namespace Aitri.Resilienz
             return fs.Display(dir + "/" + name);
         }
 
+        /// <summary>
+        /// Meldung „Ziel voll“ für ein lokales oder Netz-Ziel (U17): bei Zeitreise mit dem Hinweis, dass ältere Fassungen in „versionen“ liegen
+        /// und sich dort von Hand löschen lassen; sonst (Spiegel, verschlüsselt) nur der erste Satz.
+        /// </summary>
+        public static string TargetFullText(StoreMode mode)
+        {
+            switch (mode)
+            {
+                case StoreMode.TimeTravel: return L.T("Am Ziel ist kein Platz mehr frei. Ältere Fassungen liegen in „versionen“ und lassen sich dort von Hand löschen.");
+                case StoreMode.Mirror:
+                case StoreMode.Encrypted: return L.T("Am Ziel ist kein Platz mehr frei.");
+                default: throw new NotSupportedException(@"StoreMode " + mode);
+            }
+        }
+
         static bool TargetUsable(BackupResult res)
         {
             switch (res)
@@ -130,7 +157,9 @@ namespace Aitri.Resilienz
                 case BackupResult.AuthMissing:
                 case BackupResult.QuotaFull:
                 case BackupResult.Blocked:
-                case BackupResult.AlreadyRunning: return false;
+                case BackupResult.AlreadyRunning:
+                case BackupResult.PasswordMissing:
+                case BackupResult.RepoMismatch: return false;
                 default: return true;
             }
         }
@@ -158,127 +187,6 @@ namespace Aitri.Resilienz
             File.WriteAllText(tmp, Format(r), Utf8);
             File.Move(tmp, path);
             return path;
-        }
-    }
-
-    /// <summary>
-    /// Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1] für Aufträge alter Art (jobs.json). Rückgabe 0 / 3 / 4 / 5 /
-    /// 13-19 (siehe ExitCode). Spiegelziele haben hier keine Erstlauf-Bestätigung (R4): Ein echter Lauf lehnt sie ab (19), ein Probelauf geht.
-    /// </summary>
-    public static class BackupCli
-    {
-        public static int Run(string jobName, IDictionary<string, string> kv)
-        {
-            Func<string, string> get = k => { string v; return kv.TryGetValue(k, out v) ? v : null; };
-            string data = get("data");
-            if (!string.IsNullOrEmpty(data)) BackupPaths.DataDirOverride = data;
-
-            BackupJob job;
-            try { job = BackupJobStore.Find(jobName); }
-            catch (Exception ex)
-            {
-                // kaputte jobs.json (JsonException u. a.) verständlich melden
-                Console.Error.WriteLine(L.F("Die Jobdatei ist nicht lesbar: {0} ({1})", Path.Combine(BackupPaths.DataDir, "jobs.json"), ex.Message));
-                return 5;
-            }
-            if (job == null)
-            {
-                Console.Error.WriteLine(L.F("Job nicht gefunden: {0}", jobName));
-                return 3;
-            }
-
-            var targets = job.Targets;
-            string only = get("ziel");
-            if (!string.IsNullOrEmpty(only))
-            {
-                targets = job.Targets.Where(t => string.Equals(t.Id, only, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(t.Name, only, StringComparison.OrdinalIgnoreCase)).ToList();
-                if (targets.Count == 0)
-                {
-                    Console.Error.WriteLine(L.F("Ziel nicht gefunden: {0}", only));
-                    return 3;
-                }
-            }
-            if (!File.Exists(BackupPaths.Rclone))
-            {
-                Console.Error.WriteLine(L.F("rclone fehlt: {0}", BackupPaths.Rclone));
-                return 4;
-            }
-
-            bool full = get("full") == "1", dry = get("dryrun") == "1";
-            var results = new List<BackupResult>();
-            bool refused = false;
-            // Läufe und Protokolle unter einer Sperre (ein Lauf je Benutzer): Kein anderer Lauf schreibt dazwischen ins
-            // Ziel. Hält sie ein anderer, holt Run sie selbst erneut und meldet „Lauf läuft bereits“.
-            IDisposable held = null;
-            try { held = BackupRunLock.TryAcquire(); }
-            catch (Exception) { }   // Run meldet den Fehler beim eigenen Versuch
-            try
-            {
-                foreach (var t in targets)
-                {
-                    if (!dry && t.Mode == StoreMode.Mirror)
-                    {
-                        // Ein Spiegel löscht am Ziel; bestätigt wird nur ein Spiegel-Job von ai.TRI (Fenster „Spiegeln“)
-                        Console.WriteLine(L.F("{0} -> {1}: {2}", job.Name, t.Name, L.T("nicht bestätigt")));
-                        Console.WriteLine(L.F("Das Ziel „{0}“ ist ein Spiegel aus jobs.json und lässt sich nicht bestätigen – nur ein Probelauf (dryrun=1) ist möglich. Zum Spiegeln einen Spiegel-Job in ai.TRI anlegen.", t.Name));
-                        refused = true;
-                        continue;
-                    }
-                    var rep = BackupRunner.Run(job, t, new RunOptions { Full = full, DryRun = dry }, new Progress(), held);
-                    string local = null;
-                    try { local = BackupLog.WriteLocal(rep); }
-                    catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll nicht geschrieben: {0}", ex.Message)); }
-                    string remote = null;
-                    try { remote = BackupLog.WriteTarget(rep, t); }
-                    catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll am Ziel nicht geschrieben: {0}", ex.Message)); }
-
-                    try { RunHistory.Append(job.Id, t.Id, dry ? RunKind.DryRun : full ? RunKind.Full : RunKind.Regular, rep, local); }
-                    catch (Exception ex) { Console.Error.WriteLine(L.F("Verlauf nicht geschrieben: {0}", ex.Message)); }
-
-                    Console.WriteLine(L.F("{0} -> {1}: {2}", job.Name, t.Name, BackupLog.ResultText(rep.Result)));
-                    if (local != null) Console.WriteLine(local);
-                    if (remote != null) Console.WriteLine(remote);
-
-                    results.Add(rep.Result);
-                }
-            }
-            finally { if (held != null) held.Dispose(); }
-            return ExitCode(results, refused);
-        }
-
-        /// <summary>
-        /// Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 19 &gt; 14 &gt; 15 &gt; 13 &gt; 0 – 19, wenn ein Ziel nicht bestätigt war
-        /// (<paramref name="notConfirmed"/>, R4).
-        /// </summary>
-        public static int ExitCode(IEnumerable<BackupResult> results, bool notConfirmed)
-        {
-            int code = ExitCode(results);
-            return notConfirmed && code != 16 && code != 17 && code != 18 ? 19 : code;
-        }
-
-        /// <summary>Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 14 &gt; 15 &gt; 13 &gt; 0.</summary>
-        public static int ExitCode(IEnumerable<BackupResult> results)
-        {
-            bool auth = false, quota = false, blocked = false, unreach = false, running = false, other = false;
-            foreach (var r in results)
-                switch (r)
-                {
-                    case BackupResult.Ok: break;
-                    case BackupResult.AuthExpired:
-                    case BackupResult.AuthMissing: auth = true; break;
-                    case BackupResult.QuotaFull: quota = true; break;
-                    case BackupResult.Blocked: blocked = true; break;
-                    case BackupResult.TargetUnreachable: unreach = true; break;
-                    case BackupResult.AlreadyRunning: running = true; break;
-                    default: other = true; break;
-                }
-            if (auth) return 16;
-            if (quota) return 17;
-            if (blocked) return 18;
-            if (unreach) return 14;
-            if (running) return 15;
-            return other ? 13 : 0;
         }
     }
 }

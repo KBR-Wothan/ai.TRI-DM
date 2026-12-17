@@ -41,6 +41,7 @@ namespace Aitri.Tests
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
         public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
         public IEverything? Everything => null;
+        public IVolumeWatcher Volumes => NullVolumeWatcher.Instance;
 
         /// <summary>So oft wurde die Plattform beendet (M7: beim Beenden der Laufzeit).</summary>
         public int DisposeCount { get; private set; }

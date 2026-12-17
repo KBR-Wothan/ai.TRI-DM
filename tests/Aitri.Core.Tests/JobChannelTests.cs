@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Testing;
@@ -89,6 +90,33 @@ namespace Aitri.Core.Tests
             Assert.Equal(("Belege", RunReason.Schedule), runner.Calls[2]);
             runner.Release();
             await FakeJobRunner.Until(() => !host.IsBusy("Belege"));
+        }
+
+        /// <summary>Der Auslöser „beim Anstecken“ (Stand 8) geht über den Kanal hin und das Ergebnis zurück – mit und ohne Optionen.</summary>
+        [Fact]
+        public async Task Channel_DriveArrived_ReasonPassedThrough()
+        {
+            (JobHost host, FakeJobRunner runner) = Host("Belege");
+            string pipe = TestPipe();
+            using var server = new JobChannelServer(pipe, host);
+            server.Start();
+
+            RunResult? r = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.DriveArrived, wait: true, Ct);
+            Assert.NotNull(r);
+            Assert.Equal(("Belege", RunReason.DriveArrived), runner.Calls.Single());
+
+            // „runWith“ mit einem einzelnen Ziel (so löst das Anstecken aus)
+            var store = new JobStore(new SettingsPlace(_t.Dir("Einstellungen2"), false, true, null));
+            store.Save(new InboxJob { Name = "Belege", InputDir = _t.Dir("Belege2/Eingang"), ArchiveRoot = _t.Dir("Belege2/Archiv") }, null);
+            var optionsRunner = new FakeOptionsJobRunner();
+            var host2 = new JobHost(store, [optionsRunner]);
+            string pipe2 = TestPipe();
+            using var server2 = new JobChannelServer(pipe2, host2);
+            server2.Start();
+            var one = new JobRunOptions(TargetId: "a1b2c3d4");
+            r = await JobChannelClient.TryRunAsync(pipe2, "Belege", RunReason.DriveArrived, one, wait: true, Ct);
+            Assert.NotNull(r);
+            Assert.Equal(("Belege", RunReason.DriveArrived, one), optionsRunner.Calls.Single());
         }
 
         [Fact]
@@ -258,6 +286,26 @@ namespace Aitri.Core.Tests
             await FakeJobRunner.Until(() => stolen.Count >= 10);
             Assert.DoesNotContain(true, stolen);
             Assert.True(await JobChannelClient.TryPingAsync(pipe, Ct));
+        }
+
+        /// <summary>
+        /// Die Ergebnisse verschlüsselter Ziele (Stand 8) gehen über den Kanal und kommen unverändert zurück: Kennwort fehlt und Sicherung am Ziel
+        /// fehlt oder ist eine andere – nicht als „unbekannt“ verworfen.
+        /// </summary>
+        [Fact]
+        public void Channel_NewOutcomes_RoundTrip()
+        {
+            TargetResult[] targets =
+            [
+                new("t1", "Tresor", TargetOutcome.PasswordMissing, 0, 0, 0, 0, 0, "Kennwort fehlt", null),
+                new("t2", "Cloud", TargetOutcome.RepoMismatch, 0, 0, 0, 0, 0, "andere Sicherung", null),
+            ];
+            var sent = new RunResult(RunOutcome.Failed, 0, 0, 0, 2, 0, 0, 0, null, "Zusammenfassung", null, Targets: targets);
+            using JsonDocument doc = JsonDocument.Parse(JobChannelProtocol.OkLine(sent));
+            RunResult? back = JobChannelProtocol.ReadResult(doc.RootElement.GetProperty("result"));
+            Assert.NotNull(back);
+            Assert.Equal(targets, back!.Targets!);
+            Assert.Equal([TargetOutcome.PasswordMissing, TargetOutcome.RepoMismatch], back.Targets!.Select(t => t.Outcome));
         }
 
         /// <summary>

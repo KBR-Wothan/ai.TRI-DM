@@ -4,8 +4,11 @@ using System.Threading.Tasks;
 
 namespace Aitri
 {
-    /// <summary>Wodurch ein Lauf ausgelöst wurde (Konzept 5.1 „Auslöser“): Knopf/Befehl, Zeitplan, Programmstart, Anmeldung, Kommandozeile.</summary>
-    public enum RunReason { Manual, Schedule, AppStart, Logon, CommandLine }
+    /// <summary>
+    /// Wodurch ein Lauf ausgelöst wurde (Konzept 5.1 „Auslöser“): Knopf/Befehl, Zeitplan, Programmstart, Anmeldung, Kommandozeile, Anstecken
+    /// eines Laufwerks. Neue Werte nur am Ende.
+    /// </summary>
+    public enum RunReason { Manual, Schedule, AppStart, Logon, CommandLine, DriveArrived }
 
     /// <summary>Texte zu <see cref="RunReason"/>.</summary>
     public static class RunReasons
@@ -17,6 +20,7 @@ namespace Aitri
             RunReason.AppStart => L.T("beim Programmstart"),
             RunReason.Logon => L.T("bei der Anmeldung"),
             RunReason.CommandLine => L.T("über die Kommandozeile"),
+            RunReason.DriveArrived => L.T("beim Anstecken"),
             _ => L.T("von Hand"),
         };
     }

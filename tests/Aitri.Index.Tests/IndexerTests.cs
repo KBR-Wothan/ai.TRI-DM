@@ -196,6 +196,7 @@ public sealed class IndexerTests : IAsyncLifetime
         public IProcessLauncher Processes { get; } = new NoProcessLauncher();
         public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
         public IEverything? Everything => null;
+        public IVolumeWatcher Volumes => NullVolumeWatcher.Instance;
     }
 
     // ---- Erstaufbau ----

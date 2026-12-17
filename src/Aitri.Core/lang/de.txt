@@ -2781,7 +2781,6 @@
 2852	Ziele & Aufgaben
 2853	Daten verteilen
 2855	Resilienz
-2857	Daten sichern (kommt noch)
 2859	Abkuerzungen
 2860	AbkuerzungenAus
 2861	AbkuerzungenIdeen
@@ -2824,7 +2823,6 @@
 2931	tools
 2932	rclone.exe
 2933	stand
-2934	jobs.json
 2935	regulär
 2936	Probelauf
 2938	Ziel: {0}
@@ -2859,17 +2857,9 @@
 2967	protokolle
 2968	job
 2969	yyyy-MM-dd_HHmmss
-2970	data
-2971	Die Jobdatei ist nicht lesbar: {0} ({1})
 2972	Job nicht gefunden: {0}
-2973	ziel
 2974	Ziel nicht gefunden: {0}
 2975	rclone fehlt: {0}
-2976	full
-2977	dryrun
-2978	Protokoll nicht geschrieben: {0}
-2979	Protokoll am Ziel nicht geschrieben: {0}
-2980	Verlauf nicht geschrieben: {0}
 2982	Abgebrochen.
 2983	aktuell
 2984	versionen
@@ -2977,11 +2967,6 @@
 3093	Eine Sicherung läuft – bitte warten oder abbrechen.
 3094	Eine Sicherung läuft. Anmelden geht erst, wenn sie fertig ist oder abgebrochen wurde: Die Anmeldung ändert die gespeicherten Anmeldedaten, die die Sicherung gerade benutzt.
 3095	Eine Prüfung läuft – bitte warten oder abbrechen.
-3098	Die Kennung des Auftrags ist ungültig – gelöscht wird nichts.
-3099	Die Aufträge sind nicht lesbar – gelöscht wird nichts:
-3100	Diesen Auftrag gibt es nicht mehr.
-3101	Der Auftrag konnte nicht gelöscht werden:
-3102	Der Auftrag ist gelöscht, sein lokaler Zustand aber nicht vollständig: {0} ({1})
 3103	Befundlisten
 3105	.scan
 3106	*.scan
@@ -4766,7 +4751,6 @@
 4925	_Release-Seite
 4926	_Installieren und neu starten
 4927	Aufruf: ai.TRI.exe --cli job \"<Name oder Id>\" [ziel=<Ziel>] [full=1] [dryrun=1]
-4928	„{0}“ ist kein Job zum Spiegeln – dafür: ai.TRI.exe --job \"{0}\"
 4929	_Anmelden
 4930	_Weiter
 4931	Cloud-Konto einrichten
@@ -4832,7 +4816,6 @@
 4994	Das Ziel „{0}“ ist noch nicht bestätigt. Einmal im Fenster „Spiegeln (Daten verteilen)“ mit „Jetzt ausführen“ starten und den Probelauf bestätigen.
 4995	Bestätigen und _spiegeln
 4996	{0} – bestätigt
-4997	Das Ziel „{0}“ ist ein Spiegel aus jobs.json und lässt sich nicht bestätigen – nur ein Probelauf (dryrun=1) ist möglich. Zum Spiegeln einen Spiegel-Job in ai.TRI anlegen.
 4998	Für „{0}“ gibt es keinen Probelauf, Abgleichlauf oder Lauf eines einzelnen Ziels.
 4999	Anfrage ohne gültige Laufoptionen.
 5000	{0}: Probelauf
@@ -4884,9 +4867,373 @@
 5047	Zeiten/Attribute auf diesem Laufwerk nicht übernommen
 5048	Gescheitert beim Schritt: {0}
 5049	Die Kopie am Ziel ist nicht vollständig.
+5050	Protokoll am Ziel nicht geschrieben
+5051	Das Notfallblatt für das Ziel „{0}“ ist noch nicht bestätigt. Im Fenster „Daten sichern“ das Notfallblatt erzeugen und bestätigen.
+5052	Das Ziel „{0}“ ist noch nicht eingerichtet oder nicht wiedererkannt (z. B. ein anderes Laufwerk mit demselben Buchstaben). Einmal von Hand im Fenster „Daten sichern“ mit „Jetzt ausführen“ starten.
 5053	Das Laufwerk unterstützt diesen Vorgang nicht (Code {0}) – etwa ein virtuelles oder Cloud-Laufwerk.
 5054	Vom Laufwerk nicht unterstützt
 5055	Zeiten auf diesem Laufwerk nicht übernommen
 5056	Attribute auf diesem Laufwerk nicht übernommen
 5057	Funktion wird von diesem Laufwerk nicht unterstützt (Code {0})
+5058	restic fehlt: {0}
+5059	restic konnte nicht gestartet werden ({0}): {1}
+5060	restic ließ sich nicht an die Verwaltung der Kindprozesse binden und wurde beendet.
+5061	Das Kennwort passt nicht zur Sicherung am Ziel.
+5062	Am Ziel gibt es keine verschlüsselte Sicherung.
+5063	Die Sicherung am Ziel ist gesperrt: Dort arbeitet noch ein anderer Lauf, oder ein Lauf wurde abgebrochen.
+5064	Einige Dateien konnten nicht gesichert werden.
+5065	Die Verschlüsselung (restic) konnte nicht gestartet werden.
+5066	Die Verschlüsselung (restic) hat zu lange nicht geantwortet und wurde beendet.
+5067	Die gemerkte Verbindung dieses Ziels zu seiner Sicherung ist beschädigt: {0}
+5068	Das Anlegen der verschlüsselten Sicherung in diesem Ordner wurde unterbrochen. Bitte den Ordner leeren und erneut starten.
+5069	Im Zielordner liegt schon eine Sicherung ohne Verschlüsselung. Bitte einen leeren Ordner wählen.
+5070	Der Zielordner ist nicht leer und enthält keine verschlüsselte Sicherung. Bitte einen leeren Ordner wählen.
+5071	Die Sicherung ist angelegt, aber ihre Schlüsseldatei am Ziel nennt noch Windows-Benutzer und Rechnername im Klartext: {0}
+5072	Die Antwort der Sicherung am Ziel ist nicht lesbar: {0}
+5073	Der neue Schlüssel wurde nicht gefunden.
+5074	Der Schlüssel der Sicherung wurde nicht gefunden.
+5075	restic meldet einen Fehler ({0}): {1}
+5076	Stand: {0}
+5077	Stände am Ziel: {0}
+5078	Kennwort fehlt oder passt nicht
+5079	Sicherung am Ziel fehlt oder ist eine andere
+5080	In der verschlüsselten Sicherung fehlen seine Dateien ab dem nächsten Stand; die älteren Stände enthalten sie weiter.
+5081	Das gespeicherte Kennwort passt nicht zur verschlüsselten Sicherung am Ziel. Im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5082	Das Kennwort des Jobs fehlt auf diesem Rechner. Im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5083	Das Kennwort des Jobs ist auf diesem Rechner nicht lesbar (anderer Benutzer oder Rechner). Im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5084	Bitte in einer Minute erneut versuchen.
+5085	Am Ziel fehlt die verschlüsselte Sicherung dieses Jobs, oder dort liegt eine andere. Es wird keine neue angelegt.
+5086	Die verschlüsselte Sicherung am Ziel enthält Stände mehrerer Jobs, und dieses Ziel hat sich nicht gemerkt, welche zu ihm gehören. Bitte das Ziel entfernen und die vorhandene Sicherung neu verbinden; dabei lässt sich wählen, welche Stände fortgesetzt werden.
+5087	Quelle nicht erreichbar: {0}. Ein verschlüsselter Stand muss vollständig sein – die Quelle wieder erreichbar machen oder in einen eigenen Job legen.
+5088	Prüfe die verschlüsselte Sicherung am Ziel …
+5089	{0} Dateien sind nur online vorhanden und fehlen in diesem Stand. Ältere Stände enthalten sie weiter, soweit sie früher gesichert wurden.
+5090	Keine Dateien zu sichern – es wurde kein Stand angelegt.
+5091	Einige Dateien konnten nicht gelesen werden; welche, ließ sich nicht zuordnen. Der nächste Lauf versucht es erneut.
+5092	Die Anzahl der Stände am Ziel ist nicht abrufbar: {0}
+5093	Die Anzahl der Stände ließ sich nicht speichern: {0}
+5094	Das Ziel ist noch nicht eingerichtet oder nicht wiedererkannt – ein Lauf ohne Fenster legt dort keine Sicherung an.
+5095	Lege die verschlüsselte Sicherung am Ziel an …
+5096	Der Schlüssel des alten Kennworts wurde nicht entfernt, der nächste Lauf versucht es erneut: {0}
+5097	Entferne den Schlüssel des alten Kennworts …
+5098	Der Schlüssel des alten Kennworts ist entfernt, der lokale Stand ließ sich aber nicht anpassen: {0}
+5099	Verschlüssele und übertrage Dateien …
+5100	Die Sicherung am Ziel ist gesperrt – neuer Versuch …
+5101	Datei nicht gesichert – restic kann Namen mit Leerzeichen oder Punkt am Ende nicht lesen: {0}
+5102	Datei nicht gesichert: {0}
+5103	Das Kennwort des Jobs ließ sich gerade nicht lesen: {0}
+5104	C:\\Wiederherstellung
+5105	Notfallblatt der verschlüsselten Sicherung
+5106	Erstellt am
+5107	Kennwort
+5108	Genau so eintippen, wie es hier steht: Groß- und Kleinschreibung, Bindestriche und Leerzeichen gehören dazu. Ohne dieses Kennwort sind die gesicherten Daten unwiederbringlich verloren; es gibt keine Möglichkeit, es zurückzusetzen.
+5109	Dieses Blatt nicht nur in einem Ordner ablegen, der allein in diese verschlüsselte Sicherung geht: Das Kennwort wäre dann genau dort eingeschlossen, wo man es ohne Kennwort nie erreicht. Ausdrucken und sicher aufbewahren. Wer dieses Blatt hat, kann die Sicherung lesen: nicht weitergeben.
+5110	Wo die verschlüsselte Sicherung liegt
+5111	Befehle für dieses Ziel:
+5112	NAME steht für den Namen, den Sie beim Einrichten von rclone (Befehl „rclone config“) frei wählen; im Befehl muss derselbe Name stehen wie dort.
+5113	So holen Sie die Daten zurück
+5114	Die Sicherung wurde mit restic {0} angelegt. Verwenden Sie diese oder eine neuere Version.
+5115	restic laden: Auf {0} den Download für Windows wählen, die ZIP-Datei entpacken und die darin enthaltene Datei in „restic.exe“ umbenennen. Legen Sie sie in einen eigenen Ordner, zum Beispiel {1}. Öffnen Sie dann die Eingabeaufforderung (Windows-Taste, „cmd“ eintippen, Eingabetaste) und teilen Sie ihr den Ordner mit:
+5116	In PowerShell lautet die Zeile stattdessen:
+5117	Haben Sie einen anderen Ordner gewählt, tragen Sie in diesen Zeilen stattdessen diesen Ordner ein.
+5118	Nur bei einem Cloud-Ziel (Dropbox, OneDrive, Google Drive): rclone laden. Auf {0} den Download für Windows wählen, entpacken und „rclone.exe“ in denselben Ordner legen. Dann „rclone config“ eingeben, mit „n“ eine neue Verbindung anlegen, als Namen NAME (oder einen eigenen, dann überall im Befehl ersetzen) vergeben, den Dienst wählen und sich im Browser mit dem oben genannten Konto anmelden. Bei einem Ziel auf einem Laufwerk oder im Netz entfällt dieser Schritt.
+5119	Stände auflisten: Den Befehl „snapshots“ von oben eingeben. restic fragt nach dem Kennwort: das Kennwort von diesem Blatt eintippen (es wird beim Tippen nicht angezeigt) und die Eingabetaste drücken. Erscheint eine Liste, stimmen Ziel und Kennwort.
+5120	Letzten Stand zurückholen: Den Befehl „restore“ von oben eingeben, die Frage nach dem Kennwort wie im vorigen Schritt beantworten. Der Zielordner nach „--target“ soll leer sein oder noch nicht existieren (hier {0}); wählen Sie einen Ordner mit genug freiem Platz. restic legt darin den ursprünglichen Pfad der Dateien wieder an: Eine Datei {1} liegt danach in {2}.
+5121	Meldet restic am Ende „Fatal: There were 1 errors“ mit „failed to restore timestamp“ für einen Ordner wie C:\\Users, sind die Dateien trotzdem vollständig zurückgeholt: Windows erlaubt bei solchen schreibgeschützten Ordnern nur nicht, das Änderungsdatum zu setzen.
+5122	Gerade läuft dieser Job oder wartet auf seinen Lauf. Das Kennwort lässt sich ändern, sobald er beendet ist.
+5123	Gerade läuft eine Sicherung. Das Kennwort lässt sich ändern, sobald sie beendet ist.
+5124	Die Sperre der Sicherungsläufe ließ sich nicht prüfen: {0}
+5125	Das Kennwort ließ sich nicht ändern, nichts wurde geändert: {0}
+5126	Der Job wurde gerade umbenannt. Bitte das Kennwort noch einmal ändern.
+5127	Diesen Job gibt es nicht mehr.
+5128	Das bisherige Kennwort ließ sich gerade nicht lesen, nichts wurde geändert: {0}
+5129	Das bisherige Kennwort dieses Jobs ist auf diesem Rechner nicht verfügbar. Bitte zuerst im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5130	Das neue Kennwort ist das bisherige.
+5131	Ziel „{0}“: {1}
+5132	Prüfe das Ziel „{0}“ …
+5133	Am Ziel „{0}“ liegt nicht mehr die gemerkte Sicherung, nichts wurde geändert.
+5134	Das Ziel „{0}“ ist nicht erreichbar oder das Kennwort passt nicht, nichts wurde geändert: {1}
+5135	Füge dem Ziel „{0}“ das neue Kennwort hinzu …
+5136	Lege das neue Kennwort ab …
+5137	Das Ziel „{0}“ nahm das neue Kennwort nicht an, nichts wurde geändert: {1}
+5139	Das neue Kennwort konnte nicht abgelegt werden, nichts wurde geändert: {0}
+5140	Der Job wurde inzwischen geändert.
+5141	Der Job ließ sich nicht speichern.
+5142	Das bisherige Kennwort und das bisherige Notfallblatt gelten weiter; das Notfallblatt muss aber neu bestätigt werden.
+5143	Entferne am Ziel „{0}“ den Schlüssel eines früheren Kennworts …
+5144	Am Ziel „{0}“ ließ sich der Schlüssel eines früheren Kennworts nicht entfernen, nichts wurde geändert: {1}
+5145	Am Ziel {0} blieb ein zusätzlicher Schlüssel zurück; er schadet nicht und wird beim nächsten Lauf entfernt.
+5146	Am Ziel „{0}“ blieb ein zusätzlicher Schlüssel zurück (Kennung {1}); mit ihm öffnet auch das verworfene neue Kennwort die Sicherung. Er wird nicht von selbst entfernt; entfernen lässt er sich mit „restic key remove {1}“.
+5147	Am Ziel {0} ließ sich nicht prüfen, ob ein Schlüssel mit dem verworfenen neuen Kennwort zurückblieb; „restic key list“ zeigt die Schlüssel.
+5149	Bitte jetzt das neue Notfallblatt speichern und bestätigen.
+5150	Das Kennwort ist geändert.
+5152	Das Kennwort ist geändert. Bitte jetzt das neue Notfallblatt speichern und bestätigen – das alte gilt nicht mehr.
+5153	Das neue Kennwort ist abgelegt. An {0} öffnet das alte Kennwort die Sicherung weiter, und das ließ sich nicht vermerken – kein Lauf entfernt es von selbst. Sobald das neue Notfallblatt gespeichert und bestätigt ist, lässt es sich mit restic und dem neuen Kennwort entfernen (Befehle wie auf dem Notfallblatt): {1}.
+5154	Das Kennwort ist geändert. Am Ziel {0} öffnet auch das alte Kennwort die Sicherung weiter, bis das neue Notfallblatt bestätigt ist und der nächste Lauf dort den alten Schlüssel entfernt.
+5155	backup.open
+5156	backup.new
+5157	{0} Stände, letzter {1}
+5158	{0} Stände
+5159	Prüfsumme wirkt bei verschlüsselten Zielen nicht (restic vergleicht Inhalte ohnehin).
+5160	Beim Anstecken des Laufwerks s_ichern
+5161	Dafür muss ai.TRI im Infobereich laufen.
+5162	mi_t Zeitreise
+5163	vers_chlüsselt
+5164	Neues Ziel mit anderer Abla_ge …
+5165	Ort des Ziels ände_rn …
+5166	Ablage neuer Ziele:
+5167	Mit Zeitreise: am Ziel lesbar; was ersetzt oder gelöscht wird, wandert nach „versionen“.
+5168	Verschlüsselt: am Ziel nur mit dem Kennwort des Jobs lesbar; der Anbieter sieht weder Datei- noch Ordnernamen.
+5170	Ordnerziel: einen anderen Ordner wählen. Cloud-Ziel: Konto und Ordner beim Anbieter unten eintragen.
+5171	Die Ablage eines vorhandenen Ziels lässt sich nicht umschalten – dafür ein neues Ziel mit der anderen Ablage anlegen.
+5172	Sobald das Laufwerk eines Ziels angesteckt wird, sichert ai.TRI in dieses Ziel – nur, wenn es das Ziel an seiner Kennzeichendatei wiedererkennt.
+5173	{0} – Notfallblatt nicht bestätigt
+5175	Bitte zuerst unten ein Cloud-Konto wählen und den Ordner beim Anbieter eintragen.
+5176	Ablage neuer Ziele: {0} – jetzt unten Konto und Ordner wählen und „Cloud-Ziel hinzufügen“.
+5177	Daten sichern (Resilienz)
+5178	Sicherungs-Jobs
+5179	Noch kein Sicherungs-Job – mit „Neu …“ anlegen.
+5180	{0}: noch nie gesichert
+5181	Den gewählten Job jetzt sichern (im Hintergrund)
+5182	Zeigt, was ein Lauf jetzt sichern würde – ohne etwas zu ändern
+5183	Jetzt sichern und dabei Quelle und Ziel vollständig vergleichen – findet auch, was am Ziel fehlt oder von Hand geändert wurde. Dauert länger.
+5184	Neuer Sicherungs-Job
+5185	Sicherungs-Job „{0}“
+5186	Den Sicherungs-Job „{0}“ löschen? Die Sicherungen an den Zielen bleiben unverändert.
+5187	Jeder Ordner kommt als eigener Unterordner ins Ziel. Was in der Quelle ersetzt wird oder verschwindet, bleibt am Ziel als ältere Fassung erhalten.
+5188	Ein Zielordner gehört genau einem Job. Mit Zeitreise bleibt die Sicherung lesbar; Ersetztes und Gelöschtes wandert nach „versionen“.
+5189	Ein neues Ziel richtet der erste Lauf von Hand („Jetzt ausführen“) ein – ein Lauf nach Zeitplan übernimmt nie einen fremden Ordner.
+5190	z. B. Sicherung/Archiv
+5191	Je Zeile ein Name, Muster (* und ?) oder Teilpfad, der nicht gesichert wird
+5192	Dateien, die OneDrive „bei Bedarf“ nur online hält, zum Sichern herunterladen; sonst werden sie übergangen.
+5193	Bei jedem Start von ai.TRI einmal sichern.
+5194	Name: am Ziel ändert sich nichts. Das Notfallblatt bleibt bestätigt; mit dem neuen Namen lässt es sich neu erzeugen.
+5195	Name: am Ziel ändert sich nichts.
+5196	Quellen: gilt ab dem nächsten Lauf. Eine entfernte Quelle bleibt am Ziel in „aktuell“ bzw. in den älteren Ständen.
+5197	Ausschlüsse, Ballast, Online-Dateien: gilt ab dem nächsten Lauf; schon Gesichertes bleibt.
+5198	Neues Ziel „{0}“: einmal von Hand mit „Jetzt ausführen“ starten – erst danach sichert es auch nach Zeitplan.
+5199	Ziel „{0}“: der neue Ort muss dieselbe Sicherung enthalten; danach das Notfallblatt neu bestätigen.
+5200	Ziel „{0}“: neuer Ordner, neue Bindung beim nächsten Lauf von Hand – die bisherige Sicherung bleibt am alten Ort.
+5201	Ziel „{0}“ entfernt: die Sicherung dort bleibt unverändert.
+5202	Zeitplan, Anstecken, Prüfsumme: gilt ab dem nächsten Lauf.
+5203	{0}: Notfallblatt nicht bestätigt
+5204	Die Sicherung am Ziel bleibt und ist nur noch mit dem Notfallblatt lesbar.
+5205	Sichern gibt es bisher nur unter Windows.
+5206	sichern sicherung backup zeitreise versionen verschlüsselt restic usb platte laufwerk anstecken resilienz archiv
+5207	Daten sichern …
+5208	Daten sichern: neuer Job …
+5209	Bitte unten den neuen Ordner beim Anbieter eintragen („/“ = oberste Ebene des Kontos).
+5210	Ziel „{0}“ entfernt: die verschlüsselte Sicherung dort bleibt unverändert und ist mit dem Kennwort des Jobs bzw. dem Notfallblatt lesbar.
+5211	Das Ziel „{0}“ ist für den Job „{1}“ noch nicht eingerichtet oder wurde nicht wiedererkannt – z. B. weil ein anderes Laufwerk denselben Buchstaben bekommen hat. Ort: {2}\n\nNur einrichten, wenn dort wirklich das Ziel dieses Jobs liegt. Hier einrichten und sichern?
+5212	_Einrichten und sichern
+5213	Das Ziel „{0}“ wurde nicht eingerichtet – dort wurde nichts geschrieben.
+5214	Das Kennwort des Jobs wird mit gelöscht: frühere verschlüsselte Sicherungen dieses Jobs sind danach nur noch mit dem Notfallblatt lesbar.
+5215	Notfallblatt _speichern …
+5216	Blatt zum _Drucken öffnen
+5217	_Ich habe das Notfallblatt gedruckt oder sicher abgelegt.
+5218	_Fertig
+5219	Notfallblatt
+5220	Das Notfallblatt enthält das Kennwort und je verschlüsseltem Ziel die Befehle, mit denen sich die Sicherung auch ohne ai.TRI zurückholen lässt. Ohne Kennwort ist die Sicherung verloren.
+5221	Bitte ausdrucken oder an einem sicheren Ort ablegen – nicht nur in einem Ordner, der allein in dieses verschlüsselte Ziel gesichert wird. ai.TRI behält keine Kopie.
+5222	Bis das Blatt bestätigt ist, sichert der Job nicht in seine verschlüsselten Ziele.
+5223	Öffnet das gespeicherte Blatt mit dem zugeordneten Programm (zum Drucken).
+5224	Das Notfallblatt wird erzeugt …
+5225	Den Job gibt es nicht mehr.
+5226	Der Job hat kein verschlüsseltes Ziel.
+5227	Das Kennwort des Jobs fehlt auf diesem Rechner oder ist nicht lesbar. Erst im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5228	Das Notfallblatt ist bereit – bitte speichern.
+5229	Das Notfallblatt ließ sich nicht erzeugen: {0}
+5230	Gespeichert: {0}. Jetzt ausdrucken oder sicher ablegen, dann bestätigen.
+5231	Das Notfallblatt ließ sich nicht speichern: {0}
+5232	Notfallblatt {0}
+5233	Seit dem Erzeugen haben sich Ort oder Kennwort von {0} geändert – dieses Blatt gilt dafür nicht. Bitte das Notfallblatt neu erzeugen.
+5234	Kennwort vom Notfallblatt
+5235	Kennwort für verschlüsselte Ziele
+5236	_Kennwort vom Notfallblatt:
+5237	_Marke der Stände:
+5238	Verschlüsselte Ziele brauchen ein Kennwort – eines für alle verschlüsselten Ziele dieses Jobs. Ohne Kennwort lässt sich die Sicherung nicht lesen; darum kommt nach dem Speichern das Notfallblatt.
+5239	Vorhandene Sicherung verbinden
+5240	_Verbinden
+5241	Marke der Stände
+5242	Am Ort von „{0}“ liegt schon eine verschlüsselte Sicherung. Dieser Job kann sie fortsetzen, wenn ihr Kennwort bekannt ist.
+5243	Das Kennwort vom Notfallblatt dieser Sicherung eingeben; es wird lesend geprüft und danach das Kennwort dieses Jobs.
+5244	Der Job hat schon ein Kennwort; es wird gegen die Sicherung geprüft.
+5245	Bitte das Kennwort vom Notfallblatt eingeben.
+5246	{0} Das Kennwort dieses Jobs öffnet die Sicherung dort nicht. Eine Sicherung mit einem anderen Kennwort lässt sich nur in einem eigenen Job verbinden.
+5247	Die Sicherung enthält Stände mehrerer Jobs. Bitte die Marke wählen, deren Stände dieser Job fortsetzt.
+5248	Kennwort _erzeugen (empfohlen)
+5249	Kennwort selbst ein_geben
+5250	Kennwort wiederholen
+5251	30 Zeichen in sechs Gruppen, gut abzuschreiben; ai.TRI legt es geschützt für diesen Benutzer ab, und es steht auf dem Notfallblatt.
+5252	_Kennwort:
+5253	_Wiederholen:
+5254	Mindestens {0} Zeichen; nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen.
+5255	Die beiden Eingaben stimmen nicht überein. Bitte noch einmal.
+5256	Kennwort _ändern
+5257	Kennwort von „{0}“ ändern
+5258	Das neue Kennwort gilt für alle verschlüsselten Ziele dieses Jobs. Jedes Ziel muss dafür erreichbar sein.
+5259	Danach ist das neue Notfallblatt zu speichern und zu bestätigen; bis dahin sichert der Job nicht in seine verschlüsselten Ziele. Der Wechsel wirkt sofort – ein späteres „Abbrechen“ im Job-Dialog nimmt ihn nicht zurück.
+5260	Wird abgebrochen …
+5261	Das Kennwort wird geändert …
+5262	Abgebrochen – das bisherige Kennwort gilt weiter.
+5263	Das bisherige Kennwort gilt weiter.
+5264	Prüfen und _speichern
+5265	Kennwort von „{0}“ eingeben
+5267	Das Kennwort wird gegen die Sicherung am Ziel geprüft …
+5268	Der Job hat noch keine Sicherung, gegen die sich das Kennwort prüfen ließe – es lässt sich nicht prüfen. Bitte zweimal genau so eingeben, wie es auf dem Notfallblatt steht.
+5269	_Trotzdem speichern
+5270	Das ist ein früheres Kennwort: Nach einem Kennwortwechsel öffnet es die Sicherung am Ziel {0} nur noch übergangsweise. Besser das Kennwort vom neuesten Notfallblatt eingeben. Wird dieses trotzdem gespeichert, bleibt es gültig.
+5271	Das Kennwort ließ sich nicht speichern: {0}
+5272	Verschlüsselte Ziele gehen hier nicht: Es gibt keinen geschützten Ort für das Kennwort.
+5273	Kenn_wort ändern …
+5274	Notfallb_latt neu erzeugen …
+5275	Prüf_ung abbrechen
+5276	Erzeugt das Notfallblatt des gespeicherten Jobs neu (z. B. nach einem neuen Namen); eine Bestätigung bleibt, wie sie ist.
+5277	Bricht die Prüfung des Zielorts ab; es wird kein Ziel hinzugefügt.
+5278	Bitte einen neuen, leeren Ordner wählen.
+5279	Der Zielort ist nicht erreichbar: {0}
+5280	Prüfung abgebrochen – kein Ziel hinzugefügt.
+5281	Kennwort ändern und Notfallblatt gibt es, sobald der Job mit einem verschlüsselten Ziel gespeichert ist.
+5282	Erst speichern: Kennwort ändern gilt für den gespeicherten Job.
+5283	Ändert das Kennwort an allen verschlüsselten Zielen dieses Jobs; danach ist das neue Notfallblatt zu speichern und zu bestätigen.
+5284	Das Kennwort ließ sich nicht ablegen – nichts gespeichert: {0}
+5285	Prüfung abgebrochen – nichts gespeichert.
+5286	Die verbundene Sicherung am Ziel „{0}“ ließ sich nicht merken: {1}
+5287	Der Job hat inzwischen anderswo ein Kennwort bekommen. Bitte den Dialog schließen und den Job neu öffnen – nichts gespeichert.
+5288	Notfallbla_tt …
+5289	Kennwort _eingeben …
+5290	Erzeugt das Notfallblatt des gewählten Jobs (Kennwort und Befehle zum Zurückholen ohne ai.TRI); danach speichern und bestätigen.
+5291	Das Kennwort vom Notfallblatt eingeben – es wird gegen die Sicherung am Ziel geprüft und dann auf diesem Rechner abgelegt.
+5292	Notfallblatt von „{0}“ bestätigt.
+5293	Das Kennwort von „{0}“ ist geprüft und gespeichert.
+5294	Kennwort fehlt – „Kennwort eingeben …“ mit dem Kennwort vom Notfallblatt
+5295	Kennwort auf diesem Rechner nicht lesbar – „Kennwort eingeben …“ mit dem Kennwort vom Notfallblatt
+5296	Ziel „{0}“: dort liegt nicht die gemerkte Sicherung.
+5297	Das Kennwort öffnet die Sicherung am Ziel {0} nicht. Bitte das Kennwort vom neuesten Notfallblatt eingeben.
+5298	Das Kennwort ließ sich nicht prüfen: {0}
+5299	Webseite (HTML)
+5300	Notfallblatt speichern
+5301	Am neuen Ort liegt nicht dieselbe verschlüsselte Sicherung. Den Ort nur ändern, wenn die Sicherung dorthin umgezogen ist – sonst ein neues Ziel anlegen.
+5302	Am neuen Ort lässt sich die Sicherung nicht öffnen: {0}
+5303	Neues verschlüsseltes Ziel „{0}“: erst das Notfallblatt speichern und bestätigen, dann einmal von Hand mit „Jetzt ausführen“ starten – erst danach sichert es auch nach Zeitplan.
+5304	Das Kennwort wurde gerade geändert. Bitte das Notfallblatt noch einmal erzeugen.
+5305	Laden a_nhalten
+5306	_Alles
+5307	_Eine Quelle:
+5308	_Durchsuchen …
+5309	_Wiederherstellen
+5310	Dieses Ziel ist nicht verschlüsselt: Seine Dateien liegen lesbar am Ziel. Zum Zurückholen im Fenster „Daten sichern“ „Vergleichen“ wählen und dort mit „Kopie holen“ (F5) in einen eigenen Ordner holen.
+5311	Wiederherstellen
+5312	Prüft den Zielordner und holt den gewählten Stand als Auftrag der Warteschlange (Fortschritt und Abbruch dort).
+5313	Das Laden der Stände abbrechen (z. B. wenn das Ziel nicht antwortet).
+5314	Holt einen Stand eines verschlüsselten Ziels in einen neuen oder leeren Ordner. Vorhandene Dateien werden nie überschrieben, an den Quellen und am Ziel ändert sich nichts.
+5315	_Job und Ziel:
+5316	_Stände:
+5317	_Zielordner:
+5318	Es gibt noch keinen Sicherungs-Job mit Zielen.
+5319	Lade die Stände des Ziels …
+5320	Am Ziel gibt es noch keinen Stand dieses Jobs.
+5321	Laden der Stände abgebrochen.
+5322	Die Dateien kommen mit der Ordnerstruktur der Sicherung zurück (Laufwerk als erster Ordner): {0}
+5323	Die Dateien kommen mit der Ordnerstruktur der Sicherung zurück: das Laufwerk als erster Ordner, z. B. „C\\Daten\\Docs“ im gewählten Ordner.
+5324	Zielordner für das Wiederherstellen (neu oder leer)
+5325	Bitte einen Zielordner wählen – einen neuen oder leeren Ordner außerhalb der Quellen und des Ziels.
+5326	Bitte eine Quelle wählen.
+5327	Prüfe den Zielordner …
+5328	Den Job oder dieses Ziel gibt es nicht mehr.
+5329	Die Quelle „{0}“ gehört nicht mehr zum Job.
+5330	{0}: wiederherstellen nach {1}
+5331	Wiederherstellen abgebrochen – der Ordner ist unvollständig.
+5332	Wiederhergestellt: {0} Dateien in {1}.
+5333	Wiederhergestellt: {0} Dateien in {1} – einige Einträge nicht, siehe Warteschlange.
+5334	Wiederherstellen gescheitert: {0}
+5335	Öffne die verschlüsselte Sicherung …
+5336	backup.restore
+5337	_Wiederherstellen …
+5338	Einen Stand eines verschlüsselten Ziels des gewählten Jobs in einen neuen oder leeren Ordner holen.
+5339	Wiederherstellen aus „{0}“ gestartet – Fortschritt und Abbruch in der Warteschlange.
+5340	Verschlüsselte Ziele lassen sich hier nicht öffnen: Der Kennwortspeicher fehlt.
+5341	Das Ziel gibt es im Job „{0}“ nicht mehr.
+5342	Das Kennwort des Jobs ließ sich nicht lesen: {0}
+5343	Das gespeicherte Kennwort öffnet die Sicherung am Ziel nicht. Im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das Kennwort vom Notfallblatt eingeben.
+5344	Wiederherstellen …
+5346	An dieser Stelle liegt eine Datei: {0}. Bitte einen neuen oder leeren Ordner wählen.
+5347	Der Ordner ist nicht leer: {0}. Wiederhergestellt wird nur in einen neuen oder leeren Ordner – so wird nichts überschrieben.
+5348	Der Ordner lässt sich nicht lesen: {0} ({1})
+5349	Ungültige Kennung eines Stands: {0}
+5350	Diese Quelle gehört nicht zum Job: {0}
+5351	Hole Dateien aus der verschlüsselten Sicherung …
+5352	wiederherstellen zurückholen stand sicherung verschlüsselt restic notfall
+5353	Der Stand enthält nichts von „{0}“ – vermutlich kam diese Quelle erst später zum Job.
+5354	Der gewählte Stand enthält keine Dateien der Quelle „{0}“ – es wurde nichts wiederhergestellt. Vielleicht kam die Quelle erst nach diesem Stand zum Job.
+5355	„{0}“ wurde nicht wiederhergestellt: {1}
+5356	_Holen
+5357	Kopie holen
+5358	Holt die Kopie als Auftrag der Warteschlange (Fortschritt und Abbruch dort).
+5359	Einen Ordner wählen
+5360	Holt „{0}“ vom Ziel „{1}“ in einen eigenen Ordner.
+5361	Vorhandene Dateien werden nie überschrieben – eine Kopie heißt dann z. B. „a (2).txt“. An den Quellen und am Ziel ändert sich nichts.
+5362	Zielordner für die Kopie
+5363	Bitte einen Zielordner wählen.
+5364	Der Ordner passt.
+5365	Kopie holen: {0} nach {1}
+5366	Kopie geholt: {0} Dateien von {1} in {2}.
+5367	Kopie holen abgebrochen – es wurde nichts abgelegt.
+5368	Kopie holen gescheitert: {0}
+5369	Lese das Ziel …
+5370	Verschlüsselte Ziele lassen sich nicht vergleichen – Wiederherstellen … holt einen Stand in einen eigenen Ordner.
+5371	_Vergleichen
+5372	Quellen und Ziel nebeneinander vergleichen (nur lesen); mit F5 auf der Zielseite eine Kopie in einen eigenen Ordner holen.
+5373	Welches Ziel vergleichen?
+5374	Das Ziel lässt sich nicht vergleichen.
+5375	Vergleich mit „{0}“ im Hauptfenster geöffnet (nur lesen; F5 auf der Zielseite holt eine Kopie).
+5376	Vergleich {0} ↔ {1} (nur lesen)
+5377	liest Quellen und Ziel …
+5378	Nur lesen · ↑ ↓ Bild↑ Bild↓ Pos1 Ende: wählen · → ← Eingabe: Ordner auf/zu · Tab: Seite wechseln · {0} auf der Zielseite: Kopie holen … · {1}: kopieren · {2}: als CSV speichern · {3} … {4}: Filter · Esc: abbrechen bzw. schließen
+5379	Der Zielvergleich ist nur zum Lesen – angeglichen wird mit einem Lauf des Jobs, zurückgeholt mit „Kopie holen“ (F5).
+5380	Im Zielvergleich lässt sich nichts ansehen – mit „Kopie holen“ (F5) eine Kopie in einen eigenen Ordner holen.
+5381	„Kopie holen“ geht von der Zielseite: mit Tab dorthin wechseln und eine Zeile wählen.
+5382	Auf der Zielseite gibt es den Eintrag nicht – nichts zu holen.
+5383	Aufträge lassen sich hier nicht abarbeiten.
+5384	„{0}“ gestartet – Fortschritt und Abbruch in der Warteschlange.
+5385	ausgeschlossen – bleibt am Ziel
+5386	nur online – nicht gelesen
+5387	Quelle: nicht lesbar – nicht verglichen
+5388	Das Ziel gibt es nicht mehr.
+5389	Der Dialog „Kopie holen“ ist noch offen.
+5390	Ziel „{0}“ beim Anstecken nicht gesichert, weil {1} Minuten lang ein anderer Lauf lief.
+5391	Ziel „{0}“ jetzt unter {1} – nicht gesichert; bitte den Pfad im Fenster „Daten sichern“ ändern.
+5392	Spiegeln und Sichern gibt es bisher nur unter Windows.
+5393	data= wird nicht mehr ausgewertet; es gilt der Einstellungsort.
+5394	Aufträge aus jobs.json (CSS ArchiveManager) werden nicht mehr gelesen; bitte als Job „Daten sichern“ neu anlegen.
+5395	„{0}“ ist kein Job zum Spiegeln oder Sichern – dafür: ai.TRI.exe --job \"{0}\"
+5396	Die Übernahme aus dem CSS ArchiveManager gibt es nur unter Windows.
+5397	Hier lässt sich nichts übernehmen: Der Einstellungsort ist nicht beschreibbar.
+5398	Die Einstellungen des CSS ArchiveManagers ließen sich nicht lesen: {0}
+5399	{0} Abkürzungen übernommen, {1} schon vorhanden; der Ideenspeicher ließ sich nicht kopieren: {2}
+5400	{0} Abkürzungen übernommen, {1} schon vorhanden; {2} Dateien des Ideenspeichers übernommen, {3} schon vorhanden.
+5401	Einstellungen des CSS ArchiveManagers
+5402	CSS ArchiveManager.ini wählen
+5403	resilienz.importLegacy
+5404	Aus dem CSS ArchiveManager übernehmen …
+5405	archivemanager css übernehmen import abkürzungen begriffe ideenspeicher wörter alt
+5406	Die Datei „{0}“ gibt es nicht.
+5407	CSS ArchiveManager
+5408	Beim Anstecken sichern geht nur mit einem Ziel auf einem Laufwerk dieses Rechners.
+5409	Für die verschlüsselten Ziele fehlt das Kennwort des Jobs.
+5410	beim Anstecken
+5411	Spiegel-Ziele lassen sich nicht verschlüsseln.
+5412	Das Ziel „{0}“ hat eine unbekannte Ablage.
+5413	Am Ziel ist kein Platz mehr frei. Ältere Fassungen liegen in „versionen“ und lassen sich dort von Hand löschen.
+5414	Am Ziel ist kein Platz mehr frei.
+5415	Frei: {0}, nötig: {1}.
+5416	Im Zielordner liegt eine verschlüsselte Sicherung (restic) – bitte einen eigenen Zielordner wählen.
+5417	Der Zielordner ist noch nicht für diesen Job eingerichtet – ein Lauf ohne Fenster übernimmt keinen Ordner.
+5418	„{0}“ ist kein Job zum Sichern.
+5419	Auf dem eigenen Laufwerk ist kein Platz für den Zwischenstand der Sicherung (Datenordner oder Temp-Ordner): {0}
+5420	Das Kennwort muss mindestens {0} Zeichen lang sein.
+5421	Das Kennwort darf nicht mit einem Leerzeichen beginnen oder enden.
+5422	Das Kennwort darf keine Steuerzeichen enthalten.
+5423	Bitte nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen verwenden – sonst lässt sich das Kennwort im Notfall nicht sicher eintippen.
+5424	Das Kennwort dieses Jobs fehlt auf diesem Rechner, ist nicht lesbar (z. B. neuer Rechner) oder öffnet die Sicherung nicht mehr (z. B. nach einem Kennwortwechsel auf einem anderen Rechner). Bitte das Kennwort vom Notfallblatt eingeben – es wird gegen die Sicherung am Ziel geprüft und erst dann gespeichert.
+5425	Eine Quelle liegt auf einer Netzfreigabe: Darum steht für jedes Laufwerk und jede Freigabe ein eigener Befehl „restore“. Geben Sie sie nacheinander ein. Eine Datei {0} liegt danach in {1}.
 6000	Ein Dateiname darf keines der folgenden Zeichen enthalten:\n{0}

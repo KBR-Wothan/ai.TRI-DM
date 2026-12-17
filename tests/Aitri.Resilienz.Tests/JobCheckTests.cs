@@ -278,7 +278,7 @@ namespace Aitri.Resilienz.Tests
             Assert.Single(JobCheck.Validate(j, None()));
         }
 
-        // M10: dieselben Prüfungen für den Lauf (zweite Verteidigungslinie für --cli job und handgeschriebene jobs.json)
+        // M10: dieselben Prüfungen für den Lauf (zweite Verteidigungslinie für --cli job und von Hand bearbeitete Job-Dateien)
         [Fact]
         public void RunConflict_TargetInSource_NestedTargets()
         {

@@ -11,7 +11,9 @@ namespace Aitri.Resilienz
     {
         // Technische Muster (nicht übersetzen), Groß-/Kleinschreibung egal.
         static readonly string[] Auth = { "invalid_grant", "token expired", "expired_access_token", "invalid_access_token", "couldn't fetch token", "InvalidAuthenticationToken" };
-        static readonly string[] Quota = { "insufficient_space", "insufficientStorage", "storageQuotaExceeded", "quotaLimitReached" };
+        static readonly string[] Quota = { "insufficient_space", "insufficientStorage", "storageQuotaExceeded", "quotaLimitReached",
+            // U17: voller lokaler oder Netz-Datenträger – Windows-Fehlertext (englisch; je nach System auch übersetzt), unter Unix ENOSPC
+            @"not enough space on the disk", @"nicht genügend Speicherplatz", @"no space left on device" };
         // Gesperrt: nur Fehlercodes von Microsoft Entra (AADSTS…); „admin consent“ allein kann in einem Dateinamen stehen
         static readonly string[] Block = { "AADSTS65001", "AADSTS50105", "AADSTS53003" };
         static readonly string[] Consent = { "admin consent", "admin_consent" };
@@ -155,7 +157,10 @@ namespace Aitri.Resilienz
             switch (p)
             {
                 case RcloneProblem.AuthExpired: return L.F("Anmeldung bei {0} abgelaufen – bitte neu anmelden.", prov);
-                case RcloneProblem.QuotaFull: return L.F("Der Speicher bei {0} ist voll.", prov);
+                case RcloneProblem.QuotaFull:
+                    // lokal und im Netz: der Datenträger (den Hinweis auf „versionen“ ergänzt der Lauf mit Zeitreise, BackupLog.TargetFullText)
+                    if (k == TargetKind.Local || k == TargetKind.Network) return BackupLog.TargetFullText(StoreMode.Mirror);
+                    return L.F("Der Speicher bei {0} ist voll.", prov);
                 case RcloneProblem.Blocked: return L.F("{0} ist vom Unternehmen gesperrt oder braucht die Freigabe durch einen Administrator.", prov);
                 case RcloneProblem.Unreachable: return L.F("{0} ist nicht erreichbar.", prov);
                 default: return "";

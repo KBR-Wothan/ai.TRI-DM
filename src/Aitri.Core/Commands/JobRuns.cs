@@ -13,9 +13,10 @@ namespace Aitri
     {
         /// <summary>
         /// Startet einen Lauf von Hand mit <paramref name="options"/> und kehrt gleich zurück; das Ergebnis zeigt die Warteschlange. Läuft oder
-        /// wartet der Job hier schon, kommt kein zweiter Auftrag dazu.
+        /// wartet der Job hier schon, kommt kein zweiter Auftrag dazu. Rückgabe: der gestartete Auftrag (sein Ende: <c>Completion</c>, Ergebnis:
+        /// <see cref="JobRunJob.Result"/>), null = nicht gestartet.
         /// </summary>
-        public static void StartHere(AppServices s, string name, JobRunOptions options, Action<string, bool> notify)
+        public static JobRunJob? StartHere(AppServices s, string name, JobRunOptions options, Action<string, bool> notify)
         {
             ArgumentNullException.ThrowIfNull(s);
             ArgumentNullException.ThrowIfNull(name);
@@ -24,16 +25,17 @@ namespace Aitri
             if (s is not { Host: { } host, Queue: { } queue })
             {
                 notify(L.T("Jobs lassen sich hier nicht abarbeiten."), true);
-                return;
+                return null;
             }
             if (host.IsBusy(name))
             {
                 notify(L.F("{0}: läuft gerade – die Liste zeigt das Ergebnis, sobald der Lauf fertig ist.", name), false);
-                return;
+                return null;
             }
             var job = new JobRunJob(host, name, RunReason.Manual, options);
             queue.StartNow(job);
             notify(L.F("„{0}“ gestartet.", job.Title), false);
+            return job;
         }
 
         /// <summary>

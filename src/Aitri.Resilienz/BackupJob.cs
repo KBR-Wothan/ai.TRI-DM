@@ -1,16 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Aitri.Resilienz
 {
     public enum BackupDirection { OneWay }
     public enum TargetKind { Local, Network, Dropbox, OneDrive, GoogleDrive }
-    /// <summary>Ablageart am Ziel (Stufe 3 ergänzt Encrypted).</summary>
-    public enum StoreMode { TimeTravel, Mirror }
+    /// <summary>Ablageart am Ziel: Zeitreise, Spiegel oder verschlüsselt (restic-Repository, <see cref="ResticRunner"/>). Neue Werte nur am
+    /// Ende.</summary>
+    public enum StoreMode { TimeTravel, Mirror, Encrypted }
 
     /// <summary>Eine Quelle mit festem Namen (Unterordner am Ziel); der Name ändert sich nie von selbst.</summary>
     public class BackupSource
@@ -75,35 +74,13 @@ namespace Aitri.Resilienz
         }
     }
 
-    /// <summary>Liest Quellen als Objekte oder (alte Dateien) als einfache Pfadtexte.</summary>
-    sealed class BackupSourceListConverter : JsonConverter<List<BackupSource>>
-    {
-        public override List<BackupSource> Read(ref Utf8JsonReader r, Type t, JsonSerializerOptions o)
-        {
-            var l = new List<BackupSource>();
-            if (r.TokenType == JsonTokenType.Null) return l;
-            if (r.TokenType != JsonTokenType.StartArray) throw new JsonException();
-            while (r.Read() && r.TokenType != JsonTokenType.EndArray)
-            {
-                if (r.TokenType == JsonTokenType.String) l.Add(new BackupSource { Path = r.GetString() ?? "" });
-                else l.Add(JsonSerializer.Deserialize<BackupSource>(ref r, o) ?? new BackupSource());
-            }
-            return l;
-        }
-
-        public override void Write(Utf8JsonWriter w, List<BackupSource> v, JsonSerializerOptions o)
-        {
-            w.WriteStartArray();
-            foreach (var s in v) JsonSerializer.Serialize(w, s, o);
-            w.WriteEndArray();
-        }
-    }
-
     /// <summary>Ablageorte der Sicherung (Datenordner, rclone, Stand je Ziel).</summary>
     public static class BackupPaths
     {
         public static string DataDirOverride;
         public static string RcloneOverride;
+        public static string ResticOverride;
+        public static string ResticCacheOverride;
 
         public static string DataDir
         {
@@ -127,34 +104,58 @@ namespace Aitri.Resilienz
             }
         }
 
+        /// <summary>restic (verschlüsselte Ziele): &lt;Programmordner&gt;\tools\restic.exe, sonst <see cref="ResticOverride"/>.</summary>
+        public static string Restic
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(ResticOverride)) return ResticOverride;
+                return System.IO.Path.Combine(AppContext.BaseDirectory, @"tools", @"restic.exe");
+            }
+        }
+
+        /// <summary>Zwischenspeicher von restic (--cache-dir): %LOCALAPPDATA%\ai.TRI\restic-cache – lokal, nicht im wandernden
+        /// Profil; sonst <see cref="ResticCacheOverride"/>.</summary>
+        public static string ResticCache
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(ResticCacheOverride)) return ResticCacheOverride;
+                return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    SettingsLocation.AppFolder, @"restic-cache");
+            }
+        }
+
+        /// <summary>Lokaler Zustandsordner je Auftrag und Ziel, ohne ihn anzulegen (zum Lesen).</summary>
+        public static string TargetStatePath(string jobId, string targetId)
+        {
+            return System.IO.Path.Combine(DataDir, "stand", jobId, targetId);
+        }
+
+        /// <summary>Lokaler Zustandsordner je Auftrag und Ziel; wird angelegt.</summary>
         public static string TargetState(string jobId, string targetId)
         {
-            string d = System.IO.Path.Combine(DataDir, "stand", jobId, targetId);
+            string d = TargetStatePath(jobId, targetId);
             Directory.CreateDirectory(d);
             return d;
         }
     }
 
-    /// <summary>Lädt und speichert die Aufträge in &lt;DataDir&gt;\jobs.json.</summary>
+    /// <summary>
+    /// Die Aufträge des Sicherungskerns, gegen deren Ziele ein Lauf prüft (keine Ziele ineinander). Seit Stand 8 ohne eigene Datei: die Jobs mit
+    /// Zielen von ai.TRI kommen über <see cref="OtherJobs"/> (TargetJobRunner.Register); Aufträge des ArchiveManagers werden nicht mehr
+    /// gelesen (U13).
+    /// </summary>
     public static class BackupJobStore
     {
-        static readonly JsonSerializerOptions Opt = new JsonSerializerOptions
-        {
-            IncludeFields = true,
-            WriteIndented = true,
-            Converters = { new JsonStringEnumConverter(), new BackupSourceListConverter() }
-        };
-
-        static string FilePath { get { return System.IO.Path.Combine(BackupPaths.DataDir, "jobs.json"); } }
-
-        /// <summary>Weitere Aufträge außerhalb von jobs.json, die ein Lauf beim Prüfen der Ziele mit ansieht (ai.TRI: die Spiegel-Jobs,
-        /// MirrorJobRunner.Register); null = keine. Nur gelesen, nie gespeichert.</summary>
+        /// <summary>Die Aufträge, die ein Lauf beim Prüfen der Ziele mit ansieht (ai.TRI: die Jobs mit Zielen, TargetJobRunner.Register);
+        /// null = keine. Nur gelesen, nie gespeichert.</summary>
         public static Func<IEnumerable<BackupJob>> OtherJobs;
 
-        /// <summary>Alle Aufträge, deren Ziele ein Lauf auf Überschneidungen prüft: jobs.json und OtherJobs.</summary>
+        /// <summary>Alle Aufträge, deren Ziele ein Lauf auf Überschneidungen prüft (<see cref="OtherJobs"/>); eine Ausnahme dort kommt durch.</summary>
         public static List<BackupJob> LoadForConflicts()
         {
-            var all = Load();
+            var all = new List<BackupJob>();
             var more = OtherJobs;
             if (more != null)
                 foreach (var j in more() ?? Array.Empty<BackupJob>())
@@ -162,18 +163,8 @@ namespace Aitri.Resilienz
             return all;
         }
 
-        public static List<BackupJob> Load()
-        {
-            string f = FilePath;
-            if (!File.Exists(f)) return new List<BackupJob>();
-            var jobs = JsonSerializer.Deserialize<List<BackupJob>>(File.ReadAllText(f, Encoding.UTF8), Opt);
-            jobs = jobs ?? new List<BackupJob>();
-            foreach (var j in jobs) Normalize(j);
-            return jobs;
-        }
-
-        /// <summary>Hebt alte Dateien auf den heutigen Stand: fehlende Quellnamen (wie Stufe 1 zur Laufzeit, in
-        /// Listenreihenfolge) und Netzziele (UNC oder Netzlaufwerk). Pfade und Ids bleiben unverändert.</summary>
+        /// <summary>Hebt einen Auftrag auf den heutigen Stand: fehlende Quellnamen (in Listenreihenfolge) und Netzziele (UNC oder
+        /// Netzlaufwerk). Pfade und Ids bleiben unverändert.</summary>
         public static void Normalize(BackupJob job)
         {
             var taken = new List<string>();
@@ -190,22 +181,6 @@ namespace Aitri.Resilienz
             if (p.StartsWith(@"\\") || p.StartsWith("//")) return true;
             try { return p.Length >= 2 && p[1] == ':' && new DriveInfo(p.Substring(0, 1)).DriveType == DriveType.Network; }
             catch (Exception) { return false; }
-        }
-
-        public static void Save(List<BackupJob> jobs)
-        {
-            string f = FilePath, tmp = f + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(jobs, Opt), new UTF8Encoding(false));
-            if (File.Exists(f)) File.Replace(tmp, f, null);
-            else File.Move(tmp, f);
-        }
-
-        public static BackupJob Find(string nameOrId)
-        {
-            foreach (var j in Load())
-                if (string.Equals(j.Id, nameOrId, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(j.Name, nameOrId, StringComparison.OrdinalIgnoreCase)) return j;
-            return null;
         }
     }
 }
