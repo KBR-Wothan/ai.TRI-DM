@@ -15,7 +15,7 @@ namespace Aitri.Platform.Windows.Tests
     {
         const string Password = "TESTA-TESTB-TESTC-TESTD-TESTE-TESTF";
 
-        /// <summary>Die Datei des angemeldeten Benutzers:         static string PassFile(string dir, Guid id) => Path.Combine(dir, id.ToString("N") + ".pass");lt;JobId        static string PassFile(string dir, Guid id) => Path.Combine(dir, id.ToString("N") + ".pass");gt;.        static string PassFile(string dir, Guid id) => Path.Combine(dir, id.ToString("N") + ".pass");lt;Benutzerschlüssel        static string PassFile(string dir, Guid id) => Path.Combine(dir, id.ToString("N") + ".pass");gt;.pass (Schlussprüfung B-I2).</summary>
+        /// <summary>Die Datei des angemeldeten Benutzers: &lt;JobId&gt;.&lt;Benutzerschlüssel&gt;.pass (Schlussprüfung B-I2).</summary>
         static string PassFile(string dir, Guid id) =>
             Path.Combine(dir, id.ToString("N") + "." + WinJobSecrets.UserKey(WindowsIdentity.GetCurrent().User!.Value) + ".pass");
 
