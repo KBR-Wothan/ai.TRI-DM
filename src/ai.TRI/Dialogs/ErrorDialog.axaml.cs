@@ -56,6 +56,11 @@ namespace Aitri.Dialogs
             AutomationProperties.SetName(this, heading);
             PathBlock.Text = e.Path;
             ReasonBlock.Text = e.Message;
+            if (!string.IsNullOrEmpty(e.Detail))
+            {
+                DetailBlock.Text = e.Detail;
+                DetailBlock.IsVisible = true;
+            }
             if (e.LockedBy.Count > 0)
             {
                 LockedByBlock.Text = L.F("Verwendet von: {0}", string.Join(", ", e.LockedBy));
@@ -71,6 +76,7 @@ namespace Aitri.Dialogs
         internal string Heading => HeadingText.Text ?? "";
         internal string PathText => PathBlock.Text ?? "";
         internal string LockedByText => LockedByBlock.Text ?? "";
+        internal string DetailText => DetailBlock.IsVisible ? DetailBlock.Text ?? "" : "";
         internal bool LockedByVisible => LockedByBlock.IsVisible;
         internal string ExplanationText => ExplanationBox.Text ?? "";
         internal bool ExplanationVisible => ExplanationBox.IsVisible;

@@ -6,10 +6,12 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Aktuell ist Version 0.7.3: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
+**Aktuell ist Version 0.7.4: Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
 seit 0.7.1 mit **Bestätigung vor dem ersten Lauf** je Ziel (siehe *Version 0.7.1*), seit 0.7.2 mit **Fortschritt und Abbruch** in der
 Warteschlange (siehe *Version 0.7.2*); 0.7.3 erweitert **„In Terminal öffnen“** um Ordnermenü, Shell-Wahl und Administrator und
-schließt eine Sicherheitslücke bei Ordnernamen mit Sonderzeichen (siehe *Version 0.7.3*).
+schließt eine Sicherheitslücke bei Ordnernamen mit Sonderzeichen (siehe *Version 0.7.3*); 0.7.4 kopiert und verschiebt auch auf
+**virtuelle Laufwerke** wie Cloud-Einbindungen (siehe *Version 0.7.4*); 0.7.5 benennt wie im Explorer **per Klick auf den Namen** um
+(siehe *Version 0.7.5*).
 Davor kam **Stand 6 (Version 0.6.0, bis 0.6.1): KI-Aufräum-Hinweise im Prüffenster** (siehe *Version 0.6.0* und *Version 0.6.1*), davor **Stand 5 (Version 0.5.0, bis 0.5.3): zip, Werkzeuge, eigene Übersichten, MCP-Server – das Ende von Version 1.** zip-Archive öffnen
 sich wie Ordner (nur lesend), Packen und Entpacken laufen über die Warteschlange; dazu Ordnergrößen auf der Leertaste, Prüfsummen im
 Format von `sha256sum`, „In Terminal öffnen“, das Eigenschaftenfenster und das Explorer-Kontextmenü („Weitere Optionen (Windows)“). **Eigene
@@ -187,6 +189,31 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 - **Favoritenreiter** (0.4.2): Doppelklick auf einen Ordner-Reiter (oder „Favoritenreiter an/aus“) heftet ihn an – er steht links, öffnet
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
+
+**Version 0.7.5 – Umbenennen per Klick wie im Explorer:** Ein Klick mit der linken Maustaste auf den **Namen** des Eintrags, der schon
+vorher allein gewählt war, öffnet nach der **Doppelklickzeit von Windows** (Mauseinstellung) das Feld zum Umbenennen direkt in der Zeile –
+derselbe Weg wie F2, mit denselben Prüfungen und Rückgängig. Ein Doppelklick in dieser Zeit öffnet den Eintrag stattdessen. Kein Umbenennen
+mit Strg oder Umschalt, wenn mehrere Einträge markiert sind, beim Ziehen, mit der rechten Maustaste, auf Symbol oder anderen Spalten und beim
+ersten Klick, der das Fenster oder die Liste erst aktiviert. Wird bis dahin gerollt, ein anderer Eintrag gewählt, etwas markiert, eine Taste
+gedrückt oder der Ordner neu geladen, unterbleibt das Umbenennen. Im Feld ist bei Dateien der Name ohne Endung markiert, bei Ordnern alles;
+**Eingabe oder ein Klick daneben übernimmt** den Namen (bisher brach der Klick daneben ab, das gilt jetzt auch für F2), **Esc** bricht ab.
+Ein getipptes Zeichen, das in Dateinamen verboten ist, kommt wie im Explorer gar nicht erst ins Feld; stattdessen erscheint der Hinweis
+„Ein Dateiname darf keines der folgenden Zeichen enthalten: \ / : * ? " < > |“.
+
+**Version 0.7.4 – Kopieren auf virtuelle Laufwerke:** Kopieren (F5) und Verschieben (F6) auf Laufwerksbuchstaben, die ein virtuelles
+Dateisystem bereitstellt – etwa **Cloud-Einbindungen wie CloudMounter mit Dropbox als Laufwerk** – scheiterten bisher mit „Unzulässige
+Funktion (Code 1)“, obwohl der Explorer dieselben Dateien kopiert. Solche Laufwerke können einzelne Schritte nicht, die ai.TRI für ein
+sicheres Kopieren nutzt. Jetzt gilt: Die Meldung sagt lesbar, dass das Laufwerk den Vorgang nicht unterstützt, und der Fehlerdialog nennt
+den **Schritt, der scheiterte** (Lesen, Anlegen der Teildatei, Schreiben, Schreiben auf den Datenträger, Prüfsumme, Zeiten und Attribute,
+Umbenennen …); derselbe Schritt steht im Programmprotokoll (`Protokolle\ai.TRI.log`) – dort nur mit Laufwerk und Fehlerart, ohne Datei- oder Ordnernamen. Das Verstecken der Teildatei ist nur noch Kosmetik,
+die Zeiten setzt ai.TRI wie der Explorer über die offene Datei. **Zeiten und Attribute können auf solchen Laufwerken verloren gehen** – die
+Daten sind trotzdem vollständig; dann steht einmal je Auftrag und Laufwerk ein Hinweis, der nennt, was fehlt („Zeiten …“, „Attribute …“ oder „Zeiten/Attribute
+auf diesem Laufwerk nicht übernommen“); stimmt beides, gibt es keinen. Kann das Laufwerk nicht bis auf den Datenträger schreiben, löscht Verschieben die Quelle erst, wenn die Prüfsumme der Kopie
+mit der Quelle übereinstimmt. Kann es die fertige Teildatei auch nach drei Wiederholungen nicht umbenennen, schreibt ai.TRI neue Dateien auf
+diesem Laufwerk für den Rest des Auftrags wie der Explorer direkt unter ihrem Namen – nur, wenn es den Namen noch nicht gibt; scheitert dabei
+etwas, wird die halbe Datei gelöscht, Erfolg gibt es erst nach Größenprüfung (und Prüfsumme, wenn eingeschaltet). Eine vorhandene Datei
+ersetzt ai.TRI auch dort nur durch Umbenennen, nie durch vorheriges Löschen; geht das nicht, bleibt sie unverändert und der Dialog nennt
+den Schritt „Umbenennen“. Auf normalen Laufwerken (NTFS, Netzlaufwerke) ändert sich nichts.
 
 **Version 0.7.3 – In Terminal öffnen: Ordnermenü, Shell-Wahl, Administrator:** „In Terminal öffnen“ steht jetzt auch im
 Rechtsklickmenü eines Ordners („Ordner im Terminal öffnen“), es gibt eigene Einträge „In Terminal öffnen (Administrator)“, und unter
@@ -420,6 +447,9 @@ Datei und in keinem Export.
 - **Maus-Zurück/Vor** (Daumentasten) wirken auf das Panel unter dem Zeiger; die Knöpfe ◀ ▶ ↑ in der Pfadleiste und das × am Tab sind der
   Mausweg zu Alt+←, Alt+→, Rücktaste und Strg+W. Steht die Schreibmarke in einem Textfeld (Befehlszeile, Adresszeile), bleiben die
   Maustasten ohne Wirkung.
+- **Umbenennen** mit **F2** oder wie im Explorer per **Klick auf den Namen** des schon gewählten Eintrags (siehe *Version 0.7.5*): das Feld
+  erscheint in der Zeile, bei Dateien ist der Name ohne Endung markiert, bei Ordnern alles; **Eingabe** oder ein Klick daneben übernimmt,
+  **Esc** bricht ab.
 - **Filterzeile** über den Spalten zeigt Filter und „x von y sichtbar“; × oder **Esc** hebt ihn auf.
 - **Markierung:** getönte Zeile mit Häkchen (Einstellung „Markierung“: Akzentfarbe oder Rot).
 - **Ungespeicherte Änderungen:** Favoriten, Mehrfach-Umbenennen und Absenderliste bleiben bei einem Klick daneben offen, wenn sich etwas

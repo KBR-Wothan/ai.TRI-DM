@@ -61,6 +61,7 @@ namespace Aitri
             FsError.InvalidName => L.T("Ungültiger Name"),
             FsError.NetworkUnreachable => L.T("Netzlaufwerk nicht erreichbar"),
             FsError.ReadOnlyMedia => L.T("Datenträger ist schreibgeschützt"),
+            FsError.NotSupported => L.T("Vom Laufwerk nicht unterstützt"),
             _ => L.T("Fehler beim Ausführen"),
         };
 

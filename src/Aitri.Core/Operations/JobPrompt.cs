@@ -17,8 +17,11 @@ namespace Aitri
     /// </summary>
     public sealed record ConflictAnswer(ConflictChoice Choice, bool ForAll, string? NewName = null);
 
-    /// <summary>Fehler bei einer Datei. <c>LockedBy</c>: Programme, die die Datei sperren (nur bei InUse, sonst leer). Message ist übersetzt.</summary>
-    public sealed record ErrorInfo(string Path, FsError Error, string Message, IReadOnlyList<string> LockedBy);
+    /// <summary>
+    /// Fehler bei einer Datei. <c>LockedBy</c>: Programme, die die Datei sperren (nur bei InUse, sonst leer). Message ist übersetzt.
+    /// <c>Detail</c>: Zusatzangabe, etwa der gescheiterte Schritt beim Kopieren (<see cref="FsException.Detail"/>); null = keine.
+    /// </summary>
+    public sealed record ErrorInfo(string Path, FsError Error, string Message, IReadOnlyList<string> LockedBy, string? Detail = null);
 
     /// <summary>SkipAll überspringt auch alle weiteren Fehler dieses Auftrags; Abort beendet den Auftrag als Failed.</summary>
     public enum ErrorAnswer { Retry, Skip, SkipAll, Abort }

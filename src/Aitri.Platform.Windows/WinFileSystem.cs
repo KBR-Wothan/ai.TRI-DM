@@ -352,12 +352,24 @@ namespace Aitri.Platform.Windows
         public void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes)
         {
             string lp = Lp(path);
+            // kann das Laufwerk keine Zeiten (virtuelles Dateisystem: „nicht unterstützt“), werden die Attribute trotzdem gesetzt – sonst bliebe
+            // etwa eine versteckte Teildatei versteckt; gemeldet wird danach der Fehler bei den Zeiten
+            FsException? timesFailed = null;
             using (SafeFileHandle h = CreateFileW(lp, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, IntPtr.Zero, OPEN_EXISTING,
                 FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, IntPtr.Zero))
             {
-                if (h.IsInvalid) throw WinErrors.Make(Err(), path);
-                long c = ToFileTime(createdUtc), w = ToFileTime(modifiedUtc);
-                if (!SetFileTime(h, ref c, IntPtr.Zero, ref w)) throw WinErrors.Make(Err(), path);
+                int e = 0;
+                if (h.IsInvalid) e = Err();
+                else
+                {
+                    long c = ToFileTime(createdUtc), w = ToFileTime(modifiedUtc);
+                    if (!SetFileTime(h, ref c, IntPtr.Zero, ref w)) e = Err();
+                }
+                if (e != 0)
+                {
+                    if (attributes == null || !FsErrors.IsNotSupportedCode(e)) throw WinErrors.Make(e, path);
+                    timesFailed = WinErrors.Make(e, path);
+                }
             }
             if (attributes == null) return;
             // geändert wird nur, was Windows setzen lässt; alles andere (Ordner, Reparse, Cloud …) bleibt wie es ist
@@ -366,6 +378,20 @@ namespace Aitri.Platform.Windows
             a &= ~0x80u;                                   // NORMAL gilt nur allein
             if (a == 0) a = 0x80;
             if (a != cur.dwFileAttributes && !SetFileAttributesW(lp, a)) throw WinErrors.Make(Err(), path);
+            if (timesFailed != null) throw timesFailed;
+        }
+
+        /// <summary>
+        /// Zeiten über den offenen Schreibstrom (SetFileTime auf dessen Handle, wie der Explorer): kein zweites Öffnen der Datei, das manche
+        /// virtuellen Laufwerke ablehnen. Vorher wird der Puffer des Stroms ans System gegeben, damit kein späteres Schreiben die Zeit ändert.
+        /// </summary>
+        public bool SetTimes(Stream written, DateTime modifiedUtc, DateTime createdUtc)
+        {
+            if (written is not FileStream f) return false;
+            f.Flush(flushToDisk: false);
+            long c = ToFileTime(createdUtc), w = ToFileTime(modifiedUtc);
+            if (!SetFileTime(f.SafeFileHandle, ref c, IntPtr.Zero, ref w)) throw WinErrors.Make(Err(), f.Name);
+            return true;
         }
 
         // ---------- Datenträger ----------

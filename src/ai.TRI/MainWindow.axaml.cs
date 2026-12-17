@@ -83,6 +83,7 @@ namespace Aitri
                 panel.IndexWhyNot = folder => SearchCommands.CreateIndexWhyNot(rt.Services, folder, rt.Platform.Fs.NameComparer);
                 panel.Activated += () => OnPanelFocused(side);
                 panel.ItemActivated += () => _router.Execute(OpenCommand);
+                panel.FileList.DoubleClickTime = () => rt.Platform.Integration.DoubleClickTime;   // Umbenennen per Klick wartet so lange
                 panel.CommandRequested += id =>
                 {
                     OnPanelFocused(side);

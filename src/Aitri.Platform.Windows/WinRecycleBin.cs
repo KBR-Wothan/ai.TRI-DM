@@ -216,7 +216,7 @@ namespace Aitri.Platform.Windows
         static RecycleFailure Classify(string p, int hr)
         {
             int w = ShellNative.Win32From(hr);
-            FsError err = w != 0 ? WinErrors.ToFsError(w) : FsError.Other;
+            FsError err = w != 0 ? Kind(w) : FsError.Other;
             if (err == FsError.Other)
             {
                 (FsError e, int win)? probe = Probe(p);
@@ -225,6 +225,12 @@ namespace Aitri.Platform.Windows
             string msg = w != 0 ? WinErrors.Message(w) : L.T("Konnte nicht in den Papierkorb verschoben werden");
             return new RecycleFailure(p, err, msg);
         }
+
+        /// <summary>
+        /// Art eines Win32-Fehlers beim Papierkorb wie bis 0.7.3: „nicht unterstützt“ (1/50/120) zählt als allgemeiner Fehler, damit der
+        /// Öffnen-Versuch weiter klärt, ob die Datei belegt oder gesperrt ist.
+        /// </summary>
+        internal static FsError Kind(int w) => WinErrors.ToFsError(w) is var e && e == FsError.NotSupported ? FsError.Other : e;
 
         static (FsError, int)? Probe(string p)
         {
@@ -364,7 +370,7 @@ namespace Aitri.Platform.Windows
             if (ex is UnauthorizedAccessException) return new RecycleFailure(originalPath, FsError.AccessDenied, WinErrors.Message(5));
             int w = ShellNative.Win32From(ex.HResult);
             return w != 0
-                ? new RecycleFailure(originalPath, WinErrors.ToFsError(w), WinErrors.Message(w))
+                ? new RecycleFailure(originalPath, Kind(w), WinErrors.Message(w))
                 : new RecycleFailure(originalPath, FsError.Other, L.T("Konnte nicht aus dem Papierkorb zurückgeholt werden"));
         }
 

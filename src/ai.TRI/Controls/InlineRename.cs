@@ -13,11 +13,13 @@ using Avalonia.Media;
 namespace Aitri.Controls
 {
     /// <summary>
-    /// Umbenennen direkt in der Liste (F2): ein Textfeld über dem Namen der Cursorzeile (als Überlagerung, damit es die Tastatur hat).
-    /// Markiert ist der Name ohne Endung; Tab springt zur Endung (und wieder zurück), Umschalt+Tab zum Namen. Ungültige Zeichen sind sofort
-    /// rot mit dem Grund aus <see cref="IFileSystem.ValidateName"/>. Enter benennt um – über die übergebene Funktion, die nicht auf dem
-    /// UI-Thread arbeitet; scheitert es, bleibt das Feld mit der Meldung offen. Esc (oder ein Klick daneben) bricht ab, außer während
-    /// umbenannt wird. Ergebnis: der neue Name, null = nichts geändert.
+    /// Umbenennen direkt in der Liste (F2 oder Klick auf den Namen des gewählten Eintrags): ein Textfeld über dem Namen der Cursorzeile (als
+    /// Überlagerung, damit es die Tastatur hat). Markiert ist bei Dateien der Name ohne Endung, bei Ordnern alles; Tab springt zur Endung (und
+    /// wieder zurück), Umschalt+Tab zum Namen. Ein getipptes Zeichen, das im Namen nicht erlaubt ist, kommt wie im Explorer gar nicht erst
+    /// hinein: stattdessen der Hinweis mit allen verbotenen Zeichen. Was sonst ungültig ist (auch Eingefügtes), ist sofort rot mit dem Grund aus
+    /// <see cref="IFileSystem.ValidateName"/>. Enter oder ein Klick daneben benennt um – über die übergebene Funktion, die nicht auf dem
+    /// UI-Thread arbeitet; scheitert es, bleibt das Feld mit der Meldung offen. Esc bricht ab, außer während umbenannt wird. Ergebnis: der neue
+    /// Name, null = nichts geändert.
     /// </summary>
     public sealed class InlineRename : Overlay
     {
@@ -25,6 +27,8 @@ namespace Aitri.Controls
         public override bool DimsBackground => false;
 
         const string InvalidClass = "invalid";
+        /// <summary>Zuerst geprüft (Reihenfolge des Explorer-Hinweises), danach die übrigen druckbaren ASCII-Zeichen.</summary>
+        const string ForbiddenProbe = "\\/:*?\"<>|";
 
         readonly TextBox _box;
         readonly TextBlock _error;
@@ -34,6 +38,8 @@ namespace Aitri.Controls
         readonly Func<string, string?> _validate;
         readonly Func<string, Task<string?>> _rename;
         bool _busy;
+        bool _keepHint;   // eben ein verbotenes Zeichen verworfen: das Einfügen des Rests lässt den Hinweis stehen
+        string? _forbidden;
 
         /// <param name="name">Bisheriger Name.</param>
         /// <param name="isDir">Ordner: Tab markiert keine „Endung“.</param>
@@ -57,9 +63,13 @@ namespace Aitri.Controls
             _errorFrame.Classes.Add("overlay");
             Content = new StackPanel { Children = { _box, _errorFrame } };
             _box.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+            _box.AddHandler(TextInputEvent, OnTextInput, RoutingStrategies.Tunnel);
             _box.TextChanged += (_, _) =>
             {
-                if (!_busy) ShowError(_validate(_box.Text ?? ""));
+                if (_busy) return;
+                string? error = _validate(_box.Text ?? "");
+                if (error != null || !_keepHint) ShowError(error);
+                _keepHint = false;
             };
         }
 
@@ -81,6 +91,7 @@ namespace Aitri.Controls
         internal TextBox Box => _box;
         internal string ErrorText => _error.Text ?? "";
         internal bool ErrorVisible => _errorFrame.IsVisible;
+        internal bool IsInvalid => _box.Classes.Contains(InvalidClass);
 
         protected override bool CanCancel => !_busy;
 
@@ -108,6 +119,41 @@ namespace Aitri.Controls
                     return;
             }
             e.Handled = true;
+        }
+
+        /// <summary>
+        /// Getippte Zeichen, die in keinem Namen stehen dürfen (gefragt bei <see cref="IFileSystem.ValidateName"/>, also je Betriebssystem
+        /// richtig), verwirft das Feld wie der Explorer und zeigt den Hinweis mit allen verbotenen Zeichen; die übrigen Zeichen kommen hinein.
+        /// </summary>
+        void OnTextInput(object? sender, TextInputEventArgs e)
+        {
+            if (_busy || e.Text is not { Length: > 0 } text) return;
+            var kept = new System.Text.StringBuilder(text.Length);
+            foreach (char c in text)
+                if (!IsForbidden(c)) kept.Append(c);
+            if (kept.Length == text.Length) return;
+            ShowHint(L.F("Ein Dateiname darf keines der folgenden Zeichen enthalten:\n{0}", ForbiddenChars()));
+            if (kept.Length == 0) e.Handled = true;
+            else
+            {
+                e.Text = kept.ToString();
+                _keepHint = true;
+            }
+        }
+
+        /// <summary>Ein Zeichen, das mitten in einem sonst gültigen Namen ungültig ist (Steuerzeichen meldet die Prüfung selbst).</summary>
+        bool IsForbidden(char c) => c > ' ' && _validate("a" + c + "a") != null;
+
+        /// <summary>Alle verbotenen Zeichen für den Hinweis, durch Leerzeichen getrennt (Windows: \ / : * ? " &lt; &gt; |).</summary>
+        string ForbiddenChars()
+        {
+            if (_forbidden != null) return _forbidden;
+            var all = new System.Collections.Generic.List<char>();
+            foreach (char c in ForbiddenProbe)
+                if (IsForbidden(c)) all.Add(c);
+            for (char c = '!'; c <= '~'; c++)
+                if (!all.Contains(c) && IsForbidden(c)) all.Add(c);
+            return _forbidden = string.Join(" ", all);
         }
 
         /// <summary>Stelle des Punkts vor der Endung im aktuellen Text; -1 ohne Endung (auch bei Ordnern und „.gitignore“).</summary>
@@ -179,6 +225,22 @@ namespace Aitri.Controls
             }
             ShowError(error);
             _box.Focus(NavigationMethod.Tab);
+        }
+
+        /// <summary>Klick neben das Feld: wie Enter (übernehmen; unverändert = abbrechen; scheitert es, bleibt das Feld mit der Meldung offen).</summary>
+        internal override bool DismissByPointer(Action<string>? notify)
+        {
+            if (IsClosed) return false;
+            if (!_busy) _ = CommitAsync();
+            return !IsClosed;
+        }
+
+        /// <summary>Hinweis unter dem Feld, der Name selbst bleibt gültig (nicht rot).</summary>
+        void ShowHint(string hint)
+        {
+            _error.Text = hint;
+            _errorFrame.IsVisible = true;
+            _box.Classes.Set(InvalidClass, false);
         }
 
         void ShowError(string? error)

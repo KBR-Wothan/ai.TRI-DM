@@ -606,6 +606,7 @@ namespace Aitri.Tests
                 Assert.Contains("gesperrt.txt", dlg.PathText);
                 Assert.Equal("Verwendet von: Beispielprogramm", dlg.LockedByText);
                 Assert.True(dlg.LockedByVisible);
+                Assert.Equal("Gescheitert beim Schritt: Lesen der Quelle", dlg.DetailText);   // welcher Schritt des Kopierens
                 Alt(w, Key.S, PhysicalKey.S);                                  // Überspringen
                 WaitFinished(job);
                 Assert.Equal(JobState.DoneWithIssues, job.State);
@@ -813,8 +814,12 @@ namespace Aitri.Tests
             Assert.Equal((8, 11), (ed.Box.SelectionStart, ed.Box.SelectionEnd));  // Tab: die Endung
             Assert.True(ed.Box.IsFocused);
 
-            w.KeyTextInput("t:x");                                             // ungültiges Zeichen: sofort gemeldet
+            w.KeyTextInput("t:x");                                             // verbotenes Zeichen getippt: verworfen, Hinweis wie im Explorer
             Pump.Until(() => ed.ErrorVisible);
+            Assert.Equal("bericht.tx", ed.Box.Text);
+            Assert.StartsWith("Ein Dateiname darf keines der folgenden Zeichen enthalten:", ed.ErrorText);
+            ed.Box.Text = "bericht.t:x";                                       // eingefügt: ungültig, sofort gemeldet
+            Pump.Until(() => ed.IsInvalid);
             Assert.Equal("Der Name darf das Zeichen : nicht enthalten", ed.ErrorText);
             Press(w, Key.Enter, PhysicalKey.Enter);
             Pump.Until(() => true);
