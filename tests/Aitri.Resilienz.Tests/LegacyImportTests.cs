@@ -36,8 +36,8 @@ namespace Aitri.Resilienz.Tests
         public void ReadAbbreviations_OwnOnly_SkipsOffAndFactory()
         {
             // ab Werk unverändert (Auftragsbestätigung=AB) fällt weg, ab Werk mit anderer Kurzform (Dokumentation=Dok) zählt als eigene;
-            // ausgeschaltet (Lieferschein), ohne Kurzform (und) und leere Teile fallen weg
-            string ini = Ini("Auftragsbestätigung=AB|Dokumentation=Dok|Mietvertrag=MV|Lieferschein=LS|und=| |Versicherungsschein=VS", "Lieferschein");
+            // ausgeschaltet (Kaufvertrag: eigene, Lieferschein: auch ab Werk), ohne Kurzform (und) und leere Teile fallen weg
+            string ini = Ini("Auftragsbestätigung=AB|Dokumentation=Dok|Mietvertrag=MV|Lieferschein=LS|Kaufvertrag=KV|und=| |Versicherungsschein=VS", "Lieferschein|Kaufvertrag");
             IReadOnlyList<KeyValuePair<string, string>> got = LegacyImport.ReadAbbreviations(ini);
             Assert.Equal(new[] { "Dokumentation=Dok", "Mietvertrag=MV", "Versicherungsschein=VS" }, got.Select(kv => kv.Key + "=" + kv.Value).ToArray());
         }

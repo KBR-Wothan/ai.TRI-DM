@@ -577,14 +577,14 @@ namespace Aitri.Tests
 
         /// <summary>
         /// Eine ArchiveManager-Installation zum Übernehmen unter <paramref name="env"/>: ini mit drei eigenen Abkürzungen (eine davon schon in
-        /// Benennung), einer ab Werk und einer ausgeschalteten; Ideenspeicher mit zwei Dateien (eine davon gibt es am Ziel schon).
+        /// Benennung), einer ab Werk und zwei ausgeschalteten (eine eigene, eine ab Werk); Ideenspeicher mit zwei Dateien (eine davon gibt es am Ziel schon).
         /// </summary>
         static (string Ini, string Ideas) Legacy(TestEnv env)
         {
             string dir = Directory.CreateDirectory(Path.Combine(env.Root, "archivemanager")).FullName;
             string ini = Path.Combine(dir, "CSS ArchiveManager.ini");
-            File.WriteAllText(ini, "Sprache=de\r\nAbkuerzungen=Auftragsbestätigung=AB|Mietvertrag=MV|Versicherungsschein=VS|Lieferschein=LS|Nebenkostenabrechnung=NKA\r\n"
-                + "AbkuerzungenAus=Lieferschein\r\nAbkuerzungenGespeichert=1\r\n", new System.Text.UTF8Encoding(true));
+            File.WriteAllText(ini, "Sprache=de\r\nAbkuerzungen=Auftragsbestätigung=AB|Mietvertrag=MV|Versicherungsschein=VS|Lieferschein=LS|Kaufvertrag=KV|Nebenkostenabrechnung=NKA\r\n"
+                + "AbkuerzungenAus=Lieferschein|Kaufvertrag\r\nAbkuerzungenGespeichert=1\r\n", new System.Text.UTF8Encoding(true));
             string ideas = Directory.CreateDirectory(Path.Combine(dir, "Woerter")).FullName;
             File.WriteAllText(Path.Combine(ideas, "eins.words"), "alt eins");
             File.WriteAllText(Path.Combine(ideas, "zwei.words"), "alt zwei");
@@ -635,7 +635,7 @@ namespace Aitri.Tests
             Assert.Contains(("Mietvertrag", "MVtr"), terms);
             Assert.Contains(("Versicherungsschein", "VS"), terms);
             Assert.Contains(("Nebenkostenabrechnung", "NKA"), terms);
-            Assert.DoesNotContain(terms, t => t.Long is "Auftragsbestätigung" or "Lieferschein");
+            Assert.DoesNotContain(terms, t => t.Long is "Auftragsbestätigung" or "Lieferschein" or "Kaufvertrag");
             Assert.Equal("SWM", new NamingStore(env.Store).Load().Senders.ShortFor("Stadtwerke Musterstadt"));
             // Ideenspeicher: fehlende Datei kopiert, vorhandene bleibt; Originale unverändert
             Assert.Equal("alt eins", File.ReadAllText(Path.Combine(woerter, "eins.words")));
@@ -652,7 +652,7 @@ namespace Aitri.Tests
             AppRuntime rt = env.Start();
             MainWindow main = StartWithNaming(env, rt);
             string? picked = ini;
-            main.Host.PickLegacyIni = () => Task.FromResult(picked);
+            main.Host.PickLegacyIni = () => Task.FromResult<string?>(picked);
             main.Host.LegacyIdeasDir = ideas;
 
             _ = rt.Commands.ExecuteAsync("resilienz.importLegacy", main.NewContext());

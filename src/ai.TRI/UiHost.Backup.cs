@@ -60,6 +60,13 @@ namespace Aitri
                 Notify(L.T("Die Übernahme aus dem CSS ArchiveManager gibt es nur unter Windows."), error: true);
                 return;
             }
+            await ImportLegacyCoreAsync();
+        }
+
+        /// <summary>Ablauf von <see cref="ImportLegacyAsync"/> (der Resilienz-Kern gilt nur unter Windows; Lambdas erben die Prüfung oben nicht).</summary>
+        [SupportedOSPlatform("windows")]
+        async Task ImportLegacyCoreAsync()
+        {
             if (Resilienz.Settings.ReadOnly || !_rt.Store.Place.CanSave)
             {
                 Notify(L.T("Hier lässt sich nichts übernehmen: Der Einstellungsort ist nicht beschreibbar."), error: true);
