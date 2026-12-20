@@ -113,7 +113,7 @@ namespace Aitri.Views
                 if (backup != null) effects.AddRange(await BindConnectedAsync(backup, j));
                 SavedEffects = effects;
                 if (backup != null && j is BackupJobDefinition b && b.HasEncrypted
-                    && (newSecret || b.Targets.Any(t => t.Store == TargetStore.Encrypted && !b.IsConfirmed(t) && (!Stored(t) || Moved(t)))))
+                    && (newSecret || b.Targets.Any(t => t.Store == TargetStore.Encrypted && !b.IsConfirmed(t) && (!Stored(t) || Moved(t) || WasConfirmed(b, t)))))
                     await new EmergencySheetDialog(backup, _host, j.Id, newSecret ? password : null).ShowDialog<bool>(this);
                 Close(j);
             }
@@ -125,6 +125,13 @@ namespace Aitri.Views
                 UpdateSecretButtons();
             }
         }
+
+        /// <summary>War das Ziel im gespeicherten Stand bestätigt (und ist es jetzt nicht mehr, z. B. weil eine Quelle auf einer Netzfreigabe die
+        /// Befehle des Blatts ändert – dann gleich das Blatt anbieten, Review 0.8.1 I-1)?</summary>
+        /// Nur bei gleichem Kennwortstand: einen Kennwortwechsel anderswo führt dessen eigener Weg zum Blatt.
+        bool WasConfirmed(BackupJobDefinition saved, JobTarget t) => _original is BackupJobDefinition o
+            && string.Equals(o.SecretStamp, saved.SecretStamp, StringComparison.Ordinal)
+            && o.Targets.FirstOrDefault(x => string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase) && x.Store == t.Store) is { } ot && o.IsConfirmed(ot);
 
         /// <summary>Ort oder Konto eines gespeicherten verschlüsselten Ziels geändert?</summary>
         bool Moved(JobTarget t)

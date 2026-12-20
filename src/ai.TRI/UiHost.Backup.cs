@@ -535,11 +535,30 @@ namespace Aitri
                         string id = ResticRepo.Open(bt, pw!, p);
                         if (!string.Equals(id, b.RepoId, StringComparison.OrdinalIgnoreCase))
                             throw new InvalidOperationException(L.T("Am Ort des Ziels liegt nicht mehr die gemerkte Sicherung."));
-                        return new RepoTags(b.Tag, ResticRepo.DefaultTag(core), ResticRepo.Tags(bt, pw!, p));
+                        return new RepoTags(b.Tag, ResticRepo.DefaultTag(core), ResticRepo.Tags(bt, pw!, p), OtherTags(job.Id, b.RepoId));
                     }
                     catch (ResticException e) { throw Problem(e, ct); }
                 }
             }, ct);
+
+            /// <summary>Marken, unter denen andere Jobs dieses Einstellungsorts in die Sicherung <paramref name="repoId"/> sichern (Marke → Job; Review 0.8.1 M3).
+            /// Nicht lesbare Jobs oder Bindungen zählen nicht.</summary>
+            Dictionary<string, string> OtherTags(Guid jobId, string repoId)
+            {
+                var others = new Dictionary<string, string>(StringComparer.Ordinal);
+                IReadOnlyList<JobDefinition> all;
+                try { all = jobs.All(); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return others; }
+                foreach (BackupJobDefinition o in all.OfType<BackupJobDefinition>().Where(x => x.Id != jobId))
+                    foreach (JobTarget t in o.Targets.Where(x => x.Store == TargetStore.Encrypted))
+                    {
+                        RepoBinding? ob;
+                        try { ob = ResticRepo.ReadBinding(o.Id.ToString(@"N"), t.Id); }
+                        catch (Exception e) when (e is BindingDamagedException or IOException or UnauthorizedAccessException) { continue; }
+                        if (ob != null && string.Equals(ob.RepoId, repoId, StringComparison.OrdinalIgnoreCase) && !others.ContainsKey(ob.Tag)) others[ob.Tag] = o.Name;
+                    }
+                return others;
+            }
 
             public Task RetagAsync(Guid jobId, string targetId, string tag) => Task.Run(() =>
             {

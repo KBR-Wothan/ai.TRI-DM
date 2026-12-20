@@ -273,7 +273,7 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>Wo eine Quelle nach dem Wiederherstellen unter <paramref name="dir"/> liegt: das Laufwerk bzw. die Freigabe als erster Ordner
-        /// ("&lt;dir&gt;\C\Daten\Docs", "&lt;dir&gt;\server\freigabe\Docs"); <see cref="SourceVolumes.RestoredPath"/>.</summary>
+        /// ("&lt;dir&gt;\C\Daten\Docs", "&lt;dir&gt;\server\share\Docs"); <see cref="SourceVolumes.RestoredPath"/>.</summary>
         public static string RestoredPath(string dir, string sourcePath) => SourceVolumes.RestoredPath(dir, sourcePath);
 
         /// <summary>

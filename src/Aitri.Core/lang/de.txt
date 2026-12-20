@@ -5261,4 +5261,8 @@
 5448	Am Ziel „{0}“ liegt eine verschlüsselte Sicherung, die dieser Job noch nicht wiedererkannt hat; sie öffnet nur mit dem bisherigen Kennwort. Bitte erst im Fenster „Daten sichern“ einen Lauf von Hand starten (er verbindet die Sicherung) oder das Ziel aus dem Job entfernen und dann das Kennwort ändern. Es wurde nichts geändert.
 5449	Der gewählte Stand enthält nichts von den Quellen dieses Jobs – es wurde nichts wiederhergestellt. Vielleicht wurden die Quellen nach diesem Stand geändert.
 5450	Auf einem Laufwerk dieses Rechners ist kein Platz mehr frei (z. B. für den Zwischenspeicher von restic oder den lokalen Stand); am Ziel ist genug Platz. Bitte auf dem Systemlaufwerk Platz schaffen und erneut sichern.
+5451	{0} (gehört zum Job „{1}“)
+5452	Unter dieser Marke sichert schon der Job „{0}“. Beide Jobs setzten dann dieselben Stände fort, und „restore latest“ auf dem Notfallblatt holte den neuesten Stand eines der beiden. Nur wählen, wenn dieser Job den anderen ablöst.
+5453	Die Marke lässt sich gerade nicht ändern: {0}
+5454	Quellen: Mit einer Quelle auf einer Netzfreigabe ändern sich die Befehle des Notfallblatts von {0} – das Notfallblatt neu speichern und bestätigen; bis dahin läuft das verschlüsselte Ziel nicht.
 6000	Ein Dateiname darf keines der folgenden Zeichen enthalten:\n{0}

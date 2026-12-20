@@ -424,6 +424,7 @@ namespace Aitri.Resilienz.Tests
             for (int i = 0; i < 2; i++)
             {
                 Assert.False(st.IsConfirmed(st.Targets[i]));
+                Assert.Single(ResticRunner.ReadOldKeys(OldKeyFile(j, i)));   // Review 0.8.1 M4: der alte Schlüssel ist trotzdem vermerkt
                 AssertOpens(Bt(st, i), Pw);
                 AssertOpens(Bt(st, i), NewPw);
             }

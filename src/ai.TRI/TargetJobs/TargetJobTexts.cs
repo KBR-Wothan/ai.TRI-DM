@@ -121,6 +121,15 @@ namespace Aitri.Views
                     : L.T("Name: am Ziel ändert sich nichts."));
             if (!Same(b.Sources.Select(s => s.Path + "|" + s.Name), a.Sources.Select(s => s.Path + "|" + s.Name)))
                 list.Add(L.T("Quellen: gilt ab dem nächsten Lauf. Eine entfernte Quelle bleibt am Ziel in „aktuell“ bzw. in den älteren Ständen."));
+            // Quellen auf einer Netzfreigabe ändern die Befehle des Notfallblatts (eigener Befehl je Laufwerk und Freigabe): das Blatt der
+            // verschlüsselten Ziele an gleichem Ort ist dann wieder zu bestätigen (Review 0.8.1 I-1)
+            List<string> sheets = a.Targets.Where(t => t.Store == TargetStore.Encrypted && b.Targets.FirstOrDefault(x =>
+                    string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase) && x.Store == t.Store) is { } o && SamePlace(o, t)
+                    && !string.Equals(b.Fingerprint(o), FingerprintWithStamp(a, t, b.SecretStamp), StringComparison.Ordinal))
+                .Select(TargetJob.DisplayName).ToList();
+            if (sheets.Count > 0)
+                list.Add(L.F("Quellen: Mit einer Quelle auf einer Netzfreigabe ändern sich die Befehle des Notfallblatts von {0} – das Notfallblatt neu speichern und bestätigen; bis dahin läuft das verschlüsselte Ziel nicht.",
+                    string.Join(", ", sheets.Select(n => "„" + n + "“"))));
             if (!Same(b.Excludes, a.Excludes) || b.ExcludeJunk != a.ExcludeJunk || b.DownloadOnline != a.DownloadOnline)
                 list.Add(L.T("Ausschlüsse, Ballast, Online-Dateien: gilt ab dem nächsten Lauf; schon Gesichertes bleibt."));
             foreach (JobTarget t in a.Targets)
@@ -144,6 +153,17 @@ namespace Aitri.Views
             if (b.Schedule != a.Schedule || b.RunOnAppStart != a.RunOnAppStart || b.RunOnDriveArrival != a.RunOnDriveArrival || b.Hash != a.Hash)
                 list.Add(L.T("Zeitplan, Anstecken, Prüfsumme: gilt ab dem nächsten Lauf."));
             return list;
+        }
+
+        static bool SamePlace(JobTarget o, JobTarget t) => o.Kind == t.Kind && string.Equals(o.Remote, t.Remote, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(o.Path, t.Path, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Fingerabdruck des Entwurfs mit dem Kennwortstand des gespeicherten Jobs: nur Änderungen der Quellen zählen.</summary>
+        static string FingerprintWithStamp(BackupJobDefinition a, JobTarget t, string stamp)
+        {
+            BackupJobDefinition c = a.Clone();
+            c.SecretStamp = stamp;
+            return c.Fingerprint(c.Targets.First(x => string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase)));
         }
 
         static bool Same(IEnumerable<string> x, IEnumerable<string> y) =>

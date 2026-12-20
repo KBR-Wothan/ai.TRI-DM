@@ -100,7 +100,7 @@ Stand 8 macht daraus den Bereich **Resilienz › Daten sichern** und löst den A
 | Änderung | Wirkung |
 |---|---|
 | Name | nichts am Ziel; Notfallblatt bleibt bestätigt, das Fenster bietet „Notfallblatt neu erzeugen“ an |
-| Quelle hinzu/entfernt | ab dem nächsten Lauf; eine entfernte Quelle bleibt am Ziel in `aktuell` bzw. in den alten Ständen |
+| Quelle hinzu/entfernt | ab dem nächsten Lauf; eine entfernte Quelle bleibt am Ziel in `aktuell` bzw. in den alten Ständen. Ab 0.8.1: ändert sich dabei die Menge der Laufwerke und Freigaben eines Jobs mit einer Quelle auf einer Netzfreigabe (eine Freigabe kommt dazu oder geht, ein Laufwerk neben einer Freigabe), ist das Notfallblatt der verschlüsselten Ziele unbestätigt – der Dialog sagt es und bietet nach dem Speichern das Blatt an; bis zur Bestätigung läuft das Ziel nicht |
 | Ausschlüsse, Ballast, Online-Dateien | ab dem nächsten Lauf; schon Gesichertes bleibt |
 | Ort eines Zeitreise-Ziels | neuer Ordner, neue Bindung; die bisherige Sicherung bleibt am alten Ort |
 | Ort/Konto eines verschlüsselten Ziels | nur, wenn dort dasselbe Repository liegt; danach Notfallblatt neu bestätigen |

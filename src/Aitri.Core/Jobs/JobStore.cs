@@ -504,11 +504,6 @@ namespace Aitri
 
         static string Ren() => @".aitri-ren-" + Guid.NewGuid().ToString("N").Substring(0, 8);
 
-        /// <summary>
-        /// Liest eine Job-Datei. Ohne gültige Kennung („Id“ fehlt, ist leer, keine GUID oder lauter Nullen) ist sie beschädigt (Minor 3:
-        /// sonst bekäme der Job bei jedem Lesen eine neue – Zustimmung und Vorautorisierung griffen nie, Speichern scheiterte):
-        /// <see cref="JsonException"/> mit übersetztem Grund.
-        /// </summary>
         /// <summary>Unter der Sperre: der gespeicherte Job unter <paramref name="name"/> (Name = Dateiname); null, wenn es die Datei nicht gibt oder sie
         /// sich nicht laden lässt.</summary>
         JobDefinition? ReadStored(string name)
@@ -528,6 +523,11 @@ namespace Aitri
             }
         }
 
+        /// <summary>
+        /// Liest eine Job-Datei. Ohne gültige Kennung („Id“ fehlt, ist leer, keine GUID oder lauter Nullen) ist sie beschädigt (Minor 3:
+        /// sonst bekäme der Job bei jedem Lesen eine neue – Zustimmung und Vorautorisierung griffen nie, Speichern scheiterte):
+        /// <see cref="JsonException"/> mit übersetztem Grund.
+        /// </summary>
         static JobDefinition Read(string file)
         {
             string text = File.ReadAllText(file, Encoding.UTF8);

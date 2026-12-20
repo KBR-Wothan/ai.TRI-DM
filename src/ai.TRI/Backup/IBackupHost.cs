@@ -25,9 +25,10 @@ namespace Aitri.Views
 
     /// <summary>
     /// Die Marken einer verbundenen Sicherung (für „Marke der Stände …“, Schlussprüfung B-M10): <see cref="Current"/> die gemerkte, unter der dieser
-    /// Job sichert, <see cref="Own"/> die eigene Marke des Jobs, <see cref="Tags"/> die Marken der Stände dort (leer = noch keine Stände).
+    /// Job sichert, <see cref="Own"/> die eigene Marke des Jobs, <see cref="Tags"/> die Marken der Stände dort (leer = noch keine Stände),
+    /// <see cref="Others"/> Marken, unter denen ein anderer Job dieses Einstellungsorts in dieselbe Sicherung sichert (Marke → Name des Jobs).
     /// </summary>
-    public sealed record RepoTags(string Current, string Own, IReadOnlyList<string> Tags);
+    public sealed record RepoTags(string Current, string Own, IReadOnlyList<string> Tags, IReadOnlyDictionary<string, string>? Others = null);
 
     /// <summary>Ein Ziel, an dem der Schlüssel eines eingegebenen Kennworts als „alter Schlüssel“ vermerkt ist (nach einem Kennwortwechsel).</summary>
     public sealed record OldKeyHit(string TargetId, string TargetName, string KeyId);

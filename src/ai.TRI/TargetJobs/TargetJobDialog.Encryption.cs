@@ -251,6 +251,16 @@ namespace Aitri.Views
             if (_host.Backup is not { } backup || _original is not BackupJobDefinition o || _saving || i < 0 || i >= _draft.Targets.Count) return;
             JobTarget t = _draft.Targets[i];
             if (t.Store != TargetStore.Encrypted || !Stored(t) || Moved(t)) return;
+            // wie beim Kennwortwechsel: nicht, während der Job oder eine Sicherung läuft – der Lauf schriebe sonst die Zahl der Stände der alten
+            // Marke zurück (Review 0.8.1 M1)
+            string? blocker;
+            try { blocker = await backup.PasswordChangeBlockerAsync(o); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { blocker = e.Message; }
+            if (blocker != null)
+            {
+                ShowError(L.F("Die Marke lässt sich gerade nicht ändern: {0}", blocker));
+                return;
+            }
             if (BeginWork() is not { } cts) return;
             ShowError(null);
             RepoTags tags;

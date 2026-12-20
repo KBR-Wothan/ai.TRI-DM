@@ -189,7 +189,7 @@ namespace Aitri.Core.Tests
             j.Sources.Add(new JobSource { Path = @"E:\Neu", Name = "Neu" });
             Assert.Empty(j.Unconfirmed());
 
-            j.Sources.Add(new JobSource { Path = @"\\nas\daten", Name = "NAS" });
+            j.Sources.Add(new JobSource { Path = @"\\cloud\remote", Name = "NAS" });
             Assert.False(j.IsConfirmed(local));
             Assert.False(j.IsConfirmed(cloud));
             Assert.True(j.IsConfirmed(j.Targets[0]));   // Zeitreise braucht keine Bestätigung

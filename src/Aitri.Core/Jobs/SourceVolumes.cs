@@ -7,9 +7,9 @@ namespace Aitri
 {
     /// <summary>
     /// Ein Laufwerk bzw. eine Netzfreigabe, wie restic einen Windows-Pfad in einem Stand führt (<see cref="SourceVolumes.Locate"/>):
-    /// <see cref="Subtree"/> der oberste Eintrag des Stands ("/C" bzw. "/\\server\freigabe"), <see cref="Folder"/> der Ordner dafür unter dem
-    /// Zielordner des Wiederherstellens ("C" bzw. "server\freigabe"), <see cref="Rel"/> der Pfad darin ("/Daten/Docs", "" für die Wurzel) und
-    /// <see cref="Shown"/> die Anzeige ("C:" bzw. "\\server\freigabe").
+    /// <see cref="Subtree"/> der oberste Eintrag des Stands ("/C" bzw. "/\\server\share"), <see cref="Folder"/> der Ordner dafür unter dem
+    /// Zielordner des Wiederherstellens ("C" bzw. "server\share"), <see cref="Rel"/> der Pfad darin ("/Daten/Docs", "" für die Wurzel) und
+    /// <see cref="Shown"/> die Anzeige ("C:" bzw. "\\server\share").
     /// </summary>
     public sealed record SourceVolume(string Subtree, string Folder, string Rel, string Shown)
     {
@@ -22,6 +22,8 @@ namespace Aitri
     /// Dialog „Wiederherstellen“ und den Fingerabdruck des Notfallblatts (<see cref="BackupJobDefinition.Fingerprint"/>). Reine Textarbeit, ohne
     /// Dateizugriff; hier im Kern, damit Dialog und Job ohne den Sicherungskern auskommen. So in den Ständen von restic gesehen ("restic ls"),
     /// auch für einen Netzpfad.
+    /// <para>Eine Windows-Regel: sie löst Pfade mit <see cref="Path.GetFullPath(string)"/> des laufenden Systems auf. Unter macOS ist ein
+    /// Windows-Pfad dort relativ – eine Portierung muss die Regel rein textuell fassen oder den Fingerabdruck dort nicht auswerten (Review 0.8.1 M6).</para>
     /// </summary>
     public static class SourceVolumes
     {
@@ -63,7 +65,7 @@ namespace Aitri
         }
 
         /// <summary>Wo eine Quelle nach dem Wiederherstellen unter <paramref name="dir"/> liegt: das Laufwerk bzw. die Freigabe als erster Ordner
-        /// ("&lt;dir&gt;\C\Daten\Docs", "&lt;dir&gt;\server\freigabe\Docs"). <paramref name="dir"/> muss ein vollständiger Pfad sein.</summary>
+        /// ("&lt;dir&gt;\C\Daten\Docs", "&lt;dir&gt;\server\share\Docs"). <paramref name="dir"/> muss ein vollständiger Pfad sein.</summary>
         public static string RestoredPath(string dir, string sourcePath)
         {
             ArgumentNullException.ThrowIfNull(dir);

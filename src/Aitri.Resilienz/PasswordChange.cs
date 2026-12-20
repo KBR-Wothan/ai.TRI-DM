@@ -237,7 +237,13 @@ namespace Aitri.Resilienz
                 // Review T8 M2: ob das neue oder das bisherige Kennwort abgelegt ist, ist unbekannt – dann nichts zurücknehmen: die neuen Schlüssel
                 // bleiben (beide Kennwörter öffnen jedes Ziel) und der neue Kennwortstand auch (das bisherige Blatt gilt weiter, ist aber
                 // unbestätigt). Das ist der sichere Fehlerzustand; ein Rückbau ließe sonst womöglich ein Kennwort abgelegt, das nichts mehr öffnet.
-                if (e is SecretUnknownException) throw new InvalidOperationException(e.Message + droppedNote, e);
+                if (e is SecretUnknownException)
+                {
+                    // die alten Schlüssel trotzdem vermerken (Review 0.8.1 M4): ist das neue abgelegt, entfernt sonst kein Lauf den alten Schlüssel; ist
+                    // das bisherige abgelegt, nimmt „Kennwort eingeben …“ (früheres Kennwort, „Trotzdem“) den Vermerk wieder heraus
+                    foreach (Step s in added) NoteOldKey(core.Id, s.Target.Id, s.OldKey);
+                    throw new InvalidOperationException(e.Message + droppedNote, e);
+                }
                 // neue Schlüssel zurücknehmen, bisherigen Kennwortstand zurückschreiben; was davon nicht gelingt, sagt der Zusatz
                 string extra = Rollback(core.Id, attempted, oldPw) + (stamped ? RestoreStamp(store, j.Id, oldStamp, newStamp) : "");
                 bool cancel = e is OperationCanceledException || e is ResticException { Problem: ResticProblem.Cancelled };
@@ -347,10 +353,10 @@ namespace Aitri.Resilienz
             p.Text = L.F("Prüfe das Ziel „{0}“ …", Shown(t));
             RepoPlace place;
             string message;
+            // rclone (Cloud-Ziel) lässt sich nicht starten, z. B. vom Virenschutz blockiert: wie nicht erreichbar (Review 0.8.1 M2)
             try { place = ResticRepo.Probe(t, p, out message); }
-            catch (ResticException e)
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
             {
-                if (e.Problem == ResticProblem.Cancelled) throw new OperationCanceledException();
                 throw new InvalidOperationException(L.F("Das Ziel „{0}“ ist nicht erreichbar oder das Kennwort passt nicht, nichts wurde geändert: {1}", Shown(t), e.Message), e);
             }
             Check(p);

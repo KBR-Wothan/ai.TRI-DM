@@ -564,19 +564,29 @@ namespace Aitri.Tests
         public void Tag_ChangedLater_TargetUnconfirmed_SheetOffered()
         {
             BackupJobDefinition j = SaveEncrypted(confirmed: true);
-            Backup.TagsOfRepo = new RepoTags("aitri-0011223344556677", "aitri-0011223344556677", ["aitri-0011223344556677", "csam-8899aabbccddeeff"]);
+            Backup.TagsOfRepo = new RepoTags("aitri-0011223344556677", "aitri-0011223344556677", ["aitri-0011223344556677", "csam-8899aabbccddeeff"],
+                new Dictionary<string, string> { ["csam-8899aabbccddeeff"] = "Anderer Job" });
             TargetJobDialog d = Dialog(_host.LoadBackup("Tresor"));
             Assert.True(d.Options.Tag.IsVisible);
             Assert.False(d.Options.Tag.IsEnabled);   // kein Ziel gewählt
             d.Parts.Targets.SelectedIndex = 0;
             Pump.Until(() => d.Options.Tag.IsEnabled);
+            // Review 0.8.1 M1: läuft gerade eine Sicherung, nicht – mit Grund, ohne die Marken zu lesen
+            Backup.Blocker = "Gerade läuft eine Sicherung.";
+            Click(d.Options.Tag);
+            Pump.Until(() => (d.Parts.Error.Text ?? "").Contains("Gerade läuft eine Sicherung."));
+            Assert.DoesNotContain(Backup.Calls, x => x.StartsWith("tags:", StringComparison.Ordinal));
+            Backup.Blocker = null;
             Click(d.Options.Tag);
             TagChoiceDialog c = Owned<TagChoiceDialog>(d);
             Assert.Equal(0, c.Parts.Tags.SelectedIndex);
             Assert.Contains("eigene Marke", c.Parts.Tags.Items[0] as string);
             Assert.False(c.Parts.Ok.IsEnabled);   // unverändert
+            Assert.Contains("gehört zum Job „Anderer Job“", c.Parts.Tags.Items[1] as string);
+            Assert.Equal("", c.Parts.Warning.Text ?? "");
             c.Parts.Tags.SelectedIndex = 1;
             Pump.Until(() => c.Parts.Ok.IsEnabled);
+            Assert.Contains("„Anderer Job“", c.Parts.Warning.Text);   // Review 0.8.1 M3: die Marke eines anderen Jobs mit Warnung
             Click(c.Parts.Ok);
             EmergencySheetDialog sheet = Owned<EmergencySheetDialog>(d);
             Assert.Contains("retag:" + j.Targets[0].Id + ":csam-8899aabbccddeeff", Backup.Calls);
@@ -597,6 +607,41 @@ namespace Aitri.Tests
             Pump.Until(() => !d.Options.Tag.IsEnabled);
             Assert.Contains("gespeichert", ToolTip.GetTip(d.Options.Tag) as string);
             d.Close();
+        }
+
+        /// <summary>
+        /// 0.8.1 (Review I-1): Kommt eine Quelle auf einer Netzfreigabe dazu, sagt der Dialog vor dem Speichern, dass das Notfallblatt des
+        /// verschlüsselten Ziels neu zu bestätigen ist (bis dahin läuft es nicht); ein weiteres Laufwerk ändert die Befehle nicht – kein Satz.
+        /// </summary>
+        [AvaloniaFact]
+        public void Effects_ShareSourceAdded_SaysSheetUnconfirmed_DriveSourceNot()
+        {
+            SaveEncrypted(confirmed: true);
+            const string sentence = "Mit einer Quelle auf einer Netzfreigabe ändern sich die Befehle des Notfallblatts";
+
+            TargetJobDialog d = Dialog(_host.LoadBackup("Tresor"));
+            _host.Folders.Enqueue(Path.Combine(_host.Root, "Weitere"));
+            Click(Find(d, "_Quelle hinzufügen …"));
+            Pump.Until(() => d.Draft.Sources.Count == 2);
+            Assert.Contains("Quellen: gilt ab dem nächsten Lauf", d.Options.Effects.Text);
+            Assert.DoesNotContain(sentence, d.Options.Effects.Text);
+            d.Close();
+
+            d = Dialog(_host.LoadBackup("Tresor"));
+            _host.Folders.Enqueue(@"\\server\share\Fotos");
+            Click(Find(d, "_Quelle hinzufügen …"));
+            Pump.Until(() => d.Draft.Sources.Count == 2);
+            Assert.Contains(sentence, d.Options.Effects.Text);
+            Assert.Contains("„Geheim“", d.Options.Effects.Text);
+            // gespeichert: das Blatt ist unbestätigt und wird gleich angeboten
+            Click(d.Parts.Save);
+            EmergencySheetDialog sheet = Owned<EmergencySheetDialog>(d);
+            BackupJobDefinition saved = _host.LoadBackup("Tresor");
+            Assert.False(saved.IsConfirmed(saved.Targets[0]));
+            Assert.Contains(d.SavedEffects, e => e.Contains(sentence));
+            Pump.Until(() => sheet.Ready);
+            Click(sheet.Parts.Cancel);
+            Pump.Until(() => !d.IsVisible);
         }
 
         /// <summary>
@@ -1326,9 +1371,19 @@ namespace Aitri.Tests
             Assert.False((await host.ConnectAsync(a, Pw, ct)).WrongPassword);
 
             string own = "aitri-" + job.Id.ToString("N")[..16];
+            // Review 0.8.1 M3: ein zweiter Job sichert in dieselbe Sicherung – seine Marke wird genannt
+            var second = new BackupJobDefinition
+            {
+                Name = "Zweiter", SecretStamp = "0123456789abcdef",
+                Sources = [new JobSource { Path = Folder("quelle3"), Name = "quelle3" }], Targets = [Encrypted("A2", a.Path)],
+            };
+            store.Save(second, null);
+            await host.BindAsync(second.Id, second.Targets[0].Id, idA, "csam-ffeeddccbbaa9988");
             RepoTags tags = await host.TagsAsync(job, a, ct);
             Assert.Equal((own, own), (tags.Current, tags.Own));
             Assert.Empty(tags.Tags);
+            Assert.Equal("Zweiter", tags.Others!["csam-ffeeddccbbaa9988"]);
+            Assert.False(tags.Others.ContainsKey(own));
             string state = Resilienz.BackupPaths.TargetState(job.Id.ToString("N"), a.Id);
             File.WriteAllText(Path.Combine(state, "staende.txt"), "#CSAM-STAENDE 1\nanzahl=7\nletzter=\n");
             await host.RetagAsync(job.Id, a.Id, "csam-0011223344556677");

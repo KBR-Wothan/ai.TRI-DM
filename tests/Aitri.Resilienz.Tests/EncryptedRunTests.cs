@@ -259,6 +259,13 @@ namespace Aitri.Resilienz.Tests
             }
             Assert.Empty(CallLines());
             Assert.True(TargetEmpty());
+
+            // Review 0.8.1 M5: inzwischen auch umbenannt – gefunden über die Id, ebenfalls abgelehnt
+            var renamed = (BackupJobDefinition)store.Get(JobName)!;
+            renamed.Name = JobName + " neu";
+            store.Save(renamed, JobName);
+            Assert.Equal(TargetOutcome.NotConfirmed, Tresor(Run(stale, RunReason.Schedule)).Outcome);
+            Assert.Empty(CallLines());
         }
 
         [Fact]

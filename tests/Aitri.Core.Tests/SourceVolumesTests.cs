@@ -43,7 +43,7 @@ namespace Aitri.Core.Tests
         [Fact]
         public void Of_SourceOrder_OncePerVolume_InvalidSkipped()
         {
-            var v = SourceVolumes.Of([@"D:\b", @"\\Server\Share\x", "", null, @"d:\a", @"\\server\share\y", @"\\nur", @"C:\c"]);
+            var v = SourceVolumes.Of([@"D:\b", @"\\Server\Share\x", "", null, @"d:\a", @"\\server\share\y", @"\\server", @"C:\c"]);
             Assert.Equal(new[] { "/D", @"/\\Server\Share", "/C" }, v.Select(x => x.Subtree).ToArray());
             Assert.Empty(SourceVolumes.Of(null));
         }

@@ -205,7 +205,9 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 - **Marke der Stände später ändern:** Teilen sich mehrere Jobs eine verschlüsselte Sicherung, lässt sich die beim Verbinden gewählte Marke
   im Job-Dialog mit „Marke der Stände …“ ändern (jede Einstellung bleibt änderbar); danach ist das Notfallblatt neu zu bestätigen.
 - **Notfallblatt bleibt aktuell:** Kommt eine Quelle auf einer Netzfreigabe dazu (das Blatt druckt dann je Laufwerk und Freigabe einen
-  eigenen Befehl), ist das Blatt wieder zu bestätigen. Ein unter 0.8.0 bestätigtes Blatt mit Quellen nur auf Laufwerken bleibt bestätigt.
+  eigenen Befehl), ist das Blatt wieder zu bestätigen – der Job-Dialog sagt es beim Speichern. Ein unter 0.8.0 bestätigtes Blatt mit Quellen
+  nur auf Laufwerken bleibt bestätigt; hatte ein Job schon unter 0.8.0 eine Quelle auf einer Netzfreigabe, ist sein Notfallblatt nach dem
+  Update einmal neu zu bestätigen (bis dahin läuft das verschlüsselte Ziel nicht).
   Ist die gemerkte Verbindung eines Ziels beschädigt, sagt das Blatt, dass die Marke abweichen kann.
 - **Kennwort:** Ein Kennwortwechsel lehnt ab, wenn an einem Ziel ohne gemerkte Verbindung schon eine Sicherung liegt (sie öffnete sonst nur
   mit dem alten Kennwort). Ein Lauf mit veralteter Job-Kopie läuft nach einem Kennwortwechsel nicht mehr. Lässt sich nach „Trotzdem

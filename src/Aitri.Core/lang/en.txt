@@ -4539,4 +4539,8 @@
 5448	At the target “{0}” there is an encrypted backup that this job has not recognised yet; it only opens with the previous password. Please first start a run by hand in the “Back up data” window (it connects the backup) or remove the target from the job, and then change the password. Nothing was changed.
 5449	The chosen snapshot contains nothing from this job's sources – nothing was restored. Perhaps the sources were changed after this snapshot.
 5450	There is no free space left on a drive of this computer (e.g. for restic's cache or the local state); the target has enough space. Please free up space on the system drive and back up again.
+5451	{0} (belongs to the job “{1}”)
+5452	The job “{0}” already backs up under this tag. Both jobs would then continue the same snapshots, and “restore latest” on the emergency sheet would fetch the newest snapshot of either of them. Only choose it if this job replaces the other one.
+5453	The tag cannot be changed right now: {0}
+5454	Sources: with a source on a network share, the commands of the emergency sheet of {0} change – save and confirm the emergency sheet again; until then the encrypted target does not run.
 6000	A file name can't contain any of the following characters:\n{0}

@@ -447,7 +447,8 @@ namespace Aitri.Resilienz
         {
             try
             {
-                return _store.Get(j.Name) is BackupJobDefinition s && s.Id == j.Id
+                // über die Id, nicht den Namen: auch ein inzwischen umbenannter Job wird gefunden (Review 0.8.1 M5)
+                return _store.All().OfType<BackupJobDefinition>().FirstOrDefault(x => x.Id == j.Id) is { } s
                     && !string.Equals(s.SecretStamp ?? "", j.SecretStamp ?? "", StringComparison.Ordinal);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

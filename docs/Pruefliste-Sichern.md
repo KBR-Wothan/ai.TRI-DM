@@ -55,6 +55,8 @@ USB-Sticks (einer davon klein, z. B. 1 GB) und ein zweiter Windows-Benutzer auf 
 - [ ] (0.8.1) Ein bestätigtes Blatt eines Jobs mit Quellen nur auf Laufwerken: eine Quelle auf einer **Netzfreigabe** dazunehmen und
       speichern → das Notfallblatt ist wieder unbestätigt (die Befehle ändern sich), kein Lauf bis zur Bestätigung. Nur ein weiteres Laufwerk
       dazunehmen → das Blatt bleibt bestätigt. Ein unter 0.8.0 bestätigtes Blatt (Quellen nur auf Laufwerken) bleibt nach dem Update bestätigt.
+      Ein unter 0.8.0 bestätigtes Blatt eines Jobs, der schon damals eine Quelle auf einer Netzfreigabe hatte → nach dem Update einmal
+      unbestätigt. Beim Speichern mit neuer Freigabe-Quelle sagt der Job-Dialog, dass das Blatt neu zu bestätigen ist, und bietet es an.
 - [ ] (0.8.1) `repo.txt` im Zustandsordner eines Ziels durch Text ersetzen (beschädigte Verbindung), Notfallblatt erzeugen → beim Ziel ein
       Hinweis, dass die Marke abweichen kann, mit dem Weg über „snapshots“ ohne „--tag“.
 

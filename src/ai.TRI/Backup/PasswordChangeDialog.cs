@@ -92,7 +92,8 @@ namespace Aitri.Views
             string? done = null;
             try { done = await _backup.ChangePasswordAsync(_job.Id, pw, progress, cts.Token); }
             catch (OperationCanceledException) { _message.Text = L.T("Abgebrochen – das bisherige Kennwort gilt weiter."); }
-            catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException
+                or System.ComponentModel.Win32Exception)
             {
                 _message.Text = e.Message + " " + L.T("Das bisherige Kennwort gilt weiter.");
             }
