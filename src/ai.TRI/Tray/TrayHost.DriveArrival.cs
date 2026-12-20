@@ -41,29 +41,44 @@ namespace Aitri
         internal int ArrivalChecks => Volatile.Read(ref _arrivalChecks);
         int _arrivalChecks;
 
-        /// <summary>Laufwerksmeldungen an, Takt der Wiederholungen (beim Start).</summary>
+        /// <summary>
+        /// Laufwerksmeldungen an, Takt der Wiederholungen (beim Start). Der Beobachter startet im Hintergrund: Start und Stop warten auf seinen
+        /// Thread (bis 5 s) und gehören nicht auf den UI-Thread (Review T13); Stop folgt immer erst nach dem Start.
+        /// </summary>
         void StartArrivals(CancellationToken ct)
         {
             _volumes.Arrived += OnVolumeArrived;
-            try
+            _volumesStarted = Task.Run(() =>
             {
-                _volumes.Start();
-            }
-            catch (Exception e)
-            {
-                // bewusst jede Ausnahme: ohne Laufwerksmeldungen laufen Zeitplan und Kanal weiter
-                Trace.TraceError(@"TrayHost: volumes " + e.GetType().Name);
-            }
+                try
+                {
+                    _volumes.Start();
+                }
+                catch (Exception e)
+                {
+                    // bewusst jede Ausnahme: ohne Laufwerksmeldungen laufen Zeitplan und Kanal weiter
+                    Trace.TraceError(@"TrayHost: volumes " + e.GetType().Name);
+                }
+            }, CancellationToken.None);
             Observe(Task.Run(() => RetryLoopAsync(ct), ct));
         }
 
-        /// <summary>Laufwerksmeldungen aus (einmal; beim Beenden zuerst).</summary>
+        /// <summary>Laufwerksmeldungen aus (einmal; beim Beenden zuerst): sofort abgemeldet, der Beobachter hält im Hintergrund an.</summary>
         void StopArrivals()
         {
             if (Interlocked.Exchange(ref _arrivalsStopped, 1) != 0) return;
             _volumes.Arrived -= OnVolumeArrived;
-            _volumes.Stop();
+            VolumesStopped = _volumesStarted.ContinueWith(_ =>
+            {
+                try { _volumes.Stop(); }
+                catch (Exception e) { Trace.TraceError(@"TrayHost: volumes stop " + e.GetType().Name); }
+            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
+
+        Task _volumesStarted = Task.CompletedTask;
+
+        /// <summary>Für Tests: endet, sobald der Beobachter der Laufwerke angehalten ist.</summary>
+        internal Task VolumesStopped { get; private set; } = Task.CompletedTask;
 
         /// <summary>Ein Laufwerk erschien (Thread des Beobachters): entprellen, dann im Hintergrund prüfen.</summary>
         void OnVolumeArrived(string root)
@@ -131,10 +146,10 @@ namespace Aitri
                 Interlocked.Increment(ref _arrivalChecks);
                 try { RetryOnce(ct); }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-                catch (Exception e) when (e is not OperationCanceledException)
+                catch (Exception e)
                 {
                     // jede unerwartete Ausnahme nur für diesen Takt: die Schleife (und mit ihr alle vorgemerkten Läufe der Sitzung) läuft weiter
-                    // (Schlussprüfung B-M4)
+                    // (Schlussprüfung B-M4) – auch ein Abbruch, der nicht vom eigenen Token kommt (z. B. eine Zeitgrenze im Inneren; Nachprüfung)
                     Trace.TraceWarning(@"TrayHost: retry " + e.GetType().Name + @": " + e.Message);
                 }
                 finally { Interlocked.Decrement(ref _arrivalChecks); }

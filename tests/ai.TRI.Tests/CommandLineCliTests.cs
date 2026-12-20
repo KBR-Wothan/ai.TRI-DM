@@ -400,6 +400,13 @@ namespace Aitri.Tests
             Assert.Equal(21, CommandLineCli.Run("Tresor", [], store, output, new StringWriter(), secrets));
             Assert.Contains("Tresor -> T: " + Resilienz.TargetJobRunner.OutcomeText(TargetOutcome.RepoMismatch), output.ToString());
             Assert.Empty(Directory.GetFileSystemEntries(j.Targets[0].Path));
+
+            // 0.8.1 (Review T14): die Bindung ist in Ordnung, aber die gemerkte Sicherung fehlt am Ziel (leerer Ordner) – ebenfalls 21, nichts angelegt
+            Resilienz.ResticRepo.WriteBinding(j.Id.ToString("N"), j.Targets[0].Id, new Resilienz.RepoBinding { RepoId = new string('a', 64), Tag = "aitri-0011223344556677" });
+            output = new StringWriter();
+            Assert.Equal(21, CommandLineCli.Run("Tresor", [], store, output, new StringWriter(), secrets));
+            Assert.Contains("Tresor -> T: " + Resilienz.TargetJobRunner.OutcomeText(TargetOutcome.RepoMismatch), output.ToString());
+            Assert.Empty(Directory.GetFileSystemEntries(j.Targets[0].Path));
         }
 
         // restic fehlt und ein verschlüsseltes, bestätigtes Ziel soll laufen: 4 vor jedem Lauf, nichts am Ziel

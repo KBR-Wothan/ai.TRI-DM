@@ -45,9 +45,11 @@ namespace Aitri
             }
             if (!_targetJobWindows.TryGetValue(kind, out TargetJobWindow? w) || !w.IsVisible)
             {
-                var created = new TargetJobWindow(new TargetJobHost(this, jobs, kind));
+                var host = new TargetJobHost(this, jobs, kind);
+                var created = new TargetJobWindow(host);
                 created.Closed += (_, _) =>
                 {
+                    if (OperatingSystem.IsWindows()) host.Dispose();   // die Anmeldung am Host gehört zum Fenster (Review T9 M7)
                     if (_targetJobWindows.TryGetValue(kind, out TargetJobWindow? open) && ReferenceEquals(open, created)) _targetJobWindows.Remove(kind);
                 };
                 _targetJobWindows[kind] = w = created;
@@ -69,9 +71,12 @@ namespace Aitri
         /// diesem Prozess (Warteschlange, E18; von Hand gestartet, also <see cref="RunReason.Manual"/>), Verlauf über den Sicherungskern.
         /// </summary>
         [SupportedOSPlatform("windows")]
-        sealed class TargetJobHost : ITargetJobHost
+        sealed class TargetJobHost : ITargetJobHost, IDisposable
         {
             readonly UiHost _ui;
+            readonly JobHost? _runs;
+            readonly Action<string>? _started;
+            readonly Action<string, RunResult>? _finished;
 
             /// <param name="followRuns">Läufe des Hosts melden (<see cref="RunChanged"/>): für ein Fenster; ein Dialog, der nur Jobs und Ordnerwahl braucht
             /// (Wiederherstellen über den Befehl), meldet sich nicht an – sonst bliebe je Aufruf eine Anmeldung am Host zurück.</param>
@@ -83,9 +88,20 @@ namespace Aitri
                 Backup = kind == TargetJobTexts.Backup && ui._rt.Services.JobSecrets is { } secrets ? new BackupHost(ui, jobs, secrets) : null;
                 if (followRuns && ui._rt.Services.Host is { } host)
                 {
-                    host.Started += name => RunChanged?.Invoke(name);
-                    host.Finished += (name, _) => RunChanged?.Invoke(name);
+                    _runs = host;
+                    _started = name => RunChanged?.Invoke(name);
+                    _finished = (name, _) => RunChanged?.Invoke(name);
+                    host.Started += _started;
+                    host.Finished += _finished;
                 }
+            }
+
+            /// <summary>Vom Host abmelden (beim Schließen des Fensters): ein geschlossenes Fenster bleibt nicht über die Anmeldung erreichbar.</summary>
+            public void Dispose()
+            {
+                if (_runs == null) return;
+                _runs.Started -= _started;
+                _runs.Finished -= _finished;
             }
 
             public string Kind { get; }

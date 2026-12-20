@@ -60,6 +60,14 @@ namespace Aitri.Views
         {
             bool one = _targets.SelectedIndex >= 0 && _targets.SelectedIndex < _draft.Targets.Count;
             _relocate.IsEnabled = _otherStore.IsEnabled = one && !_working;
+            // „Marke der Stände …“: nur ein gespeichertes verschlüsseltes Ziel an seinem gespeicherten Ort (die Marke gehört zur Sicherung dort)
+            JobTarget? t = one ? _draft.Targets[_targets.SelectedIndex] : null;
+            string? why = t == null || t.Store != TargetStore.Encrypted ? L.T("Die Marke der Stände gibt es nur bei verschlüsselten Zielen.")
+                : !Stored(t) ? L.T("Die Marke der Stände lässt sich wählen, sobald das Ziel gespeichert ist und einmal gesichert hat.")
+                : Moved(t) ? L.T("Erst speichern: Der Ort des Ziels ist geändert.")
+                : null;
+            _tag.IsEnabled = why == null && !_working && !_saving;
+            ToolTip.SetTip(_tag, why ?? L.T("Wählt, welche Stände einer verbundenen Sicherung dieser Job fortsetzt (wenn sich mehrere Jobs eine Sicherung teilen)."));
         }
 
         /// <summary>Was das Speichern mit Vorhandenem macht (nur „sichern“, Spec 4.2), aus dem Stand beim Öffnen und den jetzigen Eingaben.</summary>

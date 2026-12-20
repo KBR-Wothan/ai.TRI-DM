@@ -29,13 +29,14 @@ namespace Aitri.Tests
         /// <summary>Wird nach dem Probelauf aufgerufen (z. B. um den Job inzwischen zu ändern).</summary>
         public Action? AfterDry;
 
-        /// <summary><paramref name="kind"/>: „spiegeln“ (Vorgabe) oder „sichern“ – welche Jobs die Fenster zeigen und anlegen.</summary>
-        public FakeTargetJobHost(string kind = "spiegeln")
+        /// <summary><paramref name="kind"/>: „spiegeln“ (Vorgabe) oder „sichern“ – welche Jobs die Fenster zeigen und anlegen. <paramref name="secrets"/>:
+        /// „sichern“ mit Kennwortspeicher (sonst ohne <see cref="Backup"/>, wie eine Fassung ohne geschützten Ort für Kennwörter).</summary>
+        public FakeTargetJobHost(string kind = "spiegeln", bool secrets = true)
         {
             Kind = kind;
             Directory.CreateDirectory(Root);
             Jobs = new JobStore(Root);
-            if (kind == BackupJobDefinition.Art) BackupFake = new FakeBackupHost(Jobs);
+            if (kind == BackupJobDefinition.Art && secrets) BackupFake = new FakeBackupHost(Jobs);
         }
 
         public string Kind { get; }

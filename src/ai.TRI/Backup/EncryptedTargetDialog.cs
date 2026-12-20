@@ -149,6 +149,12 @@ namespace Aitri.Views
                 Close();
                 return;
             }
+            // das Kennwort des Jobs: noch einmal versuchen (der letzte Versuch scheiterte nicht am Kennwort, z. B. nicht erreichbar)
+            if (_known != null)
+            {
+                await ConnectAsync(_known);
+                return;
+            }
             string typed = _connectPassword.Text ?? "";
             _connectPassword.Text = "";
             if (typed.Length == 0)
@@ -182,7 +188,9 @@ namespace Aitri.Views
             if (!IsVisible) return;
             if (r.Error != null)
             {
-                if (_known != null)
+                // nur ein falsches Kennwort lehnt dauerhaft ab; nicht erreichbar, gesperrt, Zeitgrenze: der Grund, „Verbinden“ versucht es noch einmal
+                // (Schlussprüfung B-M3)
+                if (_known != null && r.WrongPassword)
                 {
                     // eine Sicherung mit anderem Kennwort gehört nicht zu diesem Job
                     _refused = true;

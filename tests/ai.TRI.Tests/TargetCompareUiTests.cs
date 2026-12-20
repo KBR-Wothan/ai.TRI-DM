@@ -41,6 +41,9 @@ namespace Aitri.Tests
             public bool Hangs;
             /// <summary>Holen legt diese Datei im Zielordner ab.</summary>
             public string? Writes;
+            /// <summary>Hinweise nach dem Laden (z. B. ein Name am Ziel mehrfach).</summary>
+            public readonly List<string> Warns = [];
+            public IReadOnlyList<string> Warnings => Warns;
 
             static FileEntry E(string name, long size, bool dir = false) => new() { Name = name, Size = size, Kind = dir ? EntryKind.Directory : EntryKind.File, ModifiedUtc = new DateTime(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc) };
 
@@ -195,6 +198,42 @@ namespace Aitri.Tests
             Pump.Until(() => v.FetchCompletion.IsCompleted);
             Assert.Empty(ui.Source.Fetches);
             Assert.DoesNotContain(ui.Rt.Services.Queue!.Jobs, j => j is FetchQueueJob);
+        }
+
+        /// <summary>0.8.1 (Review T12 M1): Hinweise des Kerns nach dem Laden (z. B. ein Name am Ziel mehrfach) gehen nicht verloren – Meldung.</summary>
+        [AvaloniaFact]
+        public void CompareView_Target_Warnings_Shown()
+        {
+            using var env = new TestEnv();
+            Ui ui = Open(env);
+            ui.Source.Warns.Add("Am Ziel gibt es diesen Namen mehrfach: Docs/A.txt");
+            Show(ui);
+            Pump.Until(() => (ui.W.FindControl<TextBlock>("MessageText")!.Text ?? "").Contains("mehrfach"));
+        }
+
+        /// <summary>
+        /// 0.8.1 (Review T12 M6): Ist „In anderes Panel kopieren“ (file.copy) zusätzlich auf Strg+C gelegt, bleibt Strg+C im Zielvergleich das
+        /// Kopieren der Ansicht – nur F5 und die übrigen Tasten von file.copy holen eine Kopie.
+        /// </summary>
+        [AvaloniaFact]
+        public void CompareView_Target_FetchKeyBoundToOwnChord_ViewKeepsIt()
+        {
+            using var env = new TestEnv();
+            Ui ui = Open(env);
+            ui.W.Keys.Set("file.copy", new[] { KeyChord.Parse("F5"), KeyChord.Parse("Ctrl+C"), KeyChord.Parse("Ctrl+Shift+K") });
+            CompareView v = Show(ui);
+            SelectRow(ui, v, "Docs/alt.txt");
+            Press(ui.W, Key.Tab, PhysicalKey.Tab);
+
+            Press(ui.W, Key.C, PhysicalKey.C, RawInputModifiers.Control);
+            Pump.Until(() => v.FetchCompletion.IsCompleted);
+            Assert.Null(FetchDialogOf(ui.W));
+
+            Press(ui.W, Key.K, PhysicalKey.K, RawInputModifiers.Control | RawInputModifiers.Shift);
+            FetchDialog d = WaitFetchDialog(ui.W);
+            Click(d.Parts.Cancel);
+            Pump.Until(() => !d.IsVisible);
+            Pump.Until(() => v.FetchCompletion.IsCompleted);
         }
 
         [AvaloniaFact]
@@ -376,6 +415,53 @@ namespace Aitri.Tests
             Pump.Until(() => t.IsCompleted);
             Assert.Same(src, Assert.Single(host.Opened));
             Assert.Contains("compare:Nur verschlüsselt:Platte", host.Calls);
+            w.Close();
+        }
+
+        /// <summary>0.8.1 (Review T12 M2): Fenster und Sicherungskern sagen mit denselben Worten, warum verschlüsselte Ziele nicht verglichen werden.</summary>
+        [Fact]
+        public void CompareEncryptedText_SameAsCore_BothLanguages()
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            foreach (string lang in new[] { "de", "en" })
+            {
+                L.Init(lang);
+                Assert.Equal(Aitri.Resilienz.TargetCompareSource.EncryptedText, TargetJobTexts.CompareEncrypted);
+            }
+        }
+
+        /// <summary>
+        /// 0.8.1 (Review T12 M3, M4): ein Job mit mehreren Zielen – der Knopf öffnet das Menü „Welches Ziel vergleichen?“: das verschlüsselte Ziel
+        /// gesperrt mit Grund, das vergleichbare wählbar; ein „_“ im Namen bleibt ein Unterstrich (keine Zugriffstaste).
+        /// </summary>
+        [AvaloniaFact]
+        public void Window_Compare_SeveralTargets_MenuEncryptedDisabled()
+        {
+            using var host = new FakeTargetJobHost(BackupJobDefinition.Art);
+            var j = new BackupJobDefinition { Name = "Zwei", SecretStamp = BackupJobDefinition.NewSecretStamp(), Sources = [new JobSource { Path = Path.Combine(host.Root, "Quelle"), Name = "Quelle" }] };
+            j.Targets.Add(new JobTarget { Name = "Tresor_A", Path = Path.Combine(host.Root, "Tresor"), Store = TargetStore.Encrypted });
+            j.Targets.Add(new JobTarget { Name = "Platte_B", Path = Path.Combine(host.Root, "Platte") });
+            host.Jobs.Save(j, null);
+            var src = new FakeSource(Path.Combine(host.Root, "Quelle"));
+            host.Compare = (_, _) => src;
+            var w = new TargetJobWindow(host);
+            w.Show();
+            Pump.Until(() => !w.Loading && w.Rows.Count == 1);
+            w.Parts.List.SelectedIndex = 0;
+            Pump.Until(() => w.CompareButton.IsEnabled);
+            Click(w.CompareButton);
+            Pump.Until(() => w.CompareMenu is { IsOpen: true });
+            List<MenuItem> items = w.CompareMenu!.Items.Cast<MenuItem>().ToList();
+            Assert.Equal(2, items.Count);
+            Assert.False(items[0].IsEnabled);
+            Assert.StartsWith("Tresor__A – Verschlüsselte Ziele lassen sich nicht vergleichen", items[0].Header as string);
+            Assert.True(items[1].IsEnabled);
+            Assert.Equal("Platte__B", items[1].Header);
+            items[1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Pump.Until(() => host.Opened.Count == 1);
+            Assert.Same(src, host.Opened[0]);
+            Assert.Contains("compare:Zwei:Platte_B", host.Calls);
+            w.CompareMenu.Close();
             w.Close();
         }
 

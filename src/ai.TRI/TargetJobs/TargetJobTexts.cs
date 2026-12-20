@@ -98,7 +98,8 @@ namespace Aitri.Views
 
         /// <summary>
         /// Warum ein verschlüsseltes Ziel nicht verglichen wird (Spec 4.10), mit dem Weg zum Zurückholen – dieselben Worte wie im Sicherungskern
-        /// (<c>TargetCompareSource.EncryptedText</c>).
+        /// (<c>TargetCompareSource.EncryptedText</c>; hier eigenständig, weil der Sicherungskern nur unter Windows gilt – ein Test hält beide
+        /// gleich, Review T12 M2).
         /// </summary>
         public static string CompareEncrypted => L.T("Verschlüsselte Ziele lassen sich nicht vergleichen – Wiederherstellen … holt einen Stand in einen eigenen Ordner.");
 

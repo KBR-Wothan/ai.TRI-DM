@@ -277,14 +277,12 @@ namespace Aitri.Views
                 : L.T("Die Dateien kommen mit der Ordnerstruktur der Sicherung zurück: das Laufwerk als erster Ordner, z. B. „C\\Daten\\Docs“ im gewählten Ordner.");
         }
 
-        /// <summary>„C:\Daten\Docs“ unter <paramref name="dir"/> → „&lt;dir&gt;\C\Daten\Docs“ (so legt restic es an).</summary>
+        /// <summary>„C:\Daten\Docs“ unter <paramref name="dir"/> → „&lt;dir&gt;\C\Daten\Docs“ (so legt restic es an; dieselbe Regel wie der
+        /// Sicherungskern, <see cref="SourceVolumes.RestoredPath"/>). Ein Pfad, der weder Laufwerks- noch Netzpfad ist: wie er ist.</summary>
         internal static string Restored(string dir, string source)
         {
-            string s = (source ?? "").TrimEnd('\\', '/');
-            string rel = s.Length >= 2 && s[1] == ':' && char.IsLetter(s[0])
-                ? char.ToUpperInvariant(s[0]) + s[2..]
-                : s.TrimStart('\\', '/');
-            return Path.Combine(dir.TrimEnd('\\', '/'), rel.TrimStart('\\', '/').Replace('/', '\\'));
+            try { return SourceVolumes.RestoredPath(dir, source ?? ""); }
+            catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return source ?? ""; }
         }
 
         async Task BrowseAsync()

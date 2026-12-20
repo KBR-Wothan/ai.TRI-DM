@@ -64,7 +64,7 @@ namespace Aitri.Views
                 if (!await SameRepositoriesAsync(j)) return;
                 string? error = await Task.Run(() =>
                 {
-                    try { KeepStored(store, oldName, j, newSecret); }
+                    try { KeepStored(oldName == null ? null : store.Get(oldName), oldName, j, newSecret); }
                     catch (Exception x) when (x is IOException or UnauthorizedAccessException or InvalidOperationException) { return x.Message; }
                     string? e = store.Validate(j, oldName);
                     if (e != null) return e;
@@ -89,10 +89,11 @@ namespace Aitri.Views
                 {
                     try
                     {
-                        store.Save(j, oldName);
+                        // noch einmal unter der Sperre der Jobs: was inzwischen gespeichert wurde (Kennwortwechsel, Bestätigung), bleibt (Review T9 M2)
+                        store.Save(j, oldName, stored => KeepStored(stored, oldName, j, newSecret));
                         return null;
                     }
-                    catch (Exception x) when (x is IOException or UnauthorizedAccessException or ArgumentException)
+                    catch (Exception x) when (x is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
                     {
                         return x.Message;
                     }
@@ -139,8 +140,16 @@ namespace Aitri.Views
         /// </summary>
         async Task<bool> SameRepositoriesAsync(TargetJob j)
         {
-            if (_host.Backup is not { } backup || _original is not BackupJobDefinition before || j is not BackupJobDefinition) return true;
-            foreach (JobTarget t in j.Targets.Where(t => t.Store == TargetStore.Encrypted && Moved(t)).ToList())
+            if (_original is not BackupJobDefinition before || j is not BackupJobDefinition) return true;
+            List<JobTarget> moved = j.Targets.Where(t => t.Store == TargetStore.Encrypted && Moved(t)).ToList();
+            if (moved.Count == 0) return true;
+            // ohne Kennwortspeicher lässt sich nicht prüfen, ob am neuen Ort dieselbe Sicherung liegt: nicht ungeprüft verlegen (Review T10 M7)
+            if (_host.Backup is not { } backup)
+            {
+                ShowError(NoSecretStoreText);
+                return false;
+            }
+            foreach (JobTarget t in moved)
             {
                 JobTarget old = before.Targets.First(x => string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase));
                 if (BeginWork() is not { } cts) return false;
@@ -182,9 +191,13 @@ namespace Aitri.Views
         /// Ziel eine andere Ablage als das im Entwurf mit derselben Id, bekommt der Entwurf eine neue Id (keine Bindung der alten Ablage wird
         /// weiterbenutzt). Im Hintergrund.
         /// </summary>
-        static void KeepStored(JobStore store, string? oldName, TargetJob draft, bool newSecret)
+        static void KeepStored(JobDefinition? found, string? oldName, TargetJob draft, bool newSecret)
         {
-            if (oldName == null || store.Get(oldName) is not TargetJob stored || stored.Id != draft.Id) return;
+            if (oldName == null) return;
+            // den Job gibt es unter dem Namen nicht mehr (gelöscht, anderswo umbenannt) oder dort liegt ein anderer: nichts speichern – der Entwurf
+            // trüge sonst einen alten Kennwortstand und alte Bestätigungen (Review T9 M3)
+            if (found is not TargetJob stored || stored.Id != draft.Id)
+                throw new InvalidOperationException(L.F("Den Job „{0}“ gibt es so nicht mehr (gelöscht oder anderswo umbenannt). Bitte den Dialog schließen und den Job neu öffnen – nichts gespeichert.", oldName));
             if (stored is BackupJobDefinition sb && draft is BackupJobDefinition db)
             {
                 if (!newSecret) db.SecretStamp = sb.SecretStamp;

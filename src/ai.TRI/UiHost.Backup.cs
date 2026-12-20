@@ -60,8 +60,18 @@ namespace Aitri
                 Notify(L.T("Die Übernahme aus dem CSS ArchiveManager gibt es nur unter Windows."), error: true);
                 return;
             }
-            await ImportLegacyCoreAsync();
+            // ein zweiter Aufruf, solange der erste läuft: nicht noch einmal (Review T15 M3)
+            if (_importingLegacy)
+            {
+                Notify(L.T("Die Übernahme aus dem CSS ArchiveManager läuft schon."));
+                return;
+            }
+            _importingLegacy = true;
+            try { await ImportLegacyCoreAsync(); }
+            finally { _importingLegacy = false; }
         }
+
+        bool _importingLegacy;
 
         /// <summary>Ablauf von <see cref="ImportLegacyAsync"/> (der Resilienz-Kern gilt nur unter Windows; Lambdas erben die Prüfung oben nicht).</summary>
         [SupportedOSPlatform("windows")]
@@ -77,15 +87,12 @@ namespace Aitri
             string ideasFrom = LegacyIdeasDir ?? LegacyImport.DefaultIdeasDir();
             string ideasTo = Path.Combine(ResilienzPaths.Check, @"Woerter");
             IReadOnlyList<KeyValuePair<string, string>> abbreviations;
-            Task<(int Copied, int Kept)> ideas;
             try { abbreviations = await Task.Run(() => LegacyImport.ReadAbbreviations(ini)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Notify(L.F("Die Einstellungen des CSS ArchiveManagers ließen sich nicht lesen: {0}", e.Message), error: true);
                 return;
             }
-            ideas = Task.Run(() => LegacyImport.CopyIdeas(ideasFrom, ideasTo));
-
             var naming = new NamingStore(_rt.Store);
             var (_, senders) = await LoadNamingAsync(naming);
             SenderList before = senders.Clone();
@@ -111,8 +118,15 @@ namespace Aitri
                 await _namingSaved;
             }
 
+            // der Ideenspeicher erst nach der Benennung: scheitert die, läuft keine Kopie unbeobachtet weiter (Review T15 M2)
             (int copied, int kept) result;
-            try { result = await ideas; }
+            try { result = await Task.Run(() => LegacyImport.CopyIdeas(ideasFrom, ideasTo)); }
+            catch (IdeasCopyException e)
+            {
+                // was bis dahin kopiert war, zählt mit (Review T15 M4)
+                Notify(L.F("{0} Abkürzungen übernommen, {1} schon vorhanden; vom Ideenspeicher {2} Dateien übernommen, {3} schon vorhanden, dann scheiterte das Kopieren: {4}", added, existing, e.Copied, e.Kept, e.Message), error: true);
+                return;
+            }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Notify(L.F("{0} Abkürzungen übernommen, {1} schon vorhanden; der Ideenspeicher ließ sich nicht kopieren: {2}", added, existing, e.Message), error: true);
@@ -176,7 +190,7 @@ namespace Aitri
                     try { place = ResticRepo.Probe(Target(t), p, out message); }
                     catch (System.ComponentModel.Win32Exception e) { (place, message) = (RepoPlace.Unreachable, e.Message); }
                     ct.ThrowIfCancellationRequested();
-                    return new RepoProbe((TargetFolderState)(int)place, message ?? "", []);
+                    return new RepoProbe((TargetFolderState)(int)place, message ?? "");
                 }
             }, ct);
 
@@ -192,7 +206,7 @@ namespace Aitri
                         List<string> tags = ResticRepo.Tags(bt, password, p);
                         return new RepoConnect(null, id, tags);
                     }
-                    catch (ResticException e) when (e.Problem != ResticProblem.Cancelled) { return new RepoConnect(e.Message, "", []); }
+                    catch (ResticException e) when (e.Problem != ResticProblem.Cancelled) { return new RepoConnect(e.Message, "", [], e.Problem == ResticProblem.WrongPassword); }
                     catch (ResticException) { throw new OperationCanceledException(ct); }
                 }
             }, ct);
@@ -323,13 +337,13 @@ namespace Aitri
                 Progress p = Watch(ct, out CancellationTokenRegistration reg);
                 string last = "";
                 // der Kern schreibt seinen Fortschritt in Progress.Text: regelmäßig weitergeben
-                using var timer = new Timer(_ =>
+                using var timer = new TextPump(() =>
                 {
                     string now = p.Text ?? "";
                     if (now.Length == 0 || now == last) return;
                     last = now;
                     progress.Report(now);
-                }, null, 250, 250);
+                });
                 using (reg)
                 {
                     Exception? stored = null;
@@ -425,7 +439,7 @@ namespace Aitri
             }
 
             /// <summary>Fehler von restic als Text für den Nutzer; abgebrochen bleibt abgebrochen.</summary>
-            static Exception Problem(ResticException e, CancellationToken ct)
+            internal static Exception Problem(ResticException e, CancellationToken ct)
             {
                 if (e.Problem == ResticProblem.Cancelled) return new OperationCanceledException(ct);
                 if (e.Problem == ResticProblem.WrongPassword)
@@ -480,13 +494,13 @@ namespace Aitri
                     Progress p = Watch(ct, out CancellationTokenRegistration reg);
                     string last = "";
                     // der Kern schreibt seinen Fortschritt in Progress.Text: regelmäßig weitergeben
-                    using var timer = new Timer(_ =>
+                    using var timer = new TextPump(() =>
                     {
                         string now = p.Text ?? "";
                         if (now.Length == 0 || now == last) return;
                         last = now;
                         progress(now);
-                    }, null, 250, 250);
+                    });
                     using (reg)
                     {
                         var warnings = new List<string>();
@@ -502,6 +516,50 @@ namespace Aitri
                     }
                 });
 
+            public Task<RepoTags> TagsAsync(BackupJobDefinition job, JobTarget t, CancellationToken ct) => Task.Run(() =>
+            {
+                (BackupJob core, BackupTarget bt, string? pw) = Stored(job.Id, t.Id, password: true);
+                RepoBinding? b;
+                try { b = ResticRepo.ReadBinding(core.Id, bt.Id); }
+                catch (Exception e) when (e is BindingDamagedException or IOException or UnauthorizedAccessException)
+                {
+                    throw new InvalidOperationException(e.Message, e);
+                }
+                if (b == null) throw new InvalidOperationException(L.T("Dieses Ziel hat noch keine verbundene Sicherung – die Marke legt der erste Lauf fest."));
+                ct.ThrowIfCancellationRequested();
+                Progress p = Watch(ct, out CancellationTokenRegistration reg);
+                using (reg)
+                {
+                    try
+                    {
+                        string id = ResticRepo.Open(bt, pw!, p);
+                        if (!string.Equals(id, b.RepoId, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidOperationException(L.T("Am Ort des Ziels liegt nicht mehr die gemerkte Sicherung."));
+                        return new RepoTags(b.Tag, ResticRepo.DefaultTag(core), ResticRepo.Tags(bt, pw!, p));
+                    }
+                    catch (ResticException e) { throw Problem(e, ct); }
+                }
+            }, ct);
+
+            public Task RetagAsync(Guid jobId, string targetId, string tag) => Task.Run(() =>
+            {
+                // erst unbestätigt (die Befehle des Blatts nennen die Marke), dann die Marke: scheitert das Zweite, ist das Ziel nur unbestätigt
+                bool found = false;
+                jobs.Update(jobId, j =>
+                {
+                    if (j is not BackupJobDefinition b
+                        || b.Targets.FirstOrDefault(x => string.Equals(x.Id, targetId, StringComparison.OrdinalIgnoreCase)) is not { Store: TargetStore.Encrypted } t)
+                        return false;
+                    found = true;
+                    if (string.IsNullOrEmpty(t.Confirmed)) return false;
+                    t.Confirmed = "";
+                    return true;
+                });
+                if (!found) throw new InvalidOperationException(L.T("Das Ziel gibt es nicht mehr."));
+                try { ResticRunner.Retag(jobId.ToString(@"N"), targetId, tag); }
+                catch (BindingDamagedException e) { throw new InvalidOperationException(e.Message, e); }
+            });
+
             public Task BindAsync(Guid jobId, string targetId, string repoId, string? tag) => Task.Run(() =>
             {
                 string id = jobId.ToString(@"N");
@@ -511,6 +569,27 @@ namespace Aitri
                     Tag = string.IsNullOrWhiteSpace(tag) ? ResticRepo.DefaultTag(new BackupJob { Id = id }) : tag,
                 });
             });
+        }
+
+        /// <summary>
+        /// Gibt alle 250 ms den Fortschrittstext des Kerns weiter. Dispose wartet, bis ein laufender Aufruf fertig ist: nach dem Ende des Auftrags
+        /// kommt kein später Fortschritt mehr (Review T11 M3).
+        /// </summary>
+        internal sealed class TextPump : IDisposable
+        {
+            readonly Timer _timer;
+
+            public TextPump(Action tick)
+            {
+                ArgumentNullException.ThrowIfNull(tick);
+                _timer = new Timer(_ => tick(), null, 250, 250);
+            }
+
+            public void Dispose()
+            {
+                using var done = new ManualResetEvent(false);
+                if (_timer.Dispose(done)) done.WaitOne(TimeSpan.FromSeconds(5));
+            }
         }
     }
 }

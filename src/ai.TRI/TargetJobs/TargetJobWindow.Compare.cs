@@ -75,8 +75,12 @@ namespace Aitri.Views
             }
             var menu = new ContextMenu { ItemsSource = items };
             AutomationProperties.SetName(menu, L.T("Welches Ziel vergleichen?"));
+            CompareMenu = menu;
             menu.Open(_compare);
         }
+
+        /// <summary>Nur für Tests: das zuletzt geöffnete Menü „Welches Ziel vergleichen?“.</summary>
+        internal ContextMenu? CompareMenu { get; private set; }
 
         /// <summary>Nur für Tests: vergleicht das Ziel <paramref name="targetId"/> des gewählten Jobs (frisch gelesen).</summary>
         internal async Task CompareAsync(string targetId)

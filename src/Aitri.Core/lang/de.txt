@@ -5236,4 +5236,29 @@
 5423	Bitte nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen verwenden – sonst lässt sich das Kennwort im Notfall nicht sicher eintippen.
 5424	Das Kennwort dieses Jobs fehlt auf diesem Rechner, ist nicht lesbar (z. B. neuer Rechner) oder öffnet die Sicherung nicht mehr (z. B. nach einem Kennwortwechsel auf einem anderen Rechner). Bitte das Kennwort vom Notfallblatt eingeben – es wird gegen die Sicherung am Ziel geprüft und erst dann gespeichert.
 5425	Eine Quelle liegt auf einer Netzfreigabe: Darum steht für jedes Laufwerk und jede Freigabe ein eigener Befehl „restore“. Geben Sie sie nacheinander ein. Eine Datei {0} liegt danach in {1}.
+5426	Das Kennwort ist gespeichert, aber der neue Kennwortstand ließ sich nicht vermerken: {0} Das bisher bestätigte Notfallblatt gehört zu einem anderen Kennwort – bitte das Notfallblatt jetzt neu erzeugen und bestätigen.
+5427	{0} (eigene Marke dieses Jobs)
+5428	Die Sicherung am Ort von „{0}“ ist mit diesem Job verbunden. Die Marke legt fest, welche Stände er fortsetzt; teilen sich mehrere Jobs die Sicherung, hat jeder seine eigene.
+5429	_Marke:
+5430	Eine andere Marke ändert die Befehle auf dem Notfallblatt: Danach ist das Notfallblatt neu zu erzeugen und zu bestätigen. Am Ziel ändert sich nichts.
+5431	_Marke der Stände …
+5432	Prüfung abgebrochen – die Marke bleibt.
+5433	Die Marke ließ sich nicht ändern: {0}
+5434	Ziel „{0}“ setzt jetzt die Stände der Marke {1} fort. Bitte das Notfallblatt neu speichern und bestätigen.
+5435	Den Job „{0}“ gibt es so nicht mehr (gelöscht oder anderswo umbenannt). Bitte den Dialog schließen und den Job neu öffnen – nichts gespeichert.
+5436	Die Marke der Stände gibt es nur bei verschlüsselten Zielen.
+5437	Die Marke der Stände lässt sich wählen, sobald das Ziel gespeichert ist und einmal gesichert hat.
+5438	Erst speichern: Der Ort des Ziels ist geändert.
+5439	Wählt, welche Stände einer verbundenen Sicherung dieser Job fortsetzt (wenn sich mehrere Jobs eine Sicherung teilen).
+5440	„{0}“ gelöscht; das Kennwort des Jobs ließ sich aber nicht entfernen: {1}
+5441	Die Übernahme aus dem CSS ArchiveManager läuft schon.
+5442	{0} Abkürzungen übernommen, {1} schon vorhanden; vom Ideenspeicher {2} Dateien übernommen, {3} schon vorhanden, dann scheiterte das Kopieren: {4}
+5443	Dieses Ziel hat noch keine verbundene Sicherung – die Marke legt der erste Lauf fest.
+5444	Am Ort des Ziels liegt nicht mehr die gemerkte Sicherung.
+5445	Die gemerkte Verbindung zu dieser Sicherung ist beschädigt; die Marke {0} ist die des Jobs und kann abweichen. Zeigt „snapshots“ keinen Stand, den Befehl ohne „--tag {0}“ eingeben: Er listet alle Stände mit ihren Marken. Dann in beiden Befehlen die Marke aus der Liste einsetzen.
+5446	Das neue Kennwort ließ sich nicht sicher ablegen, und es ließ sich nicht feststellen, welches Kennwort jetzt abgelegt ist: {0} Beide Kennwörter öffnen die Sicherung an allen Zielen; das bisherige Notfallblatt gilt weiter, muss aber neu bestätigt werden. Bitte im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das bisherige Kennwort ablegen.
+5447	Entfernt wurden dabei nur Schlüssel früherer Kennwörter, deren Notfallblatt nicht mehr gilt.
+5448	Am Ziel „{0}“ liegt eine verschlüsselte Sicherung, die dieser Job noch nicht wiedererkannt hat; sie öffnet nur mit dem bisherigen Kennwort. Bitte erst im Fenster „Daten sichern“ einen Lauf von Hand starten (er verbindet die Sicherung) oder das Ziel aus dem Job entfernen und dann das Kennwort ändern. Es wurde nichts geändert.
+5449	Der gewählte Stand enthält nichts von den Quellen dieses Jobs – es wurde nichts wiederhergestellt. Vielleicht wurden die Quellen nach diesem Stand geändert.
+5450	Auf einem Laufwerk dieses Rechners ist kein Platz mehr frei (z. B. für den Zwischenspeicher von restic oder den lokalen Stand); am Ziel ist genug Platz. Bitte auf dem Systemlaufwerk Platz schaffen und erneut sichern.
 6000	Ein Dateiname darf keines der folgenden Zeichen enthalten:\n{0}

@@ -213,8 +213,10 @@ namespace Aitri.Views
                     return changed;
                 }));
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or NotSupportedException
+                or InvalidOperationException)
             {
+                // auch eine beschädigte Job-Datei: Grund im Blatt statt einer Ausnahme aus dem Klick (Schlussprüfung B-M8)
                 error = L.F("Die Bestätigung ließ sich nicht speichern: {0}", e.Message);
             }
             finally

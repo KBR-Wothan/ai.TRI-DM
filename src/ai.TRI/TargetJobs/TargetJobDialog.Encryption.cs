@@ -89,7 +89,13 @@ namespace Aitri.Views
         /// </summary>
         async Task AddEncryptedAsync(JobTarget t, int? replace)
         {
-            if (_host.Backup is not { } backup || _draft is not BackupJobDefinition job) return;
+            if (_draft is not BackupJobDefinition job) return;
+            if (_host.Backup is not { } backup)
+            {
+                // nie still nichts tun (Review T10 M7): der Grund steht da
+                ShowError(NoSecretStoreText);
+                return;
+            }
             if (BeginWork() is not { } cts) return;
             CancellationToken ct = cts.Token;
             string? password = _pendingPassword;
@@ -161,6 +167,9 @@ namespace Aitri.Views
             }
         }
 
+        /// <summary>Ohne geschützten Ort für das Kennwort (keine <see cref="IBackupHost"/>) gibt es keine verschlüsselten Ziele.</summary>
+        static string NoSecretStoreText => L.T("Verschlüsselte Ziele gehen hier nicht: Es gibt keinen geschützten Ort für das Kennwort.");
+
         /// <summary>Neues Kennwort des Jobs (noch nicht abgelegt) mit neuem Kennwortstand.</summary>
         void SetPending(BackupJobDefinition job, string password)
         {
@@ -228,6 +237,49 @@ namespace Aitri.Views
             if (d.Result is not { } r) return;
             await RefreshStoredSecretsAsync();
             await new EmergencySheetDialog(backup, _host, o.Id, r.Password, r.Text).ShowDialog<bool>(this);
+            await RefreshStoredSecretsAsync();
+        }
+
+        /// <summary>
+        /// „Marke der Stände …“ (Jobs immer änderbar, Schlussprüfung B-M10): die Marken der verbundenen Sicherung lesen (im Hintergrund,
+        /// abbrechbar), wählen lassen, dann gilt die neue Marke sofort für das gespeicherte Ziel (wie „Kennwort ändern …“): das Notfallblatt ist
+        /// unbestätigt und wird gleich angeboten. Die übrigen Eingaben des Dialogs bleiben ungespeichert, wie sie sind.
+        /// </summary>
+        async Task ChooseTagAsync()
+        {
+            int i = _targets.SelectedIndex;
+            if (_host.Backup is not { } backup || _original is not BackupJobDefinition o || _saving || i < 0 || i >= _draft.Targets.Count) return;
+            JobTarget t = _draft.Targets[i];
+            if (t.Store != TargetStore.Encrypted || !Stored(t) || Moved(t)) return;
+            if (BeginWork() is not { } cts) return;
+            ShowError(null);
+            RepoTags tags;
+            try { tags = await backup.TagsAsync(o, t, cts.Token).WaitAsync(cts.Token); }
+            catch (OperationCanceledException)
+            {
+                if (IsVisible) ShowError(L.T("Prüfung abgebrochen – die Marke bleibt."));
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                ShowError(e.Message);
+                return;
+            }
+            finally { EndWork(cts); }
+            if (!IsVisible) return;
+            string? chosen = await new TagChoiceDialog(TargetJob.DisplayName(t), tags).ShowDialog<string?>(this);
+            if (chosen == null || chosen == tags.Current || !IsVisible) return;
+            try { await backup.RetagAsync(o.Id, t.Id, chosen); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException
+                or System.Text.Json.JsonException or NotSupportedException)
+            {
+                ShowError(L.F("Die Marke ließ sich nicht ändern: {0}", e.Message));
+                await RefreshStoredSecretsAsync();
+                return;
+            }
+            await RefreshStoredSecretsAsync();
+            ShowError(L.F("Ziel „{0}“ setzt jetzt die Stände der Marke {1} fort. Bitte das Notfallblatt neu speichern und bestätigen.", TargetJob.DisplayName(t), chosen));
+            await new EmergencySheetDialog(backup, _host, o.Id, null).ShowDialog<bool>(this);
             await RefreshStoredSecretsAsync();
         }
 

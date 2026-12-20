@@ -491,8 +491,9 @@ namespace Aitri.Tests
                 Targets: [new TargetResult(j.Targets[1].Id, "Geheim", TargetOutcome.NotConfirmed, 0, 0, 0, 0, 0, "Notfallblatt", null)]);
             TargetJobWindow w = Open();
             Pump.Until(() => w.Rows.Count == 1 && w.Parts.Run.IsEnabled);
+            Task before = w.ClaimOffer;   // anfangs schon erledigt: gewartet wird auf die Rückfrage dieses Laufs (Nachprüfung T9)
             Click(w.Parts.Run);
-            Pump.Until(() => _host.Calls.Count == 1 && w.ClaimOffer.IsCompleted);
+            Pump.Until(() => _host.Calls.Count == 1 && !ReferenceEquals(w.ClaimOffer, before) && w.ClaimOffer.IsCompleted);
             Assert.Equal(["run:Platte:noclaim"], _host.Calls);
             Assert.DoesNotContain(w.OwnedWindows.OfType<Aitri.Dialogs.ConfirmDialog>(), x => x.IsVisible);
             w.Close();
@@ -674,6 +675,31 @@ namespace Aitri.Tests
             _ = rt.Commands.ExecuteAsync("resilienz.importLegacy", main.NewContext());
             Pump.Until(() => MessageOf(main).Contains(picked));
             Assert.Equal(first, Terms(env, rt));
+        }
+
+        /// <summary>0.8.1 (Review T15 M3): Ein zweiter Aufruf, solange der erste läuft (Dateiwahl offen), startet keine zweite Übernahme.</summary>
+        [AvaloniaFact]
+        public void ImportLegacy_WhileRunning_SecondRefused()
+        {
+            using var env = new TestEnv();
+            (string ini, string ideas) = Legacy(env);
+            AppRuntime rt = env.Start();
+            MainWindow main = StartWithNaming(env, rt);
+            var pick = new TaskCompletionSource<string?>();
+            int picks = 0;
+            main.Host.PickLegacyIni = () => { picks++; return pick.Task; };
+            main.Host.LegacyIdeasDir = ideas;
+
+            Task<bool> first = rt.Commands.ExecuteAsync("resilienz.importLegacy", main.NewContext());
+            Pump.Until(() => picks == 1);
+            Task<bool> second = rt.Commands.ExecuteAsync("resilienz.importLegacy", main.NewContext());
+            Pump.Until(() => second.IsCompleted);
+            Assert.Equal(1, picks);
+            Assert.Contains("läuft schon", MessageOf(main));
+
+            pick.SetResult(ini);
+            Pump.Until(() => first.IsCompleted && MessageOf(main).Contains("Abkürzungen übernommen"));
+            Assert.Equal("3 Abkürzungen übernommen, 0 schon vorhanden; 2 Dateien des Ideenspeichers übernommen, 0 schon vorhanden.", MessageOf(main));
         }
 
         [AvaloniaFact]

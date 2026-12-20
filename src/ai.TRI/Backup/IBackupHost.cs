@@ -11,16 +11,23 @@ namespace Aitri.Views
 
     /// <summary>
     /// Ergebnis der Prüfung eines Zielorts ohne Kennwort: Zustand, Text (bei <see cref="TargetFolderState.Foreign"/> und
-    /// <see cref="TargetFolderState.Unreachable"/> der Grund). <see cref="Tags"/>: die Marken der Stände, soweit ohne Kennwort bekannt – die
-    /// Prüfung ohne Kennwort kennt keine (leer); die Marken liefert <see cref="IBackupHost.ConnectAsync"/>.
+    /// <see cref="TargetFolderState.Unreachable"/> der Grund). Marken kennt die Prüfung ohne Kennwort nicht; die liefert
+    /// <see cref="IBackupHost.ConnectAsync"/>.
     /// </summary>
-    public sealed record RepoProbe(TargetFolderState State, string Message, IReadOnlyList<string> Tags);
+    public sealed record RepoProbe(TargetFolderState State, string Message);
 
     /// <summary>
     /// Ergebnis von „Vorhandene Sicherung verbinden“: <see cref="Error"/> null = das Kennwort öffnet die Sicherung; dann ihre Kennung und die
-    /// Marken ihrer Stände (ai.TRI und ArchiveManager; leer = noch keine Stände).
+    /// Marken ihrer Stände (ai.TRI und ArchiveManager; leer = noch keine Stände). <see cref="WrongPassword"/>: der Fehler ist ein falsches
+    /// Kennwort (nicht: nicht erreichbar, gesperrt, Zeitgrenze).
     /// </summary>
-    public sealed record RepoConnect(string? Error, string RepoId, IReadOnlyList<string> Tags);
+    public sealed record RepoConnect(string? Error, string RepoId, IReadOnlyList<string> Tags, bool WrongPassword = false);
+
+    /// <summary>
+    /// Die Marken einer verbundenen Sicherung (für „Marke der Stände …“, Schlussprüfung B-M10): <see cref="Current"/> die gemerkte, unter der dieser
+    /// Job sichert, <see cref="Own"/> die eigene Marke des Jobs, <see cref="Tags"/> die Marken der Stände dort (leer = noch keine Stände).
+    /// </summary>
+    public sealed record RepoTags(string Current, string Own, IReadOnlyList<string> Tags);
 
     /// <summary>Ein Ziel, an dem der Schlüssel eines eingegebenen Kennworts als „alter Schlüssel“ vermerkt ist (nach einem Kennwortwechsel).</summary>
     public sealed record OldKeyHit(string TargetId, string TargetName, string KeyId);
@@ -87,6 +94,20 @@ namespace Aitri.Views
 
         /// <summary>Merkt die verbundene Sicherung (Kennung und Marke; null = die eigene Marke des Jobs) für das Ziel eines gespeicherten Jobs.</summary>
         Task BindAsync(Guid jobId, string targetId, string repoId, string? tag);
+
+        /// <summary>
+        /// Die Marken der verbundenen Sicherung des gespeicherten verschlüsselten Ziels <paramref name="t"/> (lesend, mit dem abgelegten Kennwort, im
+        /// Hintergrund, abbrechbar). Keine Bindung, Kennwort fehlt, andere Sicherung am Ort, restic gescheitert: <see cref="InvalidOperationException"/>
+        /// mit fertigem Text; abgebrochen: <see cref="OperationCanceledException"/>.
+        /// </summary>
+        Task<RepoTags> TagsAsync(BackupJobDefinition job, JobTarget t, CancellationToken ct);
+
+        /// <summary>
+        /// „Marke der Stände …“ (Jobs immer änderbar, Schlussprüfung B-M10): das Ziel des gespeicherten Jobs setzt künftig die Stände mit
+        /// <paramref name="tag"/> fort. Erst wird sein Notfallblatt unbestätigt (die Befehle nennen die Marke), dann die Marke gemerkt; die lokal
+        /// gezählten Stände gelten nicht mehr. Fehler: <see cref="InvalidOperationException"/> bzw. Dateifehler.
+        /// </summary>
+        Task RetagAsync(Guid jobId, string targetId, string tag);
 
         /// <summary>
         /// Das eingegebene (frühere) Kennwort gilt wieder: seine Schlüssel nicht mehr als alte Schlüssel vermerken (sonst versuchte jeder Lauf

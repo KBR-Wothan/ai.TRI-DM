@@ -599,7 +599,7 @@ namespace Aitri.Tests
             var runner = new FakeOptionsJobRunner(BackupJobDefinition.Art);
             var volumes = new FakeVolumeWatcher();
             TrayHost tray = StartWith(store, runner, volumes);
-            Assert.Equal(1, volumes.Starts);
+            Pump.Until(() => Volatile.Read(ref volumes.Starts) == 1);   // gestartet im Hintergrund (Review T13)
 
             string root = Path.GetPathRoot(a)!;
             volumes.Raise(root);
@@ -732,10 +732,13 @@ namespace Aitri.Tests
 
         /// <summary>
         /// Schlussprüfung B-M4: Eine unerwartete Ausnahme in einem Takt der Wiederholung (hier aus der Prüfung der Bindung) beendet nur diesen
-        /// Takt – die Schleife wartet weiter, ein späteres Anstecken mit „läuft gerade“ wird wieder versucht.
+        /// Takt – die Schleife wartet weiter, ein späteres Anstecken mit „läuft gerade“ wird wieder versucht. 0.8.1 (Nachprüfung): auch eine
+        /// OperationCanceledException, die nicht vom eigenen Abbruch kommt (z. B. eine Zeitgrenze im Inneren).
         /// </summary>
-        [AvaloniaFact]
-        public void Tray_Arrival_RetryThrows_LoopKeepsRunning()
+        [AvaloniaTheory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Tray_Arrival_RetryThrows_LoopKeepsRunning(bool cancelledInside)
         {
             JobStore store = Store();
             string tresor = _env.Folder("Tresor B-M4");
@@ -754,7 +757,8 @@ namespace Aitri.Tests
             var volumes = new FakeVolumeWatcher();
             var clock = new FakeClock(DateTime.UtcNow) { HoldDelays = true };
             TrayHost tray = StartWith(store, runner, volumes, clock, (_, _) =>
-                Interlocked.Increment(ref checks) == 2 ? throw new InvalidOperationException("unerwartet") : true);
+                Interlocked.Increment(ref checks) == 2
+                    ? throw (cancelledInside ? new TaskCanceledException("Zeitgrenze") : (Exception)new InvalidOperationException("unerwartet")) : true);
             string root = Path.GetPathRoot(tresor)!;
             Pump.Until(() => clock.Waiting(ArrivalRetry.Every) == 1);
 
@@ -797,6 +801,7 @@ namespace Aitri.Tests
 
             tray.Exit();
             Pump.Until(() => exited);
+            Pump.Until(() => tray.VolumesStopped.IsCompleted);   // angehalten im Hintergrund (nicht auf dem UI-Thread, Review T13)
             Assert.Equal(1, volumes.Stops);
             Assert.False(volumes.HasListener);
             volumes.Raise(Path.GetPathRoot(a)!);

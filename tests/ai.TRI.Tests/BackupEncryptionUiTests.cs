@@ -46,7 +46,7 @@ namespace Aitri.Tests
         {
             Probes++;
             Calls.Add("probe:" + t.Path);
-            return Probe?.Invoke(t, ct) ?? Task.FromResult(new RepoProbe(TargetFolderState.Empty, "", []));
+            return Probe?.Invoke(t, ct) ?? Task.FromResult(new RepoProbe(TargetFolderState.Empty, ""));
         }
 
         public Task<RepoConnect> ConnectAsync(JobTarget t, string password, CancellationToken ct)
@@ -85,10 +85,14 @@ namespace Aitri.Tests
             return Task.FromResult(Secrets.TryGetValue(jobId, out JobSecret? s) ? s : new JobSecret(SecretState.Ok, Password));
         }
 
+        /// <summary>Wird nach dem Ablegen des Kennworts aufgerufen (z. B. um das Speichern danach scheitern zu lassen).</summary>
+        public Action? AfterWrite;
+
         public Task WriteSecretAsync(Guid jobId, string password)
         {
             Calls.Add("write:" + jobId);
             Secrets[jobId] = new JobSecret(SecretState.Ok, password);
+            AfterWrite?.Invoke();
             return Task.CompletedTask;
         }
 
@@ -115,9 +119,13 @@ namespace Aitri.Tests
             return Task.FromResult(SavePaths.Count > 0 ? SavePaths.Dequeue() : null);
         }
 
+        /// <summary>Löschen des Kennworts scheitert mit dieser Ausnahme.</summary>
+        public Exception? DeleteFails;
+
         public Task DeleteSecretAsync(Guid jobId)
         {
             Calls.Add("delete:" + jobId);
+            if (DeleteFails != null) return Task.FromException(DeleteFails);
             Secrets.Remove(jobId);
             return Task.CompletedTask;
         }
@@ -128,9 +136,34 @@ namespace Aitri.Tests
             return Task.FromResult(Same?.Invoke(job, before, after));
         }
 
+        /// <summary>Merken der verbundenen Sicherung scheitert mit dieser Ausnahme.</summary>
+        public Exception? BindFails;
+
         public Task BindAsync(Guid jobId, string targetId, string repoId, string? tag)
         {
             Calls.Add("bind:" + targetId + ":" + repoId + ":" + tag);
+            if (BindFails != null) return Task.FromException(BindFails);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Marken der verbundenen Sicherung (B-M10); null = keine Bindung.</summary>
+        public RepoTags? TagsOfRepo = new("aitri-0011223344556677", "aitri-0011223344556677", ["aitri-0011223344556677"]);
+
+        public Task<RepoTags> TagsAsync(BackupJobDefinition job, JobTarget t, CancellationToken ct)
+        {
+            Calls.Add("tags:" + t.Id);
+            return TagsOfRepo is { } r ? Task.FromResult(r) : Task.FromException<RepoTags>(new InvalidOperationException("Dieses Ziel hat noch keine verbundene Sicherung."));
+        }
+
+        public Task RetagAsync(Guid jobId, string targetId, string tag)
+        {
+            Calls.Add("retag:" + targetId + ":" + tag);
+            // wie der echte Host: erst unbestätigt, dann die Marke
+            _jobs.Update(jobId, j =>
+            {
+                foreach (JobTarget x in j is BackupJobDefinition b ? b.Targets : []) if (x.Id == targetId) x.Confirmed = "";
+                return true;
+            });
             return Task.CompletedTask;
         }
 
@@ -165,9 +198,13 @@ namespace Aitri.Tests
             Restores.Add(t.Name + ":" + snapshotId + ":" + includePath + ":" + dir);
         }
 
+        /// <summary>„Trotzdem speichern“: neuer Kennwortstand und Vermerk scheitern mit dieser Ausnahme.</summary>
+        public Exception? KeepFails;
+
         public Task KeepKeysAsync(Guid jobId, IReadOnlyList<OldKeyHit> keys)
         {
             Calls.Add("keep:" + jobId);
+            if (KeepFails != null) return Task.FromException(KeepFails);
             Kept.AddRange(keys);
             Assert.True(_jobs.Update(jobId, j =>
             {
@@ -308,11 +345,119 @@ namespace Aitri.Tests
             Assert.False(_host.LoadBackup("Neu").IsConfirmed(saved.Targets[0]));
         }
 
+        /// <summary>
+        /// 0.8.1 (Review T10 M8, Testlücke): Das neue Kennwort ist abgelegt, dann scheitert das Speichern des Jobs (inzwischen gibt es einen Job
+        /// gleichen Namens) – das Kennwort wird wieder entfernt, der Grund steht im Dialog, kein Blatt.
+        /// </summary>
+        [AvaloniaFact]
+        public void NewEncryptedTarget_SaveFailsAfterSecret_SecretRemoved()
+        {
+            TargetJobDialog d = NewJobAddEncrypted(Path.Combine(_host.Root, "leer"));
+            Click(Owned<EncryptedTargetDialog>(d).Parts.Ok);
+            Pump.Until(() => d.Draft.Targets.Count == 1);
+            Backup.AfterWrite = () => _host.Jobs.Save(new BackupJobDefinition
+            {
+                Name = "Neu",
+                Sources = [new JobSource { Path = Path.Combine(_host.Root, "Quelle"), Name = "Quelle" }],
+                Targets = [new JobTarget { Name = "Platte", Path = Path.Combine(_host.Root, "platte") }],
+            }, null);
+            Click(d.Parts.Save);
+            Pump.Until(() => Backup.Calls.Any(c => c.StartsWith("delete:", StringComparison.Ordinal)));
+            Assert.Equal("delete:" + d.Draft.Id, Backup.Calls.Single(c => c.StartsWith("delete:", StringComparison.Ordinal)));
+            Assert.True(d.IsVisible);
+            Assert.NotEqual("", d.Parts.Error.Text);
+            Assert.False(Backup.Secrets.ContainsKey(d.Draft.Id));
+            Assert.Empty(d.OwnedWindows.OfType<EmergencySheetDialog>());
+            d.Close();
+        }
+
+        /// <summary>
+        /// 0.8.1 (Review T10 M8): Der gespeicherte Job hat inzwischen anderswo ein Kennwort bekommen, während der Dialog ein neues gewählt hat – nichts
+        /// gespeichert, kein Kennwort abgelegt.
+        /// </summary>
+        [AvaloniaFact]
+        public void NewPassword_JobGotPasswordElsewhere_NothingWritten()
+        {
+            BackupJobDefinition j = _host.SaveBackup("Platte", Path.Combine(_host.Root, "platte"));
+            TargetJobDialog d = Dialog(_host.LoadBackup("Platte"));
+            d.Options.Encrypted.IsChecked = true;
+            _host.Folders.Enqueue(Path.Combine(_host.Root, "leer"));
+            Click(Find(d, "_Ordner als Ziel …"));
+            Click(Owned<EncryptedTargetDialog>(d).Parts.Ok);
+            Pump.Until(() => d.Draft.Targets.Count == 2);
+            Assert.True(_host.Jobs.Update(j.Id, x => { ((BackupJobDefinition)x).SecretStamp = "fedcba9876543210"; return true; }));
+            Click(d.Parts.Save);
+            Pump.Until(() => (d.Parts.Error.Text ?? "").Contains("anderswo ein Kennwort"));
+            Assert.DoesNotContain(Backup.Calls, c => c.StartsWith("write:", StringComparison.Ordinal));
+            Assert.Single(_host.LoadBackup("Platte").Targets);
+            d.Close();
+        }
+
+        /// <summary>0.8.1 (Review T10 M8): Lässt sich eine verbundene Sicherung nicht merken, sagt es der Hinweis nach dem Speichern.</summary>
+        [AvaloniaFact]
+        public void ConnectExisting_BindFails_HintAfterSave()
+        {
+            Backup.Probe = (_, _) => Task.FromResult(new RepoProbe(TargetFolderState.Repository, ""));
+            Backup.BindFails = new IOException("Zugriff verweigert.");
+            TargetJobDialog d = NewJobAddEncrypted(Path.Combine(_host.Root, "vorhanden"));
+            EncryptedTargetDialog c = Owned<EncryptedTargetDialog>(d);
+            c.Parts.Password.Text = Typed;
+            Click(c.Parts.Ok);
+            Pump.Until(() => d.Draft.Targets.Count == 1);
+            Click(d.Parts.Save);
+            EmergencySheetDialog sheet = Owned<EmergencySheetDialog>(d);
+            Assert.Contains(d.SavedEffects, e => e.Contains("ließ sich nicht merken") && e.Contains("Zugriff verweigert."));
+            Click(sheet.Parts.Cancel);
+            Pump.Until(() => !d.IsVisible);
+        }
+
+        /// <summary>
+        /// 0.8.1 (Review T11 M4): die Texte beim Wiederherstellen für gesperrt (mit „in einer Minute erneut“), Zeitgrenze und nicht gestartet –
+        /// der Text von restic bzw. des Kerns bleibt, abgebrochen bleibt abgebrochen, falsches Kennwort nennt „Kennwort eingeben“.
+        /// </summary>
+        [Fact]
+        public void RestoreProblem_Texts_PerProblem()
+        {
+            Exception Map(Aitri.Resilienz.ResticProblem p, string text) =>
+                UiHost.BackupHost.Problem(new Aitri.Resilienz.ResticException(text, p, Aitri.Resilienz.RcloneProblem.None), CancellationToken.None);
+            string locked = Assert.IsType<InvalidOperationException>(Map(Aitri.Resilienz.ResticProblem.Locked, "Die Sicherung ist gesperrt.")).Message;
+            Assert.StartsWith("Die Sicherung ist gesperrt.", locked);
+            Assert.EndsWith("Bitte in einer Minute erneut versuchen.", locked);
+            Assert.Equal(Aitri.Resilienz.ResticErrors.Text(Aitri.Resilienz.ResticProblem.TimedOut),
+                Assert.IsType<InvalidOperationException>(Map(Aitri.Resilienz.ResticProblem.TimedOut, Aitri.Resilienz.ResticErrors.Text(Aitri.Resilienz.ResticProblem.TimedOut))).Message);
+            Assert.Equal("restic ließ sich nicht starten: fehlt",
+                Assert.IsType<InvalidOperationException>(Map(Aitri.Resilienz.ResticProblem.NotStarted, "restic ließ sich nicht starten: fehlt")).Message);
+            Assert.Contains("Kennwort eingeben", Map(Aitri.Resilienz.ResticProblem.WrongPassword, "wrong password").Message);
+            Assert.IsType<OperationCanceledException>(Map(Aitri.Resilienz.ResticProblem.Cancelled, "abgebrochen"));
+        }
+
+        /// <summary>0.8.1 (Review T11 M3): Der Fortschritt endet mit dem Auftrag – Dispose wartet auf einen laufenden Aufruf, danach kommt keiner mehr.</summary>
+        [Fact]
+        public void TextPump_Dispose_WaitsForRunningTick_NoTickAfter()
+        {
+            int running = 0, after = 0, disposed = 0;
+            using var entered = new ManualResetEventSlim();
+            var pump = new UiHost.TextPump(() =>
+            {
+                if (Volatile.Read(ref disposed) == 1) Interlocked.Increment(ref after);
+                Interlocked.Increment(ref running);
+                entered.Set();
+                Thread.Sleep(300);
+                Interlocked.Decrement(ref running);
+            });
+            Assert.True(entered.Wait(5000));
+            pump.Dispose();
+            Volatile.Write(ref disposed, 1);
+            Assert.Equal(0, Volatile.Read(ref running));
+            Thread.Sleep(700);
+            Assert.Equal(0, Volatile.Read(ref after));
+        }
+
         [AvaloniaFact]
         public void NewEncryptedTarget_ForeignFolder_Refused()
         {
             Backup.Probe = (_, _) => Task.FromResult(new RepoProbe(TargetFolderState.Foreign,
-                "Im Zielordner liegt schon eine Sicherung ohne Verschlüsselung.", []));
+                "Im Zielordner liegt schon eine Sicherung ohne Verschlüsselung."));
             TargetJobDialog d = NewJobAddEncrypted(Path.Combine(_host.Root, "voll"));
             Pump.Until(() => !d.Working && (d.Parts.Error.Text ?? "").Length > 0);
             Assert.Contains("Bitte einen neuen, leeren Ordner wählen.", d.Parts.Error.Text);
@@ -325,7 +470,7 @@ namespace Aitri.Tests
         [AvaloniaFact]
         public void ConnectExisting_PasswordNotOpening_Refused()
         {
-            Backup.Probe = (_, _) => Task.FromResult(new RepoProbe(TargetFolderState.Repository, "", []));
+            Backup.Probe = (_, _) => Task.FromResult(new RepoProbe(TargetFolderState.Repository, ""));
             Backup.Connect = (_, pw) => pw == Typed ? new RepoConnect(null, new string('b', 64), ["aitri-0011223344556677"])
                 : new RepoConnect("Das Kennwort passt nicht zur verschlüsselten Sicherung.", "", []);
             string folder = Path.Combine(_host.Root, "vorhanden");
@@ -363,8 +508,8 @@ namespace Aitri.Tests
         public void ConnectExisting_JobHasOtherPassword_Refused()
         {
             BackupJobDefinition j = SaveEncrypted();
-            Backup.Probe = (_, _) => Task.FromResult(new RepoProbe(TargetFolderState.Repository, "", []));
-            Backup.Connect = (_, _) => new RepoConnect("Das Kennwort passt nicht zur verschlüsselten Sicherung.", "", []);
+            Backup.Probe = (_, _) => Task.FromResult(new RepoProbe(TargetFolderState.Repository, ""));
+            Backup.Connect = (_, _) => new RepoConnect("Das Kennwort passt nicht zur verschlüsselten Sicherung.", "", [], WrongPassword: true);
             TargetJobDialog d = Dialog(_host.LoadBackup("Tresor"));
             d.Options.Encrypted.IsChecked = true;
             _host.Folders.Enqueue(Path.Combine(_host.Root, "fremd"));
@@ -382,10 +527,129 @@ namespace Aitri.Tests
             Assert.Single(_host.LoadBackup("Tresor").Targets);
         }
 
+        /// <summary>
+        /// 0.8.1 (Schlussprüfung B-M3): Scheitert das Öffnen mit dem Kennwort des Jobs nicht am Kennwort (nicht erreichbar, gesperrt), steht der
+        /// Grund da – ohne den Rat „eigener Job“ und ohne dauerhafte Ablehnung: „Verbinden“ versucht es noch einmal.
+        /// </summary>
+        [AvaloniaFact]
+        public void ConnectExisting_JobPassword_Unreachable_RetryPossible()
+        {
+            SaveEncrypted();
+            Backup.Probe = (_, _) => Task.FromResult(new RepoProbe(TargetFolderState.Repository, ""));
+            int tries = 0;
+            Backup.Connect = (_, _) => ++tries == 1
+                ? new RepoConnect("Das Ziel ist nicht erreichbar.", "", [])
+                : new RepoConnect(null, new string('d', 64), []);
+            TargetJobDialog d = Dialog(_host.LoadBackup("Tresor"));
+            d.Options.Encrypted.IsChecked = true;
+            _host.Folders.Enqueue(Path.Combine(_host.Root, "wackelig"));
+            Click(Find(d, "_Ordner als Ziel …"));
+            EncryptedTargetDialog c = Owned<EncryptedTargetDialog>(d);
+            Pump.Until(() => (c.Parts.Message.Text ?? "").Contains("nicht erreichbar"));
+            Assert.DoesNotContain("eigenen Job", c.Parts.Message.Text);
+            Pump.Until(() => c.Parts.Ok.IsEnabled);
+            Click(c.Parts.Ok);
+            Pump.Until(() => !c.IsVisible && !d.Working);
+            Assert.Equal([FakeBackupHost.Password, FakeBackupHost.Password], Backup.ConnectPasswords);
+            Assert.Equal(2, d.Draft.Targets.Count);
+            d.Close();
+        }
+
+        /// <summary>
+        /// 0.8.1 (Schlussprüfung B-M10, „Jobs immer änderbar“): Die beim Verbinden gewählte Marke lässt sich später ändern – „Marke der Stände …“
+        /// am gespeicherten verschlüsselten Ziel: Marken der Sicherung zur Wahl (die gemerkte vorgewählt), dann gilt die neue sofort, das Blatt ist
+        /// unbestätigt und wird angeboten. Ein Ziel, das noch nicht gespeichert ist oder umzieht, bietet es nicht an.
+        /// </summary>
+        [AvaloniaFact]
+        public void Tag_ChangedLater_TargetUnconfirmed_SheetOffered()
+        {
+            BackupJobDefinition j = SaveEncrypted(confirmed: true);
+            Backup.TagsOfRepo = new RepoTags("aitri-0011223344556677", "aitri-0011223344556677", ["aitri-0011223344556677", "csam-8899aabbccddeeff"]);
+            TargetJobDialog d = Dialog(_host.LoadBackup("Tresor"));
+            Assert.True(d.Options.Tag.IsVisible);
+            Assert.False(d.Options.Tag.IsEnabled);   // kein Ziel gewählt
+            d.Parts.Targets.SelectedIndex = 0;
+            Pump.Until(() => d.Options.Tag.IsEnabled);
+            Click(d.Options.Tag);
+            TagChoiceDialog c = Owned<TagChoiceDialog>(d);
+            Assert.Equal(0, c.Parts.Tags.SelectedIndex);
+            Assert.Contains("eigene Marke", c.Parts.Tags.Items[0] as string);
+            Assert.False(c.Parts.Ok.IsEnabled);   // unverändert
+            c.Parts.Tags.SelectedIndex = 1;
+            Pump.Until(() => c.Parts.Ok.IsEnabled);
+            Click(c.Parts.Ok);
+            EmergencySheetDialog sheet = Owned<EmergencySheetDialog>(d);
+            Assert.Contains("retag:" + j.Targets[0].Id + ":csam-8899aabbccddeeff", Backup.Calls);
+            BackupJobDefinition after = _host.LoadBackup("Tresor");
+            Assert.False(after.IsConfirmed(after.Targets[0]));
+            Pump.Until(() => sheet.Ready);
+            Click(sheet.Parts.Cancel);
+            Pump.Until(() => !sheet.IsVisible);
+            Assert.Contains("csam-8899aabbccddeeff", d.Parts.Error.Text);
+            Assert.False(d.Draft.IsConfirmed(d.Draft.Targets[0]));   // der Entwurf weiß es auch (Speichern schreibt keine alte Bestätigung zurück)
+
+            // ein eben hinzugefügtes (ungespeichertes) verschlüsseltes Ziel: noch keine Marke zu wählen
+            d.Options.Encrypted.IsChecked = true;
+            _host.Folders.Enqueue(Path.Combine(_host.Root, "neu-leer"));
+            Click(Find(d, "_Ordner als Ziel …"));
+            Pump.Until(() => d.Draft.Targets.Count == 2 && !d.Working);
+            d.Parts.Targets.SelectedIndex = 1;
+            Pump.Until(() => !d.Options.Tag.IsEnabled);
+            Assert.Contains("gespeichert", ToolTip.GetTip(d.Options.Tag) as string);
+            d.Close();
+        }
+
+        /// <summary>
+        /// 0.8.1 (Review T9 M3): Den Job gibt es beim Speichern nicht mehr (anderswo gelöscht) – der Dialog lehnt mit Grund ab, statt den Entwurf
+        /// mit altem Kennwortstand und alten Bestätigungen neu anzulegen.
+        /// </summary>
+        [AvaloniaFact]
+        public void Save_JobDeletedMeanwhile_Refused_NothingCreated()
+        {
+            BackupJobDefinition j = SaveEncrypted(confirmed: true);
+            TargetJobDialog d = Dialog(_host.LoadBackup("Tresor"));
+            _host.Jobs.Delete(j);
+            Click(d.Parts.Save);
+            Pump.Until(() => (d.Parts.Error.Text ?? "").Contains("gibt es so nicht mehr"));
+            Assert.True(d.IsVisible);
+            Assert.Null(_host.Jobs.Get("Tresor"));
+            Assert.DoesNotContain(Backup.Calls, c => c.StartsWith("write:", StringComparison.Ordinal));
+            d.Close();
+        }
+
+        /// <summary>
+        /// 0.8.1 (Review T10 M7): ohne geschützten Ort für das Kennwort (keine Sicherungs-Oberfläche) lässt sich ein gespeichertes verschlüsseltes
+        /// Ziel nicht ungeprüft verlegen – Speichern lehnt mit Grund ab, der gespeicherte Ort bleibt.
+        /// </summary>
+        [AvaloniaFact]
+        public void EncryptedTarget_Move_WithoutSecretStore_Refused()
+        {
+            using var bare = new FakeTargetJobHost(BackupJobDefinition.Art, secrets: false);
+            var j = new BackupJobDefinition
+            {
+                Name = "Tresor", SecretStamp = "0123456789abcdef",
+                Sources = [new JobSource { Path = Path.Combine(bare.Root, "Quelle"), Name = "Quelle" }],
+                Targets = [new JobTarget { Name = "Geheim", Path = Path.Combine(bare.Root, "geheim"), Store = TargetStore.Encrypted }],
+            };
+            bare.Jobs.Save(j, null);
+            var d = new TargetJobDialog(bare.LoadBackup("Tresor"), bare);
+            d.Show();
+            d.Parts.Targets.SelectedIndex = 0;
+            bare.Folders.Enqueue(Path.Combine(bare.Root, "anderswo"));
+            Pump.Until(() => d.Options.Relocate.IsEnabled);
+            Click(d.Options.Relocate);
+            Pump.Until(() => d.Draft.Targets[0].Path.EndsWith("anderswo", StringComparison.Ordinal));
+            Click(d.Parts.Save);
+            Pump.Until(() => (d.Parts.Error.Text ?? "").Contains("keinen geschützten Ort"));
+            Assert.True(d.IsVisible);
+            Assert.EndsWith("geheim", bare.LoadBackup("Tresor").Targets[0].Path, StringComparison.Ordinal);
+            d.Close();
+        }
+
         [AvaloniaFact]
         public void ConnectExisting_MultipleTags_UserChooses()
         {
-            Backup.Probe = (_, _) => Task.FromResult(new RepoProbe(TargetFolderState.Repository, "", []));
+            Backup.Probe = (_, _) => Task.FromResult(new RepoProbe(TargetFolderState.Repository, ""));
             Backup.Connect = (_, _) => new RepoConnect(null, new string('c', 64), ["aitri-0011223344556677", "csam-8899aabbccddeeff"]);
             TargetJobDialog d = NewJobAddEncrypted(Path.Combine(_host.Root, "zwei"));
             EncryptedTargetDialog c = Owned<EncryptedTargetDialog>(d);
@@ -662,6 +926,39 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// 0.8.1 (Nachprüfung T10, Schlussprüfung B-M8): Nach „Trotzdem speichern“ lässt sich der neue Kennwortstand nicht setzen (Job-Datei
+        /// gesperrt oder beschädigt) – das Kennwort ist abgelegt, die Statuszeile sagt, dass das Blatt neu zu erzeugen ist, und das Blatt kommt;
+        /// auch eine andere Ausnahme als ein Dateifehler läuft nicht aus dem Klick.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void PasswordEntry_EarlierPassword_StampFails_StatusSaysRecreateSheet(bool damaged)
+        {
+            BackupJobDefinition j = SaveEncrypted(confirmed: true);
+            Backup.Secrets[j.Id] = new JobSecret(SecretState.Unreadable, null);
+            var hit = new OldKeyHit(j.Targets[0].Id, "Geheim", "0a1b2c3d");
+            Backup.Check = (_, _) => new PasswordEntryCheck(true, null, [hit]);
+            Backup.KeepFails = damaged ? new System.Text.Json.JsonException("kaputt") : new IOException("Die Datei ist gesperrt.");
+            TargetJobWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.BackupParts.EnterPassword.IsEnabled);
+            Click(w.BackupParts.EnterPassword);
+            PasswordEntryDialog e = Owned<PasswordEntryDialog>(w);
+            e.Parts.Password.Text = Typed;
+            Click(e.Parts.Store);
+            Pump.Until(() => (e.Parts.Message.Text ?? "").Contains("früheres Kennwort"));
+            Click(e.Parts.Store);
+            Pump.Until(() => !e.IsVisible);
+            Assert.Equal(Typed, Backup.Secrets[j.Id].Value);
+            EmergencySheetDialog sheet = Owned<EmergencySheetDialog>(w);
+            Pump.Until(() => sheet.Ready);
+            Click(sheet.Parts.Cancel);
+            Pump.Until(() => !sheet.IsVisible);
+            Pump.Until(() => (w.Parts.Status.Text ?? "").Contains("neu erzeugen"));
+            w.Close();
+        }
+
         // I1: nach der Warnung zum früheren Kennwort P1 das neueste P2 eingegeben – gespeichert wird P2, der alte Schlüssel bleibt vermerkt
         [AvaloniaFact]
         public void PasswordEntry_WarnedThenOtherPassword_StoresTypedOne_KeyStaysRecorded()
@@ -789,6 +1086,42 @@ namespace Aitri.Tests
             Click(q.FindControl<Button>("YesButton")!);
             Pump.Until(() => Backup.Calls.Contains("delete:" + j.Id));
             Assert.Null(_host.Jobs.Get("Tresor"));
+            w.Close();
+        }
+
+        /// <summary>
+        /// 0.8.1 (Schlussprüfung B-M7): Löschen fragt mit dem gespeicherten Stand (frisch gelesen, nicht dem der Liste) – hier hat der Job
+        /// inzwischen ein verschlüsseltes Ziel bekommen; scheitert das Entfernen des Kennworts, sagt die Statuszeile, dass der Job gelöscht ist.
+        /// </summary>
+        [AvaloniaFact]
+        public void DeleteJob_FreshQuestion_SecretDeleteFails_SaysJobDeleted()
+        {
+            var plain = new BackupJobDefinition
+            {
+                Name = "Tresor",
+                Sources = [new JobSource { Path = Path.Combine(_host.Root, "Quelle"), Name = "Quelle" }],
+                Targets = [new JobTarget { Name = "Platte", Path = Path.Combine(_host.Root, "platte") }],
+            };
+            _host.Jobs.Save(plain, null);
+            TargetJobWindow w = Open();
+            Pump.Until(() => w.Rows.Count == 1 && w.Parts.Delete.IsEnabled);
+            // inzwischen (anderer Prozess): ein verschlüsseltes Ziel mit Kennwort
+            Assert.True(_host.Jobs.Update(plain.Id, x =>
+            {
+                var b = (BackupJobDefinition)x;
+                b.SecretStamp = "0123456789abcdef";
+                b.Targets.Add(new JobTarget { Name = "Geheim", Path = Path.Combine(_host.Root, "geheim"), Store = TargetStore.Encrypted });
+                return true;
+            }));
+            Backup.DeleteFails = new IOException("Zugriff verweigert.");
+            Click(w.Parts.Delete);
+            Aitri.Dialogs.ConfirmDialog q = Owned<Aitri.Dialogs.ConfirmDialog>(w);
+            Assert.Contains("Die Sicherung am Ziel bleibt und ist nur noch mit dem Notfallblatt lesbar.", q.Message);
+            Click(q.FindControl<Button>("YesButton")!);
+            Pump.Until(() => (w.Parts.Status.Text ?? "").Contains("Kennwort"));
+            Assert.Null(_host.Jobs.Get("Tresor"));
+            Assert.Contains("gelöscht", w.Parts.Status.Text);
+            Assert.Contains("Zugriff verweigert.", w.Parts.Status.Text);
             w.Close();
         }
 
@@ -960,6 +1293,56 @@ namespace Aitri.Tests
 
         static string Init(JobTarget t, string password) => Resilienz.ResticRepo.Init(
             Resilienz.TargetJobRunner.ToBackupJob(new BackupJobDefinition { Targets = [t] }).Targets[0], password, new Resilienz.Progress());
+
+        /// <summary>
+        /// 0.8.1 mit echtem restic: „Kennwort eingeben“ prüft gegen jede gemerkte Sicherung – öffnet es eine, lehnt die andere es ab, ist es
+        /// abgelehnt (Review T10 M8); Verbinden meldet ein falsches Kennwort als solches (B-M3); „Marke der Stände …“ liest die Marken und merkt
+        /// eine andere (B-M10): Kennung bleibt, Blatt unbestätigt, gezählte Stände verworfen; ohne Bindung mit Grund abgelehnt.
+        /// </summary>
+        [Fact]
+        public async Task BackupHost_RealRestic_TwoBindings_WrongPasswordFlag_Retag()
+        {
+            var secrets = new MemorySecrets();
+            var store = new JobStore(Folder("einstellungen2"));
+            var host = new UiHost.BackupHost(null, store, secrets);
+            CancellationToken ct = TestContext.Current.CancellationToken;
+            JobTarget a = Encrypted("A", Folder("ta")), c = Encrypted("C", Folder("tc")), n = Encrypted("N", Folder("tn"));
+            string idA = Init(a, Pw), idC = Init(c, Other);
+            var job = new BackupJobDefinition
+            {
+                Name = "Zwei", SecretStamp = "0123456789abcdef",
+                Sources = [new JobSource { Path = Folder("quelle2"), Name = "quelle2" }], Targets = [a, c, n],
+            };
+            Assert.True(job.Confirm(a.Id, job.Fingerprint(a)));
+            store.Save(job, null);
+            secrets.Write(job.Id, Pw);
+            await host.BindAsync(job.Id, a.Id, idA, null);
+            await host.BindAsync(job.Id, c.Id, idC, null);
+
+            PasswordEntryCheck mixed = await host.CheckPasswordAsync(job, Pw, ct);
+            Assert.True(mixed.AnyBound);
+            Assert.Contains("„C“", mixed.Error);
+            Assert.True((await host.ConnectAsync(c, Pw, ct)).WrongPassword);
+            Assert.False((await host.ConnectAsync(a, Pw, ct)).WrongPassword);
+
+            string own = "aitri-" + job.Id.ToString("N")[..16];
+            RepoTags tags = await host.TagsAsync(job, a, ct);
+            Assert.Equal((own, own), (tags.Current, tags.Own));
+            Assert.Empty(tags.Tags);
+            string state = Resilienz.BackupPaths.TargetState(job.Id.ToString("N"), a.Id);
+            File.WriteAllText(Path.Combine(state, "staende.txt"), "#CSAM-STAENDE 1\nanzahl=7\nletzter=\n");
+            await host.RetagAsync(job.Id, a.Id, "csam-0011223344556677");
+            Resilienz.RepoBinding b = Resilienz.ResticRepo.ReadBinding(job.Id.ToString("N"), a.Id);
+            Assert.Equal((idA, "csam-0011223344556677"), (b.RepoId, b.Tag));
+            Assert.False(File.Exists(Path.Combine(state, "staende.txt")));
+            BackupJobDefinition after = (BackupJobDefinition)store.Get("Zwei")!;
+            Assert.False(after.IsConfirmed(after.Targets[0]));
+            Assert.Equal("csam-0011223344556677", (await host.TagsAsync(after, a, ct)).Current);
+
+            // ohne gemerkte Sicherung: Grund statt Marken
+            var e = await Assert.ThrowsAsync<InvalidOperationException>(() => host.TagsAsync(after, n, ct));
+            Assert.Contains("erste Lauf", e.Message);
+        }
 
         [Fact]
         public async Task BackupHost_RealRestic_ProbeConnectCheckKeepRelocate()

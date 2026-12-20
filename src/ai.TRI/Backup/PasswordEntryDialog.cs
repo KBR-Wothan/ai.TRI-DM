@@ -173,6 +173,9 @@ namespace Aitri.Views
         /// <summary>Nach „Trotzdem speichern“: Das bestätigte Notfallblatt gehört zu einem anderen Kennwort – der Aufrufer zeigt das neue Blatt.</summary>
         public bool NeedsSheet { get; private set; }
 
+        /// <summary>Abgelegt, aber der neue Kennwortstand fehlt (siehe <see cref="WriteAsync"/>): der Satz für die Statuszeile; sonst null.</summary>
+        public string? Warning { get; private set; }
+
         /// <summary>
         /// Erst das Kennwort ablegen, dann (bei einem früheren Kennwort) seine Schlüssel aus dem Vermerk nehmen und einen neuen Kennwortstand setzen.
         /// Scheitert das Ablegen, bleibt alles, wie es war; scheitert danach das Zweite, ist das Kennwort abgelegt und der Schlüssel bleibt vermerkt
@@ -192,9 +195,13 @@ namespace Aitri.Views
             {
                 NeedsSheet = true;
                 try { await _backup.KeepKeysAsync(_job.Id, keep); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException
+                    or NotSupportedException or ArgumentException)
                 {
+                    // das Kennwort ist abgelegt, aber das bestätigte Blatt (zu einem anderen Kennwort) gilt noch als bestätigt: der Aufrufer sagt es
+                    // und zeigt gleich das Blatt (Nachprüfung T10, Schlussprüfung B-M8)
                     AppLog.Warn(@"Kennwort eingeben: alter Schlüssel nicht aus dem Vermerk genommen: " + e.Message);
+                    Warning = L.F("Das Kennwort ist gespeichert, aber der neue Kennwortstand ließ sich nicht vermerken: {0} Das bisher bestätigte Notfallblatt gehört zu einem anderen Kennwort – bitte das Notfallblatt jetzt neu erzeugen und bestätigen.", e.Message);
                 }
             }
             Busy(false);

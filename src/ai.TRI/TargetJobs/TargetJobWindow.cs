@@ -556,8 +556,9 @@ namespace Aitri.Views
                 if (stale) return L.T("Ort oder Quellen haben sich seit dem Probelauf geändert – nichts bestätigt, nichts gespiegelt. Bitte noch einmal starten.");
                 return written ? null : L.T("Die Bestätigung ließ sich nicht speichern – nichts gespiegelt.");
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or NotSupportedException)
             {
+                // auch eine beschädigte oder nicht schreibbare Job-Datei: Grund statt einer Ausnahme aus dem Klick (Schlussprüfung B-M8)
                 return L.F("Die Bestätigung ließ sich nicht speichern: {0}", e.Message);
             }
         }
@@ -611,12 +612,15 @@ namespace Aitri.Views
         async Task DeleteAsync()
         {
             if (Selected is not { } r || r.Busy) return;
-            string question = string.Format(CultureInfo.CurrentCulture, _texts.DeleteQuestion, r.Job.Name);
+            // Frage und Löschen mit dem gespeicherten Stand, nicht dem der Liste (bis 15 s alt, andere Prozesse; Schlussprüfung B-M7)
+            TargetJob? job = await ReadAsync(r.Job.Name);
+            if (job == null || _closed) return;
+            string question = string.Format(CultureInfo.CurrentCulture, _texts.DeleteQuestion, job.Name);
             // mit dem Job geht sein Kennwort (Spec 4.5): das muss die Frage sagen – auch wenn kein Ziel mehr verschlüsselt ist, das Kennwort (der
             // Kennwortstand) aber noch da ist: eine früher entfernte verschlüsselte Sicherung bliebe sonst ohne Hinweis nur mit dem Notfallblatt lesbar
-            if (r.Job is BackupJobDefinition { HasEncrypted: true })
+            if (job is BackupJobDefinition { HasEncrypted: true })
                 question += " " + L.T("Die Sicherung am Ziel bleibt und ist nur noch mit dem Notfallblatt lesbar.");
-            else if (r.Job is BackupJobDefinition { SecretStamp.Length: > 0 })
+            else if (job is BackupJobDefinition { SecretStamp.Length: > 0 })
                 question += " " + L.T("Das Kennwort des Jobs wird mit gelöscht: frühere verschlüsselte Sicherungen dieses Jobs sind danach nur noch mit dem Notfallblatt lesbar.");
             bool yes = await ConfirmDialog.AskAsync(this, question, L.T("_Löschen"), L.T("B_ehalten"), yesIsDefault: false);
             if (!yes) return;
@@ -625,18 +629,31 @@ namespace Aitri.Views
             {
                 await Task.Run(() =>
                 {
-                    store.Delete(r.Job);
-                    _host.Forget(r.Job);
+                    store.Delete(job);
+                    _host.Forget(job);
                 });
-                // „sichern“: das Kennwort geht mit dem Job (Spec 4.5; die Frage hat es gesagt)
-                if (r.Job is BackupJobDefinition && _host.Backup is { } backup) await backup.DeleteSecretAsync(r.Job.Id);
-                ShowStatus(L.F("„{0}“ gelöscht.", r.Job.Name), false);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 ShowStatus(e.Message, true);
+                await ReloadAsync();
+                return;
             }
+            // „sichern“: das Kennwort geht mit dem Job (Spec 4.5; die Frage hat es gesagt). Scheitert das, ist der Job trotzdem gelöscht.
+            string done = L.F("„{0}“ gelöscht.", job.Name);
+            bool failed = false;
+            if (job is BackupJobDefinition && _host.Backup is { } backup)
+            {
+                try { await backup.DeleteSecretAsync(job.Id); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    done = L.F("„{0}“ gelöscht; das Kennwort des Jobs ließ sich aber nicht entfernen: {1}", job.Name, e.Message);
+                    failed = true;
+                }
+            }
+            // erst neu laden: eine leere Liste schriebe sonst ihren Hinweis über die Meldung
             await ReloadAsync();
+            ShowStatus(done, failed);
         }
 
         /// <summary>Protokoll: zum ersten Ziel mit Protokoll (in der Reihenfolge der Ziele).</summary>

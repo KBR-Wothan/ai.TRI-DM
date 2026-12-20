@@ -57,6 +57,7 @@ namespace Aitri.Views
         readonly StackPanel _store = new() { Spacing = 4 };
         readonly Button _otherStore = new() { Content = L.T("Neues Ziel mit anderer Abla_ge …"), IsEnabled = false };
         readonly Button _relocate = new() { Content = L.T("Ort des Ziels ände_rn …"), IsEnabled = false };
+        readonly Button _tag = new() { Content = L.T("_Marke der Stände …"), IsEnabled = false, IsVisible = false };
         readonly TextBlock _effects = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Firebrick, MinHeight = 18 };
         readonly Button _save = new() { Content = L.T("_Speichern"), IsDefault = true, Classes = { "accent" } };
@@ -127,13 +128,16 @@ namespace Aitri.Views
             _relocate.Click += async (_, _) => await RelocateAsync();
             _otherStore.Click += async (_, _) => await OtherStoreAsync();
             _otherStore.IsVisible = backup;
+            _tag.Click += async (_, _) => await ChooseTagAsync();
+            _tag.IsVisible = backup && _host.Backup != null;
+            ToolTip.SetShowOnDisabled(_tag, true);
             ToolTip.SetTip(_relocate, L.T("Ordnerziel: einen anderen Ordner wählen. Cloud-Ziel: Konto und Ordner beim Anbieter unten eintragen."));
             ToolTip.SetTip(_otherStore, L.T("Die Ablage eines vorhandenen Ziels lässt sich nicht umschalten – dafür ein neues Ziel mit der anderen Ablage anlegen."));
             AutomationProperties.SetName(_account, L.T("Cloud-Konto"));
             AutomationProperties.SetName(_cloudPath, L.T("Ordner beim Anbieter"));
             _cloudPath.PlaceholderText = _texts.CloudPlaceholder;
             ToolTip.SetTip(_cloudPath, L.T("Ordner beim Anbieter, mit „/“ getrennt; leer = oberste Ebene des Kontos"));
-            p.Children.Add(Buttons(_addFolder, _removeTarget, _relocate, _otherStore, _probeCancel));
+            p.Children.Add(Buttons(_addFolder, _removeTarget, _relocate, _otherStore, _tag, _probeCancel));
             var accounts = new Button { Content = L.T("_Konten …") };
             ToolTip.SetTip(accounts, L.T("Cloud-Konten einrichten, neu anmelden oder abmelden"));
             accounts.Click += async (_, _) =>
@@ -225,8 +229,8 @@ namespace Aitri.Views
 
         /// <summary>Nur für Tests: Optionen, Ablage, Anstecken, Hinweise und was das Speichern bewirkt.</summary>
         internal (CheckBox Junk, CheckBox Hash, CheckBox Online, CheckBox OnStart, CheckBox DriveArrival, TextBlock DriveHint, TextBlock HashHint,
-            TextBlock Effects, RadioButton TimeTravel, RadioButton Encrypted, Button OtherStore, Button Relocate, NumericUpDown Minutes) Options
-            => (_junk, _hash, _online, _onStart, _drive, _driveHint, _hashHint, _effects, _storeTime, _storeEncrypted, _otherStore, _relocate, _minutes);
+            TextBlock Effects, RadioButton TimeTravel, RadioButton Encrypted, Button OtherStore, Button Relocate, NumericUpDown Minutes, Button Tag) Options
+            => (_junk, _hash, _online, _onStart, _drive, _driveHint, _hashHint, _effects, _storeTime, _storeEncrypted, _otherStore, _relocate, _minutes, _tag);
 
         /// <summary>Nur für Tests: der bearbeitete Entwurf.</summary>
         internal TargetJob Draft => _draft;

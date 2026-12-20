@@ -4514,4 +4514,29 @@
 5423	Please use only letters without umlauts, digits and common punctuation – otherwise the password cannot be typed in reliably in an emergency.
 5424	This job's password is missing on this computer, cannot be read (e.g. new computer) or no longer opens the backup (e.g. after a password change on another computer). Please enter the password from the emergency sheet – it is checked against the backup at the target and only then stored.
 5425	A source is on a network share: that is why there is a separate “restore” command for each drive and each share. Enter them one after the other. A file {0} then ends up in {1}.
+5426	The password has been stored, but the new password version could not be recorded: {0} The emergency sheet confirmed so far belongs to a different password – please re-create and confirm the emergency sheet now.
+5427	{0} (this job's own tag)
+5428	The backup at the location of “{0}” is connected to this job. The tag determines which snapshots it continues; if several jobs share the backup, each has its own.
+5429	_Tag:
+5430	A different tag changes the commands on the emergency sheet: afterwards the emergency sheet has to be re-created and confirmed. Nothing changes at the target.
+5431	Snapshot tag for this _job …
+5432	Check cancelled – the tag stays.
+5433	The tag could not be changed: {0}
+5434	Target “{0}” now continues the snapshots with the tag {1}. Please save and confirm the emergency sheet again.
+5435	The job “{0}” no longer exists as such (deleted or renamed elsewhere). Please close the dialog and open the job again – nothing was saved.
+5436	Only encrypted targets have a snapshot tag.
+5437	The snapshot tag can be chosen once the target has been saved and has been backed up once.
+5438	Save first: the location of the target has changed.
+5439	Chooses which snapshots of a connected backup this job continues (when several jobs share one backup).
+5440	“{0}” deleted; however, the job's password could not be removed: {1}
+5441	The import from CSS ArchiveManager is already running.
+5442	{0} abbreviations imported, {1} already present; from the idea store {2} files imported, {3} already present, then copying failed: {4}
+5443	This target has no connected backup yet – the first run determines the tag.
+5444	The remembered backup is no longer at the location of the target.
+5445	The remembered connection to this backup is damaged; the tag {0} is the job's own and may differ. If “snapshots” shows no snapshot, enter the command without “--tag {0}”: it lists all snapshots with their tags. Then use the tag from the list in both commands.
+5446	The new password could not be stored safely, and it could not be determined which password is stored now: {0} Both passwords open the backup at all targets; the previous emergency sheet stays valid but has to be confirmed again. Please use “Enter password …” in the “Back up data” window to store the previous password.
+5447	Only keys of earlier passwords whose emergency sheet is no longer valid were removed in the process.
+5448	At the target “{0}” there is an encrypted backup that this job has not recognised yet; it only opens with the previous password. Please first start a run by hand in the “Back up data” window (it connects the backup) or remove the target from the job, and then change the password. Nothing was changed.
+5449	The chosen snapshot contains nothing from this job's sources – nothing was restored. Perhaps the sources were changed after this snapshot.
+5450	There is no free space left on a drive of this computer (e.g. for restic's cache or the local state); the target has enough space. Please free up space on the system drive and back up again.
 6000	A file name can't contain any of the following characters:\n{0}

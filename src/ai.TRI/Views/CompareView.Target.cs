@@ -109,7 +109,10 @@ namespace Aitri.Views
                 run.Dispose();
             }
             run.List.Finish(state, sorted, failure, sorted: sorted != null);
-            if (ReferenceEquals(run, _run)) Refresh();
+            if (!ReferenceEquals(run, _run)) return;
+            Refresh();
+            // Hinweise des Kerns (z. B. ein Name am Ziel mehrfach – die Ansicht zeigt nur einen): als Meldung, sonst gingen sie verloren (Review T12 M1)
+            if (state == CompareRunState.Done && source.Warnings is { Count: > 0 } warnings) _ui?.Notify(string.Join(Environment.NewLine, warnings));
         }
 
         /// <summary>„Vergleich {Quelle} ↔ {Ziel} (nur lesen)“.</summary>
@@ -166,7 +169,17 @@ namespace Aitri.Views
         bool IsFetchKey(KeyEventArgs e)
         {
             if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.F5) return true;
-            return AvaloniaKeys.ToChord(e) is { } chord && _keys().Effective(CopyCommand).Contains(chord);
+            // eine Taste von file.copy, die die Ansicht selbst belegt (Strg+C kopieren, Strg+S als CSV, Alt+0 … Alt+9 Filter), bleibt bei der
+            // Ansicht (Review T12 M6)
+            return !IsOwnChord(e) && AvaloniaKeys.ToChord(e) is { } chord && _keys().Effective(CopyCommand).Contains(chord);
+        }
+
+        /// <summary>Tasten, die die Vergleichsansicht selbst belegt (siehe <see cref="TargetHint"/>).</summary>
+        static bool IsOwnChord(KeyEventArgs e)
+        {
+            KeyModifiers m = e.KeyModifiers;
+            if (m is KeyModifiers.Control or KeyModifiers.Meta && e.Key is Key.C or Key.S) return true;
+            return m == KeyModifiers.Alt && e.Key >= Key.D0 && e.Key <= Key.D9;
         }
 
         /// <summary>
@@ -217,10 +230,19 @@ namespace Aitri.Views
         /// <summary>Nach dem Ende eines eingereihten Auftrags (auf dem UI-Thread): Meldung und Neu lesen des Panels mit dem Zielordner.</summary>
         async Task FinishFetchAsync(FetchQueueJob job, string dir, IUiHost ui)
         {
-            await job.Completion;   // endet immer (der Zustand sagt, wie)
-            ui.Notify(job.ResultText, error: job.State is JobState.Failed);
-            // auch nach einem Fehler beim Ablegen können schon Dateien dort liegen: das Panel liest in jedem Fall neu
-            _fetched(dir);
+            try
+            {
+                await job.Completion;   // endet immer (der Zustand sagt, wie)
+                ui.Notify(job.ResultText, error: job.State is JobState.Failed);
+                // auch nach einem Fehler beim Ablegen können schon Dateien dort liegen: das Panel liest in jedem Fall neu
+                _fetched(dir);
+            }
+            catch (Exception x)
+            {
+                // niemand wartet auf diese Aufgabe (F5 geht gleich wieder): ein Fehler beim Neu lesen nur protokollieren, nie unbeobachtet
+                // liegen lassen (Review T12)
+                Trace.TraceError(@"Kopie holen, Abschluss: " + x);
+            }
         }
     }
 }
