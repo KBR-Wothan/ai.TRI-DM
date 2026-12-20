@@ -6,7 +6,8 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Aktuell ist Version 0.8.0: Resilienz › Daten sichern** – Sicherungs-Jobs mit **Zeitreise** (`aktuell` und `versionen`) und
+**Aktuell ist Version 0.8.1: Feinschliff von Resilienz › Daten sichern** (siehe *Version 0.8.1*). Mit **Version 0.8.0: Resilienz › Daten
+sichern** kamen Sicherungs-Jobs mit **Zeitreise** (`aktuell` und `versionen`) und
 **verschlüsselten Zielen** (restic), Notfallblatt, Kennwort ändern, Wiederherstellen, Vergleichen mit „Kopie holen“ und Sichern beim
 Anstecken; der CSS ArchiveManager geht damit in ai.TRI auf (siehe *Version 0.8.0*).
 Davor kam **Stand 7 (Version 0.7.0, bis 0.7.5): Daten verteilen › Spiegeln** – Spiegeln als Job mit lokalen, Netz- und Cloud-Zielen (siehe *Version 0.7.0*),
@@ -199,6 +200,30 @@ dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorsch
 - **Favoritenreiter** (0.4.2): Doppelklick auf einen Ordner-Reiter (oder „Favoritenreiter an/aus“) heftet ihn an – er steht links, öffnet
   bei jedem Start wieder, auch wenn er geschlossen wurde, und bleibt bei „Andere schließen“ stehen.
 - **Resilienz › Prüfen (Archivtauglichkeit)** (0.4.2, verbessert in 0.4.3): siehe *Prüfen (Archivtauglichkeit)*.
+
+**Version 0.8.1 – Feinschliff Sichern:** kleinere Korrekturen aus der Schlussprüfung von 0.8.0.
+- **Marke der Stände später ändern:** Teilen sich mehrere Jobs eine verschlüsselte Sicherung, lässt sich die beim Verbinden gewählte Marke
+  im Job-Dialog mit „Marke der Stände …“ ändern (jede Einstellung bleibt änderbar); danach ist das Notfallblatt neu zu bestätigen.
+- **Notfallblatt bleibt aktuell:** Kommt eine Quelle auf einer Netzfreigabe dazu (das Blatt druckt dann je Laufwerk und Freigabe einen
+  eigenen Befehl), ist das Blatt wieder zu bestätigen. Ein unter 0.8.0 bestätigtes Blatt mit Quellen nur auf Laufwerken bleibt bestätigt.
+  Ist die gemerkte Verbindung eines Ziels beschädigt, sagt das Blatt, dass die Marke abweichen kann.
+- **Kennwort:** Ein Kennwortwechsel lehnt ab, wenn an einem Ziel ohne gemerkte Verbindung schon eine Sicherung liegt (sie öffnete sonst nur
+  mit dem alten Kennwort). Ein Lauf mit veralteter Job-Kopie läuft nach einem Kennwortwechsel nicht mehr. Lässt sich nach „Trotzdem
+  speichern“ der neue Stand nicht vermerken, sagt es die Statuszeile.
+- **Verbinden:** Ist das Ziel beim Verbinden nicht erreichbar oder gesperrt, steht der Grund da und „Verbinden“ versucht es erneut – nur ein
+  falsches Kennwort lehnt dauerhaft ab.
+- **Wiederherstellen:** Ein Abbruch durch restic (z. B. Laufwerk abgezogen) gilt als gescheitert, nicht als „einige Einträge nicht“;
+  gezählt werden nur die geholten Quellen; enthält der Stand keine der Quellen, gibt es eine klare Meldung statt „0 Dateien“.
+- **Ziel voll:** Läuft bei einem verschlüsselten Ziel das Systemlaufwerk voll (Zwischenspeicher von restic), heißt die Meldung so – nicht
+  mehr „Ziel voll“.
+- **Vergleich:** Hinweise wie „Am Ziel gibt es diesen Namen mehrfach“ erscheinen als Meldung; liegt „In anderes Panel kopieren“ auch auf
+  Strg+C, kopiert Strg+C in der Vergleichsansicht weiter.
+- **Löschen** fragt mit dem gespeicherten Stand des Jobs; lässt sich das Kennwort danach nicht entfernen, sagt die Statuszeile, dass der Job
+  gelöscht ist.
+- **Infobereich:** Laufwerksmeldungen starten und enden im Hintergrund; die Wiederholung beim Anstecken läuft auch nach einem unerwarteten
+  Abbruch im Inneren weiter.
+- **Übernahme aus dem CSS ArchiveManager:** ein zweiter Aufruf während der ersten Übernahme wird abgewiesen; scheitert das Kopieren des
+  Ideenspeichers, nennt die Meldung, was bis dahin übernommen war.
 
 **Version 0.8.0 – Sichern (Stand 8):** Menü „Resilienz“ › „Daten sichern …“ öffnet das Fenster **„Daten sichern (Resilienz)“** mit
 allen Sicherungs-Jobs, „Daten sichern: neuer Job …“ gleich den Job-Dialog; Quellen, Ausschlüsse, Zeitplan und Ziele (lokale Ordner,

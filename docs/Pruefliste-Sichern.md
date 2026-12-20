@@ -37,6 +37,11 @@ USB-Sticks (einer davon klein, z. B. 1 GB) und ein zweiter Windows-Benutzer auf 
 - [ ] Ein Zeitreise- und ein verschlüsseltes Ziel im selben Job laufen nacheinander; beide Zeilen zeigen ihr Ergebnis.
 - [ ] Vorhandene Sicherung verbinden: zweiter Job, Ziel auf denselben Ordner → „Vorhandene Sicherung verbinden“, Kennwort vom
       Notfallblatt; ein falsches Kennwort wird abgelehnt.
+- [ ] (0.8.1) Verbinden mit dem Kennwort des Jobs, während das Ziel **nicht erreichbar** ist (Stick ab, Netz aus) → der Grund steht da,
+      kein Rat „eigener Job“; Ziel wieder erreichbar, „Verbinden“ → verbunden.
+- [ ] (0.8.1) **Marke später ändern:** beim zweiten Job (Sicherung mit Ständen beider Jobs) im Job-Dialog das verschlüsselte Ziel wählen,
+      „Marke der Stände …“ → die Marken der Sicherung, die gemerkte vorgewählt; eine andere wählen, „Übernehmen“ → das Notfallblatt ist
+      unbestätigt und wird gleich angeboten, es nennt die neue Marke; der nächste Lauf setzt deren Stände fort.
 
 ## C. Notfallblatt von Hand
 
@@ -47,6 +52,11 @@ USB-Sticks (einer davon klein, z. B. 1 GB) und ein zweiter Windows-Benutzer auf 
 - [ ] Job mit einer Quelle auf einem Laufwerk und einer auf einer **Netzfreigabe** (`\\server\freigabe\…`): Das Blatt zeigt je Laufwerk
       und Freigabe einen eigenen Befehl `restore "latest:/…"` mit Hinweis; alle von Hand ausführen → beide Quellen liegen vollständig im
       Zielordner (`…\C\…` bzw. `…\server\freigabe\…`).
+- [ ] (0.8.1) Ein bestätigtes Blatt eines Jobs mit Quellen nur auf Laufwerken: eine Quelle auf einer **Netzfreigabe** dazunehmen und
+      speichern → das Notfallblatt ist wieder unbestätigt (die Befehle ändern sich), kein Lauf bis zur Bestätigung. Nur ein weiteres Laufwerk
+      dazunehmen → das Blatt bleibt bestätigt. Ein unter 0.8.0 bestätigtes Blatt (Quellen nur auf Laufwerken) bleibt nach dem Update bestätigt.
+- [ ] (0.8.1) `repo.txt` im Zustandsordner eines Ziels durch Text ersetzen (beschädigte Verbindung), Notfallblatt erzeugen → beim Ziel ein
+      Hinweis, dass die Marke abweichen kann, mit dem Weg über „snapshots“ ohne „--tag“.
 
 ## D. Kennwort
 
@@ -54,6 +64,8 @@ USB-Sticks (einer davon klein, z. B. 1 GB) und ein zweiter Windows-Benutzer auf 
       bestätigen, Lauf gelingt. Die Befehle des **alten** Blatts öffnen die Sicherung nicht mehr.
 - [ ] Kennwort ändern, während ein Ziel **abgezogen** ist (USB-Stick ab) → abgelehnt mit dem Namen des Ziels, nichts geändert.
 - [ ] Kennwort ändern, während der Job läuft → abgelehnt.
+- [ ] (0.8.1) Kennwort ändern, während an einem verschlüsselten Ziel **ohne gemerkte Verbindung** schon eine Sicherung liegt (`repo.txt` im
+      Zustandsordner gelöscht) → abgelehnt mit dem Namen des Ziels und dem Weg (erst ein Lauf von Hand), nichts geändert.
 - [ ] **Zweiter Windows-Benutzer:** ai.TRI mit demselben (portablen) Einstellungsort starten → Zielzeile „Kennwort fehlt“ (jeder
       Windows-Benutzer hat seine eigene Kennwortdatei `<JobId>.<Benutzerschlüssel>.pass` in `Sicherung\kennwort`), kein Lauf, restic
       startet nicht; „Kennwort eingeben …“ mit dem Kennwort vom Notfallblatt → danach läuft es für diesen Benutzer, im Ordner liegt eine
@@ -68,6 +80,8 @@ USB-Sticks (einer davon klein, z. B. 1 GB) und ein zweiter Windows-Benutzer auf 
       eine Quelle, leerer Zielordner → Auftrag in der Warteschlange, danach die Dateien im Zielordner (Laufwerk als erster Ordner).
 - [ ] Nicht leerer Zielordner → abgelehnt mit Grund, nichts überschrieben. Ordner nach der Prüfung, vor dem Start füllen → abgelehnt.
 - [ ] Abbruch während des Wiederherstellens → Meldung „unvollständig“, Geholtes bleibt.
+- [ ] (0.8.1) USB-Stick mit dem Ziel **während** des Wiederherstellens abziehen → „gescheitert“ (nicht „bis auf einige Einträge fertig“).
+- [ ] (0.8.1) Die Zahl „Wiederhergestellt: N Dateien“ zählt nur die geholten Quellen, nicht, was sonst im Zielordner liegt.
 - [ ] Wiederherstellen von einem Ziel auf einem **Netzordner (UNC)** mit echtem restic.
 - [ ] Wiederherstellen von **Cloud-Zielen** (Dropbox, OneDrive, Google Drive).
 - [ ] Bei einem Zeitreise-Ziel: Hinweis auf „Vergleichen“ und „Kopie holen“.
@@ -80,6 +94,9 @@ USB-Sticks (einer davon klein, z. B. 1 GB) und ein zweiter Windows-Benutzer auf 
       werden nicht überschrieben („a (2).txt“). Markierte weitere Zeilen zählen nicht – geholt wird nur die Zeile unter dem Cursor.
 - [ ] Ziel im Job-Dialog entfernen, während der Vergleich offen ist → „Kopie holen“ wird abgelehnt.
 - [ ] Verschlüsseltes Ziel: „Vergleichen“ gesperrt mit Hinweis auf „Wiederherstellen …“.
+- [ ] (0.8.1) Job mit einem verschlüsselten und einem Zeitreise-Ziel: „Vergleichen“ öffnet die Auswahl, das verschlüsselte Ziel gesperrt mit
+      Grund. Cloud-Ziel mit zwei Dateien, deren Namen sich nur in der Groß-/Kleinschreibung unterscheiden → nach dem Laden die Meldung
+      „Am Ziel gibt es diesen Namen mehrfach …“.
 
 ## G. Beim Anstecken sichern
 
@@ -92,12 +109,16 @@ USB-Sticks (einer davon klein, z. B. 1 GB) und ein zweiter Windows-Benutzer auf 
       er startet, sobald der andere fertig ist (Wiederholung jede Minute, nach 30 Minuten eine Meldung); Stick vorher abziehen →
       still beendet. Zweimal kurz hintereinander anstecken → ein Lauf.
 - [ ] Dasselbe mit einem verschlüsselten Ziel auf einem Stick (Notfallblatt bestätigt).
+- [ ] (0.8.1) Infobereich starten und beenden: kein Hängen, auch wenn das Fenster der Laufwerksmeldungen langsam startet (Start und Stopp
+      laufen im Hintergrund).
 
 ## H. Ziel voll
 
 - [ ] Zeitreise-Ziel auf dem **kleinen USB-Stick**, Quelle größer als der freie Platz → „Ziel voll“ mit Hinweis auf `versionen`, am
       Ziel nichts geändert. Mit knappem Platz so, dass der Lauf mitten im Kopieren voll läuft → „Ziel voll“; Platz schaffen, nächster
       Lauf setzt fort, keine halben Dateien.
+- [ ] (0.8.1) Verschlüsseltes Ziel auf einem Laufwerk mit genug Platz, aber das **Systemlaufwerk** (Zwischenspeicher von restic,
+      `%LOCALAPPDATA%\ai.TRI\restic-cache`) läuft voll → „gescheitert“ mit dem Rat, auf dem Systemlaufwerk Platz zu schaffen – nicht „Ziel voll“.
 
 ## I. Kommandozeile
 
@@ -126,3 +147,6 @@ USB-Sticks (einer davon klein, z. B. 1 GB) und ein zweiter Windows-Benutzer auf 
 - [ ] Zweites Mal übernehmen → „0 Abkürzungen übernommen …“, nichts doppelt. ini und Ideenspeicher des ArchiveManagers sind unverändert
       (Änderungsdatum).
 - [ ] Dateiwahl abbrechen → nichts geschieht; eine nicht lesbare Datei → Meldung mit Pfad.
+- [ ] Eine Abkürzung, die die Benennung nicht zulässt (z. B. Langform mit `*` am Anfang oder Kurzform ohne Buchstabe und Ziffer), wird
+      ausgelassen und zählt in keiner der beiden Zahlen – nur das Protokoll nennt sie. (0.8.1) Zweiter Aufruf, solange die Dateiwahl der
+      ersten offen ist → „läuft schon“. Scheitert das Kopieren des Ideenspeichers mittendrin, nennt die Meldung, was bis dahin übernommen war.
