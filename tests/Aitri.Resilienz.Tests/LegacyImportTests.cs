@@ -85,6 +85,28 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal((0, 3), LegacyImport.CopyIdeas(from, to));
         }
 
+        /// <summary>0.8.1 (Review T15 M4): Scheitert eine Datei, nennt die Ausnahme, was bis dahin kopiert war bzw. schon da lag.</summary>
+        [Fact]
+        public void CopyIdeas_FileFails_CountsSoFar()
+        {
+            string from = Directory.CreateDirectory(Path.Combine(_root, "alt", "Woerter")).FullName;
+            string to = Path.Combine(_root, "neu", "Pruefen", "Woerter");
+            foreach (string n in new[] { "a.words", "b.words", "c.words" }) File.WriteAllText(Path.Combine(from, n), "alt " + n);
+            Directory.CreateDirectory(to);
+            File.WriteAllText(Path.Combine(to, "a.words"), "neu a");
+            using (new FileStream(Path.Combine(from, "c.words"), FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var e = Assert.Throws<IdeasCopyException>(() => LegacyImport.CopyIdeas(from, to));
+                int done = Directory.GetFiles(to).Count(f => !f.EndsWith(".tmp", StringComparison.Ordinal));
+                Assert.Equal(done, e.Copied + e.Kept);
+                Assert.True(done < 3);
+                Assert.IsAssignableFrom<IOException>(e);
+            }
+            (int copied, int kept) = LegacyImport.CopyIdeas(from, to);   // ein neuer Versuch holt den Rest
+            Assert.Equal(3, copied + kept);
+            Assert.Equal(3, Directory.GetFiles(to).Length);
+        }
+
         [Fact]
         public void CopyIdeas_NoSourceDir_Zero()
         {

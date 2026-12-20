@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -15,7 +16,8 @@ namespace Aitri
     /// <item>Zeitreise-Ziele brauchen keine Bestätigung (U10): sie löschen am Ziel nie, und die Zielbindung (Kennzeichendatei des Jobs) schützt
     /// den Ordner eines anderen Jobs. Einen Ordner ohne diese Kennzeichendatei beansprucht nur ein Lauf von Hand (Lauf, Vorabprüfung F1).</item>
     /// <item>Verschlüsselte Ziele sind bestätigt, wenn das Notfallblatt zum jetzigen Stand bestätigt ist (U11): Fingerabdruck über Art, Konto
-    /// (nur Cloud), Ort und <see cref="SecretStamp"/> – nicht über die Quellen. Ein Kennwortwechsel setzt einen neuen Stand.</item>
+    /// (nur Cloud), Ort und <see cref="SecretStamp"/>; die Quellen nur, wenn eine auf einer Netzfreigabe liegt (dann die Menge ihrer Laufwerke
+    /// und Freigaben – sie ändert die Befehle des Blatts). Ein Kennwortwechsel setzt einen neuen Stand.</item>
     /// </list>
     /// Sendet nichts an eine KI; ohne Fenster startet er mit Zeitplan, „Beim Öffnen prüfen“ oder beim Anstecken des Laufwerks.
     /// </summary>
@@ -82,8 +84,12 @@ namespace Aitri
 
         /// <summary>
         /// Verschlüsselt (U11): die ersten 16 Hex-Zeichen (klein) von SHA-256 über UTF-8 von „Encrypted|Art|Konto|Ort|SecretStamp“ – Konto nur bei
-        /// Cloud-Zielen, Ort vereinheitlicht wie beim Spiegel; Quellen, Name und alle übrigen Einstellungen zählen nicht. Zeitreise: wie
-        /// <see cref="TargetJob.Fingerprint"/> (ohne Wirkung, das Ziel braucht keine Bestätigung).
+        /// Cloud-Zielen, Ort vereinheitlicht wie beim Spiegel; Name und alle übrigen Einstellungen zählen nicht. Die Quellen zählen nur so weit,
+        /// wie sie die Befehle des Notfallblatts ändern: Liegt eine Quelle auf einer Netzfreigabe, druckt das Blatt je Laufwerk und Freigabe einen
+        /// eigenen Befehl „restore“ – dann kommt „|“ und die Menge der Laufwerke und Freigaben (<see cref="SourceVolume.Subtree"/> in
+        /// Großbuchstaben, sortiert, mit „;“ getrennt) dazu. Nur Laufwerke: kein Zusatz, der Wert ist derselbe wie in 0.8.0 (ein damals
+        /// bestätigtes Blatt bleibt bestätigt). Zeitreise: wie <see cref="TargetJob.Fingerprint"/> (ohne Wirkung, das Ziel braucht keine
+        /// Bestätigung).
         /// </summary>
         public override string Fingerprint(JobTarget t)
         {
@@ -91,6 +97,9 @@ namespace Aitri
             if (t.Store != TargetStore.Encrypted) return base.Fingerprint(t);
             string text = string.Join('|', TargetStore.Encrypted.ToString(), t.Kind.ToString(), t.IsCloud ? (t.Remote ?? "").Trim() : "",
                 PlaceOf(t), SecretStamp ?? "");
+            IReadOnlyList<SourceVolume> volumes = SourceVolumes.Of(Sources.Select(s => s?.Path));
+            if (volumes.Any(v => v.IsShare))
+                text += "|" + string.Join(';', volumes.Select(v => v.Subtree.ToUpperInvariant()).OrderBy(x => x, StringComparer.Ordinal));
             return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text))).Substring(0, 16);
         }
 

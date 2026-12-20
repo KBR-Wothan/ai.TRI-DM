@@ -64,51 +64,41 @@ li { margin-bottom: 8pt; }
             string repo = @"restic -r """ + Address(t) + @"""";
             string tg = @" --tag " + Quote(tag);
             var list = new List<string> { repo + @" snapshots" + tg };
-            List<ResticRestore.Volume> volumes = Volumes(sources);
+            IReadOnlyList<SourceVolume> volumes = Volumes(sources);
             if (!HasShare(volumes))
             {
                 list.Add(repo + @" restore latest" + tg + @" --target """ + CleanPath(restoreDir) + @"""");
                 return list;
             }
             string dir = CleanPath(restoreDir).TrimEnd('/', '\\');
-            foreach (ResticRestore.Volume v in volumes)
+            foreach (SourceVolume v in volumes)
                 list.Add(repo + @" restore ""latest:" + v.Subtree + @"""" + tg + @" --target """ + dir + @"\" + v.Folder + @"""");
             return list;
         }
 
         /// <summary>Liegt eine Quelle auf einer Netzfreigabe (dann je Laufwerk bzw. Freigabe ein Befehl „restore“)?</summary>
-        static bool HasShare(List<ResticRestore.Volume> volumes) => volumes.Any(v => v.Subtree.StartsWith(@"/\\", StringComparison.Ordinal));
+        static bool HasShare(IReadOnlyList<SourceVolume> volumes) => volumes.Any(v => v.IsShare);
 
-        /// <summary>Die Laufwerke und Freigaben der Quellen in deren Reihenfolge, jedes einmal (<see cref="ResticRestore.Locate"/>); ein Pfad,
-        /// der weder Laufwerks- noch Netzpfad ist, zählt nicht.</summary>
-        static List<ResticRestore.Volume> Volumes(IEnumerable<string>? sources)
-        {
-            var list = new List<ResticRestore.Volume>();
-            foreach (string s in sources ?? Enumerable.Empty<string>())
-            {
-                if (string.IsNullOrWhiteSpace(s)) continue;
-                ResticRestore.Volume v;
-                try { v = ResticRestore.Locate(s); }
-                catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { continue; }
-                if (!list.Any(x => string.Equals(x.Subtree, v.Subtree, StringComparison.OrdinalIgnoreCase))) list.Add(v);
-            }
-            return list;
-        }
+        /// <summary>Die Laufwerke und Freigaben der Quellen in deren Reihenfolge, jedes einmal (<see cref="SourceVolumes.Of"/>; dieselbe Menge
+        /// zählt im Fingerabdruck des Blatts, <see cref="BackupJobDefinition.Fingerprint"/>).</summary>
+        static IReadOnlyList<SourceVolume> Volumes(IEnumerable<string>? sources) => SourceVolumes.Of(sources);
 
         /// <summary>Marken sind „aitri-“ (bzw. „csam-“) und Hexzeichen und brauchen keine Anführungszeichen; eine übernommene Marke mit anderen
         /// Zeichen bekommt welche.</summary>
         static string Quote(string tag) => Regex.IsMatch(tag ?? "", @"^[A-Za-z0-9._-]+$") ? tag! : "\"" + tag + "\"";
 
         /// <summary>Marke der Stände dieses Jobs an diesem Ziel: die gemerkte (Bindung), sonst – auch bei beschädigter oder nicht lesbarer
-        /// Bindung – die Standardmarke des Jobs.</summary>
-        static string TagOf(BackupJobDefinition job, BackupJob core, JobTarget t)
+        /// Bindung – die Standardmarke des Jobs. <paramref name="unsure"/>: die Bindung ist beschädigt oder nicht lesbar – die Standardmarke kann
+        /// dann falsch sein (eine verbundene Sicherung eines anderen Jobs, Review T8 M5); das Blatt sagt es.</summary>
+        static string TagOf(BackupJobDefinition job, BackupJob core, JobTarget t, out bool unsure)
         {
+            unsure = false;
             try
             {
                 RepoBinding b = ResticRepo.ReadBinding(core.Id, t.Id);
                 if (b != null && !string.IsNullOrEmpty(b.Tag)) return b.Tag;
             }
-            catch (Exception e) when (e is BindingDamagedException or IOException or UnauthorizedAccessException) { }
+            catch (Exception e) when (e is BindingDamagedException or IOException or UnauthorizedAccessException) { unsure = true; }
             return ResticRepo.DefaultTag(core);
         }
 
@@ -188,7 +178,10 @@ li { margin-bottom: 8pt; }
                 sb.Append(@"<tr><th>").Append(E(L.T("Ordner"))).Append(@"</th><td>").Append(E(folder)).Append(@"</td></tr>" + NL);
                 sb.Append(@"</table>" + NL);
                 sb.Append(P(@"note", L.T("Befehle für dieses Ziel:")));
-                sb.Append(Pre(RestoreCommands(t, TagOf(job, core, t), restoreDir, sources)));
+                string tag = TagOf(job, core, t, out bool unsure);
+                sb.Append(Pre(RestoreCommands(t, tag, restoreDir, sources)));
+                if (unsure)
+                    sb.Append(P(@"warn", L.F("Die gemerkte Verbindung zu dieser Sicherung ist beschädigt; die Marke {0} ist die des Jobs und kann abweichen. Zeigt „snapshots“ keinen Stand, den Befehl ohne „--tag {0}“ eingeben: Er listet alle Stände mit ihren Marken. Dann in beiden Befehlen die Marke aus der Liste einsetzen.", tag)));
                 if (share)
                     sb.Append(P(@"note", L.F("Eine Quelle liegt auf einer Netzfreigabe: Darum steht für jedes Laufwerk und jede Freigabe ein eigener Befehl „restore“. Geben Sie sie nacheinander ein. Eine Datei {0} liegt danach in {1}.", @"\\server\share\a.jpg", CleanPath(restoreDir).TrimEnd('/', '\\') + @"\server\share\a.jpg")));
                 if (t.IsCloud)

@@ -59,6 +59,9 @@ namespace Aitri.Resilienz
         // Rückgabewert 11 beim Sichern, ebenso eine Sperre bei Unlock, Öffnen oder Schlüsseln
         static string LockedText => ResticErrors.Text(ResticProblem.Locked) + " " + L.T("Bitte in einer Minute erneut versuchen.");
 
+        // Schlussprüfung A-M5: restic meldet „kein Platz“, das Ziel hat aber genug – voll ist ein Laufwerk dieses Rechners
+        internal static string LocalDiskFullText => L.T("Auf einem Laufwerk dieses Rechners ist kein Platz mehr frei (z. B. für den Zwischenspeicher von restic oder den lokalen Stand); am Ziel ist genug Platz. Bitte auf dem Systemlaufwerk Platz schaffen und erneut sichern.");
+
         static string MismatchText => L.T("Am Ziel fehlt die verschlüsselte Sicherung dieses Jobs, oder dort liegt eine andere. Es wird keine neue angelegt.");
 
         static string SeveralTagsText => L.T("Die verschlüsselte Sicherung am Ziel enthält Stände mehrerer Jobs, und dieses Ziel hat sich nicht gemerkt, welche zu ihm gehören. Bitte das Ziel entfernen und die vorhandene Sicherung neu verbinden; dabei lässt sich wählen, welche Stände fortgesetzt werden.");
@@ -394,6 +397,11 @@ namespace Aitri.Resilienz
                 default:
                     {
                         var transport = ResticErrors.Transport(r);
+                        // Schlussprüfung A-M5: „kein Platz“ an einem lokalen oder Netz-Ziel, das noch Platz hat – voll ist dann ein Laufwerk
+                        // dieses Rechners (Zwischenspeicher von restic, lokaler Stand), nicht das Ziel
+                        if (transport == RcloneProblem.QuotaFull && !target.IsCloud && BackupRunner.FreeBytes(target.Path) is long free
+                            && free >= BackupRunner.FreeReserve)
+                            throw new BackupRunner.RunFailed(LocalDiskFullText + " " + ResticErrors.Detail(r));
                         if (transport != RcloneProblem.None)
                             throw new BackupRunner.RunFailed(RcloneErrors.Text(transport, target.Kind) + " " + ResticErrors.Detail(r), transport);
                         throw new BackupRunner.RunFailed(L.F("restic meldet einen Fehler ({0}): {1}", r.ExitCode, ResticErrors.Detail(r)));
@@ -435,7 +443,31 @@ namespace Aitri.Resilienz
         /// <summary>Anzahl und Zeit des letzten Stands, wie sie der letzte erfolgreiche Lauf vorfand (ohne restic-Aufruf, für die Anzeige im
         /// Fenster); null, wenn es noch keinen gab oder die Datei nicht lesbar ist. <paramref name="jobId"/>: Id des Jobs wie im Sicherungskern
         /// (ohne Bindestriche).</summary>
-        public static RepoInfo LastInfo(string jobId, string targetId)
+        public static RepoInfo LastInfo(string jobId, string targetId) => ReadInfo(jobId, targetId);
+
+        /// <summary>
+        /// „Marke der Stände …“ (Jobs immer änderbar, Schlussprüfung B-M10): das Ziel setzt künftig die Stände der Marke <paramref name="tag"/> in
+        /// derselben gemerkten Sicherung fort (Kennung bleibt). Die lokal gezählten Stände (staende.txt) gehören zur alten Marke und werden
+        /// verworfen – der nächste Lauf fragt die Sicherung. Ohne Bindung: <see cref="InvalidOperationException"/>; beschädigt:
+        /// <see cref="BindingDamagedException"/>. Ändert nichts am Ziel. <paramref name="jobId"/>: wie im Sicherungskern (ohne Bindestriche).
+        /// </summary>
+        public static void Retag(string jobId, string targetId, string tag)
+        {
+            if (string.IsNullOrWhiteSpace(tag)) throw new ArgumentException(@"Marke fehlt", nameof(tag));
+            RepoBinding b = ResticRepo.ReadBinding(jobId, targetId)
+                ?? throw new InvalidOperationException(L.T("Dieses Ziel hat noch keine verbundene Sicherung – die Marke legt der erste Lauf fest."));
+            if (string.Equals(b.Tag, tag, StringComparison.Ordinal)) return;
+            ResticRepo.WriteBinding(jobId, targetId, new RepoBinding { RepoId = b.RepoId, Tag = tag });
+            string info = Path.Combine(BackupPaths.TargetStatePath(jobId, targetId), InfoFile);
+            try { File.Delete(info); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                // bleibt sie, zählt die Anzeige von der alten Marke weiter, bis ein Lauf sie neu schreibt – nichts geht verloren
+                System.Diagnostics.Trace.TraceWarning(@"Retag: staende.txt " + e.GetType().Name);
+            }
+        }
+
+        static RepoInfo ReadInfo(string jobId, string targetId)
         {
             string f = Path.Combine(BackupPaths.TargetStatePath(jobId, targetId), InfoFile);
             string[] lines;

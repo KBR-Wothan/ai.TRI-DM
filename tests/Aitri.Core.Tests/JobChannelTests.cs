@@ -116,7 +116,7 @@ namespace Aitri.Core.Tests
             var one = new JobRunOptions(TargetId: "a1b2c3d4");
             r = await JobChannelClient.TryRunAsync(pipe2, "Belege", RunReason.DriveArrived, one, wait: true, Ct);
             Assert.NotNull(r);
-            Assert.Equal(("Belege", RunReason.DriveArrived, one), optionsRunner.Calls.Single());
+            Assert.Equal(("Belege", RunReason.DriveArrived, one with { NoClaim = true }), optionsRunner.Calls.Single());
         }
 
         [Fact]
@@ -334,7 +334,7 @@ namespace Aitri.Core.Tests
             var dry = new JobRunOptions(DryRun: true, TargetId: "t1");
             RunResult? r = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, dry, wait: true, Ct);
             Assert.NotNull(r);
-            Assert.Equal(("Belege", RunReason.Manual, dry), runner.Calls.Single());
+            Assert.Equal(("Belege", RunReason.Manual, dry with { NoClaim = true }), runner.Calls.Single());
             Assert.Equal(RunOutcome.DoneWithErrors, r!.Outcome);
             Assert.Equal("Zusammenfassung", r.Summary);
             Assert.Equal(log, r.LogPath);
@@ -344,18 +344,18 @@ namespace Aitri.Core.Tests
             runner.Result = null;
             var full = new JobRunOptions(Full: true);
             RunResult? f = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Schedule, full, wait: true, Ct);
-            Assert.Equal(("Belege", RunReason.Schedule, full), runner.Calls[1]);
+            Assert.Equal(("Belege", RunReason.Schedule, full with { NoClaim = true }), runner.Calls[1]);
             Assert.Equal(new TargetResult("t1", "Ziel", TargetOutcome.Ok, 1, 0, 0, 0, 10, "", null), Assert.Single(f!.Targets!));
             RunResult? d = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.CommandLine, JobRunOptions.Default, wait: true, Ct);
             Assert.Equal(RunOutcome.Done, d!.Outcome);
-            Assert.Equal(JobRunOptions.Default, runner.Calls[2].Options);
+            Assert.Equal(new JobRunOptions(NoClaim: true), runner.Calls[2].Options);
 
             // ohne Warten: übergeben, der Lauf geschieht im Server mit den Optionen
             runner.Hold = true;
             RunResult? handed = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, new JobRunOptions(DryRun: true), wait: false, Ct);
             Assert.Equal(RunOutcome.Done, handed!.Outcome);
             await runner.WaitForCallsAsync(4);
-            Assert.Equal(new JobRunOptions(DryRun: true), runner.Calls[3].Options);
+            Assert.Equal(new JobRunOptions(DryRun: true, NoClaim: true), runner.Calls[3].Options);
             runner.Release();
             await FakeJobRunner.Until(() => !host.IsBusy("Belege"));
 

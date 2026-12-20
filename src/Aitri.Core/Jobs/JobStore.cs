@@ -308,8 +308,11 @@ namespace Aitri
         /// (run.lock belegt) oder lässt sich der Ordner nicht umbenennen: nichts geändert.</item>
         /// </list>
         /// In allen Fällen sonst IOException und keine Datei angefasst; eine defekte Datei wird nie überschrieben.
+        /// <para><paramref name="merge"/>: wird unter derselben Sperre vor dem Prüfen aufgerufen, mit dem gespeicherten Job unter
+        /// <paramref name="oldName"/> (frisch gelesen; null = neuer Job, keine oder eine nicht lesbare Datei) – so übernimmt der Aufrufer, was
+        /// inzwischen ein anderer Prozess gespeichert hat, ohne Lücke bis zum Schreiben (Review T9 M2). Wirft er, wird nichts geschrieben.</para>
         /// </summary>
-        public void Save(JobDefinition j, string? oldName)
+        public void Save(JobDefinition j, string? oldName, Action<JobDefinition?>? merge = null)
         {
             ArgumentNullException.ThrowIfNull(j);
             if (!_canSave)
@@ -321,6 +324,7 @@ namespace Aitri
             Directory.CreateDirectory(_dir);
             using (FileLock.Acquire(_dir, LockTimeout))
             {
+                if (merge != null) merge(oldName == null ? null : ReadStored(oldName));
                 string? problem = Validate(j, oldName);
                 if (problem != null) throw new ArgumentException(problem, nameof(j));
                 string text = JsonSerializer.Serialize<JobDefinition>(j, Json);
@@ -505,6 +509,25 @@ namespace Aitri
         /// sonst bekäme der Job bei jedem Lesen eine neue – Zustimmung und Vorautorisierung griffen nie, Speichern scheiterte):
         /// <see cref="JsonException"/> mit übersetztem Grund.
         /// </summary>
+        /// <summary>Unter der Sperre: der gespeicherte Job unter <paramref name="name"/> (Name = Dateiname); null, wenn es die Datei nicht gibt oder sie
+        /// sich nicht laden lässt.</summary>
+        JobDefinition? ReadStored(string name)
+        {
+            if (!IsValidName(name)) return null;
+            string file = FileOf(name);
+            try
+            {
+                if (!File.Exists(file)) return null;
+                JobDefinition j = Read(file);
+                j.Name = Path.GetFileNameWithoutExtension(file);
+                return j;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is JsonException || e is NotSupportedException)
+            {
+                return null;
+            }
+        }
+
         static JobDefinition Read(string file)
         {
             string text = File.ReadAllText(file, Encoding.UTF8);

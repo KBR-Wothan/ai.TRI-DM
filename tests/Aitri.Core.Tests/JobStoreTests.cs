@@ -219,6 +219,40 @@ namespace Aitri.Core.Tests
             Assert.Equal("Belege neu", Assert.Single(store.All()).Name);
         }
 
+        /// <summary>
+        /// 0.8.1 (Review T9 M2): <see cref="JobStore.Save"/> mit <c>merge</c> – der Aufrufer bekommt unter derselben Sperre den gespeicherten Stand
+        /// (frisch gelesen) und übernimmt daraus, was inzwischen ein anderer gespeichert hat; wirft er, wird nichts geschrieben.
+        /// </summary>
+        [Fact]
+        public void Save_Merge_GetsStoredUnderLock_ThrowWritesNothing()
+        {
+            var store = new JobStore(_t.Root);
+            InboxJob j = Inbox("Belege");
+            store.Save(j, null);
+            InboxJob draft = (InboxJob)store.Get("Belege")!;
+            // inzwischen (anderer Prozess)
+            Assert.True(store.Update(j.Id, x => { ((InboxJob)x).MaxExamples = 23; return true; }));
+
+            draft.Name = "Belege neu";
+            JobDefinition? seen = null;
+            store.Save(draft, "Belege", stored =>
+            {
+                seen = stored;
+                draft.MaxExamples = ((InboxJob)stored!).MaxExamples;
+            });
+            Assert.Equal(("Belege", j.Id), (seen!.Name, seen.Id));
+            var back = (InboxJob)Assert.Single(store.All());
+            Assert.Equal(("Belege neu", 23), (back.Name, back.MaxExamples));
+
+            // neuer Job: null; wirft merge, bleibt alles, wie es war
+            JobDefinition? none = Inbox("Anders");
+            store.Save(Inbox("Neu"), null, stored => none = stored);
+            Assert.Null(none);
+            back.MaxExamples = 99;
+            Assert.Throws<InvalidOperationException>(() => store.Save(back, "Belege neu", _ => throw new InvalidOperationException("Widerspruch")));
+            Assert.Equal(23, ((InboxJob)store.Get("Belege neu")!).MaxExamples);
+        }
+
         [Fact]
         public void Update_BrokenFile_NotOverwritten()
         {

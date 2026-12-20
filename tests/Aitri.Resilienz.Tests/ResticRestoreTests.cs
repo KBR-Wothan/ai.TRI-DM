@@ -322,15 +322,88 @@ namespace Aitri.Resilienz.Tests
             Assert.Empty(warnings);
         }
 
+        // 0.8.1 (Nachprüfung T11): alles holen, aber keines der Laufwerke des Jobs kommt im Stand vor – kein „fertig“ mit 0 Dateien und nur
+        // Hinweisen, sondern eine klare Ablehnung; restic holt nichts
+        [Fact]
+        public void Restore_All_NoDriveInSnapshot_NotSuccess()
+        {
+            Make(docs, "a.txt", "eins");
+            BackupJobDefinition j = NewJob(docs);
+            Run(j);
+            string id = ResticRestore.Snapshots(Core(j), Bt(Core(j)), Pw, new Progress()).First().Id;
+            j.Sources.Clear();
+            j.Sources.Add(new JobSource { Path = @"Z:\Spaeter", Name = "Spaeter" });
+            j.Sources.Add(new JobSource { Path = @"Y:\Auch", Name = "Auch" });
+            BackupJob core = Core(j);
+            calls.Clear();
+
+            var warnings = new List<string>();
+            var ex = Assert.Throws<TargetException>(() => ResticRestore.Restore(core, Bt(core), Pw, id, null, Out(), new Progress(), warnings));
+            Assert.Contains("nichts von den Quellen dieses Jobs", ex.Message);
+            Assert.False(RestoreCalled());
+            Assert.Empty(Files(Out()));
+        }
+
+        // 0.8.1 (Review T11 M2): Fehler einzelner Einträge und dazu ein Abbruch von restic (exit_error außer „There were N errors“, z. B.
+        // Laufwerk abgezogen) – gescheitert, nicht „bis auf einige Einträge fertig“
+        [Fact]
+        public void Restore_ItemErrorsPlusFatal_Failed()
+        {
+            Make(docs, "a.txt", "eins");
+            BackupJobDefinition j = NewJob(docs);
+            Run(j);
+            BackupJob core = Core(j);
+            string id = ResticRestore.Snapshots(core, Bt(core), Pw, new Progress()).First().Id;
+            ResticRepo.Created = r =>
+            {
+                lock (calls) calls.Add(r);
+                r.AfterRun = res =>
+                {
+                    if (res.Args.Count > 0 && res.Args[0] == "restore")
+                    {
+                        res.ExitCode = 1;
+                        res.FailedPaths.Add(@"\Daten\x.txt");
+                        res.Errors.Add(@"\Daten\x.txt: write failed");
+                        res.Errors.Add("Fatal: unable to write: The device is not ready.");
+                        res.ExitErrors.Add("Fatal: unable to write: The device is not ready.");
+                    }
+                    return res;
+                };
+            };
+            var warnings = new List<string>();
+            var ex = Assert.Throws<ResticException>(() => ResticRestore.Restore(core, Bt(core), Pw, id, null, Out(), new Progress(), warnings));
+            Assert.Contains("device is not ready", ex.Message);
+
+            Assert.False(ResticRestore.Fatal(new ResticResult { ExitCode = 1, ExitErrors = { "Fatal: There were 2 errors" } }));
+            Assert.False(ResticRestore.Fatal(new ResticResult { ExitCode = 1 }));
+            Assert.True(ResticRestore.Fatal(new ResticResult { ExitCode = 1, ExitErrors = { "Fatal: There were 1 errors", "Fatal: context canceled" } }));
+        }
+
+        // 0.8.1 (Review T11 M5): gezählt werden nur die Dateien der geholten Quellen – nicht, was jemand währenddessen in den Ordner legt
+        [Fact]
+        public void Restore_CountsOnlyRestoredSources()
+        {
+            Make(docs, "a.txt", "eins");
+            Make(docs, "b.txt", "zwei");
+            BackupJobDefinition j = NewJob(docs);
+            Run(j);
+            BackupJob core = Core(j);
+            string id = ResticRestore.Snapshots(core, Bt(core), Pw, new Progress()).First().Id;
+            string to = Out();
+            ResticRestore.TestBeforeRestore = () => Make(to, "fremd.txt", "kam dazu");
+            Assert.Equal(2, ResticRestore.Restore(core, Bt(core), Pw, id, null, to, new Progress()));
+            Assert.Equal(3, Files(to).Count);
+        }
+
         // Laufwerk und Netzfreigabe wie restic 0.20.0 sie in einem Stand führt ("restic ls": "/C/…" bzw. "/\\server\freigabe/…")
         [Fact]
         public void Locate_DriveAndShare_LikeRestic()
         {
-            ResticRestore.Volume d = ResticRestore.Locate(@"d:\Daten\Fotos [2020]\");
+            SourceVolume d = ResticRestore.Locate(@"d:\Daten\Fotos [2020]\");
             Assert.Equal((@"/D", "D", "/Daten/Fotos [2020]"), (d.Subtree, d.Folder, d.Rel));
-            ResticRestore.Volume root = ResticRestore.Locate(@"E:\");
+            SourceVolume root = ResticRestore.Locate(@"E:\");
             Assert.Equal((@"/E", "E", ""), (root.Subtree, root.Folder, root.Rel));
-            ResticRestore.Volume s = ResticRestore.Locate(@"\\server\freigabe\Docs\x");
+            SourceVolume s = ResticRestore.Locate(@"\\server\freigabe\Docs\x");
             Assert.Equal((@"/\\server\freigabe", Path.Combine("server", "freigabe"), "/Docs/x"), (s.Subtree, s.Folder, s.Rel));
             Assert.Equal(@"/Daten/Fotos [[]2020]/[*][?]", ResticRestore.Escape("/Daten/Fotos [2020]/*?"));
             Assert.Equal(Path.Combine(@"C:\z", "server", "freigabe", "Docs", "x"), ResticRestore.RestoredPath(@"C:\z", @"\\server\freigabe\Docs\x"));

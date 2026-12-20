@@ -28,6 +28,10 @@ namespace Aitri
         /// </summary>
         Task<IReadOnlyList<CompareRow>> LoadAsync(IProgress<string>? progress, CancellationToken ct);
 
+        /// <summary>Hinweise des letzten gelungenen <see cref="LoadAsync"/> (z. B. ein Name am Ziel mehrfach, nur in einer Schreibweise gezeigt);
+        /// leer = keine. Die Ansicht zeigt sie nach dem Laden (Review T12 M1).</summary>
+        IReadOnlyList<string> Warnings => [];
+
         /// <summary>Warum „Kopie holen“ nicht in <paramref name="localDir"/> schreiben darf (in oder über einer Quelle, im Ziel, kein vollständiger Pfad, Ziel entfernt); null = geht.</summary>
         string? FetchProblem(string localDir);
 

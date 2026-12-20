@@ -7,6 +7,13 @@ using System.Text;
 
 namespace Aitri.Resilienz
 {
+    /// <summary>Das Kopieren des Ideenspeichers scheiterte an einer Datei; <see cref="Copied"/> und <see cref="Kept"/> zählen, was bis dahin geschah.</summary>
+    public sealed class IdeasCopyException(string message, int copied, int kept, Exception inner) : IOException(message, inner)
+    {
+        public int Copied { get; } = copied;
+        public int Kept { get; } = kept;
+    }
+
     /// <summary>
     /// U6 (Spec 4.14): Übernahme aus dem CSS ArchiveManager – die eigenen Abkürzungen aus seiner ini und der Ideenspeicher. Liest und kopiert nur;
     /// die Originale bleiben unverändert (nur lesend geöffnet), vorhandene Dateien am Ziel bleiben. Wiederholen schadet nicht. Vom Hintergrund aufrufen.
@@ -58,7 +65,8 @@ namespace Aitri.Resilienz
         /// <summary>
         /// Kopiert die Dateien des Ideenspeichers (oberste Ebene von <paramref name="fromDir"/>) nach <paramref name="toDir"/>; was dort schon
         /// liegt, bleibt (Kept). Jede Datei erst unter einem Zwischennamen, dann umbenannt – nie eine halbe Datei unter dem richtigen Namen.
-        /// Fehlt <paramref name="fromDir"/>: (0, 0), am Ziel entsteht nichts.
+        /// Fehlt <paramref name="fromDir"/>: (0, 0), am Ziel entsteht nichts. Scheitert eine Datei: <see cref="IdeasCopyException"/> mit den
+        /// Zahlen bis dahin (Review T15 M4) – was kopiert ist, bleibt; ein neuer Versuch übernimmt den Rest.
         /// </summary>
         public static (int Copied, int Kept) CopyIdeas(string fromDir, string toDir)
         {
@@ -67,6 +75,19 @@ namespace Aitri.Resilienz
             if (files.Length == 0) return (0, 0);
             Directory.CreateDirectory(toDir);
             int copied = 0, kept = 0;
+            try
+            {
+                Copy(files, toDir, ref copied, ref kept);
+            }
+            catch (Exception e) when (e is IOException && e is not IdeasCopyException || e is UnauthorizedAccessException)
+            {
+                throw new IdeasCopyException(e.Message, copied, kept, e);
+            }
+            return (copied, kept);
+        }
+
+        static void Copy(string[] files, string toDir, ref int copied, ref int kept)
+        {
             foreach (string file in files)
             {
                 string target = Path.Combine(toDir, Path.GetFileName(file));
@@ -91,7 +112,6 @@ namespace Aitri.Resilienz
                     try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* bleibt liegen */ }
                 }
             }
-            return (copied, kept);
         }
 
         /// <summary>Der Ideenspeicher des CSS ArchiveManagers: %LOCALAPPDATA%\CSS ArchiveManager\Woerter.</summary>

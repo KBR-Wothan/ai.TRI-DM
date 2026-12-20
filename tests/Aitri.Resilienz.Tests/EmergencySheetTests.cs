@@ -238,12 +238,18 @@ namespace Aitri.Resilienz.Tests
             JobTarget t = j.Targets[0];
             string plain() => EmergencySheet.Html(j, Pw, Accounts(), Now).Replace("&quot;", "\"");
             Assert.Contains("snapshots --tag " + SheetTag, plain());
+            const string unsure = "Die gemerkte Verbindung zu dieser Sicherung ist beschädigt";
+            Assert.DoesNotContain(unsure, plain());
             // gemerkte Verbindung (übernommene Marke)
             ResticRepo.WriteBinding(j.Id.ToString("N"), t.Id, new RepoBinding { RepoId = new string('a', 64), Tag = "csam-uebernommen" });
             Assert.Contains(@"""E:\Sicherung Büro"" snapshots --tag csam-uebernommen", plain());
-            // beschädigte Verbindung: Standardmarke, kein Absturz
+            Assert.DoesNotContain(unsure, plain());
+            // beschädigte Verbindung: Standardmarke, kein Absturz – und der Hinweis, dass die Marke abweichen kann (Review T8 M5)
             File.WriteAllText(Path.Combine(BackupPaths.TargetStatePath(j.Id.ToString("N"), t.Id), "repo.txt"), "kaputt");
-            Assert.Contains(@"""E:\Sicherung Büro"" snapshots --tag " + SheetTag, plain());
+            string html = plain();
+            Assert.Contains(@"""E:\Sicherung Büro"" snapshots --tag " + SheetTag, html);
+            Assert.Contains(unsure, html);
+            Assert.Contains("ohne „--tag " + SheetTag + "“ eingeben", html);
         }
 
         [Fact]

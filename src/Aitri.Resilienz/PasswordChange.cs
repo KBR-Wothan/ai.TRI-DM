@@ -26,8 +26,9 @@ namespace Aitri.Resilienz
     /// <list type="number">
     /// <item>Schritt 0: jedes gebundene Ziel mit dem bisherigen Kennwort öffnen (gemerktes Repository?), Sperren abgebrochener Läufe abräumen.
     /// Noch vermerkte Schlüssel früherer Kennwörter (<see cref="ResticRunner.OldKeyFile"/>) werden nur entfernt, wenn das Notfallblatt des
-    /// Ziels zum jetzigen Kennwort bestätigt ist; sonst bleiben sie vermerkt. Ziele ohne Bindung werden übersprungen: sie nehmen beim ersten
-    /// Lauf das neue Kennwort.</item>
+    /// Ziels zum jetzigen Kennwort bestätigt ist; sonst bleiben sie vermerkt – entfernt erst, wenn alle Ziele offen sind. Ziele ohne Bindung
+    /// nehmen beim ersten Lauf das neue Kennwort; liegt dort aber schon eine Sicherung oder ist das Ziel nicht erreichbar, lehnt der Wechsel ab
+    /// (die Sicherung dort öffnete sonst nur mit dem bisherigen Kennwort).</item>
     /// <item>Schritt 1: an jedem Ziel einen Schlüssel mit dem neuen Kennwort ergänzen (das bisherige gilt weiter).</item>
     /// <item>Schritt 2 (Ruling F2): erst den neuen Kennwortstand (<see cref="BackupJobDefinition.SecretStamp"/>, <see cref="JobStore.Update"/>)
     /// speichern – damit ist jedes Notfallblatt unbestätigt –, dann das Kennwort ablegen (<see cref="IJobSecrets.Write"/>). Scheitert eines,
@@ -156,8 +157,10 @@ namespace Aitri.Resilienz
             string oldStamp = j.SecretStamp ?? "";
             BackupJob core = TargetJobRunner.ToBackupJob(j);
 
-            // Schritt 0: gebundene Ziele öffnen, Sperren abräumen, Schlüssel früherer Wechsel entfernen
+            // Schritt 0: gebundene Ziele öffnen, Sperren abräumen – erst wenn alle offen sind, Schlüssel früherer Wechsel entfernen (scheitert ein
+            // Ziel beim Öffnen, ist dann wirklich nichts geändert, Review T8 M3). Ungebundene Ziele: nachsehen, ob dort schon eine Sicherung liegt.
             var steps = new List<Step>();
+            var drop = new List<BackupTarget>();
             foreach (BackupTarget t in core.Targets.Where(x => x.Mode == StoreMode.Encrypted))
             {
                 RepoBinding? b;
@@ -166,9 +169,13 @@ namespace Aitri.Resilienz
                 {
                     throw new InvalidOperationException(L.F("Ziel „{0}“: {1}", Shown(t), e.Message) + " " + NothingChanged, e);
                 }
-                if (b == null) continue;
                 Check(p);
                 Hook(0, t);
+                if (b == null)
+                {
+                    Unbound(t, p);
+                    continue;
+                }
                 p.Text = L.F("Prüfe das Ziel „{0}“ …", Shown(t));
                 string repoId;
                 try
@@ -188,9 +195,12 @@ namespace Aitri.Resilienz
                 // vermerkte Schlüssel früherer Kennwörter nur entfernen, wenn das Blatt zum jetzigen Kennwort bestätigt ist – sonst kann das
                 // Papier des Benutzers noch eines dieser früheren Kennwörter sein
                 JobTarget? jt = j.Targets.FirstOrDefault(x => string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase));
-                if (jt != null && j.IsConfirmed(jt)) DropPendingKeys(core.Id, t, oldPw, p);
+                if (jt != null && j.IsConfirmed(jt)) drop.Add(t);
                 steps.Add(new Step { Target = t });
             }
+            bool dropped = false;
+            foreach (BackupTarget t in drop) dropped |= DropPendingKeys(core.Id, t, oldPw, p, dropped);
+            string droppedNote = dropped ? " " + DroppedText : "";
 
             // Schritt 1: an jedem Ziel einen Schlüssel mit dem neuen Kennwort ergänzen; Schritt 2: Kennwortstand, dann Kennwort
             var attempted = new List<Step>();
@@ -224,6 +234,10 @@ namespace Aitri.Resilienz
             }
             catch (Exception e)
             {
+                // Review T8 M2: ob das neue oder das bisherige Kennwort abgelegt ist, ist unbekannt – dann nichts zurücknehmen: die neuen Schlüssel
+                // bleiben (beide Kennwörter öffnen jedes Ziel) und der neue Kennwortstand auch (das bisherige Blatt gilt weiter, ist aber
+                // unbestätigt). Das ist der sichere Fehlerzustand; ein Rückbau ließe sonst womöglich ein Kennwort abgelegt, das nichts mehr öffnet.
+                if (e is SecretUnknownException) throw new InvalidOperationException(e.Message + droppedNote, e);
                 // neue Schlüssel zurücknehmen, bisherigen Kennwortstand zurückschreiben; was davon nicht gelingt, sagt der Zusatz
                 string extra = Rollback(core.Id, attempted, oldPw) + (stamped ? RestoreStamp(store, j.Id, oldStamp, newStamp) : "");
                 bool cancel = e is OperationCanceledException || e is ResticException { Problem: ResticProblem.Cancelled };
@@ -235,7 +249,7 @@ namespace Aitri.Resilienz
                 else if (at != null) why = L.F("Ziel „{0}“: {1}", Shown(at), e.Message) + " " + NothingChanged;
                 else if (e is SaveFailedException) why = e.Message;
                 else why = SaveFailed(e);
-                throw new InvalidOperationException(why + extra, e);
+                throw new InvalidOperationException(why + droppedNote + extra, e);
             }
 
             // Schritt 3 – ab hier gilt das neue Kennwort: die alten Schlüssel nur vermerken, nie entfernen (Review I1). Der erste gelungene Lauf
@@ -305,7 +319,12 @@ namespace Aitri.Resilienz
                 if (!(now is { State: SecretState.Ok } && now.Value == oldPw))
                 {
                     try { secrets.Write(jobId, oldPw); }
-                    catch (Exception w) when (w is IOException or UnauthorizedAccessException) { /* gemeldet wird der erste Fehler */ }
+                    catch (Exception w) when (w is IOException or UnauthorizedAccessException)
+                    {
+                        // weder gelesen noch das bisherige zurückgeschrieben: was abgelegt ist, ist unbekannt (Review T8 M2; mit WinJobSecrets
+                        // ausgeschlossen – dort ist das Ablegen ein atomares Verschieben –, mit einer anderen Fassung, z. B. für macOS, möglich)
+                        throw new SecretUnknownException(L.F("Das neue Kennwort ließ sich nicht sicher ablegen, und es ließ sich nicht feststellen, welches Kennwort jetzt abgelegt ist: {0} Beide Kennwörter öffnen die Sicherung an allen Zielen; das bisherige Notfallblatt gilt weiter, muss aber neu bestätigt werden. Bitte im Fenster „Daten sichern“ mit „Kennwort eingeben …“ das bisherige Kennwort ablegen.", e.Message), e);
+                    }
                 }
                 throw new SaveFailedException(SaveFailed(e), e);
             }
@@ -314,33 +333,66 @@ namespace Aitri.Resilienz
         // Das Ablegen des Kennworts scheiterte; die Meldung ist schon fertig
         sealed class SaveFailedException(string message, Exception inner) : InvalidOperationException(message, inner);
 
+        // Das Ablegen scheiterte, und welches Kennwort abgelegt ist, ist unbekannt; die Meldung ist schon fertig
+        sealed class SecretUnknownException(string message, Exception inner) : InvalidOperationException(message, inner);
+
+        // Review T8 M3: Schritt 0 hatte schon Schlüssel früherer Kennwörter entfernt, als ein späterer Schritt scheiterte
+        static string DroppedText => L.T("Entfernt wurden dabei nur Schlüssel früherer Kennwörter, deren Notfallblatt nicht mehr gilt.");
+
+        // Schlussprüfung A-M3: ein verschlüsseltes Ziel ohne gemerkte Sicherung. Liegt dort schon eine (Bindung verloren, Zustand ohne repo.txt
+        // zurückgeholt), öffnet sie nur das bisherige Kennwort – der Wechsel lehnt ab, statt danach „das alte gilt nicht mehr“ zu melden. Nicht
+        // erreichbar: unbekannt, ebenso abgelehnt. Leer oder etwas anderes: das Ziel nimmt beim ersten Lauf das neue Kennwort.
+        static void Unbound(BackupTarget t, Progress p)
+        {
+            p.Text = L.F("Prüfe das Ziel „{0}“ …", Shown(t));
+            RepoPlace place;
+            string message;
+            try { place = ResticRepo.Probe(t, p, out message); }
+            catch (ResticException e)
+            {
+                if (e.Problem == ResticProblem.Cancelled) throw new OperationCanceledException();
+                throw new InvalidOperationException(L.F("Das Ziel „{0}“ ist nicht erreichbar oder das Kennwort passt nicht, nichts wurde geändert: {1}", Shown(t), e.Message), e);
+            }
+            Check(p);
+            if (place == RepoPlace.Repository)
+                throw new InvalidOperationException(L.F("Am Ziel „{0}“ liegt eine verschlüsselte Sicherung, die dieser Job noch nicht wiedererkannt hat; sie öffnet nur mit dem bisherigen Kennwort. Bitte erst im Fenster „Daten sichern“ einen Lauf von Hand starten (er verbindet die Sicherung) oder das Ziel aus dem Job entfernen und dann das Kennwort ändern. Es wurde nichts geändert.", Shown(t)));
+            if (place == RepoPlace.Unreachable)
+                throw new InvalidOperationException(L.F("Das Ziel „{0}“ ist nicht erreichbar oder das Kennwort passt nicht, nichts wurde geändert: {1}", Shown(t), message));
+        }
+
         // Ein noch vermerkter alter Schlüssel (alter-schluessel.txt) eines früheren Wechsels oder Rückbaus: mit dem bisherigen Kennwort entfernen
         // und den Vermerk löschen. Ist er schon weg, genügt das Löschen. Der Schlüssel, mit dem gerade geöffnet wurde, bleibt (er ließe sich nicht
         // entfernen und würde das Ziel aussperren). Scheitert etwas: Fehler am Ziel, nichts Wesentliches geändert.
-        static void DropPendingKeys(string jobId, BackupTarget t, string oldPw, Progress p)
+        // Rückgabe: true, wenn ein Schlüssel entfernt wurde; <paramref name="already"/>: an einem anderen Ziel wurde schon einer entfernt (dann
+        // sagt die Meldung eines Fehlers das).
+        static bool DropPendingKeys(string jobId, BackupTarget t, string oldPw, Progress p, bool already)
         {
+            bool removed = false;
             string file = Path.Combine(BackupPaths.TargetStatePath(jobId, t.Id), ResticRunner.OldKeyFile);
             try
             {
                 List<string> pending = ResticRunner.ReadOldKeys(file);
-                if (pending.Count == 0) return;
+                if (pending.Count == 0) return false;
                 p.Text = L.F("Entferne am Ziel „{0}“ den Schlüssel eines früheren Kennworts …", Shown(t));
                 string current = ResticRepo.CurrentKey(t, oldPw, p);
                 foreach (string k in pending)
                 {
                     if (current.StartsWith(k, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (ResticRepo.HasKey(t, oldPw, k, p)) ResticRepo.RemoveKey(t, oldPw, k, p);
+                    if (!ResticRepo.HasKey(t, oldPw, k, p)) continue;
+                    ResticRepo.RemoveKey(t, oldPw, k, p);
+                    removed = true;
                 }
                 File.Delete(file);
+                return removed;
             }
             catch (ResticException e)
             {
                 if (e.Problem == ResticProblem.Cancelled) throw new OperationCanceledException();
-                throw new InvalidOperationException(L.F("Am Ziel „{0}“ ließ sich der Schlüssel eines früheren Kennworts nicht entfernen, nichts wurde geändert: {1}", Shown(t), e.Message), e);
+                throw new InvalidOperationException(L.F("Am Ziel „{0}“ ließ sich der Schlüssel eines früheren Kennworts nicht entfernen, nichts wurde geändert: {1}", Shown(t), e.Message) + (already || removed ? " " + DroppedText : ""), e);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                throw new InvalidOperationException(L.F("Am Ziel „{0}“ ließ sich der Schlüssel eines früheren Kennworts nicht entfernen, nichts wurde geändert: {1}", Shown(t), e.Message), e);
+                throw new InvalidOperationException(L.F("Am Ziel „{0}“ ließ sich der Schlüssel eines früheren Kennworts nicht entfernen, nichts wurde geändert: {1}", Shown(t), e.Message) + (already || removed ? " " + DroppedText : ""), e);
             }
         }
 

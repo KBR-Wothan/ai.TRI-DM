@@ -315,6 +315,15 @@ namespace Aitri.Resilienz
                         return NotRun(RunOutcome.Failed, why);
                     }
                 }
+                // Schlussprüfung A-M1: unter der Laufsperre zählt der gespeicherte Kennwortstand. Wurde das Kennwort gewechselt, nachdem der
+                // übergebene Job gelesen wurde (der Wechsel hält dieselbe Sperre), ist dessen Bestätigung veraltet: kein verschlüsseltes Ziel läuft
+                // (sonst entfernte der Lauf den alten Schlüssel, bevor das neue Blatt bestätigt ist)
+                if (j is BackupJobDefinition bj && targets.Any(t => t.Mode == StoreMode.Encrypted && !refusedIds.Contains(t.Id)) && StampChanged(bj))
+                    foreach (BackupTarget t in targets.Where(t => t.Mode == StoreMode.Encrypted))
+                    {
+                        refusedIds.Add(t.Id);
+                        stops.Remove(t.Id);
+                    }
                 IDisposable? heldLock = user.Lock;
                 var reports = new List<(BackupTarget Target, RunReport Report)>();
                 var refused = new List<(BackupTarget Target, string Text)>();
@@ -427,6 +436,23 @@ namespace Aitri.Resilienz
                     return null;
                 case SecretState.Unreadable: return Stop(BackupResult.PasswordMissing, ResticRunner.PasswordUnreadableText);
                 default: return Stop(BackupResult.PasswordMissing, ResticRunner.PasswordMissingText);
+            }
+        }
+
+        /// <summary>
+        /// Steht im gespeicherten Job (gleiche Id) ein anderer Kennwortstand als im übergebenen <paramref name="j"/>? Unter der Laufsperre
+        /// aufgerufen. Nicht lesbar oder nicht gespeichert: false (wie bisher zählt dann der übergebene Job).
+        /// </summary>
+        bool StampChanged(BackupJobDefinition j)
+        {
+            try
+            {
+                return _store.Get(j.Name) is BackupJobDefinition s && s.Id == j.Id
+                    && !string.Equals(s.SecretStamp ?? "", j.SecretStamp ?? "", StringComparison.Ordinal);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return false;
             }
         }
 

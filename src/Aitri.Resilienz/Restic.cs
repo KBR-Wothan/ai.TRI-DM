@@ -24,6 +24,8 @@ namespace Aitri.Resilienz
         public List<string> Errors = new List<string>();
         /// <summary>Pfade der Dateien, die restic nicht lesen konnte (Rückgabewert 3).</summary>
         public List<string> FailedPaths = new List<string>();
+        /// <summary>Die Meldungen "exit_error" (nur bei Rückgabewert ungleich 0), auch in <see cref="Errors"/>.</summary>
+        public List<string> ExitErrors = new List<string>();
         public long DataAdded;
         public string SnapshotId;
         /// <summary>Die Argumente des Aufrufs wie in CallLog (ohne die festen Zusätze und ohne die Standardeingabe).</summary>
@@ -286,6 +288,7 @@ namespace Aitri.Resilienz
                         if (m.Success) res.FailedPaths.Add(m.Groups["p"].Value);
                     }
                 res.Errors.AddRange(exitMessages);
+                res.ExitErrors.AddRange(exitMessages);
             }
             MaskRemote(res);
             return res;

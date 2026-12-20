@@ -523,6 +523,10 @@ namespace Aitri
         async Task<string?> RunAnswerAsync(JsonElement root, JobRunOptions options)
         {
             if (JobName(root) is not { } name) return JobChannelProtocol.ErrorLine(L.T("Anfrage ohne Job."));
+            // Ein Lauf über den Kanal läuft im Infobereich, ohne Fenster mit Rückfrage: auch „von Hand“ übernimmt er nie einen Zielordner, der noch
+            // nicht für den Job eingerichtet ist (Ruling T3, Schlussprüfung B-M5). Darum gilt hier immer NoClaim – das Feld geht nicht über den
+            // Kanal, kein Aufrufer kann es vergessen. Nur Jobs mit Zielen werten es aus.
+            options = options with { NoClaim = true };
             if (!root.TryGetProperty(JobChannelProtocol.Reason, out JsonElement r) || r.ValueKind != JsonValueKind.String
                 || !Enum.TryParse(r.GetString(), false, out RunReason reason) || !Enum.IsDefined(reason))
                 return JobChannelProtocol.ErrorLine(L.T("Anfrage ohne gültigen Auslöser."));

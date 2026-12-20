@@ -135,6 +135,66 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { local, cloud }, j.Unconfirmed());
         }
 
+        /// <summary>
+        /// 0.8.1 (Nachprüfung, Notfallblatt veraltet): Liegt eine Quelle auf einer Netzfreigabe, druckt das Blatt je Laufwerk und Freigabe einen
+        /// Befehl – dann zählt die Menge der Laufwerke und Freigaben im Fingerabdruck. Kommt eine Freigabe dazu, ist das Blatt wieder unbestätigt.
+        /// </summary>
+        [Fact]
+        public void Backup_Encrypted_Fingerprint_ShareSources_Count()
+        {
+            BackupJobDefinition j = Sample();
+            j.Sources = [new JobSource { Path = @"C:\Daten", Name = "Daten" }];
+            JobTarget local = j.Targets[1];
+            string before = j.Fingerprint(local);
+            Assert.True(j.Confirm(local.Id, before));
+
+            // eine Freigabe kommt dazu: anderer Fingerabdruck (Laufwerke und Freigaben in Großbuchstaben, sortiert), Blatt unbestätigt
+            j.Sources.Add(new JobSource { Path = @"\\server\Share\Fotos", Name = "Fotos" });
+            Assert.Equal(Hex16(@"Encrypted|Local||F:\TRESOR|0123456789abcdef|/C;/\\SERVER\SHARE"), j.Fingerprint(local));
+            Assert.False(j.IsConfirmed(local));
+            Assert.Contains(local, j.Unconfirmed());
+            string withShare = j.Fingerprint(local);
+            Assert.True(j.Confirm(local.Id, withShare));
+
+            // weitere Ordner auf denselben Laufwerken und Freigaben, andere Schreibweise oder Reihenfolge: dieselben Befehle, bleibt bestätigt
+            j.Sources.Add(new JobSource { Path = @"\\SERVER\share\Musik", Name = "Musik" });
+            j.Sources.Insert(0, new JobSource { Path = @"c:\Mehr", Name = "Mehr" });
+            Assert.Equal(withShare, j.Fingerprint(local));
+            Assert.True(j.IsConfirmed(local));
+
+            // noch ein Laufwerk neben der Freigabe: ein Befehl mehr, unbestätigt
+            j.Sources.Add(new JobSource { Path = @"D:\Noch", Name = "Noch" });
+            Assert.NotEqual(withShare, j.Fingerprint(local));
+
+            // die Freigabe wieder weg: nur Laufwerke, wieder der Wert ohne Quellen
+            j.Sources.RemoveAll(s => s.Path.StartsWith(@"\\", StringComparison.Ordinal));
+            Assert.Equal(before, j.Fingerprint(local));
+        }
+
+        /// <summary>
+        /// 0.8.1: Ein unter 0.8.0 bestätigtes Blatt (Fingerabdruck ohne Quellen) bleibt bestätigt, solange die Quellen nur auf Laufwerken liegen –
+        /// auch wenn Laufwerke dazukommen; mit einer Netzfreigabe ist es neu zu bestätigen.
+        /// </summary>
+        [Fact]
+        public void Backup_Encrypted_ConfirmedUnder080_DrivesOnly_StaysConfirmed()
+        {
+            BackupJobDefinition j = Sample();
+            j.Sources = [new JobSource { Path = @"C:\Daten", Name = "Daten" }, new JobSource { Path = @"D:\Fotos", Name = "Fotos" }];
+            JobTarget local = j.Targets[1], cloud = j.Targets[2];
+            // so stand der Fingerabdruck in 0.8.0 in der Job-Datei
+            local.Confirmed = Hex16(@"Encrypted|Local||F:\TRESOR|0123456789abcdef");
+            cloud.Confirmed = Hex16("Encrypted|Dropbox|dropbox|Sicherung/Archiv|0123456789abcdef");
+            Assert.True(j.IsConfirmed(local));
+            Assert.True(j.IsConfirmed(cloud));
+            j.Sources.Add(new JobSource { Path = @"E:\Neu", Name = "Neu" });
+            Assert.Empty(j.Unconfirmed());
+
+            j.Sources.Add(new JobSource { Path = @"\\nas\daten", Name = "NAS" });
+            Assert.False(j.IsConfirmed(local));
+            Assert.False(j.IsConfirmed(cloud));
+            Assert.True(j.IsConfirmed(j.Targets[0]));   // Zeitreise braucht keine Bestätigung
+        }
+
         [Fact]
         public void Backup_NewSecretStamp_16LowerHex_Random()
         {

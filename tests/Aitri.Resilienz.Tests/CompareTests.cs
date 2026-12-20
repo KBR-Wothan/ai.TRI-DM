@@ -350,7 +350,6 @@ namespace Aitri.Resilienz.Tests
             var calls = new List<string>();
             BackupRunner.TestAfterCall = res => { lock (calls) calls.Add(string.Join(" ", res.Args)); return res; };
             var r = TargetCompare.Run(job, t, new Progress());
-            Aitri.L.Init(lang);
             BackupRunner.TestAfterCall = null;
 
             Assert.Equal(3, r.Same);
@@ -405,7 +404,6 @@ namespace Aitri.Resilienz.Tests
             var held = new List<bool>();
             BackupRunner.TestAfterCall = res => { lock (held) held.Add(BackupRunLock.IsHeld()); return res; };
             TargetCompare.Run(job, t, new Progress());
-            Aitri.L.Init(lang);
             BackupRunner.TestAfterCall = null;
 
             Assert.True(held.Count >= 2);
@@ -416,7 +414,6 @@ namespace Aitri.Resilienz.Tests
             held.Clear();
             BackupRunner.TestAfterCall = res => { lock (held) held.Add(BackupRunLock.IsHeld()); return res; };
             Assert.Equal(1, TargetCompare.Fetch(job, t, "Docs", new[] { "a.txt" }, holen, new Progress()));
-            Aitri.L.Init(lang);
             BackupRunner.TestAfterCall = null;
             Assert.Single(held);
             Assert.True(held[0]);
@@ -599,7 +596,6 @@ namespace Aitri.Resilienz.Tests
 
             if (exitCode == -1) Assert.Throws<OperationCanceledException>(() => TargetCompare.Fetch(job, t, "Docs", new[] { "a.txt", "sub" }, holen, new Progress()));
             else Assert.Throws<TargetException>(() => TargetCompare.Fetch(job, t, "Docs", new[] { "a.txt", "sub" }, holen, new Progress()));
-            Aitri.L.Init(lang);
             BackupRunner.TestAfterCall = null;
 
             Assert.Equal(vorher, Bytes(holen));    // kein temporärer Ordner, keine (halben) Dateien

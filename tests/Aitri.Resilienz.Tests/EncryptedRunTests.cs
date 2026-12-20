@@ -235,6 +235,32 @@ namespace Aitri.Resilienz.Tests
             Assert.Contains(RunHistory.Read(Id(j), j.Targets[0].Id), e => e.Result == BackupResult.PasswordMissing);
         }
 
+        // 0.8.1 (Schlussprüfung A-M1): ein Lauf mit veralteter Job-Kopie (das Kennwort wurde inzwischen gewechselt, neuer Kennwortstand im
+        // gespeicherten Job, neues Blatt unbestätigt) läuft nicht – unter der Laufsperre zählt der gespeicherte Stand; restic startet nicht, der
+        // alte Schlüssel bleibt
+        [Fact]
+        public void Encrypted_StaleJobCopy_NewStampStored_Refused()
+        {
+            Src("a.txt", "a");
+            BackupJobDefinition j = NewJob();
+            BackupJobDefinition stale = j.Clone();
+            Assert.True(stale.IsConfirmed(stale.Targets[0]));
+            Assert.True(store.Update(j.Id, x =>
+            {
+                ((BackupJobDefinition)x).SecretStamp = BackupJobDefinition.NewSecretStamp();
+                return true;
+            }));
+            secrets.Set(j.Id, new JobSecret(SecretState.Ok, NewPw));
+
+            foreach (RunReason reason in new[] { RunReason.Manual, RunReason.Schedule })
+            {
+                TargetResult t = Tresor(Run(stale, reason));
+                Assert.Equal(TargetOutcome.NotConfirmed, t.Outcome);
+            }
+            Assert.Empty(CallLines());
+            Assert.True(TargetEmpty());
+        }
+
         [Fact]
         public void Encrypted_WrongPassword_PasswordMissing()
         {
@@ -566,6 +592,43 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(ResticRunner.LockRetries + 1, CallLines().Count(l => l.StartsWith("backup")));
             Assert.False(Last(j).Files.ContainsKey("Docs/c.txt"));
             Assert.Contains("gesperrt", Run(j).Summary);
+        }
+
+        // 0.8.1 (Schlussprüfung A-M5): restic meldet „kein Platz“; hat das lokale Ziel genug Platz, ist ein Laufwerk dieses Rechners voll
+        // (Zwischenspeicher, lokaler Stand) – gescheitert mit diesem Rat, nicht „Ziel voll“. Ist das Ziel wirklich voll: wie bisher QuotaFull.
+        [Fact]
+        public void Encrypted_LocalDiskFull_NotReportedAsTargetFull()
+        {
+            Src("a.txt", "a");
+            BackupJobDefinition j = NewJob();
+            AssertOk(Run(j));
+            ResticRepo.Created = r =>
+            {
+                lock (calls) calls.Add(r);
+                r.AfterRun = res =>
+                {
+                    if (res.Args.Count > 0 && res.Args[0] == "backup")
+                    {
+                        res.ExitCode = 1;
+                        res.Errors.Add(@"Fatal: unable to save snapshot: write C:\Cache\x: There is not enough space on the disk.");
+                    }
+                    return res;
+                };
+            };
+            try
+            {
+                Src("b.txt", "b");
+                BackupRunner.FreeBytes = _ => 10L * 1024 * 1024 * 1024;
+                TargetResult local = Tresor(Run(j));
+                Assert.Equal(TargetOutcome.Failed, local.Outcome);
+                Assert.Contains("Laufwerk dieses Rechners", local.Detail);
+                Assert.DoesNotContain("Am Ziel ist kein Platz", local.Detail);
+
+                BackupRunner.FreeBytes = _ => 0;
+                TargetResult full = Tresor(Run(j));
+                Assert.Equal(TargetOutcome.QuotaFull, full.Outcome);
+            }
+            finally { BackupRunner.FreeBytes = BackupRunner.DefaultFreeBytes; }
         }
 
         // ---------- Kennwortwechsel: übrig gebliebener alter Schlüssel ----------

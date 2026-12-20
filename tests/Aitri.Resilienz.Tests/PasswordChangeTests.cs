@@ -68,8 +68,8 @@ namespace Aitri.Resilienz.Tests
         sealed class TestSecrets : IJobSecrets
         {
             readonly Dictionary<Guid, JobSecret> items = new Dictionary<Guid, JobSecret>();
-            public bool FailWrite;
-            public JobSecret Read(Guid jobId) { lock (items) return items.TryGetValue(jobId, out JobSecret s) ? s : new JobSecret(SecretState.Missing, null); }
+            public bool FailWrite, FailRead;
+            public JobSecret Read(Guid jobId) { if (FailRead) throw new IOException("Testfehler beim Lesen"); lock (items) return items.TryGetValue(jobId, out JobSecret s) ? s : new JobSecret(SecretState.Missing, null); }
             public void Write(Guid jobId, string password)
             {
                 if (FailWrite) throw new IOException("Testfehler beim Schreiben");
@@ -398,6 +398,85 @@ namespace Aitri.Resilienz.Tests
                 Assert.Equal(before[i], Keys(Bt(st, i), Pw));
                 Assert.False(File.Exists(OldKeyFile(j, i)));
             }
+        }
+
+        // 0.8.1 (Review T8 M2): das Ablegen scheitert, das Nachlesen auch, und das bisherige lässt sich nicht zurückschreiben – welches Kennwort
+        // abgelegt ist, ist unbekannt. Dann nichts zurücknehmen: beide Kennwörter öffnen jedes Ziel, der neue Kennwortstand bleibt (Blätter
+        // unbestätigt), die Meldung sagt es
+        [Fact]
+        public void PasswordChange_SecretStateUnknown_NewKeysAndStampKept()
+        {
+            BackupJobDefinition j = NewJob(2, ziel1, ziel2);
+            PasswordChange.TestHook = (step, t) =>
+            {
+                if (step != 21) return;
+                secrets.FailWrite = true;
+                secrets.FailRead = true;
+            };
+
+            var ex = Assert.Throws<InvalidOperationException>(() => Change(j));
+            secrets.FailWrite = secrets.FailRead = false;
+            Assert.Contains("ließ sich nicht feststellen", ex.Message);
+            Assert.DoesNotContain(NewPw, ex.ToString());
+
+            BackupJobDefinition st = Stored(j);
+            Assert.NotEqual(j.SecretStamp, st.SecretStamp);
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.False(st.IsConfirmed(st.Targets[i]));
+                AssertOpens(Bt(st, i), Pw);
+                AssertOpens(Bt(st, i), NewPw);
+            }
+        }
+
+        // 0.8.1 (Schlussprüfung A-M3): ein Ziel ohne gemerkte Verbindung, an dem schon eine Sicherung liegt (repo.txt verloren) – der Wechsel
+        // lehnt ab, statt danach „das alte gilt nicht mehr“ zu melden; nichts geändert
+        [Fact]
+        public void PasswordChange_UnboundTargetWithRepository_Refused_NothingChanged()
+        {
+            BackupJobDefinition j = NewJob(2, ziel1, ziel2);
+            var before = KeysOf(j, 2);
+            File.Delete(Path.Combine(BackupPaths.TargetStatePath(j.Id.ToString("N"), j.Targets[1].Id), "repo.txt"));
+
+            var ex = Assert.Throws<InvalidOperationException>(() => Change(j));
+            Assert.Contains("„Tresor2“", ex.Message);
+            Assert.Contains("noch nicht wiedererkannt", ex.Message);
+            AssertNothingChanged(j, before);
+        }
+
+        // 0.8.1 (Review T8 M3): Schritt 0 entfernt Schlüssel früherer Kennwörter erst, wenn alle Ziele offen sind; scheitert danach ein Schritt,
+        // sagt die Meldung, dass solche Schlüssel entfernt wurden (nicht bloß „nichts wurde geändert“)
+        [Fact]
+        public void SecondChange_FailsAfterEarlierKeysDropped_MessageSaysSo()
+        {
+            const string NewPw2 = "zwei \"$&^%PATH%\" anders 8";
+            BackupJobDefinition j = NewJob(2, ziel1, ziel2);
+            Change(j);
+            ConfirmAll(j);
+            string second = j.Targets[1].Id;
+            PasswordChange.TestHook = (step, t) => { if (step == 1 && t?.Id == second) throw new InvalidOperationException("Testfehler"); };
+
+            var ex = Assert.Throws<InvalidOperationException>(() => Change(j, NewPw2));
+            Assert.Contains("nur Schlüssel früherer Kennwörter", ex.Message);
+            Assert.Equal(NewPw, Password(j));
+            BackupJobDefinition st = Stored(j);
+            for (int i = 0; i < 2; i++)
+            {
+                AssertRejects(Bt(st, i), Pw);   // der Schlüssel des ersten Kennworts ist entfernt (sein Blatt galt nicht mehr)
+                AssertOpens(Bt(st, i), NewPw);
+                AssertRejects(Bt(st, i), NewPw2);
+            }
+
+            // scheitert schon das Öffnen eines Ziels, ist wirklich nichts geändert: kein Schlüssel entfernt
+            PasswordChange.TestHook = null;
+            Change(j, NewPw2);
+            ConfirmAll(j);
+            Directory.Move(ziel2, ziel2 + "-weg");
+            const string NewPw3 = "drei \"$&^%PATH%\" anders 9";
+            var ex2 = Assert.Throws<InvalidOperationException>(() => Change(j, NewPw3));
+            Assert.DoesNotContain("nur Schlüssel früherer Kennwörter", ex2.Message);
+            Assert.Single(ResticRunner.ReadOldKeys(OldKeyFile(j, 0)));
+            AssertOpens(Bt(Stored(j), 0), NewPw);
         }
 
         // ---------- Schritt 3: alte Schlüssel nur vermerken ----------

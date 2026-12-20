@@ -96,6 +96,11 @@ namespace Aitri.Resilienz
         /// <summary>So oft geht der Fortschritt des Kerns an die Ansicht bzw. die Warteschlange.</summary>
         static readonly TimeSpan ProgressEvery = TimeSpan.FromMilliseconds(250);
 
+        string[] _warnings = [];
+
+        /// <inheritdoc/>
+        public IReadOnlyList<string> Warnings => Volatile.Read(ref _warnings);
+
         readonly JobStore _store;
         readonly Guid _jobId;
         readonly string _targetId;
@@ -149,6 +154,7 @@ namespace Aitri.Resilienz
                 catch (OperationCanceledException) { throw new OperationCanceledException(ct); }
                 catch (TargetException) when (p.Cancel) { throw new OperationCanceledException(ct); }
                 if (p.Cancel) throw new OperationCanceledException(ct);
+                Volatile.Write(ref _warnings, (r.Warnings ?? new List<string>()).ToArray());
                 return TargetCompareMap.Rows(r);
             }
         }, ct);

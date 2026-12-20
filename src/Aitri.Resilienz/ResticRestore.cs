@@ -118,8 +118,8 @@ namespace Aitri.Resilienz
         /// <summary>
         /// Holt den Stand <paramref name="snapshotId"/> – ganz oder nur die Quelle <paramref name="includePath"/> (ein Pfad aus den Quellen des
         /// Jobs) – nach <paramref name="dir"/>. Prüft den Ordner unmittelbar davor erneut (<see cref="CheckDestination"/>; sonst
-        /// <see cref="TargetException"/>, restic startet nicht) und überschreibt nie (--overwrite never). Rückgabe: Zahl der Dateien im Ordner
-        /// danach. Nicht wiederherstellbare Einzelheiten (restic meldet Fehler, hat aber geholt) kommen nach <paramref name="warnings"/>, sonst
+        /// <see cref="TargetException"/>, restic startet nicht) und überschreibt nie (--overwrite never). Rückgabe: Zahl der Dateien in den
+        /// Ordnern der geholten Quellen. Nicht wiederherstellbare Einzelheiten (restic meldet Fehler, hat aber geholt) kommen nach <paramref name="warnings"/>, sonst
         /// mit in die Ausnahme. Eine Quelle, von der der Stand nichts enthält: <see cref="TargetException"/> (kein „fertig“ mit 0 Dateien).
         /// Abbruch: <see cref="OperationCanceledException"/>, Geholtes bleibt. Fehler von restic: <see cref="ResticException"/>. Alles holen über
         /// mehrere Laufwerke (mit <paramref name="warnings"/>): Ein Laufwerk, das in den Pfaden des Stands nicht vorkommt, wird ausgelassen und als
@@ -144,12 +144,12 @@ namespace Aitri.Resilienz
                 if (only == null) throw new ArgumentException(L.F("Diese Quelle gehört nicht zum Job: {0}", includePath), @"includePath");
             }
             // je Laufwerk bzw. Freigabe ein Aufruf; die Quellen darin für die Ordner über ihnen (Gerüst)
-            var volumes = new List<KeyValuePair<Volume, List<string>>>();
+            var volumes = new List<KeyValuePair<SourceVolume, List<string>>>();
             foreach (var s in only != null ? new List<BackupSource> { only } : job.Sources)
             {
-                Volume v = Locate(s.Path);
+                SourceVolume v = Locate(s.Path);
                 var group = volumes.Find(x => string.Equals(x.Key.Subtree, v.Subtree, StringComparison.OrdinalIgnoreCase));
-                if (group.Key == null) volumes.Add(group = new KeyValuePair<Volume, List<string>>(v, new List<string>()));
+                if (group.Key == null) volumes.Add(group = new KeyValuePair<SourceVolume, List<string>>(v, new List<string>()));
                 group.Value.Add(v.Rel);
             }
 
@@ -167,19 +167,14 @@ namespace Aitri.Resilienz
                 HashSet<string> present;
                 try { present = SnapshotVolumes(t, password, snapshotId, p); }
                 catch (ResticException ex) when (ex.Problem == ResticProblem.Cancelled) { throw new OperationCanceledException(); }
-                if (present.Count > 0)
-                    foreach (var group in volumes.Where(x => !present.Contains(x.Key.Subtree)).ToList())
-                    {
-                        warnings.Add(L.F("Der Stand enthält nichts von „{0}“ – vermutlich kam diese Quelle erst später zum Job.", group.Key.Shown));
-                        volumes.Remove(group);
-                    }
+                DropAbsent(volumes, present, warnings);
             }
 
             ResticException firstFailure = null;
             int found = 0;
             foreach (var group in volumes)
             {
-                Volume v = group.Key;
+                SourceVolume v = group.Key;
                 var args = new List<string> { @"restore", snapshotId + @":" + v.Subtree, @"--target", Path.Combine(target, v.Folder), @"--overwrite", @"never" };
                 if (only != null && v.Rel.Length > 0) { args.Add(@"--iinclude"); args.Add(Escape(v.Rel)); }
                 var extra = TestRestoreArgs;
@@ -194,7 +189,7 @@ namespace Aitri.Resilienz
                     found++;
                     continue;
                 }
-                if (r.ExitCode == 1 && r.FailedPaths.Count > 0)
+                if (r.ExitCode == 1 && r.FailedPaths.Count > 0 && !Fatal(r))
                 {
                     // Fehler einzelner Einträge: restic hat geholt, was ging. Zeitstempel und Merkmale der Ordner über den Quellen (z. B. ein
                     // schreibgeschützter Benutzerordner) zählen nicht: Sie sind nur das Gerüst der Struktur.
@@ -212,14 +207,14 @@ namespace Aitri.Resilienz
                 warnings.Add(L.F("„{0}“ wurde nicht wiederhergestellt: {1}", v.Shown, ex.Message));
             }
             if (found == 0 && firstFailure != null) throw firstFailure;
-            int n = CountFiles(target);
+            int n = CountRestored(target, only != null ? [only.Path] : job.Sources.Select(s => s.Path));
             // eine Quelle, von der im Stand nichts liegt (später hinzugekommen, Name nicht gefunden): kein „fertig“ mit 0 Dateien
             if (only != null && n == 0)
                 throw new TargetException(L.F("Der gewählte Stand enthält keine Dateien der Quelle „{0}“ – es wurde nichts wiederhergestellt. Vielleicht kam die Quelle erst nach diesem Stand zum Job.", only.Path), RcloneProblem.None);
             return n;
         }
 
-        /// <summary>Die Laufwerke bzw. Freigaben (<see cref="Volume.Subtree"/>), die in den Pfaden des Stands vorkommen ("snapshots &lt;Stand&gt;").
+        /// <summary>Die Laufwerke bzw. Freigaben (<see cref="SourceVolume.Subtree"/>), die in den Pfaden des Stands vorkommen ("snapshots &lt;Stand&gt;").
         /// Fehler von restic: <see cref="ResticException"/>; ein nicht lesbarer Pfad zählt nicht.</summary>
         static HashSet<string> SnapshotVolumes(BackupTarget t, string password, string snapshotId, Progress p)
         {
@@ -248,35 +243,8 @@ namespace Aitri.Resilienz
 
         }
 
-        /// <summary>Wo restic einen Pfad unter Windows führt: das Laufwerk bzw. die Freigabe als oberster Eintrag des Stands
-        /// (<see cref="Subtree"/>: "/C" bzw. "/\\server\freigabe"), der Ordner dafür unter dem Zielordner (<see cref="Folder"/>: "C" bzw.
-        /// "server\freigabe") und der Pfad darin (<see cref="Rel"/>: "/Daten/Docs", "" für die Wurzel). So in den Ständen von restic 0.20.0
-        /// gesehen ("restic ls"), auch für einen Netzpfad.</summary>
-        internal sealed class Volume
-        {
-            public string Subtree = "", Folder = "", Rel = "", Shown = "";
-        }
-
-        internal static Volume Locate(string windowsPath)
-        {
-            string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(windowsPath));
-            if (full.Length >= 2 && full[1] == ':' && char.IsLetter(full[0]))
-            {
-                string letter = char.ToUpperInvariant(full[0]).ToString();
-                return new Volume { Subtree = @"/" + letter, Folder = letter, Rel = full.Substring(2).Replace('\\', '/').TrimEnd('/'), Shown = letter + @":" };
-            }
-            string[] parts = full.TrimStart('\\').Split('\\');
-            if (!full.StartsWith(@"\\", StringComparison.Ordinal) || parts.Length < 2 || parts[0].Length == 0 || parts[1].Length == 0)
-                throw new ArgumentException(L.F("Ungültiger Pfad: {0}", windowsPath), @"windowsPath");
-            string rel = parts.Length > 2 ? @"/" + string.Join(@"/", parts.Skip(2)) : "";
-            return new Volume
-            {
-                Subtree = @"/\\" + parts[0] + @"\" + parts[1],
-                Folder = Path.Combine(parts[0], parts[1]),
-                Rel = rel.TrimEnd('/'),
-                Shown = @"\\" + parts[0] + @"\" + parts[1],
-            };
-        }
+        /// <summary>Wo restic einen Pfad unter Windows führt (<see cref="SourceVolumes.Locate"/> – dieselbe Regel für Dialog und Notfallblatt).</summary>
+        internal static SourceVolume Locate(string windowsPath) => SourceVolumes.Locate(windowsPath);
 
         /// <summary>Ein Pfad als Muster für --iinclude: [, * und ? als Zeichenklasse ("[[]"), damit ein Ordnername wie „Fotos [2020]“ sich selbst
         /// meint. Ein "\" ist unter Windows kein Maskierzeichen; "]" außerhalb einer Klasse steht für sich.</summary>
@@ -305,12 +273,54 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>Wo eine Quelle nach dem Wiederherstellen unter <paramref name="dir"/> liegt: das Laufwerk bzw. die Freigabe als erster Ordner
-        /// ("&lt;dir&gt;\C\Daten\Docs", "&lt;dir&gt;\server\freigabe\Docs").</summary>
-        public static string RestoredPath(string dir, string sourcePath)
+        /// ("&lt;dir&gt;\C\Daten\Docs", "&lt;dir&gt;\server\freigabe\Docs"); <see cref="SourceVolumes.RestoredPath"/>.</summary>
+        public static string RestoredPath(string dir, string sourcePath) => SourceVolumes.RestoredPath(dir, sourcePath);
+
+        /// <summary>
+        /// Alles holen über mehrere Laufwerke: Laufwerke, die in den Pfaden des Stands (<paramref name="present"/>, leer = unbekannt) fehlen,
+        /// auslassen und als „kam später dazu“ melden. Fehlen alle, gibt es nichts zu holen: <see cref="TargetException"/> statt „fertig“ mit
+        /// 0 Dateien und nur Hinweisen (Nachprüfung T11).
+        /// </summary>
+        internal static void DropAbsent(List<KeyValuePair<SourceVolume, List<string>>> volumes, HashSet<string> present, List<string> warnings)
         {
-            Volume v = Locate(sourcePath);
-            string root = Path.Combine(Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir.Trim())), v.Folder);
-            return v.Rel.Length == 0 ? root : Path.Combine(root, v.Rel.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+            if (present.Count == 0) return;
+            foreach (var group in volumes.Where(x => !present.Contains(x.Key.Subtree)).ToList())
+            {
+                warnings.Add(L.F("Der Stand enthält nichts von „{0}“ – vermutlich kam diese Quelle erst später zum Job.", group.Key.Shown));
+                volumes.Remove(group);
+            }
+            if (volumes.Count == 0)
+                throw new TargetException(L.T("Der gewählte Stand enthält nichts von den Quellen dieses Jobs – es wurde nichts wiederhergestellt. Vielleicht wurden die Quellen nach diesem Stand geändert."), RcloneProblem.None);
+        }
+
+        /// <summary>
+        /// Endete ein Aufruf mit Fehlern einzelner Einträge (Rückgabewert 1) zusätzlich mit einem Abbruch (eine Meldung "exit_error" außer „There
+        /// were N errors“, z. B. Laufwerk abgezogen)? Dann ist das Holen gescheitert, nicht „bis auf einige Einträge fertig“ (Review T11 M2).
+        /// </summary>
+        internal static bool Fatal(ResticResult r) => r.ExitErrors.Any(m => !ErrorCount.IsMatch(m ?? ""));
+
+        // So endet restic 0.20.0 nach Fehlern einzelner Einträge: {"message_type":"exit_error","code":1,"message":"Fatal: There were 1 errors"}
+        static readonly Regex ErrorCount = new Regex(@"^\s*(Fatal:\s*)?There were \d+ errors?\s*$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Die wiederhergestellten Dateien: gezählt nur in den Ordnern der geholten Quellen (<see cref="RestoredPath"/>, ein Ordner in einem
+        /// anderen nur einmal) – nicht, was sonst im Zielordner liegt (Review T11 M5). Nicht lesbar: 0.
+        /// </summary>
+        static int CountRestored(string target, IEnumerable<string> sources)
+        {
+            var roots = new List<string>();
+            foreach (string s in sources)
+            {
+                string d;
+                try { d = Path.TrimEndingDirectorySeparator(RestoredPath(target, s)); }
+                catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { continue; }
+                roots.Add(d);
+            }
+            int n = 0;
+            foreach (string d in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+                if (!roots.Any(o => d.Length > o.Length && d.StartsWith(o + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+                    n += CountFiles(d);
+            return n;
         }
 
         static int CountFiles(string dir)

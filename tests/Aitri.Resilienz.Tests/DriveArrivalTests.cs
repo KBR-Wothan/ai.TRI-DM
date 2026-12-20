@@ -151,4 +151,43 @@ namespace Aitri.Resilienz.Tests
             Assert.Empty(Check(@"\\server\freigabe", j).Due);
         }
     }
+
+    /// <summary>
+    /// 0.8.1 (Review T13): <see cref="DriveArrival.HasBinding"/>, die echte Prüfung der Bindung im lokalen Zustand: fehlt → nein, vorhanden → ja,
+    /// beschädigt → ja (der Lauf meldet sie, statt das Anstecken still zu übergehen); legt nichts an.
+    /// </summary>
+    [Collection("BackupPaths")]
+    public sealed class DriveArrivalBindingTests : IDisposable
+    {
+        readonly TestDir dir = new TestDir();
+
+        public DriveArrivalBindingTests()
+        {
+            L.Init("de");
+            BackupPaths.DataDirOverride = System.IO.Path.Combine(dir.Path, "daten");
+        }
+
+        public void Dispose()
+        {
+            BackupPaths.DataDirOverride = TestData.Default;
+            dir.Dispose();
+        }
+
+        [Fact]
+        public void HasBinding_MissingPresentDamaged()
+        {
+            Guid job = Guid.NewGuid();
+            const string target = "a1b2c3d4";
+            string state = BackupPaths.TargetStatePath(job.ToString("N"), target);
+            Assert.False(DriveArrival.HasBinding(job, target));
+            Assert.False(System.IO.Directory.Exists(state));   // nichts angelegt
+
+            ResticRepo.WriteBinding(job.ToString("N"), target, new RepoBinding { RepoId = new string('a', 64), Tag = "aitri-x" });
+            Assert.True(DriveArrival.HasBinding(job, target));
+            Assert.False(DriveArrival.HasBinding(Guid.NewGuid(), target));
+
+            System.IO.File.WriteAllText(System.IO.Path.Combine(state, "repo.txt"), "kaputt");
+            Assert.True(DriveArrival.HasBinding(job, target));
+        }
+    }
 }
