@@ -5265,4 +5265,6 @@
 5452	Unter dieser Marke sichert schon der Job „{0}“. Beide Jobs setzten dann dieselben Stände fort, und „restore latest“ auf dem Notfallblatt holte den neuesten Stand eines der beiden. Nur wählen, wenn dieser Job den anderen ablöst.
 5453	Die Marke lässt sich gerade nicht ändern: {0}
 5454	Quellen: Mit einer Quelle auf einer Netzfreigabe ändern sich die Befehle des Notfallblatts von {0} – das Notfallblatt neu speichern und bestätigen; bis dahin läuft das verschlüsselte Ziel nicht.
+5455	Gleichen Ordner im anderen Panel zeigen
+5456	panel.sameFolder
 6000	Ein Dateiname darf keines der folgenden Zeichen enthalten:\n{0}

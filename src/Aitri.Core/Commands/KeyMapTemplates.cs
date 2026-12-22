@@ -50,6 +50,7 @@ nav.gotoFolder      Shift+Enter
 nav.openArchive     Ctrl+PageDown
 panel.switch        Tab
 panel.swap          Ctrl+U
+panel.sameFolder    Ctrl+Shift+U
 tab.new             Ctrl+T
 tab.close           Ctrl+W
 tab.next            Ctrl+Tab
@@ -148,6 +149,7 @@ nav.copyPath        Ctrl+Shift+C
 nav.gotoFolder      Shift+Enter
 panel.switch        Tab, F6
 panel.swap          Ctrl+U
+panel.sameFolder    Ctrl+Shift+U
 tab.new             Ctrl+T
 tab.close           Ctrl+W
 tab.next            Ctrl+Tab
@@ -243,6 +245,7 @@ nav.gotoFolder      Shift+Enter, Meta+Shift+Up
 nav.openArchive     Meta+Alt+Down
 panel.switch        Tab
 panel.swap          Meta+U
+panel.sameFolder    Meta+Shift+U
 tab.new             Meta+T
 tab.close           Meta+W
 tab.next            Meta+Shift+OemCloseBrackets, Ctrl+Tab

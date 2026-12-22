@@ -85,6 +85,17 @@ namespace Aitri
             return (target == Side.Left ? Left : Right).Active.NavigateAsync(path);
         }
 
+        /// <summary>
+        /// Zeigt den Ordner des aktiven Tabs auch im aktiven Tab der anderen Seite; das aktive Panel bleibt aktiv. In einer Liste oder einem zip
+        /// geschieht nichts (der Befehl ist dort gesperrt).
+        /// </summary>
+        public Task ShowSameFolderInOtherAsync()
+        {
+            var src = Active.Active;
+            if (src.IsList) return Task.CompletedTask;
+            return Inactive.Active.NavigateAsync(src.Path);
+        }
+
         static string DefaultStart(IPlatform platform)
         {
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

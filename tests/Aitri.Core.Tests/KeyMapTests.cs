@@ -148,6 +148,7 @@ namespace Aitri.Core.Tests
                 ["nav.recentFolders"] = "",
                 ["panel.switch"] = "Tab",
                 ["panel.swap"] = "Ctrl+U",
+                ["panel.sameFolder"] = "Ctrl+Shift+U",
                 ["tab.new"] = "Ctrl+T",
                 ["tab.close"] = "Ctrl+W",
                 ["tab.next"] = "Ctrl+Tab",

@@ -262,6 +262,18 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
+        public async Task PanelSameFolder_ShowsActiveFolderRight_LockedInList()
+        {
+            var e = await Setup();
+            Assert.True(await e.Run("panel.sameFolder"));
+            Assert.Equal(P("L"), e.Right.Path);
+            Assert.Equal(Side.Left, e.Ws.ActiveSide);
+
+            await e.Left.ShowListAsync(new FlatSource(e.C.Platform.Fs, P("L"), new WalkRules(true, Array.Empty<string>())));
+            Assert.False(e.R.CanExecute("panel.sameFolder", e.C));
+        }
+
+        [Fact]
         public async Task Tabs_NewCloseNextPrev()
         {
             var e = await Setup();

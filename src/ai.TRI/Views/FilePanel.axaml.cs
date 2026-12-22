@@ -169,6 +169,7 @@ namespace Aitri.Views
             Header.Columns = columns;
             List.Icons = icons;
             PathLine.Init(fs);
+            TabBar.Fs = fs;
             QuickPane.Init(fs);
             Status.Init(fs);
             ApplySettings(settings);

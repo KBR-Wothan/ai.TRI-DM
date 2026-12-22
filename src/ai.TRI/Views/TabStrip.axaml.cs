@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -118,7 +119,20 @@ namespace Aitri.Views
                 item.PointerReleased += OnTabReleased;
                 ItemsHost.Children.Insert(i, item);
                 _items.Add(item);
+                // Laufwerkswurzel: der Hinweis nennt zusätzlich die Bezeichnung des Laufwerks („C:\  Windows“), im Hintergrund geholt
+                if (tab.List == null && Fs is { } fs && DriveLabels.IsRoot(path)) _ = AddDriveLabelAsync(item, fs, path, tip);
             }
+        }
+
+        /// <summary>Dateisystem für die Laufwerksbezeichnung im Hinweis eines Wurzel-Tabs; ohne bleibt der Hinweis der Pfad.</summary>
+        public IFileSystem? Fs { get; set; }
+
+        async Task AddDriveLabelAsync(Border item, IFileSystem fs, string root, string tip)
+        {
+            string? label = await DriveLabels.LabelAsync(fs, root);
+            // inzwischen neu aufgebaut: der Tab gehört nicht mehr zur Leiste
+            if (label == null || !_items.Contains(item)) return;
+            ToolTip.SetTip(item, DriveLabels.Tip(root, label) + tip.Substring(root.Length));
         }
 
         /// <summary>Das × am rechten Rand eines Tabs: schließt genau diesen Tab (derselbe Weg wie die mittlere Maustaste), wählt ihn nicht vorher aus.</summary>

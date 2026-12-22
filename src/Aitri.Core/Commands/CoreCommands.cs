@@ -202,6 +202,7 @@ namespace Aitri
         {
             Add(r, "panel.switch", "Panel wechseln", PanelCat, Always, c => Sync(c.Ws.Switch), kiDirect: true);
             Add(r, "panel.swap", "Seiten tauschen", PanelCat, Always, c => Sync(c.Ws.SwapSides), kiDirect: true);
+            Add(r, "panel.sameFolder", "Gleichen Ordner im anderen Panel zeigen", PanelCat, c => !Tab(c).IsList, c => c.Ws.ShowSameFolderInOtherAsync(), kiDirect: true);
             Add(r, "tab.new", "Neuer Tab", TabsCat, Always, c => Sync(() =>
             {
                 bool hidden = View(c).ShowHidden;

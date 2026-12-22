@@ -430,7 +430,7 @@ namespace Aitri.Tests
             // Ansicht und Hilfe: nur vorhandene Befehle
             string?[] ansicht = Entries(tops[6]).Select(m => m.Tag as string).ToArray();
             Assert.Equal(new[] { "nav.refresh", "view.hidden", "view.flat", "view.quick", "view.columns", "view.sortName", "view.sortExt",
-                "view.sortDate", "view.sortSize", "panel.swap" }, ansicht);
+                "view.sortDate", "view.sortSize", "panel.swap", "panel.sameFolder" }, ansicht);
             string?[] hilfe = Entries(tops[7]).Select(m => m.Tag as string).ToArray();
             Assert.Equal(new[] { "app.palette", "app.keymap", "ki.explainError", "app.checkUpdates", "app.info" }, hilfe);
             Assert.Equal(3, tops[6].Items.OfType<Separator>().Count());

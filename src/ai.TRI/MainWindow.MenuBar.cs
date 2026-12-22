@@ -77,7 +77,7 @@ namespace Aitri
             FeatureItem.Separator,
             new FeatureItem("view.sortName"), new FeatureItem("view.sortExt"), new FeatureItem("view.sortDate"), new FeatureItem("view.sortSize"),
             FeatureItem.Separator,
-            new FeatureItem("panel.swap"),
+            new FeatureItem("panel.swap"), new FeatureItem("panel.sameFolder"),
         });
 
         /// <summary>„Hilfe“: Befehlspalette, Tastenbelegung, Fehler erklären (KI), Updates, Info.</summary>

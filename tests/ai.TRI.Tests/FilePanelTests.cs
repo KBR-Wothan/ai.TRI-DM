@@ -597,6 +597,30 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        [AvaloniaFact]
+        public void DriveRoot_TabAndPathBarTip_ShowDriveLabel()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            string root = Path.GetPathRoot(a)!;
+            DriveLabels.Reset();
+            var platform = new FakePlatform { DriveList = [new DriveEntry(root, "System", DriveKind.Fixed, 5_000_000_000, 10_000_000_000)] };
+            var (w, rt) = Open(env, root, a, platform);
+            var left = PanelOf(w, "LeftPanel");
+            var strip = left.FindControl<TabStrip>("TabBar")!;
+            var bar = left.FindControl<PathBar>("PathLine")!;
+            Pump.Until(() => rt.Ws.Left.Active.Path == root && strip.Items.Count == 1 && bar.SegmentButtons.Count == 1);
+
+            // Wurzel: Karteireiter und erstes Segment der Pfadleiste nennen die Bezeichnung, im Hintergrund geholt
+            Pump.Until(() => Equals(ToolTip.GetTip(strip.Items[0]), root + "  System") && Equals(ToolTip.GetTip(bar.SegmentButtons[0]), root + "  System"));
+            Assert.False(platform.DrivesOnUiThread);
+
+            // ein Ordner unter der Wurzel: der Karteireiter zeigt weiter nur den Pfad
+            var rightStrip = PanelOf(w, "RightPanel").FindControl<TabStrip>("TabBar")!;
+            Assert.Equal(a, ToolTip.GetTip(rightStrip.Items[0]));
+            w.Close();
+        }
+
         // ---- Maus ----
 
         [AvaloniaFact]

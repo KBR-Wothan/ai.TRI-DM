@@ -654,6 +654,26 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
+        public async Task ShowSameFolderInOther_ShowsActiveFolderOnOtherSide_ActiveSideStays()
+        {
+            var (ws, _, _) = MakeWorkspace();
+            await ws.Left.Active.NavigateAsync(P("L"));
+            await ws.Right.Active.NavigateAsync(P("R"));
+
+            await ws.ShowSameFolderInOtherAsync();
+            Assert.Equal(P("L"), ws.Right.Active.Path);
+            Assert.Equal(P("L"), ws.Left.Active.Path);
+            Assert.Equal(Side.Left, ws.ActiveSide);
+
+            // von rechts aus zurück: die linke Seite folgt der rechten
+            await ws.Right.Active.NavigateAsync(P("R"));
+            ws.Switch();
+            await ws.ShowSameFolderInOtherAsync();
+            Assert.Equal(P("R"), ws.Left.Active.Path);
+            Assert.Equal(Side.Right, ws.ActiveSide);
+        }
+
+        [Fact]
         public async Task OpenInOther_OnFile_DoesNothing()
         {
             var (ws, _, _) = MakeWorkspace();

@@ -4543,4 +4543,5 @@
 5452	The job “{0}” already backs up under this tag. Both jobs would then continue the same snapshots, and “restore latest” on the emergency sheet would fetch the newest snapshot of either of them. Only choose it if this job replaces the other one.
 5453	The tag cannot be changed right now: {0}
 5454	Sources: with a source on a network share, the commands of the emergency sheet of {0} change – save and confirm the emergency sheet again; until then the encrypted target does not run.
+5455	Show the same folder in the other panel
 6000	A file name can't contain any of the following characters:\n{0}

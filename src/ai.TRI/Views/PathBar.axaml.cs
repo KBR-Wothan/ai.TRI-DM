@@ -343,7 +343,17 @@ namespace Aitri.Views
                 SegmentHost.Children.Add(drop);
                 _segments.Add(seg);
                 _drops.Add(drop);
+                // erstes Segment einer Laufwerkswurzel: Hinweis mit der Bezeichnung des Laufwerks („C:\  Windows“), im Hintergrund geholt
+                if (i == 0 && _fs is { } fs && DriveLabels.IsRoot(target)) _ = AddDriveLabelAsync(seg, fs, target);
             }
+        }
+
+        async Task AddDriveLabelAsync(Button seg, IFileSystem fs, string root)
+        {
+            string? label = await DriveLabels.LabelAsync(fs, root);
+            // inzwischen neu aufgebaut: das Segment gehört nicht mehr zur Leiste
+            if (label == null || !_segments.Contains(seg)) return;
+            ToolTip.SetTip(seg, DriveLabels.Tip(root, label));
         }
 
         /// <summary>Menü mit den Ordnern neben <paramref name="segPath"/> (bei einer Wurzel: Laufwerke); erst "…", dann die Liste.</summary>
